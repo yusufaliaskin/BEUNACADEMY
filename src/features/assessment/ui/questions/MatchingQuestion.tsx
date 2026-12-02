@@ -83,22 +83,24 @@ export function MatchingQuestion({
           const isActive = activePromptId === prompt.id;
           const assignedTarget = pairs[prompt.id];
           return (
-            <Card
-              key={prompt.id}
-              testID={`matching-prompt-${prompt.id}`}
-              onPress={() => handleSelectPrompt(prompt.id)}
-              accessibilityLabel={`${prompt.label}${assignedTarget ? `, eşleşen: ${assignedTarget}` : ', eşleştirilmedi'}`}
-              style={{
-                borderColor: isActive
-                  ? colors.accent.primary
-                  : assignedTarget
-                    ? colors.success
-                    : colors.border.subtle,
-                borderWidth: isActive ? 2 : 1,
-                backgroundColor: isActive ? colors.accent.subtle : colors.surface,
-              }}
-            >
-              <View style={styles.promptRow}>
+            <View key={prompt.id} style={styles.promptRow}>
+              <Card
+                testID={`matching-prompt-${prompt.id}`}
+                onPress={() => handleSelectPrompt(prompt.id)}
+                accessibilityLabel={`${prompt.label}${assignedTarget ? `, eşleşen: ${assignedTarget}` : ', eşleştirilmedi'}`}
+                style={[
+                  styles.promptCard,
+                  {
+                    borderColor: isActive
+                      ? colors.accent.primary
+                      : assignedTarget
+                        ? colors.success
+                        : colors.border.subtle,
+                    borderWidth: isActive ? 2 : 1,
+                    backgroundColor: isActive ? colors.accent.subtle : colors.surface,
+                  },
+                ]}
+              >
                 <View style={styles.flex1}>
                   <Text variant="cardTitle">{prompt.label}</Text>
                   {assignedTarget ? (
@@ -111,18 +113,20 @@ export function MatchingQuestion({
                     </Text>
                   )}
                 </View>
+              </Card>
 
-                {assignedTarget ? (
-                  <IconButton
-                    testID={`matching-clear-${prompt.id}`}
-                    name="close-circle-outline"
-                    accessibilityLabel={`${prompt.label} eşleşmesini kaldır`}
-                    disabled={disabled}
-                    onPress={() => handleClearPair(prompt.id)}
-                  />
-                ) : null}
-              </View>
-            </Card>
+              {/* Sibling, not a child: a pressable inside the prompt pressable renders
+                  nested <button> elements on web and makes the clear tap unreliable. */}
+              {assignedTarget ? (
+                <IconButton
+                  testID={`matching-clear-${prompt.id}`}
+                  name="close-circle-outline"
+                  accessibilityLabel={`${prompt.label} eşleşmesini kaldır`}
+                  disabled={disabled}
+                  onPress={() => handleClearPair(prompt.id)}
+                />
+              ) : null}
+            </View>
           );
         })}
       </View>
@@ -174,9 +178,11 @@ const styles = StyleSheet.create({
   },
   promptRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    alignItems: 'stretch',
     gap: SPACING.sm,
+  },
+  promptCard: {
+    flex: 1,
   },
   flex1: {
     flex: 1,

@@ -3,11 +3,11 @@ import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Result } from '@/contracts/errors';
-import {
-  LocalStudioHttpRepository,
-  type LocalStudioLesson,
-  type LocalStudioVersion,
+import type {
+  LocalStudioLesson,
+  LocalStudioVersion,
 } from '@/features/studio/data/localStudioHttpRepository';
+import type { StudioAdminRepository } from '@/features/studio/data/studioAdminRepository';
 import { LessonBlocksEditor } from '@/features/studio/ui/LessonBlocksEditor';
 import { QuizBuilder } from '@/features/studio/ui/QuizBuilder';
 import { Badge, Button, Card, Dialog, ErrorState, Header, ListRow, Screen, Switch, Text, TextField } from '@/design-system/primitives';
@@ -24,7 +24,7 @@ export function LocalStudioCourseScreen({ courseId }: { courseId: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const services = useOptionalAppServices();
-  const repo = services?.studio instanceof LocalStudioHttpRepository ? services.studio : null;
+  const repo: StudioAdminRepository | null = services?.studio ?? null;
 
   const detail = useQuery({
     queryKey: ['studio', 'local', courseId],

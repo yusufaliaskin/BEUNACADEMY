@@ -23,6 +23,9 @@ const NAVY = '#0B1530';
  */
 export function BrandIntro() {
   const [visible, setVisible] = useState(!hasShownThisProcess);
+  // The overlay stays mounted while it fades out; stop intercepting touches as soon
+  // as the fade starts so a tap during the transition reaches the app underneath.
+  const [blocking, setBlocking] = useState(true);
   const { reduceMotion } = useMotionConfig();
   const overlayOpacity = useSharedValue(1);
   const glowOpacity = useSharedValue(0);
@@ -42,6 +45,7 @@ export function BrandIntro() {
       hasShownThisProcess = true;
       setVisible(false);
     }, 1400);
+    const releaseInput = setTimeout(() => setBlocking(false), reduceMotion ? 500 : 700);
     if (reduceMotion) {
       glowOpacity.value = 0.4;
       glowScale.value = 1.04;
@@ -54,7 +58,10 @@ export function BrandIntro() {
       overlayOpacity.value = withDelay(500, withTiming(0, { duration: 120 }, (finished) => {
         if (finished) runOnJS(setVisible)(false);
       }));
-      return () => clearTimeout(fallback);
+      return () => {
+        clearTimeout(fallback);
+        clearTimeout(releaseInput);
+      };
     }
 
     glowOpacity.value = withTiming(0.5, createTimingConfig('screen', 'decelerate'));
@@ -71,7 +78,10 @@ export function BrandIntro() {
         if (finished) runOnJS(setVisible)(false);
       }),
     );
-    return () => clearTimeout(fallback);
+    return () => {
+      clearTimeout(fallback);
+      clearTimeout(releaseInput);
+    };
   }, [visible, reduceMotion, overlayOpacity, glowOpacity, glowScale, glowShift, logoOpacity, logoScale, titleOpacity, titleShift, accentWidth]);
 
   const overlayStyle = useAnimatedStyle(() => ({ opacity: overlayOpacity.value }));
@@ -96,6 +106,7 @@ export function BrandIntro() {
   return (
     <Animated.View
       style={[styles.overlay, overlayStyle]}
+      pointerEvents={blocking ? 'auto' : 'none'}
       accessibilityLabel="BEÜN Academy açılıyor"
       testID="brand-intro"
     >

@@ -27,17 +27,18 @@ export interface EditProfileScreenProps {
   readonly accountId?: UserId | null;
 }
 
-export function EditProfileScreen({
-  profileRepo,
-  accountId: accountIdProp,
-}: EditProfileScreenProps) {
+export function EditProfileScreen(props: EditProfileScreenProps) {
+  const { session } = useAuthGate();
+  const accountId = props.accountId !== undefined ? props.accountId : session?.user.id ?? null;
+  return <ProfileForm key={accountId ?? 'anonymous'} accountId={accountId} profileRepo={props.profileRepo} />;
+}
+
+function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) {
   const router = useRouter();
   const { colors } = useTheme();
-  const { session, setSessionState } = useAuthGate();
-  const accountId = accountIdProp !== undefined ? accountIdProp : (session?.user.id ?? null);
 
   const appServices = useOptionalAppServices();
-  const isLocalMode = Boolean(appServices?.publicCatalog);
+  const isLocalMode = Boolean(appServices?.localLearning);
   const repo = useMemo(
     () => profileRepo ?? appServices?.profile ?? new SupabaseProfileRepository(),
     [profileRepo, appServices],
@@ -78,13 +79,7 @@ export function EditProfileScreen({
     }
 
     try {
-      const updated = await updateMutation.mutateAsync(validated.data);
-      if (session) {
-        setSessionState({
-          status: 'authenticated',
-          session: { ...session, displayName: updated.displayName ?? displayName.trim() },
-        });
-      }
+      await updateMutation.mutateAsync(validated.data);
       setSavedVisible(true);
     } catch (error) {
       const safeMessage =

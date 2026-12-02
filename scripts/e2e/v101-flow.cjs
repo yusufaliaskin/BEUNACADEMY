@@ -18,11 +18,16 @@ const STAMP = Date.now();
 const STUDENT = { email: `v101.student.${STAMP}@example.test`, password: 'V101Local!2026', name: 'V101 Ogrenci' };
 const ADMIN = { email: process.env.BEUN_LOCAL_ADMIN_EMAIL || 'admin@beun.test', password: process.env.BEUN_LOCAL_ADMIN_PASSWORD || 'AdminLocal!2026' };
 const COURSE = 'course-beun-python-101';
+const M1_QUIZ = 'quiz-beun-python-m1';
 const RESULTS = [];
 
 function log(line) { console.log(line); }
 
 async function main() {
+  const origin = new URL(WEB);
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname) || origin.origin !== WEB) {
+    throw new Error('V10.1 acceptance requires the origin of an isolated loopback preview.');
+  }
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -39,16 +44,36 @@ async function main() {
       RESULTS.push([name, 'PASS', '']);
       log(`PASS ${name}`);
     } catch (error) {
-      const message = String(error && error.message ? error.message : error).split('\n')[0];
+      const raw = String(error && error.message ? error.message : error);
+      const message = raw.split('\n')[0];
+      // Keep the Playwright call log's locator line: a timeout without the target
+      // selector is not diagnosable evidence.
+      const target = raw.split('\n').find((line) => /waiting for|locator\(/i.test(line)) ?? '';
       RESULTS.push([name, 'FAIL', message]);
-      log(`FAIL ${name}: ${message}`);
+      log(`FAIL ${name}: ${message}${target ? ` | ${target.trim()}` : ''}`);
       await page.screenshot({ path: path.join(OUT, `fail-${name.replace(/\W+/g, '-')}.png`) }).catch(() => {});
     }
   };
 
-  const waitForBoot = async () => {
-    await page.waitForFunction(() => !document.querySelector('[data-testid="brand-intro"]'), null, { timeout: 20000 });
+  const bootGate = async (target) => {
+    // The cinematic intro mounts after first paint, so an absence check alone can
+    // pass before it appears and the next tap would be swallowed by the overlay.
+    // Wait for the intro to appear (bounded), then require it to stay gone ~400 ms.
+    await target.waitForSelector('[data-testid="brand-intro"]', { timeout: 5000 }).catch(() => {});
+    await target.waitForFunction(
+      () => {
+        if (document.querySelector('[data-testid="brand-intro"]')) {
+          window.__beunBootMiss = 0;
+          return false;
+        }
+        window.__beunBootMiss = (window.__beunBootMiss || 0) + 1;
+        return window.__beunBootMiss >= 4;
+      },
+      null,
+      { timeout: 20000, polling: 100 },
+    );
   };
+  const waitForBoot = () => bootGate(page);
   const goto = async (route) => {
     await page.goto(`${WEB}${route}`, { waitUntil: 'domcontentloaded' });
     await waitForBoot();
@@ -76,25 +101,24 @@ async function main() {
     await page.waitForFunction(() => !window.location.pathname.startsWith('/login'), null, { timeout: 30000 });
   };
 
-  /** Answers the current dynamic question with a plausible/known value. */
-  const answerGeneric = async (pageRef) => {
-    const first = async (selector, action) => {
-      const locator = pageRef.locator(selector).first();
-      if (await locator.count()) { await action(locator); return true; }
-      return false;
-    };
-    if (await first('[data-testid^="single-option-"]', (l) => l.click({ force: true }))) return 'single';
-    if (await first('[data-testid^="boolean-option-"]', (l) => l.click({ force: true }))) return 'boolean';
-    if (await first('[data-testid^="multi-option-"]', (l) => l.click({ force: true }))) return 'multiple';
-    if (await first('[data-testid="fill-blank-input"]', (l) => l.fill('cevap'))) return 'fill';
-    if (await first('[data-testid^="image-a11y-region-"]', (l) => l.click({ force: true }))) return 'image';
-    if (await first('[data-testid^="ordering-confirm-"]', (l) => l.click({ force: true }))) return 'ordering-confirm';
-    if (await first('[data-testid^="ordering-move-down-"]', (l) => l.click({ force: true }))) return 'ordering-move';
-    if (await first('[data-testid^="matching-prompt-"]', (l) => l.click({ force: true }))) {
-      await pageRef.locator('[data-testid^="matching-target-"]').first().click({ force: true });
-      return 'matching';
+  const orderItems = async (orderedIds) => {
+    const prefix = 'ordering-row-';
+    const rows = page.locator(`[data-testid^="${prefix}"]`);
+    await rows.first().waitFor();
+    const readOrder = () => rows.evaluateAll((elements, marker) =>
+      elements.map((element) => element.dataset.testid.slice(marker.length)), prefix);
+    for (const [expectedIndex, id] of orderedIds.entries()) {
+      const currentIndex = (await readOrder()).indexOf(id);
+      if (currentIndex < expectedIndex) throw new Error(`Unexpected position for ordering item ${id}`);
+      for (let index = currentIndex; index > expectedIndex; index -= 1) {
+        await page.getByTestId(`ordering-move-up-${id}`).click();
+      }
     }
-    throw new Error('unknown question type');
+    if (JSON.stringify(await readOrder()) !== JSON.stringify(orderedIds)) {
+      throw new Error('Ordering controls did not produce the expected order');
+    }
+    const confirm = page.locator('[data-testid^="ordering-confirm-"]');
+    if (await confirm.count()) await confirm.click();
   };
 
   const takeQuiz = async (quizId, spec, options = {}) => {
@@ -119,19 +143,23 @@ async function main() {
     }
     for (let index = 0; index < spec.length; index += 1) {
       const entry = spec[index];
-      if (entry.type === 'single') await page.getByTestId(entry.pick).click({ force: true });
-      else if (entry.type === 'boolean') await page.getByTestId(entry.pick).click({ force: true });
-      else if (entry.type === 'multiple') { for (const pick of entry.picks) await page.getByTestId(pick).click({ force: true }); }
+      if (entry.type === 'single') await page.getByTestId(entry.pick).click();
+      else if (entry.type === 'boolean') await page.getByTestId(entry.pick).click();
+      else if (entry.type === 'multiple') { for (const pick of entry.picks) await page.getByTestId(pick).click(); }
       else if (entry.type === 'fill') await page.getByTestId('fill-blank-input').fill(entry.text);
-      else if (entry.type === 'image') await page.getByTestId(entry.pick).click({ force: true });
-      else if (entry.type === 'ordering') {
-        const confirm = page.locator('[data-testid^="ordering-confirm-"]').first();
-        if (await confirm.count()) await confirm.click({ force: true });
-        else await page.locator('[data-testid^="ordering-move-down-"]').first().click({ force: true });
-      } else if (entry.type === 'matching') {
+      else if (entry.type === 'image') await page.getByTestId(entry.pick).click();
+      else if (entry.type === 'ordering') await orderItems(entry.orderedIds);
+      else if (entry.type === 'matching') {
         for (const pair of entry.pairs) {
-          await page.getByTestId(`matching-prompt-${pair.prompt}`).click({ force: true });
-          await page.getByTestId(`matching-target-${pair.target}`).click({ force: true });
+          const prompt = page.getByTestId(`matching-prompt-${pair.prompt}`);
+          const target = page.getByTestId(`matching-target-${pair.target}`);
+          const clear = page.getByTestId(`matching-clear-${pair.prompt}`);
+          await prompt.click();
+          await target.click();
+          await clear.click();
+          await clear.waitFor({ state: 'detached' });
+          await prompt.click();
+          await target.click();
         }
       }
       if (index < spec.length - 1) await page.getByTestId('quiz-next-btn').click();
@@ -139,12 +167,63 @@ async function main() {
     await page.getByTestId('quiz-submit-btn').waitFor({ state: 'visible' });
     await page.getByTestId('quiz-submit-btn').click();
     await page.getByTestId('quiz-result-verified').waitFor({ timeout: 30000 });
-    const text = await bodyText();
-    if (options.expectPercent) {
-      const pattern = new RegExp(`%${options.expectPercent}`);
-      if (!pattern.test(text)) throw new Error(`expected ${options.expectPercent}% result`);
+    if (options.expectPercent !== undefined) {
+      await page.getByTestId('quiz-result-verified').getByText(`%${options.expectPercent}`, { exact: true }).waitFor();
     }
   };
+
+  const quizHistory = async () => {
+    const response = await api('GET', '/api/me/quiz-attempts');
+    assertStatus(response, 200, 'quiz history');
+    return response.json.data.items;
+  };
+
+  // Publish the final policy before any student can complete the fixture course.
+  const adminContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const adminPage = await adminContext.newPage();
+  adminPage.setDefaultTimeout(30000);
+  const adminApi = async (method, route, data) => {
+    const headers = { Origin: WEB, 'Sec-Fetch-Site': 'same-origin' };
+    const options = { method, headers };
+    if (data !== undefined) { headers['Content-Type'] = 'application/json'; options.data = data; }
+    const response = await adminContext.request.fetch(`${WEB}${route}`, options);
+    let json = null;
+    try { json = await response.json(); } catch { json = null; }
+    return { status: response.status(), json };
+  };
+
+  await step('admin-login-studio-smoke', async () => {
+    await adminPage.goto(`${WEB}/login`, { waitUntil: 'domcontentloaded' });
+    await bootGate(adminPage);
+    await adminPage.getByLabel('E-posta', { exact: true }).first().fill(ADMIN.email);
+    await adminPage.getByLabel('Parola', { exact: true }).first().fill(ADMIN.password);
+    await adminPage.getByText('Giriş Yap', { exact: true }).click();
+    await adminPage.waitForFunction(() => !window.location.pathname.startsWith('/login'), null, { timeout: 30000 });
+    await adminPage.goto(`${WEB}/studio`, { waitUntil: 'domcontentloaded' });
+    await bootGate(adminPage);
+    await adminPage.getByTestId('studio-screen').waitFor({ timeout: 30000 });
+    await adminPage.screenshot({ path: path.join(OUT, 'admin-studio.png') });
+  });
+
+  await step('admin-publish-final-policy', async () => {
+    const saved = await adminApi('POST', '/api/admin/studio', {
+      action: 'saveFinal',
+      courseId: COURSE,
+      title: 'Python Final Değerlendirmesi',
+      description: 'Kurs genelinde temel Python bilgisini ölçer.',
+      passPercent: 70,
+      questions: [
+        { type: 'single', prompt: 'Bir Python fonksiyonunda return yoksa çağrı ne döndürür?', options: ['None', '0', 'False', 'Hata'], correctIndexes: [0], explanation: 'Return yoksa None döner.' },
+        { type: 'boolean', prompt: 'Python girintileme (indentation) sözdiziminin parçasıdır.', correctIndexes: [0], explanation: 'Girinti blok yapısını belirler.' },
+      ],
+    });
+    assertStatus(saved, 200, 'saveFinal');
+    const finalId = saved.json.data.finalId;
+    const published = await adminApi('POST', '/api/admin/studio', { action: 'setFinalPublished', finalId, published: true });
+    assertStatus(published, 200, 'publish final');
+    const policy = await adminApi('POST', '/api/admin/studio', { action: 'updateCoursePolicy', courseId: COURSE, requiresFinal: true, requiresProjects: false, minQuizPercent: 70 });
+    assertStatus(policy, 200, 'course policy');
+  });
 
   // ---------- student journey ----------
   await step('student-register', async () => {
@@ -213,16 +292,20 @@ async function main() {
   await step('lesson-complete-written-2', () => completeLesson('lesson-beun-python-m2-l1'));
   await step('lesson-complete-written-3', () => completeLesson('lesson-beun-python-m3-l1'));
 
+  const ordering = {
+    type: 'ordering',
+    orderedIds: ['ao-beun-python-m1-q3-1', 'ao-beun-python-m1-q3-2', 'ao-beun-python-m1-q3-3'],
+  };
   const M1_SPEC_WRONG = [
     { type: 'single', pick: 'single-option-ao-beun-python-m1-q1-2' },
     { type: 'boolean', pick: 'boolean-option-ao-beun-python-m1-q2-1' },
-    { type: 'ordering' },
+    ordering,
     { type: 'image', pick: 'image-a11y-region-reg-interpreter' },
   ];
   const M1_SPEC_CORRECT = [
     { type: 'single', pick: 'single-option-ao-beun-python-m1-q1-1' },
     { type: 'boolean', pick: 'boolean-option-ao-beun-python-m1-q2-1' },
-    { type: 'ordering' },
+    ordering,
     { type: 'image', pick: 'image-a11y-region-reg-interpreter' },
   ];
   const M2_SPEC = [
@@ -245,10 +328,14 @@ async function main() {
     { type: 'fill', text: 'return' },
   ];
 
+  let firstAttempt;
   await step('quiz-m1-attempt1-wrong', async () => {
-    await takeQuiz('quiz-beun-python-m1', M1_SPEC_WRONG);
-    const text = await bodyText();
-    if (!/Yanlış|Doğru/.test(text)) throw new Error('result outcomes missing');
+    await takeQuiz(M1_QUIZ, M1_SPEC_WRONG);
+    const history = await quizHistory();
+    firstAttempt = history[0];
+    if (history.length !== 1 || firstAttempt.quizId !== M1_QUIZ || firstAttempt.percent >= 100) {
+      throw new Error('Expected one graded M1 attempt with an incorrect answer');
+    }
   });
 
   await step('practice-wrong-answers', async () => {
@@ -257,25 +344,16 @@ async function main() {
     await practiceButton.click();
     await page.getByTestId('quiz-practice-screen').waitFor({ timeout: 20000 });
     const submit = page.getByTestId('quiz-practice-submit');
-    for (let guard = 0; guard < 8; guard += 1) {
-      if (!(await submit.count())) break;
-      if (await submit.isEnabled()) break;
-      await answerGeneric(page);
-      const next = page.getByText('Sonraki', { exact: true }).first();
-      if (await next.count()) await next.click(); else break;
-      await page.waitForTimeout(150);
-    }
-    if (!(await submit.isEnabled())) throw new Error('practice submit still disabled after answering all questions');
+    await page.getByTestId('single-option-ao-beun-python-m1-q1-1').click();
     await submit.click();
-    await page.getByTestId('quiz-practice-result').waitFor({ timeout: 20000 });
-    const text = await bodyText();
-    if (!/%/.test(text)) throw new Error('practice result percent missing');
+    await page.getByTestId('quiz-practice-result').getByText('%100', { exact: true }).waitFor({ timeout: 20000 });
+    const history = await quizHistory();
+    if (history.length !== 1 || history[0].attemptId !== firstAttempt?.attemptId ||
+        history[0].percent !== firstAttempt.percent) throw new Error('Practice altered the graded attempt history');
   });
 
   await step('quiz-m1-attempt2-correct', async () => {
-    await takeQuiz('quiz-beun-python-m1', M1_SPEC_CORRECT);
-    const text = await bodyText();
-    if (!/%\d+/.test(text)) throw new Error('retake result percent missing');
+    await takeQuiz(M1_QUIZ, M1_SPEC_CORRECT, { expectPercent: 100 });
   });
 
   await step('quiz-m2-pass', async () => {
@@ -289,10 +367,12 @@ async function main() {
   await step('quiz-history', async () => {
     await goto('/quiz-history');
     await page.locator('[data-testid^="quiz-history-item-"]').first().waitFor({ timeout: 20000 });
-    const history = await api('GET', '/api/me/quiz-attempts');
-    assertStatus(history, 200, 'quiz history');
-    const count = (history.json?.data?.items ?? []).length;
-    if (count < 3) throw new Error(`expected >=3 graded attempts, got ${count}`);
+    const history = await quizHistory();
+    if (history.length !== 4 || new Set(history.map(({ attemptId }) => attemptId)).size !== 4 ||
+        !history.some(({ attemptId }) => attemptId === firstAttempt?.attemptId) ||
+        history.filter(({ percent }) => percent === 100).length !== 3) {
+      throw new Error('Expected four distinct graded attempts, including the original M1 score');
+    }
   });
 
   await step('mini-project-complete', async () => {
@@ -307,53 +387,6 @@ async function main() {
     await page.waitForFunction(() => /Tamamlandı|%100/.test(document.body.innerText), null, { timeout: 20000 });
   });
 
-  // ---------- admin final setup + smoke ----------
-  const adminContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  const adminPage = await adminContext.newPage();
-  adminPage.setDefaultTimeout(30000);
-  const adminApi = async (method, route, data) => {
-    const headers = { Origin: WEB, 'Sec-Fetch-Site': 'same-origin' };
-    const options = { method, headers };
-    if (data !== undefined) { headers['Content-Type'] = 'application/json'; options.data = data; }
-    const response = await adminContext.request.fetch(`${WEB}${route}`, options);
-    let json = null;
-    try { json = await response.json(); } catch { json = null; }
-    return { status: response.status(), json };
-  };
-
-  await step('admin-login-studio-smoke', async () => {
-    await adminPage.goto(`${WEB}/login`, { waitUntil: 'domcontentloaded' });
-    await adminPage.waitForFunction(() => !document.querySelector('[data-testid="brand-intro"]'), null, { timeout: 20000 });
-    await adminPage.getByLabel('E-posta', { exact: true }).first().fill(ADMIN.email);
-    await adminPage.getByLabel('Parola', { exact: true }).first().fill(ADMIN.password);
-    await adminPage.getByText('Giriş Yap', { exact: true }).click();
-    await adminPage.waitForFunction(() => !window.location.pathname.startsWith('/login'), null, { timeout: 30000 });
-    await adminPage.goto(`${WEB}/studio`, { waitUntil: 'domcontentloaded' });
-    await adminPage.waitForFunction(() => !document.querySelector('[data-testid="brand-intro"]'), null, { timeout: 20000 });
-    await adminPage.getByTestId('studio-screen').waitFor({ timeout: 30000 });
-    await adminPage.screenshot({ path: path.join(OUT, 'admin-studio.png') });
-  });
-
-  await step('admin-publish-final-policy', async () => {
-    const saved = await adminApi('POST', '/api/admin/studio', {
-      action: 'saveFinal',
-      courseId: COURSE,
-      title: 'Python Final Değerlendirmesi',
-      description: 'Kurs genelinde temel Python bilgisini ölçer.',
-      passPercent: 70,
-      questions: [
-        { type: 'single', prompt: 'Bir Python fonksiyonunda return yoksa çağrı ne döndürür?', options: ['None', '0', 'False', 'Hata'], correctIndexes: [0], explanation: 'Return yoksa None döner.' },
-        { type: 'boolean', prompt: 'Python girintileme (indentation) sözdiziminin parçasıdır.', correctIndexes: [0], explanation: 'Girinti blok yapısını belirler.' },
-      ],
-    });
-    assertStatus(saved, 200, 'saveFinal');
-    const finalId = saved.json.data.finalId;
-    const published = await adminApi('POST', '/api/admin/studio', { action: 'setFinalPublished', finalId, published: true });
-    assertStatus(published, 200, 'publish final');
-    const policy = await adminApi('POST', '/api/admin/studio', { action: 'updateCoursePolicy', courseId: COURSE, requiresFinal: true, requiresProjects: false, minQuizPercent: 70 });
-    assertStatus(policy, 200, 'course policy');
-  });
-
   await step('student-denied-on-admin-api-and-ui', async () => {
     const denied = await api('POST', '/api/admin/studio', { action: 'listCourseFinals' });
     if (denied.status !== 403) throw new Error(`expected 403 for student admin call, got ${denied.status}`);
@@ -362,36 +395,44 @@ async function main() {
     await page.screenshot({ path: path.join(OUT, 'student-studio-denied.png') });
   });
 
-  await step('student-final-pass', async () => {
-    await goto(`/final/${COURSE}`);
-    await page.getByTestId('final-start-card').waitFor({ timeout: 20000 });
+  const takeFinal = async ({ single, boolean, passed, percent }) => {
     await page.getByTestId('final-start-btn').click();
-    for (let guard = 0; guard < 8; guard += 1) {
-      const submit = page.getByTestId('final-submit-btn');
-      if (await submit.count()) {
-        if (await submit.isEnabled()) break;
-        await answerGeneric(page);
-        break;
-      }
-      await answerGeneric(page);
-      await page.getByTestId('final-next-btn').click();
-      await page.waitForTimeout(150);
-    }
-    // answer remaining questions until submit is enabled
-    for (let guard = 0; guard < 8; guard += 1) {
-      const submit = page.getByTestId('final-submit-btn');
-      if (!(await submit.count())) break;
-      if (await submit.isEnabled()) break;
-      await answerGeneric(page);
-      const next = page.getByTestId('final-next-btn');
-      if (await next.count()) await next.click(); else break;
-      await page.waitForTimeout(150);
-    }
+    await page.getByRole('radio', { name: single, exact: true }).click();
+    await page.getByTestId('final-next-btn').click();
+    await page.getByRole('radio', { name: boolean, exact: true }).click();
     await page.getByTestId('final-submit-btn').click();
     await page.getByText('Gönder', { exact: true }).last().click();
-    await page.getByTestId('final-result-card').waitFor({ timeout: 30000 });
-    const text = await bodyText();
-    if (!text.includes('Geçtiniz')) throw new Error('final not passed');
+    const result = page.getByTestId('final-result-card');
+    await result.getByText(passed ? 'Geçtiniz' : 'Geçme notunun altında', { exact: true }).waitFor();
+    await result.getByText(`%${percent}`, { exact: true }).waitFor();
+    const history = await api('GET', '/api/me/final-attempts');
+    assertStatus(history, 200, 'final history');
+    return history.json.data.filter(({ courseId }) => courseId === COURSE);
+  };
+
+  let failedFinalId;
+  await step('student-final-fail', async () => {
+    await goto(`/final/${COURSE}`);
+    const attempts = await takeFinal({ single: '0', boolean: 'Yanlış', passed: false, percent: 0 });
+    if (attempts.length !== 1 || attempts[0].passed !== false || attempts[0].percent !== 0) {
+      throw new Error('Expected a persisted failed final');
+    }
+    failedFinalId = attempts[0].attemptId;
+    const completion = await api('GET', `/api/courses/${COURSE}/completion`);
+    assertStatus(completion, 200, 'completion after failed final');
+    const status = completion.json?.data;
+    if (status?.finalRequired !== true || status.final?.passed !== false || status.completed !== false) {
+      throw new Error('A required failed final did not keep course completion pending');
+    }
+  });
+
+  await step('student-final-pass', async () => {
+    await page.getByTestId('final-retake-btn').click();
+    const attempts = await takeFinal({ single: 'None', boolean: 'Doğru', passed: true, percent: 100 });
+    if (attempts.length !== 2 || !attempts.some(({ passed, percent }) => passed && percent === 100) ||
+        !attempts.some(({ attemptId, passed }) => attemptId === failedFinalId && passed === false)) {
+      throw new Error('Expected distinct persisted failed and passed finals');
+    }
     await page.screenshot({ path: path.join(OUT, 'final-passed.png') });
   });
 
@@ -429,7 +470,7 @@ async function main() {
   const failed = RESULTS.filter(([, status]) => status === 'FAIL');
   log(`SUMMARY ${RESULTS.length - failed.length}/${RESULTS.length} PASS`);
   await browser.close();
-  process.exit(failed.length ? 1 : 0);
+  process.exit(failed.length || consoleErrors.length ? 1 : 0);
 }
 
 main().catch((error) => {

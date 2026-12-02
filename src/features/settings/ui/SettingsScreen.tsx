@@ -63,7 +63,7 @@ export function SettingsScreen({
   const { scale: readingScale, setScale: setReadingScale } = useReadingScale(accountId);
 
   const appServices = useOptionalAppServices();
-  const isLocalMode = Boolean(appServices?.publicCatalog);
+  const isLocalMode = Boolean(appServices?.localLearning);
   const aRepo = useMemo(
     () => authRepo ?? appServices?.auth ?? new SupabaseAuthRepository(),
     [authRepo, appServices],
@@ -214,32 +214,45 @@ export function SettingsScreen({
           <Text variant="cardTitle">Bildirim Tercihleri</Text>
           <Switch
             label="Kurs Güncellemeleri"
+            disabled={updatePrefsMutation.isPending}
             value={prefs.notifyCourseUpdates}
             onValueChange={(next) =>
               updatePrefsMutation.mutate({ notifyCourseUpdates: next })
             }
           />
-          <Switch
+          {isLocalMode ? <Switch
             label="Haftalık Özet"
+            disabled={updatePrefsMutation.isPending}
             value={prefs.notifyWeeklySummary}
             onValueChange={(next) =>
               updatePrefsMutation.mutate({ notifyWeeklySummary: next })
             }
-          />
-          <Switch
+          /> : null}
+          {isLocalMode ? <Switch
             label="Sınav Bildirimleri"
+            disabled={updatePrefsMutation.isPending}
             value={prefs.notifyAchievements}
             onValueChange={(next) =>
               updatePrefsMutation.mutate({ notifyAchievements: next })
             }
-          />
+          /> : null}
+          {prefs.notifyAnnouncements !== undefined ? <Switch
+            label="Duyurular"
+            disabled={updatePrefsMutation.isPending}
+            value={prefs.notifyAnnouncements}
+            onValueChange={(next) => updatePrefsMutation.mutate({ notifyAnnouncements: next })}
+          /> : null}
           <Switch
             label="Ders Hatırlatmaları"
+            disabled={updatePrefsMutation.isPending}
             value={prefs.remindersEnabled}
             onValueChange={(next) =>
               updatePrefsMutation.mutate({ remindersEnabled: next })
             }
           />
+          {updatePrefsMutation.error && updatePrefsMutation.variables &&
+            Object.keys(updatePrefsMutation.variables).some((key) => key.startsWith('notify') || key === 'remindersEnabled')
+            ? <Text tone="danger">{updatePrefsMutation.error.safeMessage}</Text> : null}
         </Card>
       ) : null}
 

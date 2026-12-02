@@ -2,6 +2,28 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 const APP_ENV = process.env.EXPO_PUBLIC_APP_ENV ?? 'development';
 
+// Expo inlines EXPO_PUBLIC_* variables. Reject invalid credentials before Metro
+// can embed them, including values in the legacy variable read by older setups.
+for (const name of ['EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'EXPO_PUBLIC_SUPABASE_ANON_KEY']) {
+  const value = process.env[name]?.trim();
+  if (value && !/^sb_publishable_[A-Za-z0-9_-]+$/.test(value)) {
+    throw new Error(`${name} must contain a Supabase publishable key.`);
+  }
+}
+
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
+if (supabaseUrl) {
+  let parsed: URL;
+  try {
+    parsed = new URL(supabaseUrl);
+  } catch {
+    throw new Error('EXPO_PUBLIC_SUPABASE_URL must contain a valid endpoint URL.');
+  }
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error('EXPO_PUBLIC_SUPABASE_URL must contain an endpoint URL without credentials or parameters.');
+  }
+}
+
 /**
  * Safe development identifier.
  * Production `com.beun.academy` must NOT be used without institutional domain verification.

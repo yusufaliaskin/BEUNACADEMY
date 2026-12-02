@@ -277,7 +277,7 @@ describe('privileged credential rejection', () => {
     expect(result.error.causeCode).toBe('SUPABASE_PRIVILEGED_KEY');
   });
 
-  it('accepts a publishable key and an anon JWT', () => {
+  it('accepts a hosted publishable key and a development loopback anon JWT', () => {
     const publishable = loadIsolated({}).getSupabaseClient({
       url,
       anonKey: 'sb_publishable_FAKE_PUBLIC_KEY',
@@ -285,11 +285,20 @@ describe('privileged credential rejection', () => {
     expect(publishable.ok).toBe(true);
 
     const anon = loadIsolated({}).getSupabaseClient({
-      url,
+      url: 'http://localhost:54321',
       anonKey: makeJwt({ iss: 'supabase', role: 'anon', ref: 'demo' }),
     });
     expect(anon.ok).toBe(true);
   });
+
+  it.each([makeJwt({ role: 'anon' }), 'opaque-key', 'sb_publishable_'])(
+    'rejects a hosted client override without a publishable key',
+    (key) => {
+      const result = loadIsolated({}).getSupabaseClient({ url, anonKey: key });
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.causeCode).toBe('SUPABASE_INVALID_PUBLIC_KEY');
+    },
+  );
 
   it('rejects plain http endpoints and reports missing configuration', () => {
     const { getSupabaseClient } = loadIsolated({});

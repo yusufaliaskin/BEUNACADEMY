@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { randomUUID } from 'expo-crypto';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
-import type { CourseId, CourseSummary, StudioCourseDraft, UserRole } from '@/contracts/models';
+import type { CourseId, CourseSummary, StudioCourseDraft } from '@/contracts/models';
 import type { StudioRepository } from '@/contracts/repositories';
 import type { Database, Tables } from '@/data/supabase/database.types';
 import {
@@ -10,12 +11,71 @@ import {
 } from '@/services/auth/accountScope';
 import { getSupabaseClient } from '@/services/supabase/client';
 import { logSafeError, mapSupabaseError } from '@/services/supabase/errorMapper';
+import type {
+  LocalStudioAnalytics,
+  LocalStudioAnnouncement,
+  LocalStudioAuditEntry,
+  LocalStudioCategory,
+  LocalStudioContentReport,
+  LocalStudioCourseDetail,
+  LocalStudioFinalDetail,
+  LocalStudioFinalSummary,
+  LocalStudioLearningPath,
+  LocalStudioLessonBlock,
+  LocalStudioLessonEditor,
+  LocalStudioMaterial,
+  LocalStudioMiniProject,
+  LocalStudioQuizDetail,
+  LocalStudioQuizQuestionDetail,
+  LocalStudioQuizQuestionInput,
+  LocalStudioStudent,
+  LocalStudioVersion,
+} from './localStudioHttpRepository';
+import type { StudioAdminRepository } from './studioAdminRepository';
 
-const STUDIO_ALLOWED_ROLES: ReadonlySet<UserRole> = new Set([
-  'admin',
-  'creator',
-  'moderator',
-]);
+type StudioRpcDatabase = { public: {
+  Tables: Record<never, never>;
+  Views: Record<never, never>;
+  Functions: {
+    api_publish_course: { Args: { p_course: string }; Returns: { revision: number; publishedAt: string } };
+    api_restore_course: { Args: { p_course: string; p_revision: number }; Returns: unknown };
+    api_studio_students: { Args: Record<never, never>; Returns: unknown };
+    api_studio_quiz_detail: { Args: { p_quiz_id: string }; Returns: unknown };
+    api_save_quiz_questions: { Args: { p_quiz: string; p_questions: unknown }; Returns: unknown };
+  };
+} };
+
+interface LooseCountQuery extends PromiseLike<{ count: number | null; error: unknown }> {
+  eq(column: string, value: unknown): LooseCountQuery;
+}
+
+interface LooseRowQuery extends PromiseLike<{ data: unknown; error: unknown }> {
+  select(columns?: string): LooseRowQuery;
+  eq(column: string, value: unknown): LooseRowQuery;
+  insert(values: Record<string, unknown>): LooseRowQuery;
+  order(column: string, options?: { ascending?: boolean }): LooseRowQuery;
+  limit(count: number): LooseRowQuery;
+  abortSignal(signal: AbortSignal): LooseRowQuery;
+  maybeSingle(): Promise<{ data: Record<string, unknown> | null; error: unknown }>;
+}
+
+/** Legacy mobile database types omit a few shared tables; this narrows only those calls. */
+function looseRows(client: SupabaseClient<Database>, table: string): LooseRowQuery {
+  return (client as unknown as { from(table: string): LooseRowQuery }).from(table);
+}
+
+async function countRows(
+  client: SupabaseClient<Database>,
+  table: string,
+  configure?: (query: LooseCountQuery) => LooseCountQuery,
+): Promise<number> {
+  const base = (client as unknown as {
+    from(table: string): { select(columns: string, options: { count: 'exact'; head: true }): LooseCountQuery };
+  }).from(table).select('*', { count: 'exact', head: true });
+  const { count, error } = await (configure ? configure(base) : base);
+  if (error) throw error;
+  return count ?? 0;
+}
 
 export interface SupabaseStudioRepositoryOptions {
   readonly client?: SupabaseClient<Database>;
@@ -51,13 +111,107 @@ function mapCourseRow(row: Tables<'courses'>): CourseSummary {
 }
 
 /**
- * Role-gated Studio repository (`admin | creator | moderator` only).
+ * Role-gated Studio repository for the shared admin contract.
  * Server-authoritative role check via `profiles.role`; students are rejected with FORBIDDEN.
  */
-export class SupabaseStudioRepository implements StudioRepository {
+export class SupabaseStudioRepository implements StudioRepository, StudioAdminRepository {
   private readonly injectedClient?: SupabaseClient<Database>;
   private readonly accountScope: AccountScopeManager;
+  private notSupported<T>(feature: string): Promise<Result<T>> {
+    return Promise.resolve(err(new AppError({
+      code: 'VALIDATION',
+      messageKey: 'studio.backendNotSupported',
+      safeMessage: `${feature} ortak backend sözleşmesinde henüz yok (BACKEND_GAPS: MISSING). Yerel modda kullanılabilir.`,
+      retryable: false,
+      causeCode: 'BACKEND_NOT_SUPPORTED',
+    })));
+  }
 
+  async updateCoursePolicy(_input: {
+    readonly courseId: string;
+    readonly requiresProjects: boolean;
+    readonly minQuizPercent: number;
+    readonly requiresFinal?: boolean;
+  }): Promise<Result<void>> {
+    return this.notSupported('Kurs tamamlama politikası');
+  }
+  async listProjects(_courseId?: string): Promise<Result<readonly LocalStudioMiniProject[]>> {
+    return this.notSupported('Mini projeler');
+  }
+  async saveProject(_input: {
+    readonly projectId?: string;
+    readonly courseId: string;
+    readonly title: string;
+    readonly slug: string;
+    readonly description?: string;
+    readonly level: 'beginner' | 'intermediate' | 'advanced';
+    readonly estimatedMinutes: number;
+    readonly goals?: readonly string[];
+    readonly requirements?: readonly string[];
+    readonly steps?: readonly { readonly title: string; readonly description: string }[];
+    readonly starterCode?: string;
+    readonly starterLanguage?: string;
+    readonly hints?: readonly string[];
+    readonly expectedOutput?: string;
+    readonly solutionCode?: string;
+    readonly solutionLanguage?: string;
+    readonly checklist: readonly string[];
+    readonly published: boolean;
+  }): Promise<Result<{ readonly id: string }>> {
+    return this.notSupported('Mini projeler');
+  }
+  async setProjectPublished(_projectId: string, _published: boolean): Promise<Result<void>> {
+    return this.notSupported('Mini projeler');
+  }
+  async listReports(_status?: string): Promise<Result<readonly LocalStudioContentReport[]>> {
+    return this.notSupported('İçerik hata bildirimleri');
+  }
+  async updateReport(
+    _reportId: string,
+    _status: 'open' | 'reviewing' | 'resolved' | 'dismissed',
+    _resolutionNote?: string,
+  ): Promise<Result<void>> {
+    return this.notSupported('İçerik hata bildirimleri');
+  }
+  async listPaths(): Promise<Result<readonly LocalStudioLearningPath[]>> {
+    return this.notSupported('Öğrenme yolları');
+  }
+  async savePath(_input: {
+    readonly pathId?: string;
+    readonly title: string;
+    readonly slug: string;
+    readonly subtitle?: string;
+    readonly description?: string;
+    readonly level: 'beginner' | 'intermediate' | 'advanced';
+    readonly published: boolean;
+    readonly courseIds: readonly string[];
+    readonly purpose?: string;
+    readonly audience?: string;
+    readonly prerequisites?: readonly string[];
+    readonly skills?: readonly string[];
+    readonly nextSteps?: string;
+  }): Promise<Result<{ readonly id: string }>> {
+    return this.notSupported('Öğrenme yolları');
+  }
+  async listCourseFinals(): Promise<Result<readonly LocalStudioFinalSummary[]>> {
+    return this.notSupported('Kurs final sınavı');
+  }
+  async getFinalEditor(_finalId: string): Promise<Result<LocalStudioFinalDetail>> {
+    return this.notSupported('Kurs final sınavı');
+  }
+  async saveFinal(_input: {
+    readonly courseId: string;
+    readonly title: string;
+    readonly description: string | null;
+    readonly passPercent: number;
+    readonly timeLimitSeconds: number | null;
+    readonly questions: readonly LocalStudioQuizQuestionInput[];
+  }): Promise<Result<{ readonly finalId: string; readonly questionCount: number }>> {
+    return this.notSupported('Kurs final sınavı');
+  }
+  async setFinalPublished(_finalId: string, _published: boolean): Promise<Result<void>> {
+    return this.notSupported('Kurs final sınavı');
+  }
   constructor(options: SupabaseStudioRepositoryOptions = {}) {
     this.injectedClient = options.client;
     this.accountScope = options.accountScope ?? defaultAccountScopeManager;
@@ -72,8 +226,9 @@ export class SupabaseStudioRepository implements StudioRepository {
     epoch: number,
     signal: AbortSignal,
   ): Promise<Result<string>> {
-    const { data: sessionData } = await client.auth.getSession();
+    const { data: sessionData, error: sessionError } = await client.auth.getSession();
     if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
+    if (sessionError) return err(mapSupabaseError(sessionError));
     const userId = sessionData.session?.user.id;
     if (!userId) {
       return err(
@@ -85,6 +240,8 @@ export class SupabaseStudioRepository implements StudioRepository {
         }),
       );
     }
+    const scopedId = this.accountScope.getAccountId();
+    if (scopedId !== null && scopedId !== userId) return accountAbortedResult();
 
     const { data: profile, error } = await client
       .from('profiles')
@@ -99,12 +256,12 @@ export class SupabaseStudioRepository implements StudioRepository {
       return err(mapped);
     }
 
-    if (!profile || !STUDIO_ALLOWED_ROLES.has(profile.role)) {
+    if (profile?.role !== 'admin') {
       return err(
         new AppError({
           code: 'FORBIDDEN',
           messageKey: 'studio.roleRequired',
-          safeMessage: 'Studio özellikleri yalnızca içerik üreticileri ve yöneticiler içindir.',
+          safeMessage: 'Studio özellikleri yalnızca yöneticiler içindir.',
           causeCode: '42501',
         }),
       );
@@ -145,6 +302,12 @@ export class SupabaseStudioRepository implements StudioRepository {
   }
 
   async saveCourseDraft(draft: StudioCourseDraft): Promise<Result<CourseSummary>> {
+    if (draft.published) {
+      return err(new AppError({
+        code: 'VALIDATION', messageKey: 'studio.publishActionRequired',
+        safeMessage: 'Kursu yayımlamak için yayınlama işlemini kullanın.',
+      }));
+    }
     if (!draft.title.trim() || !draft.slug.trim()) {
       return err(
         new AppError({
@@ -165,22 +328,15 @@ export class SupabaseStudioRepository implements StudioRepository {
     if (!roleRes.ok) return roleRes;
 
     try {
-      const id = draft.id ?? draft.slug;
-      const { data, error } = await client
-        .from('courses')
-        .upsert({
-          id,
-          slug: draft.slug,
-          title: draft.title,
-          subtitle: draft.subtitle,
-          description: draft.description,
-          category_id: draft.categoryId,
-          difficulty: draft.difficulty,
-          published: draft.published,
-          content_version: draft.contentVersion,
-        })
-        .select('*')
-        .maybeSingle();
+      const fields = {
+        slug: draft.slug, title: draft.title, subtitle: draft.subtitle, description: draft.description,
+        category_id: draft.categoryId, difficulty: draft.difficulty,
+      };
+      const courses = client.from('courses');
+      const query = draft.id
+        ? courses.update(fields).eq('id', draft.id)
+        : courses.insert({ ...fields, id: `course-${randomUUID()}`, published: false });
+      const { data, error } = await query.select('*').abortSignal(signal).maybeSingle();
 
       if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
       if (error || !data) {
@@ -208,18 +364,29 @@ export class SupabaseStudioRepository implements StudioRepository {
     if (!roleRes.ok) return roleRes;
 
     try {
-      const { data, error } = await client
-        .from('courses')
-        .update({ published })
-        .eq('id', courseId)
-        .select('*')
-        .maybeSingle();
+      if (published) {
+        const studio = client as unknown as SupabaseClient<StudioRpcDatabase>;
+        const { error } = await studio.rpc('api_publish_course', { p_course: courseId }).abortSignal(signal);
+        if (error) throw error;
+        if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
+      }
+      const courses = client.from('courses');
+      const query = published
+        ? courses.select('*').eq('id', courseId)
+        : courses.update({ published: false }).eq('id', courseId).select('*');
+      const { data, error } = await query.abortSignal(signal).maybeSingle();
 
       if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
       if (error || !data) {
         const mapped = mapSupabaseError(error ?? { code: 'P0002' });
         logSafeError(mapped);
         return err(mapped);
+      }
+      if (data.published !== published) {
+        return err(new AppError({
+          code: 'CONFLICT', messageKey: 'studio.publishConflict',
+          safeMessage: 'Yayın durumu başka bir işlemle değişti. Kurs listesini yenileyin.',
+        }));
       }
 
       return ok(mapCourseRow(data));
@@ -229,5 +396,674 @@ export class SupabaseStudioRepository implements StudioRepository {
       logSafeError(mapped);
       return err(mapped);
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Shared StudioAdminRepository surface (V10.2 TASK 01)
+  // ---------------------------------------------------------------------------
+
+  private async withAdmin<T>(
+    run: (client: SupabaseClient<Database>, signal: AbortSignal, userId: string) => Promise<Result<T>>,
+  ): Promise<Result<T>> {
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+    const client = clientRes.data;
+    const { epoch, signal } = this.accountScope.captureRequestContext();
+    const roleRes = await this.requireStudioRole(client, epoch, signal);
+    if (!roleRes.ok) return roleRes;
+    try {
+      const result = await run(client, signal, roleRes.data);
+      if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
+      return result;
+    } catch (caught) {
+      if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
+      const mapped = mapStudioError(caught);
+      logSafeError(mapped);
+      return err(mapped);
+    }
+  }
+
+  async getCourse(courseId: string): Promise<Result<LocalStudioCourseDetail>> {
+    return this.withAdmin(async (client, signal) => {
+      const { data: course, error: courseError } = await client
+        .from('courses').select('*').eq('id', courseId).abortSignal(signal).maybeSingle();
+      if (courseError) throw courseError;
+      if (!course) return err(notFound('Kurs bulunamadı.'));
+
+      const { data: modules, error: moduleError } = await client
+        .from('course_modules').select('*').eq('course_id', courseId)
+        .order('position', { ascending: true }).abortSignal(signal);
+      if (moduleError) throw moduleError;
+
+      const moduleRows = modules ?? [];
+      const moduleIds = moduleRows.map((module) => module.id);
+      const lessonRows = moduleIds.length
+        ? (await client.from('lessons').select('*').in('module_id', moduleIds)
+          .order('position', { ascending: true }).abortSignal(signal)).data ?? []
+        : [];
+      const lessonIds = lessonRows.map((lesson) => lesson.id);
+      const blockRows = lessonIds.length
+        ? (await client.from('lesson_blocks').select('*').in('lesson_id', lessonIds)
+          .order('position', { ascending: true }).abortSignal(signal)).data ?? []
+        : [];
+      const { data: quizzes, error: quizError } = await client
+        .from('quizzes').select('id, lesson_id, title, pass_percent, question_count')
+        .eq('course_id', courseId).abortSignal(signal);
+      if (quizError) throw quizError;
+
+      const quizByLesson = new Map((quizzes ?? []).map((quiz) => [quiz.lesson_id, quiz]));
+      const detailModules = moduleRows.map((module) => ({
+        id: module.id,
+        name: module.name,
+        description: module.description ?? '',
+        position: module.position ?? 0,
+        lessons: lessonRows.filter((lesson) => lesson.module_id === module.id).map((lesson) => {
+          const blocks = blockRows.filter((block) => block.lesson_id === lesson.id);
+          const quiz = quizByLesson.get(lesson.id);
+          return {
+            id: lesson.id,
+            title: lesson.title,
+            type: lesson.type,
+            position: lesson.position ?? 0,
+            preview: lesson.preview,
+            body: blocks.find((block) => block.type === 'markdown')
+              ? String((blocks.find((block) => block.type === 'markdown')?.payload_json as { text?: unknown } | null)?.text ?? '')
+              : '',
+            youtubeUrl: blocks.find((block) => block.type === 'youtube')
+              ? String((blocks.find((block) => block.type === 'youtube')?.payload_json as { url?: unknown } | null)?.url ?? '')
+              : null,
+            materials: blocks.filter((block) => block.type === 'resource').map((block) => {
+              const payload = (block.payload_json ?? {}) as { title?: unknown; url?: unknown; description?: unknown };
+              return {
+                id: block.id,
+                title: String(payload.title ?? 'Materyal'),
+                url: String(payload.url ?? ''),
+                description: typeof payload.description === 'string' ? payload.description : null,
+              };
+            }),
+            quiz: quiz
+              ? {
+                id: quiz.id,
+                title: quiz.title,
+                passPercent: quiz.pass_percent,
+                questionCount: quiz.question_count ?? 0,
+              }
+              : null,
+          };
+        }),
+      }));
+
+      return ok({
+        course: mapCourseRow(course),
+        // The shared contract has no completion-policy columns yet (BACKEND_GAPS: MISSING).
+        policy: { requiresProjects: false, minQuizPercent: 0, requiresFinal: false },
+        modules: detailModules,
+      });
+    });
+  }
+
+  async updateCourse(input: {
+    readonly courseId: string; readonly title: string; readonly subtitle: string; readonly description: string;
+  }): Promise<Result<CourseSummary>> {
+    return this.withAdmin(async (client, signal) => {
+      const { data, error } = await client.from('courses')
+        .update({ title: input.title, subtitle: input.subtitle, description: input.description })
+        .eq('id', input.courseId).select('*').abortSignal(signal).maybeSingle();
+      if (error) throw error;
+      if (!data) return err(notFound('Kurs bulunamadı.'));
+      return ok(mapCourseRow(data));
+    });
+  }
+
+  async addModule(courseId: string, name: string): Promise<Result<{ readonly id: string }>> {
+    return this.withAdmin(async (client, signal) => {
+      const { data: last } = await client.from('course_modules').select('position')
+        .eq('course_id', courseId).order('position', { ascending: false }).limit(1).abortSignal(signal).maybeSingle();
+      const { data, error } = await client.from('course_modules')
+        .insert({ id: `mod-${randomUUID()}`, course_id: courseId, name, position: (last?.position ?? 0) + 1 })
+        .select('id').abortSignal(signal).maybeSingle();
+      if (error) throw error;
+      if (!data) return err(notFound('Modül oluşturulamadı.'));
+      return ok({ id: data.id });
+    });
+  }
+
+  async addLesson(moduleId: string, title: string): Promise<Result<{ readonly id: string }>> {
+    return this.withAdmin(async (client, signal) => {
+      const { data: last } = await client.from('lessons').select('position')
+        .eq('module_id', moduleId).order('position', { ascending: false }).limit(1).abortSignal(signal).maybeSingle();
+      const { data, error } = await client.from('lessons')
+        .insert({
+          id: `lesson-${randomUUID()}`, module_id: moduleId, title, type: 'reading',
+          position: (last?.position ?? 0) + 1,
+        })
+        .select('id').abortSignal(signal).maybeSingle();
+      if (error) throw error;
+      if (!data) return err(notFound('Ders oluşturulamadı.'));
+      return ok({ id: data.id });
+    });
+  }
+
+  async updateLesson(input: { readonly lessonId: string; readonly title: string; readonly body: string }): Promise<Result<void>> {
+    return this.withAdmin(async (client, signal) => {
+      const { error } = await client.from('lessons')
+        .update({ title: input.title }).eq('id', input.lessonId).abortSignal(signal);
+      if (error) throw error;
+      await replaceMarkdownBlock(client, input.lessonId, input.body, signal);
+      return ok(undefined);
+    });
+  }
+
+  async setLessonPreview(lessonId: string, preview: boolean): Promise<Result<void>> {
+    return this.withAdmin(async (client, signal) => {
+      const { error } = await client.from('lessons')
+        .update({ preview }).eq('id', lessonId).abortSignal(signal);
+      if (error) throw error;
+      return ok(undefined);
+    });
+  }
+
+  async addYoutube(lessonId: string, url: string): Promise<Result<void>> {
+    return this.withAdmin(async (client, signal) => {
+      const position = await nextBlockPosition(client, lessonId, signal);
+      const { error } = await client.from('lesson_blocks')
+        .insert({ id: `blk-${randomUUID()}`, lesson_id: lessonId, type: 'youtube', position, payload_json: { url } })
+        .abortSignal(signal);
+      if (error) throw error;
+      return ok(undefined);
+    });
+  }
+
+  async getAnalytics(): Promise<Result<LocalStudioAnalytics>> {
+    return this.withAdmin(async (client) => {
+      const courses = await countRows(client, 'courses');
+      const publishedCourses = await countRows(client, 'courses', (query) => query.eq('published', true));
+      const modules = await countRows(client, 'course_modules');
+      const lessons = await countRows(client, 'lessons');
+      const quizzes = await countRows(client, 'quizzes');
+      const questions = await countRows(client, 'questions');
+      const enrollments = await countRows(client, 'enrollments');
+      const completedLessons = await countRows(client, 'lesson_progress', (query) => query.eq('status', 'completed'));
+      const quizAttempts = await countRows(client, 'quiz_attempts');
+      const bookmarks = await countRows(client, 'course_bookmarks');
+      const announcements = await countRows(client, 'notifications');
+      return ok({
+        courses,
+        publishedCourses,
+        modules,
+        lessons,
+        quizzes,
+        questions,
+        enrollments,
+        completedLessons,
+        quizAttempts,
+        bookmarks,
+        unreadNotifications: announcements,
+      });
+    });
+  }
+
+  async listCategories(): Promise<Result<readonly LocalStudioCategory[]>> {
+    return this.withAdmin(async (client, signal) => {
+      const { data, error } = await client.from('categories').select('*')
+        .order('position', { ascending: true }).abortSignal(signal);
+      if (error) throw error;
+      return ok((data ?? []).map(mapCategoryRow));
+    });
+  }
+
+  async createCategory(input: { readonly name: string; readonly slug: string; readonly accent?: string }): Promise<Result<LocalStudioCategory>> {
+    return this.withAdmin(async (client, signal) => {
+      const { data: last } = await client.from('categories').select('position')
+        .order('position', { ascending: false }).limit(1).abortSignal(signal).maybeSingle();
+      const { data, error } = await client.from('categories')
+        .insert({
+          id: `cat-${randomUUID()}`, name: input.name, slug: input.slug,
+          accent: input.accent ?? '#0032A0', position: (last?.position ?? 0) + 1,
+        })
+        .select('*').abortSignal(signal).maybeSingle();
+      if (error) throw error;
+      if (!data) return err(notFound('Kategori oluşturulamadı.'));
+      return ok(mapCategoryRow(data));
+    });
+  }
+
+  async updateCategory(input: {
+    readonly categoryId: string; readonly name?: string; readonly description?: string; readonly accent?: string;
+  }): Promise<Result<void>> {
+    return this.withAdmin(async (client, signal) => {
+      const patch: { name?: string; description?: string; accent?: string } = {};
+      if (input.name !== undefined) patch.name = input.name;
+      if (input.description !== undefined) patch.description = input.description;
+      if (input.accent !== undefined) patch.accent = input.accent;
+      const { error } = await client.from('categories').update(patch)
+        .eq('id', input.categoryId).abortSignal(signal);
+      if (error) throw error;
+      return ok(undefined);
+    });
+  }
+
+  async listStudents(): Promise<Result<readonly LocalStudioStudent[]>> {
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+    const client = clientRes.data;
+    return this.withAdmin(async (_client, signal) => {
+      const studio = client as unknown as SupabaseClient<StudioRpcDatabase>;
+      const { data, error } = await studio.rpc('api_studio_students').abortSignal(signal);
+      if (error) throw error;
+      const rows = Array.isArray(data) ? data : [];
+      return ok(rows.map((row) => {
+        const item = row as {
+          id: string; name: string; email: string; enrolled: number;
+          completedLessons: number; lastActivityAt: string | null;
+        };
+        return {
+          id: item.id,
+          displayName: item.name,
+          email: item.email,
+          role: 'user',
+          enrollments: item.enrolled,
+          completedLessons: item.completedLessons,
+          quizAttempts: 0,
+          lastActivityAt: item.lastActivityAt ?? null,
+        };
+      }));
+    });
+  }
+
+  async createAnnouncement(input: { readonly title: string; readonly body: string }): Promise<Result<LocalStudioAnnouncement>> {
+    return this.withAdmin(async (client, signal, userId) => {
+      const { data, error } = await looseRows(client, 'announcements')
+        .insert({ title: input.title, body: input.body, created_by: userId })
+        .select('*').abortSignal(signal).maybeSingle();
+      if (error) throw error;
+      if (!data) return err(notFound('Duyuru oluşturulamadı.'));
+      const row = data as { id: string; title: string; body: string; created_at: string };
+      return ok({ id: row.id, title: row.title, body: row.body, createdAt: row.created_at });
+    });
+  }
+
+  async listAnnouncements(): Promise<Result<readonly LocalStudioAnnouncement[]>> {
+    return this.withAdmin(async (client, signal) => {
+      const { data, error } = await looseRows(client, 'announcements').select('*')
+        .order('created_at', { ascending: false }).limit(50).abortSignal(signal);
+      if (error) throw error;
+      const rows = (Array.isArray(data) ? data : []) as { id: string; title: string; body: string; created_at: string }[];
+      return ok(rows.map((row) => ({ id: row.id, title: row.title, body: row.body, createdAt: row.created_at })));
+    });
+  }
+
+  async listAudit(): Promise<Result<readonly LocalStudioAuditEntry[]>> {
+    return this.withAdmin(async (client, signal) => {
+      const { data, error } = await looseRows(client, 'audit_logs').select('*')
+        .order('created_at', { ascending: false }).limit(100).abortSignal(signal);
+      if (error) throw error;
+      const rows = (Array.isArray(data) ? data : []) as {
+        id: string; actor_id: string | null; action: string; target_type: string;
+        target_id: string | null; created_at: string;
+      }[];
+      return ok(rows.map((row) => ({
+        id: row.id,
+        actorProfileId: row.actor_id ?? null,
+        actorName: null,
+        action: row.action,
+        targetType: row.target_type,
+        targetId: row.target_id ?? null,
+        createdAt: row.created_at,
+      })));
+    });
+  }
+
+  async listVersions(courseId: string): Promise<Result<readonly LocalStudioVersion[]>> {
+    return this.withAdmin(async (client, signal) => {
+      const { data, error } = await looseRows(client, 'course_revisions')
+        .select('id, revision, created_by, created_at').eq('course_id', courseId)
+        .order('revision', { ascending: false }).limit(50).abortSignal(signal);
+      if (error) throw error;
+      const rows = (Array.isArray(data) ? data : []) as {
+        id: string; revision: number; created_by: string | null; created_at: string;
+      }[];
+      return ok(rows.map((row) => ({
+        id: row.id, version: row.revision, createdBy: row.created_by ?? null, createdAt: row.created_at,
+      })));
+    });
+  }
+
+  async restoreVersion(courseId: string, versionId: string): Promise<Result<CourseSummary>> {
+    return this.withAdmin(async (client, signal) => {
+      const { data: revision, error: readError } = await looseRows(client, 'course_revisions')
+        .select('revision').eq('id', versionId).eq('course_id', courseId).abortSignal(signal).maybeSingle();
+      if (readError) throw readError;
+      if (!revision) return err(notFound('Sürüm bulunamadı.'));
+      const studio = client as unknown as SupabaseClient<StudioRpcDatabase>;
+      const { error } = await studio.rpc('api_restore_course', {
+        p_course: courseId, p_revision: Number(revision.revision),
+      }).abortSignal(signal);
+      if (error) throw error;
+      const { data, error: courseError } = await client.from('courses')
+        .select('*').eq('id', courseId).abortSignal(signal).maybeSingle();
+      if (courseError) throw courseError;
+      if (!data) return err(notFound('Kurs bulunamadı.'));
+      return ok(mapCourseRow(data));
+    });
+  }
+
+  async addMaterial(input: {
+    readonly lessonId: string; readonly title: string; readonly url: string; readonly description?: string;
+  }): Promise<Result<LocalStudioMaterial>> {
+    return this.withAdmin(async (client, signal) => {
+      const position = await nextBlockPosition(client, input.lessonId, signal);
+      const id = `blk-${randomUUID()}`;
+      const { error } = await client.from('lesson_blocks').insert({
+        id, lesson_id: input.lessonId, type: 'resource', position,
+        payload_json: { title: input.title, url: input.url, description: input.description ?? null },
+      }).abortSignal(signal);
+      if (error) throw error;
+      return ok({ id, title: input.title, url: input.url, description: input.description ?? null });
+    });
+  }
+
+  async deleteMaterial(lessonId: string, blockId: string): Promise<Result<void>> {
+    return this.withAdmin(async (client, signal) => {
+      const { error } = await client.from('lesson_blocks').delete()
+        .eq('id', blockId).eq('lesson_id', lessonId).abortSignal(signal);
+      if (error) throw error;
+      return ok(undefined);
+    });
+  }
+
+  async getLessonEditor(lessonId: string): Promise<Result<LocalStudioLessonEditor>> {
+    return this.withAdmin(async (client, signal) => {
+      const { data: lesson, error } = await client.from('lessons')
+        .select('id, title').eq('id', lessonId).abortSignal(signal).maybeSingle();
+      if (error) throw error;
+      if (!lesson) return err(notFound('Ders bulunamadı.'));
+      const { data: blocks, error: blockError } = await client.from('lesson_blocks')
+        .select('id, type, payload_json').eq('lesson_id', lessonId)
+        .order('position', { ascending: true }).abortSignal(signal);
+      if (blockError) throw blockError;
+      return ok({
+        lessonId: lesson.id,
+        title: lesson.title,
+        blocks: (blocks ?? []).map((block) => ({
+          id: block.id, type: block.type,
+          payload: (block.payload_json ?? {}) as Readonly<Record<string, unknown>>,
+        })),
+      });
+    });
+  }
+
+  async saveLessonBlocks(lessonId: string, blocks: readonly LocalStudioLessonBlock[]): Promise<Result<{ readonly blocks: number }>> {
+    return this.withAdmin(async (client, signal) => {
+      const { error: deleteError } = await client.from('lesson_blocks')
+        .delete().eq('lesson_id', lessonId).abortSignal(signal);
+      if (deleteError) throw deleteError;
+      if (blocks.length > 0) {
+        const { error } = await client.from('lesson_blocks').insert(blocks.map((block, index) => ({
+          id: `blk-${randomUUID()}`, lesson_id: lessonId, type: block.type,
+          position: index + 1, payload_json: block.payload as never,
+        }))).abortSignal(signal);
+        if (error) throw error;
+      }
+      return ok({ blocks: blocks.length });
+    });
+  }
+
+  async getQuizQuestions(lessonId: string): Promise<Result<LocalStudioQuizDetail>> {
+    return this.withAdmin(async (client, signal) => {
+      const { data: quiz, error } = await client.from('quizzes')
+        .select('id, title, pass_percent').eq('lesson_id', lessonId)
+        .abortSignal(signal).maybeSingle();
+      if (error) throw error;
+      if (!quiz) return ok<LocalStudioQuizDetail>({ quiz: null, questions: [] });
+      const studio = client as unknown as SupabaseClient<StudioRpcDatabase>;
+      const { data, error: rpcError } = await studio.rpc('api_studio_quiz_detail', { p_quiz_id: quiz.id })
+        .abortSignal(signal);
+      if (rpcError) throw rpcError;
+      const payload = data as unknown as {
+        questions?: readonly {
+          id: string; type: string; prompt: string; points: number; position: number;
+          payload: Record<string, unknown>; explanation: string;
+          options: readonly { id: string; label: string; isCorrect: boolean; matchKey: string | null; position: number }[];
+        }[];
+      } | null;
+      return ok<LocalStudioQuizDetail>({
+        quiz: { id: quiz.id, title: quiz.title, passPercent: quiz.pass_percent },
+        questions: (payload?.questions ?? []).map((question): LocalStudioQuizQuestionDetail => ({
+          id: question.id,
+          type: question.type,
+          prompt: question.prompt,
+          points: question.points,
+          explanation: question.explanation ?? '',
+          options: (question.options ?? []).map((option) => ({
+            label: option.label, isCorrect: option.isCorrect, matchKey: option.matchKey ?? null,
+          })),
+          payload: question.payload ?? {},
+        })),
+      });
+    });
+  }
+
+  async saveQuizQuestions(input: {
+    readonly lessonId: string;
+    readonly title: string;
+    readonly passPercent: number;
+    readonly questions: readonly LocalStudioQuizQuestionInput[];
+  }): Promise<Result<{ readonly questionCount: number }>> {
+    if (input.questions.length === 0) {
+      return err(new AppError({
+        code: 'VALIDATION', messageKey: 'studio.quizQuestionsRequired',
+        safeMessage: 'Sınav için en az bir soru gerekli.',
+      }));
+    }
+    return this.withAdmin(async (client, signal) => {
+      const { data: lesson, error: lessonError } = await client.from('lessons')
+        .select('id, module_id').eq('id', input.lessonId).abortSignal(signal).maybeSingle();
+      if (lessonError) throw lessonError;
+      if (!lesson) return err(notFound('Ders bulunamadı.'));
+      const { data: module } = await client.from('course_modules')
+        .select('course_id').eq('id', lesson.module_id).abortSignal(signal).maybeSingle();
+      if (!module) return err(notFound('Modül bulunamadı.'));
+
+      const { data: existing, error: existingError } = await client.from('quizzes')
+        .select('id').eq('lesson_id', input.lessonId).abortSignal(signal).maybeSingle();
+      if (existingError) throw existingError;
+
+      let quizId = existing?.id;
+      if (!quizId) {
+        quizId = `quiz-${randomUUID()}`;
+        const { error } = await client.from('quizzes').insert({
+          id: quizId, lesson_id: input.lessonId, course_id: module.course_id,
+          title: input.title, pass_percent: input.passPercent, quiz_version: 1,
+          question_count: 0, time_limit_seconds: 600,
+        }).abortSignal(signal);
+        if (error) throw error;
+      } else {
+        const { error } = await client.from('quizzes')
+          .update({ title: input.title, pass_percent: input.passPercent })
+          .eq('id', quizId).abortSignal(signal);
+        if (error) throw error;
+      }
+
+      const questions = input.questions.map((question, index) => ({
+        ...mapQuizQuestion(question, index),
+      }));
+      const studio = client as unknown as SupabaseClient<StudioRpcDatabase>;
+      const { error } = await studio.rpc('api_save_quiz_questions', { p_quiz: quizId, p_questions: questions })
+        .abortSignal(signal);
+      if (error) throw error;
+      return ok({ questionCount: questions.length });
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Helpers for the Supabase studio surface
+// ---------------------------------------------------------------------------
+
+function notFound(message: string): AppError {
+  return new AppError({ code: 'NOT_FOUND', messageKey: 'studio.notFound', safeMessage: message, retryable: false });
+}
+
+function mapStudioError(caught: unknown): AppError {
+  const message = caught && typeof caught === 'object' && 'message' in caught
+    ? String((caught as { message?: unknown }).message ?? '')
+    : '';
+  if (message.includes('ADMIN_REQUIRED')) {
+    return new AppError({
+      code: 'FORBIDDEN', messageKey: 'studio.roleRequired',
+      safeMessage: 'Studio özellikleri yalnızca yöneticiler içindir.', causeCode: '42501',
+    });
+  }
+  if (message.includes('QUIZ_HAS_ATTEMPTS')) {
+    return new AppError({
+      code: 'CONFLICT', messageKey: 'studio.quizLocked',
+      safeMessage: 'Bu sınav çözüldüğü için soruları değiştirilemez. Yeni bir sürüm açın.',
+      causeCode: 'QUIZ_HAS_ATTEMPTS',
+    });
+  }
+  if (message.includes('QUIZ_NOT_FOUND')) return notFound('Sınav bulunamadı.');
+  return mapSupabaseError(caught);
+}
+
+function mapCategoryRow(row: Tables<'categories'>): LocalStudioCategory {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    description: row.description ?? '',
+    accent: row.accent ?? '#0032A0',
+    artworkKey: row.artwork_key ?? '',
+    position: row.position ?? 0,
+  };
+}
+
+async function nextBlockPosition(
+  client: SupabaseClient<Database>,
+  lessonId: string,
+  signal: AbortSignal,
+): Promise<number> {
+  const { data } = await client.from('lesson_blocks').select('position')
+    .eq('lesson_id', lessonId).order('position', { ascending: false })
+    .limit(1).abortSignal(signal).maybeSingle();
+  return (data?.position ?? 0) + 1;
+}
+
+async function replaceMarkdownBlock(
+  client: SupabaseClient<Database>,
+  lessonId: string,
+  body: string,
+  signal: AbortSignal,
+): Promise<void> {
+  const { error: deleteError } = await client.from('lesson_blocks')
+    .delete().eq('lesson_id', lessonId).eq('type', 'markdown').abortSignal(signal);
+  if (deleteError) throw deleteError;
+  if (!body.trim()) return;
+  const position = await nextBlockPosition(client, lessonId, signal);
+  const { error } = await client.from('lesson_blocks').insert({
+    id: `blk-${randomUUID()}`, lesson_id: lessonId, type: 'markdown',
+    position, payload_json: { text: body },
+  }).abortSignal(signal);
+  if (error) throw error;
+}
+
+/** Mirrors the local authority question parser so both providers store identical payloads. */
+export function mapQuizQuestion(question: LocalStudioQuizQuestionInput, index: number) {
+  const prompt = question.prompt.trim();
+  if (!prompt) {
+    throw new AppError({ code: 'VALIDATION', messageKey: 'studio.quizPrompt', safeMessage: `Soru ${index + 1} için başlık gerekli.` });
+  }
+  const points = question.points ?? 1;
+  const explanation = question.explanation ?? '';
+  const labels = question.options ?? [];
+  const optionAnswers = (correct: readonly number[]) => labels.map((label, optionIndex) => ({
+    label, isCorrect: correct.includes(optionIndex), matchKey: null as string | null, position: optionIndex + 1,
+  }));
+  const correct = (exactlyOne: boolean) => {
+    const value = question.correctIndexes ?? [];
+    if (value.length === 0 || (exactlyOne && value.length !== 1)) {
+      throw new AppError({
+        code: 'VALIDATION', messageKey: 'studio.quizCorrectIndex',
+        safeMessage: `Soru ${index + 1} için ${exactlyOne ? 'tek' : 'en az bir'} doğru seçenek gerekli.`,
+      });
+    }
+    return [...new Set(value)];
+  };
+
+  switch (question.type) {
+    case 'single':
+      return { type: 'single', prompt, points, explanation, payload: {}, options: optionAnswers(correct(true)) };
+    case 'boolean':
+      return {
+        type: 'boolean', prompt, points, explanation, payload: {},
+        options: optionAnswers(correct(true)),
+      };
+    case 'multiple':
+      return {
+        type: 'multiple', prompt, points, explanation,
+        payload: { minSelections: 1, maxSelections: Math.max(1, labels.length) },
+        options: optionAnswers(correct(false)),
+      };
+    case 'fill': {
+      const accepted = question.accepted ?? [];
+      if (accepted.length === 0) {
+        throw new AppError({ code: 'VALIDATION', messageKey: 'studio.quizAccepted', safeMessage: `Soru ${index + 1} için kabul edilen cevap gerekli.` });
+      }
+      return {
+        type: 'fill', prompt, points, explanation,
+        payload: {
+          placeholder: question.placeholder ?? null,
+          maxLength: 500,
+          caseSensitive: question.caseSensitive === true,
+        },
+        options: accepted.map((label, optionIndex) => ({ label, isCorrect: true, matchKey: null, position: optionIndex + 1 })),
+      };
+    }
+    case 'ordering':
+      return {
+        type: 'ordering', prompt, points, explanation, payload: {},
+        options: labels.map((label, optionIndex) => ({
+          label, isCorrect: false, matchKey: String(optionIndex + 1), position: optionIndex + 1,
+        })),
+      };
+    case 'matching': {
+      const pairs = question.pairs ?? [];
+      if (pairs.length < 2) {
+        throw new AppError({ code: 'VALIDATION', messageKey: 'studio.quizPairs', safeMessage: `Soru ${index + 1} için en az iki eşleştirme gerekli.` });
+      }
+      return {
+        type: 'matching', prompt, points, explanation,
+        payload: { matchOptions: [...new Set(pairs.map((pair) => pair.right))] },
+        options: pairs.map((pair, optionIndex) => ({
+          label: pair.left, isCorrect: false, matchKey: pair.right, position: optionIndex + 1,
+        })),
+      };
+    }
+    case 'image': {
+      const regions = question.regions ?? [];
+      const imageUrl = question.imageUrl?.trim();
+      if (!imageUrl || regions.length === 0) {
+        throw new AppError({ code: 'VALIDATION', messageKey: 'studio.quizImage', safeMessage: `Soru ${index + 1} için görsel ve bölgeler gerekli.` });
+      }
+      const correctRegions = regions.filter((region) => region.isCorrect).length;
+      if (correctRegions !== 1) {
+        throw new AppError({ code: 'VALIDATION', messageKey: 'studio.quizImageRegion', safeMessage: `Soru ${index + 1} için tek doğru bölge gerekli.` });
+      }
+      return {
+        type: 'image', prompt, points, explanation,
+        payload: {
+          imageUrl,
+          imageAlt: question.imageAlt ?? '',
+          aspectRatio: question.aspectRatio && question.aspectRatio > 0 ? question.aspectRatio : 16 / 9,
+          selectionMode: 'region',
+          regions: regions.map(({ isCorrect: _isCorrect, ...region }) => region),
+        },
+        options: regions.map((region, optionIndex) => ({
+          label: region.label, isCorrect: region.isCorrect, matchKey: region.regionId, position: optionIndex + 1,
+        })),
+      };
+    }
+    default:
+      throw new AppError({ code: 'VALIDATION', messageKey: 'studio.quizType', safeMessage: `Soru ${index + 1} türü desteklenmiyor.` });
   }
 }

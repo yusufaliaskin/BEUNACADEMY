@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppError, Result } from '@/contracts/errors';
 import type {
+  AuthCallbackSession,
   AuthSession,
   PasswordResetInput,
   SignInInput,
@@ -66,7 +67,7 @@ export function useResetPassword(repo: AuthRepository) {
 /** Exchanges a validated PKCE callback URL for a session. */
 export function useExchangeAuthCode(repo: AuthRepository) {
   const queryClient = useQueryClient();
-  return useMutation<AuthSession, AppError, string>({
+  return useMutation<AuthCallbackSession, AppError, string>({
     mutationFn: async (callbackUrl) => unwrapResult(await repo.exchangeAuthCode(callbackUrl)),
     onSuccess: (session) => {
       defaultAccountScopeManager.transitionAccount(session.user.id, queryClient);

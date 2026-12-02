@@ -3,8 +3,10 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { AuthRepository } from '@/contracts/repositories';
 import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
-import { useResetPassword } from '@/features/auth/hooks/useAuth';
+import { useResetPassword, useSignOut } from '@/features/auth/hooks/useAuth';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { useAuthGate } from '@/providers/AuthGateContext';
+import { clearPendingProtectedPath } from '@/providers/AuthSceneBoundary';
 import { useTheme } from '@/providers/ThemeProvider';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import {
@@ -34,9 +36,10 @@ type RecoveryStep = 'request' | 'complete' | 'done';
 
 export interface ResetPasswordScreenProps {
   readonly authRepo?: AuthRepository;
+  readonly linkRecovery?: boolean;
 }
 
-export function ResetPasswordScreen({ authRepo }: ResetPasswordScreenProps) {
+export function ResetPasswordScreen({ authRepo, linkRecovery = false }: ResetPasswordScreenProps) {
   const router = useRouter();
   const { colors } = useTheme();
   const appServices = useOptionalAppServices();
@@ -45,10 +48,13 @@ export function ResetPasswordScreen({ authRepo }: ResetPasswordScreenProps) {
     [authRepo, appServices],
   );
   const resetMutation = useResetPassword(repo);
+  const signOutMutation = useSignOut(repo);
+  const { signOutLocal } = useAuthGate();
   const supportsCodeRecovery =
     typeof repo.beginPasswordRecovery === 'function' && typeof repo.completePasswordRecovery === 'function';
 
-  const [step, setStep] = useState<RecoveryStep>('request');
+  const [step, setStep] = useState<RecoveryStep>(linkRecovery ? 'complete' : 'request');
+  const [passwordUpdated, setPasswordUpdated] = useState(false);
   const [email, setEmail] = useState('');
   const [devCode, setDevCode] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -120,19 +126,19 @@ export function ResetPasswordScreen({ authRepo }: ResetPasswordScreenProps) {
   };
 
   const handleCompleteRecovery = async () => {
-    if (submitLockRef.current || pending || !repo.completePasswordRecovery) return;
+    if (submitLockRef.current || pending || (!linkRecovery && !repo.completePasswordRecovery)) return;
     setErrorMsg(null);
 
     const trimmedCode = code.trim();
-    if (!trimmedCode) {
+    if (!linkRecovery && !trimmedCode) {
       setErrorMsg('Lütfen kurtarma kodunu girin.');
       return;
     }
-    if (newPassword.length < 8) {
+    if (!passwordUpdated && newPassword.length < 8) {
       setErrorMsg('Yeni parola en az 8 karakter olmalı.');
       return;
     }
-    if (newPassword !== confirmPassword) {
+    if (!passwordUpdated && newPassword !== confirmPassword) {
       setErrorMsg('Parolalar eşleşmiyor.');
       return;
     }
@@ -140,12 +146,27 @@ export function ResetPasswordScreen({ authRepo }: ResetPasswordScreenProps) {
     submitLockRef.current = true;
     setPending(true);
     try {
-      const result = await repo.completePasswordRecovery({ email: email.trim(), code: trimmedCode, newPassword });
-      if (!result.ok) {
-        setErrorMsg(result.error.safeMessage);
-        return;
+      if (!passwordUpdated) {
+        const result = linkRecovery
+          ? await repo.updatePassword(newPassword)
+          : await repo.completePasswordRecovery!({ email: email.trim(), code: trimmedCode, newPassword });
+        if (!result.ok) {
+          setErrorMsg(result.error.safeMessage);
+          return;
+        }
+        setPasswordUpdated(true);
+        setNewPassword('');
+        setConfirmPassword('');
+      }
+      if (linkRecovery) {
+        await signOutMutation.mutateAsync(undefined);
+        if (appServices) await appServices.transitionAccount(null);
+        clearPendingProtectedPath();
+        signOutLocal();
       }
       setStep('done');
+    } catch (error) {
+      setErrorMsg(safeMessage(error, 'Parola sıfırlama işlemi tamamlanamadı.'));
     } finally {
       setPending(false);
       submitLockRef.current = false;
@@ -182,7 +203,7 @@ export function ResetPasswordScreen({ authRepo }: ResetPasswordScreenProps) {
   return (
     <SafeKeyboardContainer>
       <Screen scroll maxWidth="auth" contentStyle={styles.container} testID="reset-password-screen">
-        <Header title="Parolamı Sıfırla" showBack onBack={() => router.back()} />
+        <Header title="Parolamı Sıfırla" showBack={!linkRecovery} onBack={() => router.back()} />
 
         <Card style={styles.card}>
           {step === 'done' ? (
@@ -204,13 +225,15 @@ export function ResetPasswordScreen({ authRepo }: ResetPasswordScreenProps) {
             <>
               <Text variant="body" tone="secondary">
                 {step === 'complete'
-                  ? 'Kurtarma kodunu ve yeni parolanızı girin. Kod 15 dakika geçerlidir ve tek kullanımlıktır.'
+                  ? linkRecovery
+                    ? passwordUpdated ? 'Parolanız güncellendi. Kurtarma oturumunu kapatın.' : 'Yeni parolanızı girin.'
+                    : 'Kurtarma kodunu ve yeni parolanızı girin. Kod 15 dakika geçerlidir ve tek kullanımlıktır.'
                   : supportsCodeRecovery
                     ? 'Kayıtlı e-posta adresinizi girin. Yerel geliştirme ortamında tek kullanımlık bir kurtarma kodu oluşturulur.'
                     : 'Kayıtlı e-posta adresinizi girin. Uygun hesaplar için sıfırlama bağlantısı gönderilecektir.'}
               </Text>
 
-              <TextField
+              {!linkRecovery ? <TextField
                 label="E-posta"
                 accessibilityLabel="E-posta"
                 placeholder="ornek@beun.edu.tr"
@@ -222,9 +245,9 @@ export function ResetPasswordScreen({ authRepo }: ResetPasswordScreenProps) {
                 autoCorrect={false}
                 autoComplete="email"
                 textContentType="emailAddress"
-              />
+              /> : null}
 
-              {step === 'complete' ? (
+              {step === 'complete' && !passwordUpdated ? (
                 <>
                   {devCode ? (
                     <View
@@ -242,7 +265,7 @@ export function ResetPasswordScreen({ authRepo }: ResetPasswordScreenProps) {
                       </Text>
                     </View>
                   ) : null}
-                  <CodeInput
+                  {!linkRecovery ? <CodeInput
                     length={8}
                     columns={4}
                     value={code}
@@ -250,7 +273,7 @@ export function ResetPasswordScreen({ authRepo }: ResetPasswordScreenProps) {
                     label="Kurtarma kodu"
                     helperText="E-postanıza gelen 8 karakterlik tek kullanımlık kod."
                     testID="reset-password-code-input"
-                  />
+                  /> : null}
                   <PasswordField
                     label="Yeni parola"
                     accessibilityLabel="Yeni parola"
@@ -278,7 +301,7 @@ export function ResetPasswordScreen({ authRepo }: ResetPasswordScreenProps) {
               <Button
                 label={
                   step === 'complete'
-                    ? 'Parolayı Güncelle'
+                    ? passwordUpdated ? 'Oturumu Kapat' : 'Parolayı Güncelle'
                     : supportsCodeRecovery
                       ? 'Kurtarma Kodu Oluştur'
                       : 'Sıfırlama Bağlantısı Gönder'

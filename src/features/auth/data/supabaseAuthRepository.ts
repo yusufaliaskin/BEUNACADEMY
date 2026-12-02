@@ -1,10 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
-import { env } from '@/config/env';
+import { env, resolveSupabasePublicConfig } from '@/config/env';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type {
   AccessPolicyMode,
+  AuthCallbackSession,
   AuthProviderId,
   AuthSession,
   DeleteAccountInput,
@@ -16,7 +17,7 @@ import type {
 import type { AuthRepository } from '@/contracts/repositories';
 import type { Database } from '@/data/supabase/database.types';
 import { AccountScopeManager, defaultAccountScopeManager } from '@/services/auth/accountScope';
-import { PkceReplayTracker, validateAuthRedirectUrl, validatePkceCallback } from '@/services/auth/pkce';
+import { authCallbackUrl, PkceReplayTracker, validateAuthRedirectUrl, validatePkceCallback } from '@/services/auth/pkce';
 import { getSupabaseClient } from '@/services/supabase/client';
 import {
   generateCorrelationId,
@@ -41,10 +42,10 @@ export interface SupabaseAuthRepositoryOptions {
 }
 
 const DEFAULT_UNIVERSITY_DOMAINS = ['beun.edu.tr'] as const;
+const EMAIL_OTP_TYPES = new Set(['signup', 'invite', 'magiclink', 'recovery', 'email_change', 'email']);
 
-/** True only when public Supabase client configuration is present in this build. */
-export function isSupabaseAuthConfigured(): boolean {
-  return Boolean(env.EXPO_PUBLIC_SUPABASE_URL && env.EXPO_PUBLIC_SUPABASE_ANON_KEY);
+function getBrowserOrigin(): string | undefined {
+  return Platform.OS === 'web' && typeof window !== 'undefined' ? window.location?.origin : undefined;
 }
 
 function mapSupabaseSession(session: Session, isOfflineCached = false): AuthSession {
@@ -243,7 +244,11 @@ export class SupabaseAuthRepository implements AuthRepository {
       }));
     }
     try {
-      const { error } = await clientRes.data.auth.resend({ type: 'signup', email: normalizedEmail });
+      const { error } = await clientRes.data.auth.resend({
+        type: 'signup',
+        email: normalizedEmail,
+        options: { emailRedirectTo: authCallbackUrl(getBrowserOrigin()) },
+      });
       if (error) {
         const normalized = normalizeAuthError(error, 'resendVerification');
         logSafeError(normalized);
@@ -338,6 +343,7 @@ export class SupabaseAuthRepository implements AuthRepository {
         password: input.password,
         options: {
           data: { display_name: displayName },
+          emailRedirectTo: authCallbackUrl(getBrowserOrigin()),
         },
       });
 
@@ -365,10 +371,27 @@ export class SupabaseAuthRepository implements AuthRepository {
     }
   }
 
-  /**
-   * Web-only OAuth/PKCE redirect. Native builds have no browser auth session module,
-   * so they fail closed instead of pretending a provider sheet opened.
-   */
+  async listSignInProviders(signal?: AbortSignal): Promise<Result<readonly AuthProviderId[]>> {
+    const config = resolveSupabasePublicConfig();
+    if (!config) return ok([]);
+
+    try {
+      const response = await fetch(`${config.url.replace(/\/$/, '')}/auth/v1/settings`, {
+        headers: { apikey: config.key },
+        credentials: 'omit',
+        redirect: 'error',
+        signal,
+      });
+      if (!response.ok) return err(mapSupabaseError({ status: response.status }));
+      const settings = await response.json() as { external?: Partial<Record<AuthProviderId, unknown>> };
+      const providers: readonly AuthProviderId[] = ['google', 'apple'];
+      return ok(providers.filter((provider) => settings?.external?.[provider] === true));
+    } catch (error) {
+      return err(mapSupabaseError(error));
+    }
+  }
+
+  /** Starts the configured OAuth/PKCE redirect in the web browser. */
   async signInWithProvider(provider: AuthProviderId): Promise<Result<void>> {
     if (provider !== 'google' && provider !== 'apple') {
       return err(new AppError({
@@ -378,9 +401,7 @@ export class SupabaseAuthRepository implements AuthRepository {
         retryable: false,
       }));
     }
-    const webOrigin = Platform.OS === 'web' && typeof window !== 'undefined'
-      ? window.location?.origin
-      : null;
+    const webOrigin = getBrowserOrigin();
     if (!webOrigin) {
       return err(new AppError({
         code: 'FORBIDDEN',
@@ -397,7 +418,7 @@ export class SupabaseAuthRepository implements AuthRepository {
     try {
       const { error } = await clientRes.data.auth.signInWithOAuth({
         provider,
-        options: { redirectTo: `${webOrigin}/callback` },
+        options: { redirectTo: authCallbackUrl(webOrigin) },
       });
       if (error) {
         const normalized = normalizeAuthError(error, 'signIn', correlationId);
@@ -425,9 +446,8 @@ export class SupabaseAuthRepository implements AuthRepository {
       );
     }
 
-    const webOrigins = Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin
-      ? [window.location.origin]
-      : [];
+    const webOrigin = getBrowserOrigin();
+    const webOrigins = webOrigin ? [webOrigin] : [];
     const redirectValidation = validateAuthRedirectUrl(input.redirectUrl, webOrigins);
     if (!redirectValidation.ok) {
       return redirectValidation;
@@ -571,32 +591,43 @@ export class SupabaseAuthRepository implements AuthRepository {
     }
   }
 
-  async exchangeAuthCode(callbackUrl: string): Promise<Result<AuthSession>> {
-    const webOrigins = Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin
-      ? [window.location.origin]
-      : [];
-    const pkceResult = validatePkceCallback(
-      callbackUrl,
-      this.replayTracker,
-      Math.floor(Date.now() / 1000),
-      webOrigins,
-    );
-    if (!pkceResult.ok) {
-      return pkceResult;
+  async exchangeAuthCode(callbackUrl: string): Promise<Result<AuthCallbackSession>> {
+    const webOrigin = getBrowserOrigin();
+    const webOrigins = webOrigin ? [webOrigin] : [];
+    const redirect = validateAuthRedirectUrl(callbackUrl, webOrigins);
+    if (!redirect.ok) return redirect;
+    const params = new URL(redirect.data).searchParams;
+    const tokenHash = params.get('token_hash');
+    const otpType = params.get('type');
+    const hasEmailToken = params.has('token_hash');
+    if (hasEmailToken && (
+      params.has('code') || params.has('error') || params.getAll('token_hash').length !== 1 ||
+      params.getAll('type').length !== 1 || !tokenHash || !/^[A-Za-z0-9._-]{8,512}$/.test(tokenHash) ||
+      !otpType || !EMAIL_OTP_TYPES.has(otpType)
+    )) {
+      return err(new AppError({
+        code: 'VALIDATION',
+        messageKey: 'auth.malformedCallback',
+        safeMessage: 'Doğrulama bağlantısı geçersiz.',
+        causeCode: 'AUTH_EMAIL_TOKEN_MALFORMED',
+      }));
     }
+
+    const pkce = hasEmailToken ? null : validatePkceCallback(callbackUrl, this.replayTracker, undefined, webOrigins);
+    if (pkce && !pkce.ok) return pkce;
 
     const clientRes = this.resolveClient();
     if (!clientRes.ok) return clientRes;
 
     const correlationId = generateCorrelationId();
     try {
-      const { data, error } = await clientRes.data.auth.exchangeCodeForSession(
-        pkceResult.data.code,
-      );
+      const { data, error } = pkce
+        ? await clientRes.data.auth.exchangeCodeForSession(pkce.data.code)
+        : await clientRes.data.auth.verifyOtp({ token_hash: tokenHash!, type: otpType! });
 
       if (error || !data.session) {
         const normalized = normalizeAuthError(
-          error ?? { message: 'PKCE exchange failed' },
+          error ?? { message: 'Auth callback exchange failed' },
           'exchange',
           correlationId,
         );
@@ -606,7 +637,8 @@ export class SupabaseAuthRepository implements AuthRepository {
 
       const mapped = mapSupabaseSession(data.session, false);
       this.accountScope.transitionAccount(mapped.user.id, this.queryClient);
-      return ok(mapped);
+      const isRecovery = pkce ? 'redirectType' in data && data.redirectType === 'recovery' : otpType === 'recovery';
+      return ok(isRecovery ? { ...mapped, purpose: 'password-recovery' } : mapped);
     } catch (caught) {
       const normalized = normalizeAuthError(caught, 'exchange', correlationId);
       logSafeError(normalized);

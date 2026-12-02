@@ -28,13 +28,15 @@ describe('public Supabase environment adapter', () => {
     expect(parsed.EXPO_PUBLIC_SUPABASE_ANON_KEY).toBe('sb_publishable_test_value');
   });
 
-  it('prefers an explicit anon key and rejects malformed URLs', () => {
+  it('keeps the explicit legacy variable available to local callers and rejects malformed URLs', () => {
+    const anon = makeJwt({ role: 'anon' });
     const parsed = parseEnv({
       EXPO_PUBLIC_SUPABASE_URL: 'https://uyallpcykygkdcezpgym.supabase.co',
-      EXPO_PUBLIC_SUPABASE_ANON_KEY: 'anon-key',
-      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'publishable-key',
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: anon,
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_current',
     });
-    expect(parsed.EXPO_PUBLIC_SUPABASE_ANON_KEY).toBe('anon-key');
+    expect(parsed.EXPO_PUBLIC_SUPABASE_ANON_KEY).toBe(anon);
+    expect(() => parseEnv({ EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'opaque-key' })).toThrow(/key format/);
     expect(() => parseEnv({ EXPO_PUBLIC_SUPABASE_URL: 'not-a-url' })).toThrow();
   });
 
@@ -92,6 +94,7 @@ describe('URL transport policy', () => {
     );
     expect(isSecureSupabaseUrl('', 'development')).toBe(false);
     expect(isSecureSupabaseUrl(undefined, 'development')).toBe(false);
+    expect(isSecureSupabaseUrl('https://user:password@example.supabase.co')).toBe(false);
   });
 });
 
@@ -154,15 +157,29 @@ describe('derived configuration flags', () => {
     ).toBe(false);
   });
 
-  it('resolves the client configuration with its key kind', () => {
+  it('prefers the publishable variable and requires a publishable key for hosted endpoints', () => {
+    const hosted = {
+      EXPO_PUBLIC_APP_ENV: 'production' as const,
+      EXPO_PUBLIC_SUPABASE_URL: SHARED_URL,
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: makeJwt({ role: 'anon' }),
+    };
+    expect(resolveSupabasePublicConfig(hosted)).toBeNull();
+    expect(resolveSupabasePublicConfig({
+      ...hosted,
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_current',
+    })).toEqual({ url: SHARED_URL, key: 'sb_publishable_current', keyKind: 'publishable' });
+  });
+
+  it('resolves a development loopback key with its key kind', () => {
+    const localUrl = 'http://localhost:54321';
     const resolved = resolveSupabasePublicConfig({
-      EXPO_PUBLIC_APP_ENV: 'production',
-      EXPO_PUBLIC_SUPABASE_URL: ` ${SHARED_URL} `,
+      EXPO_PUBLIC_APP_ENV: 'development',
+      EXPO_PUBLIC_SUPABASE_URL: ` ${localUrl} `,
       EXPO_PUBLIC_SUPABASE_ANON_KEY: makeJwt({ role: 'anon' }),
     });
 
     expect(resolved).toEqual({
-      url: SHARED_URL,
+      url: localUrl,
       key: makeJwt({ role: 'anon' }),
       keyKind: 'anon',
     });

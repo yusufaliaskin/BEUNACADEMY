@@ -1,0 +1,17 @@
+def staging = [':app': 'a', ':react-native-reanimated': 'r', ':react-native-worklets': 'w']
+
+gradle.beforeProject { project ->
+    def directory = staging[project.path]
+    if (directory == null) return
+
+    ['com.android.application', 'com.android.library'].each { pluginId ->
+        project.pluginManager.withPlugin(pluginId) {
+            project.extensions.getByName('androidComponents').finalizeDsl { android ->
+                def cmake = android.externalNativeBuild.cmake
+                if (cmake.path != null) {
+                    cmake.buildStagingDirectory = new File(project.rootDir, "c/${directory}")
+                }
+            }
+        }
+    }
+}

@@ -30,6 +30,7 @@ export function rememberPendingProtectedPath(path: string): void {
 export function isPublicCatalogBrowseRoute(pathname: string): boolean {
   const path = pathname.replace(/^\/(?:\([^/]+\)\/)?/, '/').replace(/\/$/, '') || '/';
   return path === '/home' || path === '/explore' || path === '/search' || path === '/categories' ||
+    /^\/category\/[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(path) ||
     /^\/course\/[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(path) ||
     /^\/course\/[a-z0-9]+(?:-[a-z0-9]+)*\/curriculum$/i.test(path) ||
     /^\/course-preview\/[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(path);

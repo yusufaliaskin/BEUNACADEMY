@@ -5,6 +5,7 @@ import {
   env,
   isPrivilegedSupabaseKey,
   isSecureSupabaseUrl,
+  usableSupabaseKeyKind,
 } from '@/config/env';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type { Database } from '@/data/supabase/database.types';
@@ -272,9 +273,10 @@ export function getSupabaseClient(
   const useAppEnv = config === undefined;
   // Partial overrides fall back to the validated environment per field.
   const url = (config?.url ?? env.EXPO_PUBLIC_SUPABASE_URL)?.trim();
-  const anonKey = (config?.anonKey ?? env.EXPO_PUBLIC_SUPABASE_ANON_KEY)?.trim();
+  const publicKey = (config?.anonKey ?? env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+    env.EXPO_PUBLIC_SUPABASE_ANON_KEY)?.trim();
 
-  if (!url || !anonKey) {
+  if (!url || !publicKey) {
     return err(
       configError(
         'NETWORK',
@@ -285,7 +287,7 @@ export function getSupabaseClient(
     );
   }
 
-  if (isPrivilegedSupabaseKey(anonKey)) {
+  if (isPrivilegedSupabaseKey(publicKey)) {
     // Never build a client from a service_role/secret credential, and never echo it.
     return err(
       configError(
@@ -308,13 +310,22 @@ export function getSupabaseClient(
     );
   }
 
-  const signature = `${url}::${anonKey}`;
+  if (!usableSupabaseKeyKind(publicKey, url, env.EXPO_PUBLIC_APP_ENV)) {
+    return err(configError(
+      'UNKNOWN',
+      'config.supabaseInvalidPublicKey',
+      'Sunucu bağlantısı için geçerli bir yayınlanabilir anahtar gerekiyor.',
+      'SUPABASE_INVALID_PUBLIC_KEY',
+    ));
+  }
+
+  const signature = `${url}::${publicKey}`;
   if (useAppEnv && cachedClient && cachedSignature === signature) {
     return ok(cachedClient);
   }
 
   const storage = config?.storage ?? createChunkedSecureStoreAdapter();
-  const client = createClient<Database>(url, anonKey, {
+  const client = createClient<Database>(url, publicKey, {
     auth: {
       storage,
       autoRefreshToken: true,

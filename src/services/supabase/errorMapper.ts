@@ -170,7 +170,9 @@ export function mapSupabaseError(
 
   let mappedCode: AppErrorCode | undefined;
 
-  if (rawCode && POSTGRES_SQLSTATE_TO_ERROR_CODE[rawCode]) {
+  if (rawCode === 'P0001') {
+    mappedCode = resolveCodeFromMessage(message) ?? POSTGRES_SQLSTATE_TO_ERROR_CODE[rawCode] ?? 'VALIDATION';
+  } else if (rawCode && POSTGRES_SQLSTATE_TO_ERROR_CODE[rawCode]) {
     mappedCode = POSTGRES_SQLSTATE_TO_ERROR_CODE[rawCode];
   } else if (rawCode && DOMAIN_TOKEN_TO_ERROR_CODE[rawCode]) {
     mappedCode = DOMAIN_TOKEN_TO_ERROR_CODE[rawCode];

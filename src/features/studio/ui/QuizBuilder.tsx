@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type {
-  LocalStudioHttpRepository,
   LocalStudioQuizQuestionDetail,
   LocalStudioQuizQuestionInput,
 } from '@/features/studio/data/localStudioHttpRepository';
+import type { StudioAdminRepository } from '@/features/studio/data/studioAdminRepository';
 import { Button, Card, Chip, IconButton, Segment, Switch, Text, TextField } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
 
@@ -140,7 +140,7 @@ export function QuizBuilder({
   initialTitle,
   onSaved,
 }: {
-  readonly repo: LocalStudioHttpRepository;
+  readonly repo: StudioAdminRepository;
   readonly lessonId?: string;
   readonly courseId?: string;
   readonly mode?: 'lesson' | 'final';

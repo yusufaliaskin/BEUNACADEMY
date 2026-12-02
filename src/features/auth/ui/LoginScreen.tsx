@@ -1,12 +1,10 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import type { AuthProviderId } from '@/contracts/models';
 import type { AuthRepository } from '@/contracts/repositories';
-import {
-  SupabaseAuthRepository,
-  isSupabaseAuthConfigured,
-} from '@/features/auth/data/supabaseAuthRepository';
+import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
 import { useSignIn } from '@/features/auth/hooks/useAuth';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { publishAuthenticatedSession, useAuthGate } from '@/providers/AuthGateContext';
@@ -33,7 +31,7 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
   const { colors } = useTheme();
   const { setSessionState, setRestoreError } = useAuthGate();
   const appServices = useOptionalAppServices();
-  const isLocalMode = Boolean(appServices?.publicCatalog);
+  const isLocalMode = Boolean(appServices?.localLearning);
   const repo = useMemo(() => authRepo ?? appServices?.auth ?? new SupabaseAuthRepository(), [authRepo, appServices]);
   const signInMutation = useSignIn(repo);
 
@@ -43,13 +41,19 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
   const [providerPending, setProviderPending] = useState<AuthProviderId | null>(null);
   const submitLockRef = useRef(false);
   const isFormIncomplete = !email.trim() || !password;
-  // Provider buttons appear only where the redirect flow can actually run: a configured
-  // Supabase project in a web browser. No local or native fake provider sheet.
-  const showProviderSignIn =
-    Platform.OS === 'web' &&
-    !isLocalMode &&
-    isSupabaseAuthConfigured() &&
-    typeof repo.signInWithProvider === 'function';
+  const listProviders = Platform.OS === 'web' && !isLocalMode && repo.signInWithProvider
+    ? repo.listSignInProviders?.bind(repo) : undefined;
+  const providerQuery = useQuery({
+    queryKey: ['auth', 'sign-in-providers'],
+    queryFn: listProviders ? async ({ signal }) => {
+      const result = await listProviders(signal);
+      if (!result.ok) throw result.error;
+      return result.data;
+    } : skipToken,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const providers = listProviders ? providerQuery.data : undefined;
 
   const handleProviderSignIn = async (provider: AuthProviderId) => {
     if (providerPending || !repo.signInWithProvider) return;
@@ -200,14 +204,14 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
             onPress={() => void handleSignIn()}
           />
 
-          {showProviderSignIn ? (
+          {providers?.length ? (
             <View style={styles.providerGroup}>
               <View style={styles.dividerRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 <View style={[styles.dividerLine, { backgroundColor: colors.border.subtle }]} />
                 <Text variant="caption" tone="secondary">veya</Text>
                 <View style={[styles.dividerLine, { backgroundColor: colors.border.subtle }]} />
               </View>
-              <Button
+              {providers.includes('google') ? <Button
                 label="Google ile devam et"
                 variant="secondary"
                 size="lg"
@@ -217,8 +221,8 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
                 disabled={providerPending !== null || signInMutation.isPending}
                 onPress={() => void handleProviderSignIn('google')}
                 testID="login-provider-google"
-              />
-              <Button
+              /> : null}
+              {providers.includes('apple') ? <Button
                 label="Apple ile devam et"
                 variant="secondary"
                 size="lg"
@@ -228,7 +232,7 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
                 disabled={providerPending !== null || signInMutation.isPending}
                 onPress={() => void handleProviderSignIn('apple')}
                 testID="login-provider-apple"
-              />
+              /> : null}
             </View>
           ) : null}
         </View>

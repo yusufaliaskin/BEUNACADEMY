@@ -774,7 +774,7 @@ function PublicCourseMetadata({
 export function CourseDetailScreen(props: CourseDetailScreenProps) {
   const appServices = useOptionalAppServices();
   // Local authority has no Supabase catalog: both id and slug links resolve through the local catalog.
-  const localMode = Boolean(appServices?.localLearning || appServices?.publicCatalog);
+  const localMode = Boolean(appServices?.localLearning);
   const isPublicSlug = props.publicSlug ?? (localMode || !/^course-[a-z0-9-]+$/i.test(props.courseId));
   if (isPublicSlug) {
     return <PublicCourseDetailScreen slug={props.courseId} repo={props.publicCatalogRepo ?? appServices?.publicCatalog ?? null} detailProps={props} />;

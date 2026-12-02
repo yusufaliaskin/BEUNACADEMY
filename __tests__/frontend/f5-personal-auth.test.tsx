@@ -318,6 +318,34 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
     }));
   });
 
+  test('public catalog access does not hide hosted password recovery', async () => {
+    const auth = createMockAuthRepo();
+    const services = { auth, publicCatalog: {}, localLearning: null } as unknown as AppServices;
+    await renderWithProviders(
+      <AppServicesProvider services={services}><LoginScreen /></AppServicesProvider>,
+      { authStatus: 'unauthenticated', session: null },
+    );
+
+    expect(screen.getByRole('button', { name: 'Şifremi unuttum' })).toBeTruthy();
+    expect(screen.queryByTestId('login-provider-google')).toBeNull();
+    expect(screen.queryByTestId('login-provider-apple')).toBeNull();
+  });
+
+  test('shows only the hosted OAuth providers reported enabled', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'web');
+    try {
+      const auth = createMockAuthRepo({
+        signInWithProvider: jest.fn().mockResolvedValue(ok(undefined)),
+        listSignInProviders: jest.fn().mockResolvedValue(ok(['google'])),
+      });
+      await renderWithProviders(<LoginScreen authRepo={auth} />, { authStatus: 'unauthenticated', session: null });
+      expect(await screen.findByTestId('login-provider-google')).toBeTruthy();
+      expect(screen.queryByTestId('login-provider-apple')).toBeNull();
+    } finally {
+      platform.restore();
+    }
+  });
+
   test('2b. RegisterScreen blocks public signup when accessPolicyMode is closed_staging', async () => {
     const authRepo = createMockAuthRepo();
     await renderWithProviders(
@@ -375,6 +403,33 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
       });
     });
     expect(screen.getByText(/bağlantısı gönderildi/i)).toBeTruthy();
+  });
+
+  test('uses the verified recovery session to update the password and sign out', async () => {
+    const updatePassword = jest.fn().mockResolvedValue(ok(undefined));
+    const signOut = jest.fn().mockResolvedValue(ok(undefined));
+    const authRepo = createMockAuthRepo({
+      exchangeAuthCode: jest.fn().mockResolvedValue(ok({
+        user: { id: 'user-1', email: null, emailConfirmedAt: null },
+        expiresAtUnixSeconds: Math.floor(Date.now() / 1000) + 3600,
+        isOfflineCached: false,
+        purpose: 'password-recovery',
+      })),
+      updatePassword,
+      signOut,
+    });
+    await renderWithProviders(
+      <AuthCallbackScreen authRepo={authRepo} callbackUrl="beunacademy://auth/callback?code=recovery_code" />,
+      { authStatus: 'unauthenticated', session: null },
+    );
+
+    await fireEvent.changeText(await screen.findByLabelText('Yeni parola'), 'new-password123');
+    await fireEvent.changeText(screen.getByLabelText('Yeni parola tekrarı'), 'new-password123');
+    await fireEvent.press(screen.getByRole('button', { name: 'Parolayı Güncelle' }));
+    expect(await screen.findByText('Parola sıfırlama tamamlandı.')).toBeTruthy();
+    expect(updatePassword).toHaveBeenCalledWith('new-password123');
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalledWith('/(tabs)/home');
   });
 
   test('2e. ResetPasswordScreen completes the single-use code recovery flow', async () => {
@@ -480,7 +535,7 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
         displayName: 'Ayşe K.',
         username: 'ayseyilmaz',
         bio: 'Bilgisayar Mühendisliği öğrencisi',
-      });
+      }, 'user-1');
     });
   });
 
@@ -492,7 +547,8 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
       }))),
     } as never;
     await renderWithProviders(<SettingsScreen authRepo={createMockAuthRepo()} profileRepo={profileRepo} accountId="user-1" />);
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Hareketi Azalt' }).props.accessibilityState.checked).toBe(false));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Hareketi Azalt' }).props.accessibilityState)
+      .toMatchObject({ checked: false, disabled: false }));
     await fireEvent(screen.getByRole('switch', { name: 'Hareketi Azalt' }), 'valueChange', true);
     await waitFor(() => expect(screen.getByText('Tercih kaydedilemedi.')).toBeTruthy());
     expect(screen.getByRole('switch', { name: 'Hareketi Azalt' }).props.accessibilityState.checked).toBe(false);
@@ -523,7 +579,7 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
 
     await fireEvent.press(screen.getByText('Koyu'));
     await waitFor(() => {
-      expect(updatePreferencesMock).toHaveBeenCalledWith({ themePreference: 'dark' });
+      expect(updatePreferencesMock).toHaveBeenCalledWith({ themePreference: 'dark' }, 'user-1');
     });
 
     await fireEvent.press(screen.getByRole('button', { name: 'Hesabı Sil' }));

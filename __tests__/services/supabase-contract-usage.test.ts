@@ -14,9 +14,16 @@ const SCAN_DIRS = ['src/data/supabase', 'src/features'];
 
 /** Snapshot 2026-12-01. Status: UNVERIFIED against hosted (S1 NOT DEPLOYED). */
 const EXPECTED_RPCS = [
+  'api_publish_course',
+  'api_restore_course',
+  'api_save_quiz_questions',
+  'api_studio_quiz_detail',
+  'api_studio_students',
+  'complete_lesson_self',
   'complete_lesson_v2',
   'current_streak',
   'enroll_in_course_v2',
+  'enroll_course_self',
   'get_course_text_download_manifest',
   'longest_streak',
   'mark_lesson_started_v2',
@@ -31,8 +38,10 @@ const EXPECTED_RPCS = [
 const EXPECTED_TABLES = [
   'achievements',
   'answer_options_view',
+  'avatars',
   'categories',
   'content_downloads',
+  'course_bookmarks',
   'course_modules',
   'course_progress',
   'course_stats',
@@ -57,6 +66,8 @@ const EXPECTED_TABLES = [
   'user_devices',
   'user_levels',
   'user_preferences',
+  'user_settings',
+  'v_course_catalog',
   'xp_transactions',
 ] as const;
 

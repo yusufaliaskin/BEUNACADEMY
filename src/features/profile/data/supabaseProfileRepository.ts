@@ -1,26 +1,12 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
-import type {
-  DeleteAccountInput,
-  UpdatePreferencesInput,
-  UpdateProfileInput,
-  UserPreferences,
-  UserProfile,
-} from '@/contracts/models';
-import type { Database, Json, Tables, TablesUpdate } from '@/data/supabase/database.types';
-import {
-  sanitizePreferencesUpdate,
-  sanitizeProfileUpdate,
-  validateAvatarStoragePath,
-} from '@/features/profile/domain/profileValidation';
-import {
-  accountAbortedResult,
-  AccountScopeManager,
-  defaultAccountScopeManager,
-} from '@/services/auth/accountScope';
+import type { DeleteAccountInput, UpdatePreferencesInput, UpdateProfileInput, UserPreferences, UserProfile } from '@/contracts/models';
+import type { Database } from '@/data/supabase/database.types';
+import { sanitizePreferencesUpdate, sanitizeProfileUpdate, validateAvatarStoragePath } from '@/features/profile/domain/profileValidation';
+import { accountAbortedResult, AccountScopeManager, defaultAccountScopeManager } from '@/services/auth/accountScope';
 import { getSupabaseClient } from '@/services/supabase/client';
-import { logSafeError, mapSupabaseError } from '@/services/supabase/errorMapper';
+import { mapSupabaseError } from '@/services/supabase/errorMapper';
 
 export interface SupabaseProfileRepositoryOptions {
   readonly client?: SupabaseClient<Database>;
@@ -28,331 +14,183 @@ export interface SupabaseProfileRepositoryOptions {
   readonly queryClient?: QueryClient;
 }
 
-function mapProfileRow(row: Tables<'profiles'>): UserProfile {
+type ProfileRow = {
+  id: string; display_name: string | null; username: string | null; avatar_url: string | null;
+  bio: string | null; role: 'user' | 'admin'; onboarding_completed: boolean; revision: number;
+  created_at: string; updated_at: string;
+};
+type SettingsRow = {
+  profile_id: string; theme_preference: 'light' | 'dark' | 'system'; language: 'tr' | 'en';
+  timezone: string; daily_goal_minutes: number; notify_course_updates: boolean;
+  notify_reminders: boolean; notify_announcements: boolean; reduce_motion: boolean;
+  high_contrast: boolean; revision: number; updated_at: string;
+};
+type Relation<Row, Write> = { Row: Row; Update: Partial<Write> & { revision: number }; Insert: never; Relationships: [] };
+type ProfileFields = Omit<ProfileRow, 'id' | 'role' | 'revision' | 'created_at' | 'updated_at'>;
+type SettingsFields = Omit<SettingsRow, 'profile_id' | 'revision' | 'updated_at'>;
+type SharedIdentityDatabase = { public: {
+  Tables: { profiles: Relation<ProfileRow, ProfileFields>; user_settings: Relation<SettingsRow, SettingsFields> };
+  Views: Record<never, never>; Functions: Record<never, never>;
+} };
+type IdentityClient = SupabaseClient<SharedIdentityDatabase>;
+
+const PROFILE_COLUMNS = 'id,display_name,username,avatar_url,bio,role,onboarding_completed,revision,created_at,updated_at';
+const SETTINGS_COLUMNS = 'profile_id,theme_preference,language,timezone,daily_goal_minutes,notify_course_updates,notify_reminders,notify_announcements,reduce_motion,high_contrast,revision,updated_at';
+
+function mapProfile(row: ProfileRow): UserProfile {
   return {
-    id: row.id,
-    displayName: row.display_name ?? null,
-    username: row.username ?? null,
-    avatarId: row.avatar_id ?? null,
-    avatarUrl: row.avatar_url ?? null,
-    bio: row.bio ?? null,
-    role: row.role,
-    onboardingCompleted: row.onboarding_completed,
-    onboardingStep: row.onboarding_step,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
+    id: row.id, displayName: row.display_name, username: row.username, avatarId: null,
+    avatarUrl: row.avatar_url, bio: row.bio, role: row.role === 'admin' ? 'admin' : 'user',
+    onboardingCompleted: row.onboarding_completed, onboardingStep: 0,
+    createdAt: row.created_at, updatedAt: row.updated_at,
   };
 }
 
-function mapPreferencesRow(row: Tables<'user_preferences'>): UserPreferences {
-  const interests = Array.isArray(row.interests_json)
-    ? row.interests_json.filter((i): i is string => typeof i === 'string')
-    : [];
-
+function mapSettings(row: SettingsRow): UserPreferences {
   return {
-    profileId: row.profile_id,
-    themePreference: row.theme_preference,
-    language: row.language,
-    timezone: row.tz,
-    dailyGoalMinutes: row.daily_goal_minutes,
-    level: row.level ?? null,
-    interests,
-    reminderTime: row.reminder_time ?? null,
-    remindersEnabled: row.reminders_enabled,
-    notifyCourseUpdates: row.notify_course_updates,
-    notifyAchievements: row.notify_achievements,
-    notifyMissions: row.notify_missions,
-    notifyWeeklySummary: row.notify_weekly_summary,
-    reduceMotion: row.reduce_motion,
-    fontScale: row.font_scale,
-    highContrast: row.high_contrast,
-    updatedAt: row.updated_at,
+    profileId: row.profile_id, themePreference: row.theme_preference, language: row.language,
+    timezone: row.timezone, dailyGoalMinutes: row.daily_goal_minutes, level: null, interests: [],
+    reminderTime: null, remindersEnabled: row.notify_reminders, notifyCourseUpdates: row.notify_course_updates,
+    notifyAnnouncements: row.notify_announcements, notifyAchievements: false, notifyMissions: false,
+    notifyWeeklySummary: false, reduceMotion: row.reduce_motion, fontScale: 1,
+    highContrast: row.high_contrast, updatedAt: row.updated_at,
   };
 }
 
-/**
- * Profile & Preferences repository enforcing strict field allowlists,
- * avatar Storage owner path isolation, and gated account deletion.
- */
+const sessionRequired = () => new AppError({
+  code: 'AUTH_REQUIRED', messageKey: 'error.authRequired', safeMessage: 'Bu işlem için oturum açmanız gerekiyor.',
+});
+const unsupportedFields = () => new AppError({
+  code: 'VALIDATION', messageKey: 'profile.unsupportedFields', safeMessage: 'Bu alan ortak hesap ayarlarında desteklenmiyor.',
+});
+const conflict = () => new AppError({
+  code: 'CONFLICT', messageKey: 'profile.revisionConflict', safeMessage: 'Bilgiler başka bir işlemle güncellendi. Yenileyip tekrar deneyin.',
+  causeCode: 'REVISION_CONFLICT',
+});
+
 export class SupabaseProfileRepository {
-  private readonly injectedClient?: SupabaseClient<Database>;
   private readonly accountScope: AccountScopeManager;
-  private readonly queryClient?: QueryClient;
 
-  constructor(options: SupabaseProfileRepositoryOptions = {}) {
-    this.injectedClient = options.client;
+  constructor(private readonly options: SupabaseProfileRepositoryOptions = {}) {
     this.accountScope = options.accountScope ?? defaultAccountScopeManager;
-    this.queryClient = options.queryClient;
   }
 
-  private resolveClient(): Result<SupabaseClient<Database>> {
-    return this.injectedClient ? ok(this.injectedClient) : getSupabaseClient();
-  }
-
-  private async requireUserId(client: SupabaseClient<Database>): Promise<Result<string>> {
-    const { data } = await client.auth.getSession();
-    const userId = data.session?.user.id;
-    if (!userId) {
-      return err(
-        new AppError({
-          code: 'AUTH_REQUIRED',
-          messageKey: 'error.authRequired',
-          safeMessage: 'Bu işlem için oturum açmanız gerekiyor.',
-          causeCode: '28000',
-        }),
-      );
-    }
-    return ok(userId);
-  }
-
-  async getProfile(): Promise<Result<UserProfile>> {
-    const clientRes = this.resolveClient();
-    if (!clientRes.ok) return clientRes;
-    const client = clientRes.data;
-
+  private async forAccount<T>(
+    expectedId: string | null | undefined,
+    action: (client: IdentityClient, id: string, signal: AbortSignal) => Promise<T>,
+  ): Promise<Result<T>> {
+    const resolved = this.options.client ? ok(this.options.client) : getSupabaseClient();
+    if (!resolved.ok) return resolved;
+    const client = resolved.data as unknown as IdentityClient;
     const { epoch, signal } = this.accountScope.captureRequestContext();
-    const uidRes = await this.requireUserId(client);
-    if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
-    if (!uidRes.ok) return uidRes;
-
     try {
-      const { data, error } = await client
-        .from('profiles')
-        .select('*')
-        .eq('id', uidRes.data)
-        .maybeSingle();
-
+      const { data, error } = await client.auth.getSession();
+      if (error) throw error;
+      const id = data.session?.user.id;
       if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
-      if (error || !data) {
-        const mapped = mapSupabaseError(error ?? { code: 'P0002' });
-        logSafeError(mapped);
-        return err(mapped);
+      if (!id) return err(sessionRequired());
+      const scopedId = this.accountScope.getAccountId();
+      if ((expectedId !== undefined && expectedId !== id) || (scopedId !== null && scopedId !== id)) {
+        return accountAbortedResult();
       }
-
-      return ok(mapProfileRow(data));
-    } catch (caught) {
+      const result = await action(client, id, signal);
+      return this.accountScope.isStale(epoch, signal) ? accountAbortedResult() : ok(result);
+    } catch (error) {
       if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
-      const mapped = mapSupabaseError(caught);
-      logSafeError(mapped);
-      return err(mapped);
+      return err(error instanceof AppError ? error : mapSupabaseError(error));
     }
   }
 
-  async updateProfile(input: UpdateProfileInput): Promise<Result<UserProfile>> {
-    const sanitizedRes = sanitizeProfileUpdate(input as unknown as Record<string, unknown>);
-    if (!sanitizedRes.ok) return sanitizedRes;
-
-    const clientRes = this.resolveClient();
-    if (!clientRes.ok) return clientRes;
-    const client = clientRes.data;
-
-    const { epoch, signal } = this.accountScope.captureRequestContext();
-    const uidRes = await this.requireUserId(client);
-    if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
-    if (!uidRes.ok) return uidRes;
-
-    const clean = sanitizedRes.data;
-    const updatePayload: TablesUpdate<'profiles'> = {};
-    if (clean.displayName !== undefined) updatePayload.display_name = clean.displayName;
-    if (clean.username !== undefined) updatePayload.username = clean.username;
-    if (clean.avatarId !== undefined) updatePayload.avatar_id = clean.avatarId;
-    if (clean.avatarUrl !== undefined) updatePayload.avatar_url = clean.avatarUrl;
-    if (clean.bio !== undefined) updatePayload.bio = clean.bio;
-    if (clean.onboardingCompleted !== undefined) {
-      updatePayload.onboarding_completed = clean.onboardingCompleted;
-    }
-    if (clean.onboardingStep !== undefined) {
-      updatePayload.onboarding_step = clean.onboardingStep;
-    }
-
-    try {
-      const { data, error } = await client
-        .from('profiles')
-        .update(updatePayload)
-        .eq('id', uidRes.data)
-        .select('*')
-        .maybeSingle();
-
-      if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
-      if (error || !data) {
-        const mapped = mapSupabaseError(error ?? { code: 'P0002' });
-        logSafeError(mapped);
-        return err(mapped);
-      }
-
-      return ok(mapProfileRow(data));
-    } catch (caught) {
-      if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
-      const mapped = mapSupabaseError(caught);
-      logSafeError(mapped);
-      return err(mapped);
-    }
+  private async readProfile(client: IdentityClient, id: string, signal: AbortSignal): Promise<ProfileRow> {
+    const { data, error } = await client.from('profiles').select(PROFILE_COLUMNS).eq('id', id).abortSignal(signal).single();
+    if (error) throw error;
+    return data;
   }
 
-  async getSignedAvatarUrl(storagePath: string, expiresInSeconds = 300): Promise<Result<string>> {
-    const clientRes = this.resolveClient();
-    if (!clientRes.ok) return clientRes;
-    const client = clientRes.data;
-
-    const { epoch, signal } = this.accountScope.captureRequestContext();
-    const uidRes = await this.requireUserId(client);
-    if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
-    if (!uidRes.ok) return uidRes;
-
-    const pathRes = validateAvatarStoragePath(uidRes.data, storagePath);
-    if (!pathRes.ok) return pathRes;
-
-    try {
-      const { data, error } = await client.storage
-        .from('user-avatars')
-        .createSignedUrl(pathRes.data, expiresInSeconds);
-
-      if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
-      if (error || !data?.signedUrl) {
-        const mapped = mapSupabaseError(error ?? { code: 'NOT_FOUND' });
-        logSafeError(mapped);
-        return err(mapped);
-      }
-
-      return ok(data.signedUrl);
-    } catch (caught) {
-      if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
-      const mapped = mapSupabaseError(caught);
-      logSafeError(mapped);
-      return err(mapped);
-    }
+  private async readSettings(client: IdentityClient, id: string, signal: AbortSignal): Promise<SettingsRow> {
+    const { data, error } = await client.from('user_settings').select(SETTINGS_COLUMNS).eq('profile_id', id).abortSignal(signal).single();
+    if (error) throw error;
+    return data;
   }
 
-  async getPreferences(): Promise<Result<UserPreferences>> {
-    const clientRes = this.resolveClient();
-    if (!clientRes.ok) return clientRes;
-    const client = clientRes.data;
-
-    const { epoch, signal } = this.accountScope.captureRequestContext();
-    const uidRes = await this.requireUserId(client);
-    if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
-    if (!uidRes.ok) return uidRes;
-
-    try {
-      const { data, error } = await client
-        .from('user_preferences')
-        .select('*')
-        .eq('profile_id', uidRes.data)
-        .maybeSingle();
-
-      if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
-      if (error || !data) {
-        const mapped = mapSupabaseError(error ?? { code: 'P0002' });
-        logSafeError(mapped);
-        return err(mapped);
-      }
-
-      return ok(mapPreferencesRow(data));
-    } catch (caught) {
-      if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
-      const mapped = mapSupabaseError(caught);
-      logSafeError(mapped);
-      return err(mapped);
-    }
+  getProfile(expectedId?: string | null): Promise<Result<UserProfile>> {
+    return this.forAccount(expectedId, async (client, id, signal) => mapProfile(await this.readProfile(client, id, signal)));
   }
 
-  async updatePreferences(input: UpdatePreferencesInput): Promise<Result<UserPreferences>> {
-    const sanitizedRes = sanitizePreferencesUpdate(input as unknown as Record<string, unknown>);
-    if (!sanitizedRes.ok) return sanitizedRes;
-
-    const clientRes = this.resolveClient();
-    if (!clientRes.ok) return clientRes;
-    const client = clientRes.data;
-
-    const { epoch, signal } = this.accountScope.captureRequestContext();
-    const uidRes = await this.requireUserId(client);
-    if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
-    if (!uidRes.ok) return uidRes;
-
-    const clean = sanitizedRes.data;
-    const payload: TablesUpdate<'user_preferences'> = {};
-    if (clean.themePreference !== undefined) payload.theme_preference = clean.themePreference;
-    if (clean.language !== undefined) payload.language = clean.language;
-    if (clean.timezone !== undefined) payload.tz = clean.timezone;
-    if (clean.dailyGoalMinutes !== undefined) payload.daily_goal_minutes = clean.dailyGoalMinutes;
-    if (clean.level !== undefined) payload.level = clean.level;
-    if (clean.interests !== undefined) payload.interests_json = [...clean.interests] as Json;
-    if (clean.reminderTime !== undefined) payload.reminder_time = clean.reminderTime;
-    if (clean.remindersEnabled !== undefined) payload.reminders_enabled = clean.remindersEnabled;
-    if (clean.notifyCourseUpdates !== undefined) {
-      payload.notify_course_updates = clean.notifyCourseUpdates;
-    }
-    if (clean.notifyAchievements !== undefined) {
-      payload.notify_achievements = clean.notifyAchievements;
-    }
-    if (clean.notifyMissions !== undefined) payload.notify_missions = clean.notifyMissions;
-    if (clean.notifyWeeklySummary !== undefined) {
-      payload.notify_weekly_summary = clean.notifyWeeklySummary;
-    }
-    if (clean.reduceMotion !== undefined) payload.reduce_motion = clean.reduceMotion;
-    if (clean.fontScale !== undefined) payload.font_scale = clean.fontScale;
-    if (clean.highContrast !== undefined) payload.high_contrast = clean.highContrast;
-
-    try {
-      const { data, error } = await client
-        .from('user_preferences')
-        .update(payload)
-        .eq('profile_id', uidRes.data)
-        .select('*')
-        .maybeSingle();
-
-      if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
-      if (error || !data) {
-        const mapped = mapSupabaseError(error ?? { code: 'P0002' });
-        logSafeError(mapped);
-        return err(mapped);
-      }
-
-      return ok(mapPreferencesRow(data));
-    } catch (caught) {
-      if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
-      const mapped = mapSupabaseError(caught);
-      logSafeError(mapped);
-      return err(mapped);
-    }
+  async updateProfile(input: UpdateProfileInput, expectedId?: string | null): Promise<Result<UserProfile>> {
+    const result = sanitizeProfileUpdate({ ...input });
+    if (!result.ok) return result;
+    const { displayName, username, avatarUrl, bio, onboardingCompleted, avatarId, onboardingStep } = result.data;
+    if (avatarId !== undefined || onboardingStep !== undefined) return err(unsupportedFields());
+    const fields: Partial<ProfileFields> = {
+      display_name: displayName, username, avatar_url: avatarUrl, bio, onboarding_completed: onboardingCompleted,
+    };
+    return this.forAccount(expectedId, async (client, id, signal) => {
+      const current = await this.readProfile(client, id, signal);
+      if (Object.values(fields).every((value) => value === undefined)) return mapProfile(current);
+      const { data, error } = await client.from('profiles').update({ ...fields, revision: current.revision + 1 })
+        .eq('id', id).eq('revision', current.revision).select(PROFILE_COLUMNS).abortSignal(signal).maybeSingle();
+      if (error) throw error;
+      if (!data) throw conflict();
+      return mapProfile(data);
+    });
   }
 
-  /**
-   * Account deletion requires fresh re-authentication, explicit confirmation phrase,
-   * and an authorized backend deletion/retention workflow. Never fakes success.
-   */
+  getPreferences(expectedId?: string | null): Promise<Result<UserPreferences>> {
+    return this.forAccount(expectedId, async (client, id, signal) => mapSettings(await this.readSettings(client, id, signal)));
+  }
+
+  async updatePreferences(input: UpdatePreferencesInput, expectedId?: string | null): Promise<Result<UserPreferences>> {
+    const result = sanitizePreferencesUpdate({ ...input });
+    if (!result.ok) return result;
+    const { themePreference, language, timezone, dailyGoalMinutes, remindersEnabled, notifyCourseUpdates,
+      notifyAnnouncements, reduceMotion, highContrast, ...unsupported } = result.data;
+    if (Object.values(unsupported).some((value) => value !== undefined)) return err(unsupportedFields());
+    if (language !== undefined && language !== 'tr' && language !== 'en') return err(unsupportedFields());
+    const fields: Partial<SettingsFields> = {
+      theme_preference: themePreference, language, timezone, daily_goal_minutes: dailyGoalMinutes,
+      notify_reminders: remindersEnabled, notify_course_updates: notifyCourseUpdates,
+      notify_announcements: notifyAnnouncements, reduce_motion: reduceMotion, high_contrast: highContrast,
+    };
+    return this.forAccount(expectedId, async (client, id, signal) => {
+      const current = await this.readSettings(client, id, signal);
+      if (Object.values(fields).every((value) => value === undefined)) return mapSettings(current);
+      const { data, error } = await client.from('user_settings').update({ ...fields, revision: current.revision + 1 })
+        .eq('profile_id', id).eq('revision', current.revision).select(SETTINGS_COLUMNS).abortSignal(signal).maybeSingle();
+      if (error) throw error;
+      if (!data) throw conflict();
+      return mapSettings(data);
+    });
+  }
+
+  getSignedAvatarUrl(storagePath: string, expiresInSeconds = 300): Promise<Result<string>> {
+    return this.forAccount(undefined, async (client, id) => {
+      const validated = validateAvatarStoragePath(id, storagePath);
+      if (!validated.ok) throw validated.error;
+      const { data, error } = await client.storage.from('avatars').createSignedUrl(validated.data, expiresInSeconds);
+      if (error) throw error;
+      return data.signedUrl;
+    });
+  }
+
   async deleteAccount(input: DeleteAccountInput): Promise<Result<void>> {
     if (!input.reauthTokenOrPassword.trim() || !input.confirmationPhrase.trim()) {
-      return err(
-        new AppError({
-          code: 'VALIDATION',
-          messageKey: 'profile.deleteConfirmationRequired',
-          safeMessage: 'Hesap silme işlemi için yeniden doğrulama ve onay ifadesi gereklidir.',
-          causeCode: 'DELETE_ACCOUNT_VALIDATION',
-        }),
-      );
+      return err(new AppError({
+        code: 'VALIDATION', messageKey: 'profile.deleteConfirmationRequired',
+        safeMessage: 'Hesap silme işlemi için yeniden doğrulama ve onay ifadesi gereklidir.',
+        causeCode: 'DELETE_ACCOUNT_VALIDATION',
+      }));
     }
-
-    const clientRes = this.resolveClient();
-    if (!clientRes.ok) return clientRes;
-    const uidRes = await this.requireUserId(clientRes.data);
-    if (!uidRes.ok) return uidRes;
-
-    return err(
-      new AppError({
-        code: 'FORBIDDEN',
-        messageKey: 'profile.deleteAccountWorkflowRequired',
+    return this.forAccount(undefined, async () => {
+      throw new AppError({
+        code: 'FORBIDDEN', messageKey: 'profile.deleteAccountWorkflowRequired',
         safeMessage: 'Hesap silme işlemi için sunucu yetkilendirme akışı henüz etkin değil.',
         causeCode: 'DELETE_WORKFLOW_DISABLED',
-      }),
-    );
+      });
+    });
   }
 
-  /**
-   * Clears visible private cache and transitions account scope on logout
-   * without silently wiping pending D3 outbox records.
-   */
   clearVisiblePrivateCache(): void {
-    this.accountScope.transitionAccount(null, this.queryClient);
+    this.accountScope.transitionAccount(null, this.options.queryClient);
   }
 }

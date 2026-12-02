@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppError } from '@/contracts/errors';
-import type { LocalStudioHttpRepository, LocalStudioLessonBlock } from '@/features/studio/data/localStudioHttpRepository';
+import type { LocalStudioLessonBlock } from '@/features/studio/data/localStudioHttpRepository';
+import type { StudioAdminRepository } from '@/features/studio/data/studioAdminRepository';
 import { sanitizeLessonBlocks } from '@/features/learning/domain/lessonContent';
 import { LessonBlockRenderer } from '@/features/learning/ui/LessonBlockRenderer';
 import { Button, Card, Chip, ErrorState, IconButton, Skeleton, Text, TextField } from '@/design-system/primitives';
@@ -119,7 +120,7 @@ function parseOptions(value: string): Record<string, unknown>[] {
 }
 
 /** Typed, block-based lesson content editor sharing the learner renderer for preview. */
-export function LessonBlocksEditor({ repo, lessonId }: { repo: LocalStudioHttpRepository; lessonId: string }) {
+export function LessonBlocksEditor({ repo, lessonId }: { repo: StudioAdminRepository; lessonId: string }) {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: ['studio', 'lesson-editor', lessonId],

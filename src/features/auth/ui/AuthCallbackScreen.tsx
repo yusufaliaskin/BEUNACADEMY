@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import type { AuthRepository } from '@/contracts/repositories';
 import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
@@ -7,8 +7,10 @@ import { useExchangeAuthCode } from '@/features/auth/hooks/useAuth';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { publishAuthenticatedSession, useAuthGate } from '@/providers/AuthGateContext';
 import { consumePendingProtectedPath } from '@/providers/AuthSceneBoundary';
+import { authCallbackUrl } from '@/services/auth/pkce';
 import { SPACING } from '@/design-system/tokens';
 import { Button, Card, ErrorState, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { ResetPasswordScreen } from './ResetPasswordScreen';
 
 export interface AuthCallbackScreenProps {
   readonly authRepo?: AuthRepository;
@@ -17,20 +19,32 @@ export interface AuthCallbackScreenProps {
 
 export function AuthCallbackScreen({ authRepo, callbackUrl }: AuthCallbackScreenProps) {
   const router = useRouter();
-  const params = useLocalSearchParams<{ url?: string; code?: string }>();
+  const { url, code, error, state, expires_at, exp, token_hash, type } = useLocalSearchParams<{
+    url?: string;
+    code?: string;
+    error?: string;
+    state?: string;
+    expires_at?: string;
+    exp?: string;
+    token_hash?: string;
+    type?: string;
+  }>();
   const { setSessionState, setRestoreError } = useAuthGate();
   const appServices = useOptionalAppServices();
   const repo = useMemo(() => authRepo ?? appServices?.auth ?? new SupabaseAuthRepository(), [authRepo, appServices]);
   const exchangeMutation = useExchangeAuthCode(repo);
 
-  // Supabase PKCE redirects to a web path with `?code=`; rebuild the allowlisted URL
-  // shape so the same validator and exchange path handle both deep links and web callbacks.
-  const webCallbackUrl =
-    typeof params.code === 'string' && params.code.length > 0 && typeof window !== 'undefined' && window.location?.origin
-      ? `${window.location.origin}/callback?code=${encodeURIComponent(params.code)}`
-      : '';
-  const resolvedUrl = callbackUrl ?? ((typeof params.url === 'string' ? params.url : '') || webCallbackUrl);
+  const callbackParams = new URLSearchParams();
+  for (const [key, value] of Object.entries({ code, error, state, expires_at, exp, token_hash, type })) {
+    if (Array.isArray(value)) value.forEach((entry) => callbackParams.append(key, entry));
+    else if (typeof value === 'string') callbackParams.set(key, value);
+  }
+  const origin = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location?.origin : undefined;
+  const query = callbackParams.toString();
+  const routeUrl = query ? `${authCallbackUrl(origin)}?${query}` : '';
+  const resolvedUrl = callbackUrl ?? (typeof url === 'string' ? url : routeUrl);
   const [errorText, setErrorText] = useState<string | null>(null);
+  const [recoveryUrl, setRecoveryUrl] = useState<string | null>(null);
   const attemptedUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -41,6 +55,11 @@ export function AuthCallbackScreen({ authRepo, callbackUrl }: AuthCallbackScreen
     exchangeMutation
       .mutateAsync(resolvedUrl)
       .then(async (session) => {
+        if (attemptedUrlRef.current !== resolvedUrl) return;
+        if (session.purpose === 'password-recovery') {
+          setRecoveryUrl(resolvedUrl);
+          return;
+        }
         await publishAuthenticatedSession(
           session,
           setSessionState,
@@ -50,6 +69,7 @@ export function AuthCallbackScreen({ authRepo, callbackUrl }: AuthCallbackScreen
         router.replace((consumePendingProtectedPath() ?? '/(tabs)/home') as Href);
       })
       .catch((error) => {
+        if (attemptedUrlRef.current !== resolvedUrl) return;
         const safeMessage =
           error && typeof error === 'object' && 'safeMessage' in error
             ? String((error as { safeMessage: string }).safeMessage)
@@ -57,6 +77,8 @@ export function AuthCallbackScreen({ authRepo, callbackUrl }: AuthCallbackScreen
         setErrorText(safeMessage);
       });
   }, [exchangeMutation, resolvedUrl, router, setSessionState, setRestoreError, appServices]);
+
+  if (recoveryUrl && recoveryUrl === resolvedUrl) return <ResetPasswordScreen authRepo={repo} linkRecovery />;
 
   const effectiveError = !resolvedUrl ? 'Doğrulama bağlantısı eksik veya geçersiz.' : errorText;
 

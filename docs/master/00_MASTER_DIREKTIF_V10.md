@@ -1,3 +1,5 @@
+﻿> **Tarihsel arşiv.** Güncel bağlayıcı direktif [BEUN_CODEX_MASTER.md](../../BEUN_CODEX_MASTER.md). Aşağıdaki faz, Qoder/DeepSeek, alt ajan ve SQLite çalışma talimatları yürürlükte değildir.
+
 # BEÜN ACADEMY MOBILE — QODER MASTER DEVELOPMENT DIRECTIVE V10.0
 
 MULTI-AGENT ORCHESTRATION · SUPABASE ONLY · PROFESSIONAL UI/UX · APPLE MOTION · ANDROID RELEASE

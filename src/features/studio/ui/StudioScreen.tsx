@@ -9,6 +9,7 @@ import {
   type LocalStudioAnalytics,
   type LocalStudioCategory,
 } from '@/features/studio/data/localStudioHttpRepository';
+import type { StudioAdminRepository } from '@/features/studio/data/studioAdminRepository';
 import { SupabaseStudioRepository } from '@/features/studio/data/supabaseStudioRepository';
 import {
   useManagedCourses,
@@ -38,7 +39,7 @@ import {
 const STUDIO_ALLOWED_ROLES: readonly UserRole[] = ['admin', 'creator', 'moderator'];
 
 export interface StudioScreenProps {
-  readonly studioRepo?: SupabaseStudioRepository;
+  readonly studioRepo?: StudioAdminRepository;
   readonly accountId?: UserId | null;
   readonly role?: UserRole | null;
 }

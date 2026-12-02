@@ -6,6 +6,7 @@
 import type { AppErrorCode, Result } from './errors';
 import type {
   AppNotification,
+  AuthCallbackSession,
   AuthProviderId,
   AuthSession,
   BeunInstalledPackage,
@@ -77,6 +78,7 @@ export interface AuthRepository {
   getSessionSnapshot?(): Promise<Result<AuthSession | null>>;
   onAuthStateChange(listener: (session: AuthSession | null, event?: string) => void): () => void;
   signInWithPassword(input: SignInInput): Promise<Result<AuthSession>>;
+  listSignInProviders?(signal?: AbortSignal): Promise<Result<readonly AuthProviderId[]>>;
   /**
    * Starts an external identity-provider sign-in (redirect flow). Resolves once the
    * browser/runtime is navigating; the session arrives through `exchangeAuthCode`.
@@ -97,7 +99,7 @@ export interface AuthRepository {
   updatePassword(newPassword: string): Promise<Result<void>>;
   /** Re-authenticated password change; port implementations must verify the current password. */
   changePassword?(currentPassword: string, newPassword: string): Promise<Result<void>>;
-  exchangeAuthCode(callbackUrl: string): Promise<Result<AuthSession>>;
+  exchangeAuthCode(callbackUrl: string): Promise<Result<AuthCallbackSession>>;
   signOut(options?: { readonly clearPendingOnConfirm?: boolean }): Promise<Result<void>>;
   deleteAccount(input: DeleteAccountInput): Promise<Result<void>>;
 }

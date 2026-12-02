@@ -23,9 +23,11 @@ import { logSafeError, mapSupabaseError } from '@/services/supabase/errorMapper'
 import { DEFAULT_PRIVATE_TTL_MS, type BeunCacheEngine } from '@/storage/cache/beunCacheEngine';
 import type { LocalStore } from '@/storage/sqlite/localStore';
 import type { LessonCompletionIntent } from '@/storage/sqlite/lessonCompletionIntent';
+import { completeSharedLesson, enrollSharedCourse, type SharedEnrollmentRow } from './sharedLearning';
 
 export interface SupabaseLearningRepositoryOptions {
   readonly client?: SupabaseClient<Database>;
+  readonly sharedContract?: boolean;
   readonly accountScope?: AccountScopeManager;
   readonly outbox?: SyncOutboxPort;
   readonly queueNoteMutation?: (operation: OutboxEnqueueInput<unknown>) => Promise<Result<void>>;
@@ -46,7 +48,7 @@ function generateUuid(): string {
   return `${hex()}${hex()}-${hex()}-4${hex().slice(1)}-8${hex().slice(1)}-${hex()}${hex()}${hex()}`;
 }
 
-function mapEnrollmentRow(row: Tables<'enrollments'>): Enrollment {
+function mapEnrollmentRow(row: SharedEnrollmentRow): Enrollment {
   return {
     id: row.id,
     profileId: row.profile_id,
@@ -130,6 +132,7 @@ function parseCompleteLessonOutcome(raw: unknown): CompleteLessonOutcome | null 
  */
 export class SupabaseLearningRepository implements LearningRepository {
   private readonly injectedClient?: SupabaseClient<Database>;
+  private readonly sharedContract: boolean;
   private readonly accountScope: AccountScopeManager;
   private readonly outbox?: SyncOutboxPort;
   private readonly queueNoteMutation?: SupabaseLearningRepositoryOptions['queueNoteMutation'];
@@ -151,6 +154,7 @@ export class SupabaseLearningRepository implements LearningRepository {
 
   constructor(options: SupabaseLearningRepositoryOptions = {}) {
     this.injectedClient = options.client;
+    this.sharedContract = options.sharedContract ?? !options.client;
     this.accountScope = options.accountScope ?? defaultAccountScopeManager;
     this.outbox = options.outbox;
     this.queueNoteMutation = options.queueNoteMutation;
@@ -284,6 +288,10 @@ export class SupabaseLearningRepository implements LearningRepository {
     const payloadHash = sha256Hex(`enroll:${input.courseId}`);
     return this.runIdempotent(userRes.data, input.operationId, payloadHash, async () => {
       try {
+        if (this.sharedContract) {
+          const row = await enrollSharedCourse(client, userRes.data, input.courseId, signal);
+          return this.isStale(epoch, signal) ? this.abortedResult() : ok(mapEnrollmentRow(row));
+        }
         const { data, error } = await client.rpc('enroll_in_course_v2', {
           p_course_id: input.courseId,
           p_operation_id: input.operationId,
@@ -426,6 +434,10 @@ export class SupabaseLearningRepository implements LearningRepository {
     const payloadHash = sha256Hex(`lesson_complete:${input.lessonId}`);
     return this.runIdempotent(userRes.data, input.operationId, payloadHash, async () => {
       try {
+        if (this.sharedContract) {
+          const completed = await completeSharedLesson(client, userRes.data, input.lessonId, signal);
+          return this.isStale(epoch, signal) ? this.abortedResult() : ok(completed);
+        }
         const { data, error } = await client.rpc('complete_lesson_v2', {
           p_lesson_id: input.lessonId,
           p_operation_id: input.operationId,

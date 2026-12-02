@@ -1,6 +1,6 @@
 import React from 'react';
 import { AppState, Button as NativeButton, Linking, type AppStateStatus } from 'react-native';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppError, err, ok } from '@/contracts/errors';
@@ -1065,6 +1065,24 @@ describe('F4 — Ders Okuyucu, Video/Notlar ve 7 Quiz Tipi UI', () => {
         type: 'matching',
         pairs: {},
       });
+    });
+
+    it('keeps the clear control outside the prompt pressable (no nested buttons)', async () => {
+      const matchingQ = sevenTypeQuestions[5] as Extract<PublicQuestionDto, { type: 'matching' }>;
+
+      await renderWithProviders(
+        <MatchingQuestion
+          question={matchingQ}
+          value={{ type: 'matching', pairs: { 'p-1': 'Arayüz Kütüphanesi' } }}
+          onChange={jest.fn()}
+        />,
+      );
+
+      // A pressable inside a pressable renders nested <button> elements on web
+      // (hydration warning + unreliable clicks), so the clear control must be a sibling.
+      const promptCard = screen.getByTestId('matching-prompt-p-1');
+      expect(within(promptCard).queryByTestId('matching-clear-p-1')).toBeNull();
+      expect(screen.getByTestId('matching-clear-p-1')).toBeTruthy();
     });
 
     it('supports ImageQuestion accessible region selection and point mode coordinates', async () => {

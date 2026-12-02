@@ -3,10 +3,19 @@
 > **A1 · S1 çıkışı · 2026-12-01** · Kaynak: `C:\Users\yusuf\Desktop\BEUN Academy Web` (salt okunur)
 > **Sözleşme snapshot:** `docs/shared-backend/` 16/16 dosya, MD5 seti → [`S1_CONTRACT_INTAKE.md`](./S1_CONTRACT_INTAKE.md) §2
 > **Web HEAD:** `fb7f4d6` — **sözleşme ve migration'lar commit edilmemiş** (untracked). Commit hash pin olarak kullanılamaz.
-> **Hosted:** `uyallpcykygkdcezpgym` · `public` şeması boş · 0 bucket · Edge deploy yok → **her aile için NOT DEPLOYED**.
+> **Hosted, 2026-12-02:** Bağlı production projesinde dört ortak migration eksik. Salt okunur SQL ile beklenen altı nesnenin fiziksel `public` şemasında bulunmadığı doğrulandı. Bu durum `PGRST205` yanıtlarının kök nedenidir. Auth email etkin, Google ve Apple kapalı. Veritabanında Auth kullanıcısı ve Storage bucket sayısı sıfır. [PostgREST hata kodları](https://supabase.com/docs/guides/api/rest/postgrest-error-codes).
 > **Mobil yasak:** hosted'a migration push, canlı mutation, tahmini kolon adı, secret yazımı, local fallback.
 
-Bu belge **Antigravity'ye (web/A1 tarafı) gönderilecek toplu istek listesidir.** Her kart: capability ID · mobil senaryo · bağımlı ekran · beklenen I/O · auth/RLS/idempotency · acceptance. Mobil kabul kriterleri mobilde doğrulanır; hosted iddiası operatör onayı olmadan yazılmaz.
+Bu belge ortak backend sahibiyle koordinasyon kaydıdır. Aşağıdaki SUPPORTED/PARTIAL/MISSING durumları SQL ve yazılı sözleşmeyi ifade eder. Hosted işlev kabulü ayrıca ölçülür.
+
+`node scripts/migration-rehearsal.mjs` web deposundan salt okunur çalıştırıldı. İzole PGlite provası exit 0, dört migration yeniden uygulanabildi, beş kursluk katalog seed'i tekrarlandı, RLS, Storage policy, trigger ve backup/restore kontrolleri geçti. Dört SQL dosyası web çalışma ağacında hâlâ untracked. İncelenen snapshot SHA-256:
+
+| SQL | SHA-256 |
+| --- | --- |
+| `202611300001_web_core.sql` | `aae0bc44adaee476d1e3a127fb5751c423121501e74aca9341bd1b1dc9137be2` |
+| `202611300002_storage.sql` | `604b35b9e9aab2ede7c9dbeec7332be5d9763af565f83505f8041a4dc269ecca` |
+| `202612010001_web_api.sql` | `ab1f822bb584e44d5fbeec11b0ee16f6049083d504c065f99e15628101a09fa3` |
+| `202612010002_web_hardening_and_parity.sql` | `55629840e7e64137a5d62eb4bc41ca6680aa290592a85e93ba5dde30688fc3a3` |
 
 ## Durum özeti (kanıta dayalı)
 
@@ -25,7 +34,17 @@ Bu belge **Antigravity'ye (web/A1 tarafı) gönderilecek toplu istek listesidir.
 # P0 — Blokaj
 
 ## BE-G14 — Deployment & sözleşme pinleme gate'i
-- **Mobil senaryo:** Hiçbir hosted okuma/yazma bugün mümkün değil (PGRST205, 0 bucket, redirect allowlist yok).
+
+Supabase CLI 3.4.0, web çalışma dizininde `migration list --linked`, `db query --read-only --remote` ve `db push --dry-run --remote` komutlarını exit 0 ile tamamladı. Bağlı hedef `uyallpcykygkdcezpgym`. `to_regclass` ile `categories`, `courses`, `v_course_catalog`, `profiles`, `user_settings` ve `quizzes` için NULL görüldü. `anon` ve `authenticated` rollerinde `public` şema kullanım izni var. `authenticator` için PostgreSQL rol ayarlarında açık `pgrst.db_schemas` tanımı bulunmadı. Mobil doğru hosted URL'yi kullanıyor. Web development dotenv dosyasında geçerli bir hosted URL yapılandırılmamış.
+
+Yetkili web sahibinin production uygulama sırası:
+
+1. Web kökünde `supabase migration list --remote` ve `supabase db push --dry-run --remote` ile hedefi ve yukarıdaki dört SQL dosyasını doğrula.
+2. Açık production onayından sonra aynı kökte `supabase db push --remote` çalıştır. Yeni migration numarası üretme. Katalog yüklemesi için ayrıca onaylandığında `supabase db query --remote --file server/db/seed-catalog.sql` çalıştır.
+3. Dashboard **Integrations → Data API** üzerinden `public` erişimini doğrula. Nesneler oluştuğu halde Data API görünürlüğü gecikirse SQL Editor üzerinden `NOTIFY pgrst, 'reload schema';` çalıştır. İlk yönetici ataması, Auth redirect allowlist ve Google/Apple sağlayıcı ayarları web sahibinin kabulüne bağlıdır.
+
+- **Mobil durum:** Profiles ve `user_settings` adapter'ı ile Studio yayın, enrollment ve temel ders tamamlama RPC'leri bağlandı. Tam Studio editörü, bildirimler/kaydedilenler ve değerlendirme yaşam döngüsü için diğer ortak portlar açık.
+- **Mobil senaryo:** Şema uygulandıktan sonra hosted RLS/Storage, Auth redirect allowlist ve rol tabanlı akışlar doğrulanacak.
 - **Bağımlı ekran:** Tümü (auth, katalog, ders, quiz, profil, studio).
 - **Beklenen I/O:** Web tarafı: `supabase link` + `db push` (4 migration) + `seed-catalog.sql` + `0001_normalize_brand_accent.sql`; Storage bucket'ları oluşur; Auth Dashboard'a `beunacademy://auth/callback`, `beunacademy://reset-password` + web callback'leri eklenir; `account-delete` deploy (`APP_ORIGIN` secret). Mobil tarafı: `contract_version` alanı veya MD5 snapshot ile fail-closed kontrol.
 - **Auth/RLS/idempotency:** Operatör/yazılı onay zorunlu; mobilde service_role yok. Seed demo kullanıcıları hosted'a girmez.
@@ -154,7 +173,7 @@ Bu belge **Antigravity'ye (web/A1 tarafı) gönderilecek toplu istek listesidir.
 
 ---
 
-# Mobil tarafında çözülecek (Antigravity'ye gönderilmez)
+# Mobil tarafında çözülecek
 
 | # | Konu | Kanıt |
 |---|---|---|
@@ -168,7 +187,18 @@ Bu belge **Antigravity'ye (web/A1 tarafı) gönderilecek toplu istek listesidir.
 
 ## Kabul ve kanıt kuralı
 
-- Hosted'a dokunmadan "SUPPORTED"/"çalışıyor" denmez. Bugünkü doğru durum: sözleşme okundu, deployment **NOT DEPLOYED**.
+- Sözleşme ve yerel prova doğrulandı. Hosted kabulü Data API, Storage ve rol tabanlı akışlar doğrulanana kadar açık.
 - Her mobil kabul testi gerçek yanıt gövdesi, hata kodu veya ekran kanıtıyla kapatılır; mock PASS sayılmaz.
 - Secret, token, service_role anahtarı hiçbir dokümana, loga veya bundle'a yazılmaz.
 - Sözleşme sürümü ilan edilene kadar mobil bilinmeyen alanda tahmin etmez: açık hata + `NOT_DEPLOYED`/`CONTRACT_UNAVAILABLE` gösterir.
+
+---
+## 2026-12-02 — V10.2 TASK 01 mobile progress
+
+Mobil Admin Studio, ortak Supabase sözleşmesindeki desteğe göre genişletildi (`SupabaseStudioRepository implements StudioAdminRepository`):
+
+- Gerçek Supabase: getCourse, updateCourse, addModule, addLesson, updateLesson (markdown bloğa yazar), setLessonPreview, addYoutube, addMaterial/deleteMaterial, getLessonEditor/saveLessonBlocks, listCategories/createCategory/updateCategory, listStudents (api_studio_students), announcements, audit_logs, course_revisions + api_restore_course, getAnalytics, getQuizQuestions (api_studio_quiz_detail), saveQuizQuestions (api_save_quiz_questions).
+- Dürüst NOT_SUPPORTED (BACKEND_GAPS: MISSING): completion policy, mini projects, learning paths, content reports, course final.
+- UI artık ortak `StudioAdminRepository` arayüzüyle çalışır; kurs/müfredat/quiz/blok/ders editörleri Supabase sağlayıcısında da kullanılabilir. Analitik/kategori kartları hosted doğrulama yapılana kadar yerel modda kalır.
+- Yeni test: `__tests__/studio/supabase-studio-question-mapping.test.ts` (7 soru tipi payload/answer-key eşlemesi).
+- Hosted doğrulama BE-G14 (dört migration) nedeniyle **BLOCKED**; bu metotlar canlı veriyle doğrulanmadı.

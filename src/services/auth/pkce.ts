@@ -2,6 +2,10 @@ import { AppError, err, ok, type Result } from '@/contracts/errors';
 
 export const ALLOWED_AUTH_CALLBACK_URL = 'beunacademy://auth/callback';
 
+export function authCallbackUrl(webOrigin?: string): string {
+  return webOrigin ? `${webOrigin}/callback` : ALLOWED_AUTH_CALLBACK_URL;
+}
+
 export interface PkceCallbackPayload {
   readonly code: string;
   readonly state: string | null;
@@ -71,6 +75,9 @@ export function validateAuthRedirectUrl(
     );
   }
 
+  // React Native's URL implementation only exposes host/path for HTTP(S).
+  if (rawUrl.split(/[?#]/, 1)[0] === ALLOWED_AUTH_CALLBACK_URL) return ok(rawUrl);
+
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
@@ -96,16 +103,12 @@ export function validateAuthRedirectUrl(
     );
   }
 
-  const isAppCallback =
-    parsed.protocol === 'beunacademy:' &&
-    parsed.hostname === 'auth' &&
-    parsed.pathname === '/callback';
   const isAllowlistedWebCallback =
     (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
     parsed.pathname === '/callback' &&
     allowedWebOrigins.includes(parsed.origin);
 
-  if (!isAppCallback && !isAllowlistedWebCallback) {
+  if (!isAllowlistedWebCallback) {
     return err(
       new AppError({
         code: 'VALIDATION',
@@ -148,7 +151,7 @@ export function validatePkceCallback(
   }
 
   const code = parsed.searchParams.get('code');
-  if (!code || !/^[A-Za-z0-9._-]{4,512}$/.test(code)) {
+  if (parsed.searchParams.getAll('code').length !== 1 || !code || !/^[A-Za-z0-9._-]{4,512}$/.test(code)) {
     return err(
       new AppError({
         code: 'VALIDATION',

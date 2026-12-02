@@ -48,7 +48,7 @@ export function ProfileScreen({
   const [gateVisible, setGateVisible] = useState(false);
 
   const appServices = useOptionalAppServices();
-  const isLocalMode = Boolean(appServices?.publicCatalog);
+  const isLocalMode = Boolean(appServices?.localLearning);
   const pRepo = useMemo(
     () => profileRepo ?? appServices?.profile ?? new SupabaseProfileRepository(),
     [profileRepo, appServices],

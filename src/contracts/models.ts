@@ -48,6 +48,10 @@ export interface AuthSession {
   readonly displayName?: string;
 }
 
+export interface AuthCallbackSession extends AuthSession {
+  readonly purpose?: 'password-recovery';
+}
+
 export interface SignInInput {
   readonly email: string;
   readonly password: string;
@@ -125,6 +129,7 @@ export interface UserPreferences {
   readonly reminderTime: string | null;
   readonly remindersEnabled: boolean;
   readonly notifyCourseUpdates: boolean;
+  readonly notifyAnnouncements?: boolean;
   readonly notifyAchievements: boolean;
   readonly notifyMissions: boolean;
   readonly notifyWeeklySummary: boolean;
@@ -144,6 +149,7 @@ export interface UpdatePreferencesInput {
   readonly reminderTime?: string | null;
   readonly remindersEnabled?: boolean;
   readonly notifyCourseUpdates?: boolean;
+  readonly notifyAnnouncements?: boolean;
   readonly notifyAchievements?: boolean;
   readonly notifyMissions?: boolean;
   readonly notifyWeeklySummary?: boolean;

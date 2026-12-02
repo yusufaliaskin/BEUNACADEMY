@@ -25,7 +25,7 @@ function unwrapResult<T>(result: Result<T>): T {
 export function useProfile(repo: SupabaseProfileRepository, accountId: UserId | null) {
   return useQuery<UserProfile, AppError>({
     queryKey: profileQueryKeys(accountId).profile,
-    queryFn: async () => unwrapResult(await repo.getProfile()),
+    queryFn: async () => unwrapResult(await repo.getProfile(accountId)),
     enabled: Boolean(accountId),
   });
 }
@@ -34,9 +34,9 @@ export function useUpdateProfile(repo: SupabaseProfileRepository, accountId: Use
   const queryClient = useQueryClient();
   const key = profileQueryKeys(accountId).profile;
   return useMutation<UserProfile, AppError, UpdateProfileInput>({
-    mutationFn: async (input) => unwrapResult(await repo.updateProfile(input)),
+    mutationFn: async (input) => unwrapResult(await repo.updateProfile(input, accountId)),
     onSuccess: (updated) => {
-      queryClient.setQueryData(key, updated);
+      queryClient.setQueriesData({ queryKey: key, exact: true }, updated);
     },
   });
 }
@@ -44,7 +44,7 @@ export function useUpdateProfile(repo: SupabaseProfileRepository, accountId: Use
 export function usePreferences(repo: SupabaseProfileRepository, accountId: UserId | null) {
   return useQuery<UserPreferences, AppError>({
     queryKey: profileQueryKeys(accountId).preferences,
-    queryFn: async () => unwrapResult(await repo.getPreferences()),
+    queryFn: async () => unwrapResult(await repo.getPreferences(accountId)),
     enabled: Boolean(accountId),
   });
 }
@@ -53,9 +53,9 @@ export function useUpdatePreferences(repo: SupabaseProfileRepository, accountId:
   const queryClient = useQueryClient();
   const key = profileQueryKeys(accountId).preferences;
   return useMutation<UserPreferences, AppError, UpdatePreferencesInput>({
-    mutationFn: async (input) => unwrapResult(await repo.updatePreferences(input)),
+    mutationFn: async (input) => unwrapResult(await repo.updatePreferences(input, accountId)),
     onSuccess: (updated) => {
-      queryClient.setQueryData(key, updated);
+      queryClient.setQueriesData({ queryKey: key, exact: true }, updated);
     },
   });
 }

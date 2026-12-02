@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
+import { isSupabaseConfigured } from '@/config/env';
 import { AppError, err, ok, type AppErrorCode, type Result } from '@/contracts/errors';
 import type {
   AuthSession,
@@ -37,6 +38,7 @@ import { SupabaseCalendarRepository } from '@/features/calendar/data/supabaseCal
 import { SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
 import { LocalCatalogHttpRepository } from '@/features/courses/data/localCatalogHttpRepository';
 import type { PublicCatalogRepository } from '@/features/courses/data/publicCatalogRepository';
+import { SharedPublicCatalogRepository } from '@/features/courses/data/sharedPublicCatalogRepository';
 import {
   BeunDownloadManager,
   BeunStorageManager,
@@ -58,6 +60,7 @@ import { SupabasePersonalRepository } from '@/features/personal/data/supabasePer
 import { LocalProfileHttpRepository } from '@/features/profile/data/localProfileHttpRepository';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { LocalStudioHttpRepository } from '@/features/studio/data/localStudioHttpRepository';
+import type { StudioAdminRepository } from '@/features/studio/data/studioAdminRepository';
 import { SupabaseStudioRepository } from '@/features/studio/data/supabaseStudioRepository';
 import { AccountScopeManager } from '@/services/auth/accountScope';
 import { TextDownloadManifestService } from '@/features/downloads/data/textDownloadManifest';
@@ -742,7 +745,7 @@ export interface AppServices {
   readonly textDownloadManifest: TextDownloadManifestService;
   readonly scopedTextPackages: ScopedTextPackageStore;
   readonly personal: SupabasePersonalRepository;
-  readonly studio: SupabaseStudioRepository;
+  readonly studio: StudioAdminRepository;
   readonly draftPort: QuizDraftPort;
   readonly outboxPort: SyncOutboxPort | null;
 
@@ -1394,7 +1397,7 @@ export function createAppServices(options: CreateAppServicesOptions = {}): AppSe
     logger,
     auth,
     catalog,
-    publicCatalog: localCatalog,
+    publicCatalog: localCatalog ?? (isSupabaseConfigured() ? new SharedPublicCatalogRepository() : null),
     learning,
     localLearning: localLearningRepository,
     localCurriculum,

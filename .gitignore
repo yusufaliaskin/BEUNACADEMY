@@ -14,6 +14,11 @@ expo-env.d.ts
 # Native
 /ios
 /android
+modules/*/android/build/
+modules/*/android/.cxx/
+*.apk
+*.aab
+*.keystore
 *.orig.*
 *.jks
 *.p8
@@ -26,7 +31,9 @@ expo-env.d.ts
 
 # Environment
 .env
+.env.*
 .env*.local
+!.env.example
 
 # Testing & Coverage
 coverage/

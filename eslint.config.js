@@ -14,7 +14,7 @@ module.exports = defineConfig([
     // Jest harness/config files execute in Node (CommonJS), not in the app runtime:
     // declare the Node environment so `require`/`module`/`__dirname`/`process` are
     // known globals here instead of relaxing `no-undef`.
-    files: ['jest.config.js', 'jest.resolver.js'],
+    files: ['jest.config.js', 'jest.resolver.js', 'scripts/*.cjs', 'scripts/e2e/*.cjs'],
     languageOptions: {
       globals: {
         ...globals.node,

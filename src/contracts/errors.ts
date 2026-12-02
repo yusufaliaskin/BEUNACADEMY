@@ -128,6 +128,10 @@ export const POSTGRES_SQLSTATE_TO_ERROR_CODE: Readonly<Record<string, AppErrorCo
 
 export const DOMAIN_TOKEN_TO_ERROR_CODE: Readonly<Record<string, AppErrorCode>> = {
   auth_required: 'AUTH_REQUIRED',
+  admin_required: 'FORBIDDEN',
+  access_denied: 'FORBIDDEN',
+  course_not_available: 'NOT_FOUND',
+  publish_validation: 'VALIDATION',
   not_enrolled: 'FORBIDDEN',
   forbidden: 'FORBIDDEN',
   quiz_required: 'VALIDATION',

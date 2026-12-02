@@ -76,6 +76,8 @@ describe('root auth scene boundary', () => {
     expect(isPublicCatalogBrowseRoute('/(tabs)/explore')).toBe(true);
     expect(isPublicCatalogBrowseRoute('/(tabs)/search')).toBe(true);
     expect(isPublicCatalogBrowseRoute('/course/python-basics')).toBe(true);
+    expect(isPublicCatalogBrowseRoute('/category/yazilim')).toBe(true);
+    expect(isPublicCatalogBrowseRoute('/category/yazilim/private')).toBe(false);
     expect(isPublicCatalogBrowseRoute('/course/python-basics/lesson/7')).toBe(false);
     expect(isPublicCatalogBrowseRoute('/lesson/lesson-1')).toBe(false);
     expect(isPublicCatalogBrowseRoute('/quiz/quiz-1')).toBe(false);

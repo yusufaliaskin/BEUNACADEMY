@@ -76,7 +76,7 @@ export function classifySupabasePublicKey(
   const key = value?.trim();
   if (!key) return null;
   if (isPrivilegedSupabaseKey(key)) return 'privileged';
-  if (key.toLowerCase().startsWith('sb_publishable_')) return 'publishable';
+  if (/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) return 'publishable';
   if (readJwtRole(key) === 'anon') return 'anon';
   return 'opaque';
 }
@@ -101,9 +101,22 @@ export function isSecureSupabaseUrl(
     return false;
   }
 
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) return false;
   if (parsed.protocol === 'https:') return true;
   if (parsed.protocol !== 'http:') return false;
   return appEnv === 'development' && LOOPBACK_HOSTNAMES.has(parsed.hostname);
+}
+
+export function usableSupabaseKeyKind(
+  key: string,
+  url: string,
+  appEnv: AppEnvName,
+): 'publishable' | 'anon' | null {
+  if (!isSecureSupabaseUrl(url, appEnv)) return null;
+  const kind = classifySupabasePublicKey(key);
+  if (kind === 'publishable') return kind;
+  return kind === 'anon' && appEnv === 'development' &&
+    LOOPBACK_HOSTNAMES.has(new URL(url).hostname) ? kind : null;
 }
 
 const trimmedOptionalString = z.preprocess((value) => {
@@ -118,7 +131,9 @@ const publicClientKeySchema = trimmedOptionalString.refine(
     message:
       'Privileged Supabase keys (sb_secret_*, sbp_*, JWT role=service_role) must never be exposed through EXPO_PUBLIC_* variables.',
   },
-);
+).refine((key) => !key || classifySupabasePublicKey(key) !== 'opaque', {
+  message: 'Supabase client keys must use the publishable or legacy anon key format.',
+});
 
 const envSchema = z
   .object({
@@ -209,7 +224,7 @@ export const env: AppEnv = createRuntimeEnv();
 export interface SupabasePublicConfig {
   readonly url: string;
   readonly key: string;
-  readonly keyKind: Exclude<SupabasePublicKeyKind, 'privileged'>;
+  readonly keyKind: 'publishable' | 'anon';
 }
 
 /**
@@ -226,14 +241,12 @@ export function resolveSupabasePublicConfig(
   > = env,
 ): SupabasePublicConfig | null {
   const url = source.EXPO_PUBLIC_SUPABASE_URL?.trim();
-  const key = (
-    source.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? source.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-  )?.trim();
+  const key = source.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ||
+    source.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim();
   if (!url || !key) return null;
 
-  const keyKind = classifySupabasePublicKey(key);
-  if (!keyKind || keyKind === 'privileged') return null;
-  if (!isSecureSupabaseUrl(url, source.EXPO_PUBLIC_APP_ENV)) return null;
+  const keyKind = usableSupabaseKeyKind(key, url, source.EXPO_PUBLIC_APP_ENV);
+  if (!keyKind) return null;
 
   return { url, key, keyKind };
 }

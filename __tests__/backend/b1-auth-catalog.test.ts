@@ -2,6 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/data/supabase/database.types';
 import { AppError } from '@/contracts/errors';
+import { redirectSystemPath } from '@/app/+native-intent';
 import {
   createChunkedSecureStoreAdapter,
   getSupabaseClient,
@@ -93,6 +94,15 @@ describe('B1 — Auth, PKCE, SecureStore, Account Isolation, Catalog & Enrollmen
   /* 2. PKCE Callback & Redirect Allowlist                                    */
   /* ------------------------------------------------------------------------ */
   describe('PKCE & redirect allowlist', () => {
+    it('routes the registered native callback to the public Expo route on cold and warm launches', () => {
+      for (const initial of [true, false]) {
+        expect(redirectSystemPath({ path: 'beunacademy://auth/callback?code=valid_code', initial }))
+          .toBe('/callback?code=valid_code');
+        expect(redirectSystemPath({ path: 'beunacademy://course/python', initial }))
+          .toBe('beunacademy://course/python');
+      }
+    });
+
     it('accepts valid beunacademy://auth/callback and rejects backslash bypasses', () => {
       const valid = validateAuthRedirectUrl('beunacademy://auth/callback');
       expect(valid.ok).toBe(true);
@@ -163,6 +173,46 @@ describe('B1 — Auth, PKCE, SecureStore, Account Isolation, Catalog & Enrollmen
   /* 3. Error Mapper & Auth Policy Gate                                       */
   /* ------------------------------------------------------------------------ */
   describe('Error mapper & Auth policy gate', () => {
+    it('exchanges a recovery token hash with GoTrue and preserves the authenticated purpose', async () => {
+      const verifyOtp = jest.fn().mockResolvedValue({
+        data: { session: { user: { id: 'recovery-user' } } }, error: null,
+      });
+      const exchangeCodeForSession = jest.fn();
+      const repo = new SupabaseAuthRepository({
+        client: { auth: { verifyOtp, exchangeCodeForSession } } as unknown as SupabaseClient<Database>,
+        accountScope: new AccountScopeManager(),
+      });
+      const token = 'fake_recovery_hash';
+      const invalid = await repo.exchangeAuthCode(`beunacademy://auth/callback?token_hash=${token}&type=recovery&code=both`);
+      expect(invalid.ok).toBe(false);
+      expect(verifyOtp).not.toHaveBeenCalled();
+      const result = await repo.exchangeAuthCode(`beunacademy://auth/callback?token_hash=${token}&type=recovery`);
+      expect(verifyOtp).toHaveBeenCalledWith({ token_hash: token, type: 'recovery' });
+      expect(exchangeCodeForSession).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ ok: true, data: { purpose: 'password-recovery', user: { id: 'recovery-user' } } });
+    });
+
+    it('uses the registered native callback for signup and resend', async () => {
+      const signUp = jest.fn().mockResolvedValue({ data: { session: null }, error: null });
+      const resend = jest.fn().mockResolvedValue({ error: null });
+      const repo = new SupabaseAuthRepository({
+        client: { auth: { signUp, resend } } as unknown as SupabaseClient<Database>,
+        accessPolicyMode: 'open_registration',
+      });
+      const email = 'student@example.com';
+      expect(await repo.signUp({ email, password: 'password123', displayName: 'Test User', acceptTerms: true }))
+        .toEqual({ ok: true, data: { session: null, requiresEmailVerification: true } });
+      await repo.resendVerificationEmail(email);
+      expect(signUp).toHaveBeenCalledWith({
+        email, password: 'password123', options: {
+          emailRedirectTo: 'beunacademy://auth/callback', data: { display_name: 'Test User' },
+        },
+      });
+      expect(resend).toHaveBeenCalledWith({
+        type: 'signup', email, options: { emailRedirectTo: 'beunacademy://auth/callback' },
+      });
+    });
+
     it('normalizes login errors to prevent account enumeration', () => {
       const err1 = normalizeAuthError({ message: 'User not found' }, 'signIn');
       const err2 = normalizeAuthError({ message: 'Invalid login credentials' }, 'signIn');

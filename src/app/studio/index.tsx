@@ -12,7 +12,7 @@ export default function StudioRoute() {
     () => appServices?.profile ?? new SupabaseProfileRepository(),
     [appServices],
   );
-  const isLocalMode = Boolean(appServices?.publicCatalog);
+  const isLocalMode = Boolean(appServices?.localLearning);
   const profileQuery = useProfile(profileRepo, isLocalMode ? null : (session?.user.id ?? null));
 
   return (

@@ -3,15 +3,15 @@ import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppError } from '@/contracts/errors';
-import {
-  LocalStudioHttpRepository,
-  type LocalStudioAnnouncement,
-  type LocalStudioAuditEntry,
-  type LocalStudioContentReport,
-  type LocalStudioMiniProject,
-  type LocalStudioLearningPath,
-  type LocalStudioStudent,
+import type {
+  LocalStudioAnnouncement,
+  LocalStudioAuditEntry,
+  LocalStudioContentReport,
+  LocalStudioMiniProject,
+  LocalStudioLearningPath,
+  LocalStudioStudent,
 } from '@/features/studio/data/localStudioHttpRepository';
+import type { StudioAdminRepository } from '@/features/studio/data/studioAdminRepository';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { Badge, Button, Card, Chip, EmptyState, ErrorState, Header, ListRow, Screen, Segment, Skeleton, Switch, Text, TextField } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
@@ -37,7 +37,7 @@ export function StudioManageScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const services = useOptionalAppServices();
-  const repo = services?.studio instanceof LocalStudioHttpRepository ? services.studio : null;
+  const repo: StudioAdminRepository | null = services?.studio ?? null;
   const [tab, setTab] = useState<ManageTab>('students');
   const [announcementTitle, setAnnouncementTitle] = useState('');
   const [announcementBody, setAnnouncementBody] = useState('');

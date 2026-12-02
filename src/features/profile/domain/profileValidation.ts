@@ -30,6 +30,7 @@ const ALLOWED_PREFERENCE_KEYS = new Set<string>([
   'reminderTime',
   'remindersEnabled',
   'notifyCourseUpdates',
+  'notifyAnnouncements',
   'notifyAchievements',
   'notifyMissions',
   'notifyWeeklySummary',
