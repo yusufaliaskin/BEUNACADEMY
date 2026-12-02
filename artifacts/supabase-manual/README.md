@@ -77,3 +77,28 @@ Alternatif: tek seferde uygulamak istersen `00_ALL_IN_ONE.sql` dosyasını yapı
 - `select id, name, public from storage.buckets;` sonucu
 
 Bu çıktılarla hosted doğrulamayı (TASK 06) gerçek veriyle yapacağım; öncesinde PASS iddiası yok.
+
+## İzole PostgreSQL doğrulaması (PGlite, 2026-12-02)
+
+Altı dosya bağımlılık sırasıyla izole PGlite üzerinde çalıştırıldı (`verify/run.mjs`; Supabase auth/storage şemaları `verify/00_bootstrap_supabase.sql` ile taklit edilir):
+
+- 01–06: **hepsi PASS** (tek hata yok).
+- RLS: `course_finals`, `practice_attempts`, `mini_projects`, `learning_paths`, `content_reports` = **enabled**.
+- `anon` yeni SECURITY DEFINER fonksiyonlarını **çalıştıramaz** (`api_final_start`, `api_practice_submit` = false).
+- `answer_options` istemci SELECT = **false**; `final_answer_options` grant var ama RLS yalnız admin satırlarını döndürür; öğrenci izolasyonu 0 satır ile doğrulandı.
+- Practice duplicate guard: `(profile_id, client_attempt_id)` unique kısıtı mevcut.
+- Bu doğrulama sırasında bulunan gerçek eksik: yeni tablolarda `authenticated` tablo grant'leri yoktu (RLS değil ACL hatası veriyordu) → 0015'e grant bloğu eklendi ve paket yeniden üretildi.
+
+Tekrar çalıştırma: `node artifacts/supabase-manual/verify/run.mjs` (yerel `@electric-sql/pglite` ile).
+
+## Manuel uygulama ↔ CLI migration geçmişi farkı
+
+Manuel SQL Editor uygulaması `supabase_migrations.schema_migrations` tablosuna kayıt **yazmaz**. Bu durumda `supabase db push` aynı dosyaları "uygulanmamış" görüp tekrar çalıştırmak ister.
+
+Güvenli prosedür (repair yapmadan):
+
+1. Önce `VERIFY.sql` ile nesnelerin gerçekten var olduğunu kanıtla.
+2. `supabase migration list --linked` çıktısını sakla; yerel dosyalar "local" görünür, remote boş olabilir.
+3. Web sahibiyle koordine et: dört web dosyası için tercih edilen yol `supabase db push --remote` (history doğru yazılır).
+4. Manuel uygulama kaçınılmazsa, **repair komutu çalıştırma**; `docs/shared-backend/MIGRATION_STATUS.md` içine dosya adı + uygulama tarihi + çıktı hash'i "manual applied" olarak yaz. CI/push öncesi bu not esas alınır.
+5. 05/06 mobil sahipli dosyalar için ileride `supabase db push` ile history eşitlemesi planlanır; o zamana kadar 0014/0015'in tekrar çalıştırılması zararsızdır (idempotent) ancak `courses` kolon ALTER'ı `IF NOT EXISTS` olduğu için güvenlidir.

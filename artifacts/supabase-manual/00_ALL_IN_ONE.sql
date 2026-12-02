@@ -2909,6 +2909,25 @@ CREATE POLICY p_reports_admin_update ON public.content_reports FOR UPDATE TO aut
   USING (public.is_admin()) WITH CHECK (public.is_admin());
 
 -- ---------------------------------------------------------------------------
+-- 7b) Table privileges (RLS restricts rows; grants let the roles reach the table)
+-- ---------------------------------------------------------------------------
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.course_finals TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.final_questions TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.final_answer_options TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.final_attempts TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.final_answers TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.practice_attempts TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.practice_answers TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.mini_projects TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.mini_project_progress TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.learning_paths TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.learning_path_courses TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.content_reports TO authenticated;
+
+-- Answer-key tables stay RLS-gated to admins; the grants above never expose rows to learners.
+REVOKE ALL ON public.final_answer_options FROM PUBLIC, anon;
+
+-- ---------------------------------------------------------------------------
 -- 8) Admin studio reads for the new domains
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.api_studio_missing_domains()

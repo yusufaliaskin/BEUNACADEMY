@@ -1,5 +1,13 @@
 # Beün Academy — current state
 
+## V10.2 — SQL pack verified in isolated PGlite (2026-12-02)
+
+- `artifacts/supabase-manual/`: README, PRECHECK, 01–06 sıralı, `00_ALL_IN_ONE.sql`, VERIFY, `verify/` harness.
+- PGlite'de 01–06 sırasıyla **PASS**; RLS enabled, anon EXECUTE yok, answer-key izolasyonu 0 satır, practice unique guard mevcut.
+- Düzeltilen gerçek hata: 0015'te yeni tablolara `authenticated` grant'leri eksikti → eklendi, 06 + ALL_IN_ONE yeniden üretildi.
+- Manuel uygulama ↔ migration history farkı için repair'siz prosedür README'ye yazıldı.
+- Hosted doğrulama hâlâ BLOCKED (kullanıcı SQL uygulayacak).
+
 ## V10.2 TASK 03/04 — Practice/Final/Completion + Studio domains (PARTIAL) — 2026-12-02
 
 - `SupabaseAssessmentExtrasRepository`: practice start/submit, final intro/start/submit/result, `api_course_completion`. Practice hiçbir şekilde graded sonuç/XP/tamamlanma yazmaz.
