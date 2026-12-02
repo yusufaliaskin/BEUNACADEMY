@@ -1,5 +1,12 @@
 # Beün Academy — current state
 
+## V10.4 — Deep cleanup & Supabase-only gating (2026-12-02)
+
+- Migration history uzlaştırıldı: 0014/0015 nesneleri doğrulandıktan sonra history'ye kaydedildi; 0016 MCP ile; web 01-04 sahibinde bırakıldı.
+- Güvenlik denetimi: 44 SECURITY DEFINER fonksiyonun tamamı explicit `search_path`; anon EXECUTE yalnız is_admin/course_enrollment_count (policy/view için); internal fonksiyonlar authenticated'a kapalı.
+- **Production gating düzeltildi:** native local authority artık yalnız `NODE_ENV=development` + `__DEV__` iken etkin; release (`production`) ve test'te kapalı → Supabase-only production. b2/b4 26/26 PASS.
+- Disk: ilk temizlikte 7.78 GB geri kazanıldı (build/cache/QA çıktıları); kaynak kodu ve APK korundu.
+
 ## V10.4 — DB hardening via MCP (2026-12-02)
 
 - Supabase MCP aktif; `list_migrations` boştu (manuel kurulum) → MCP `apply_migration` ile `fk_indexes_0016` kaydedildi.

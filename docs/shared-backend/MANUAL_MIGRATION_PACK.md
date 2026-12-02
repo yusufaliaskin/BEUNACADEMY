@@ -88,3 +88,12 @@ curl -s -H "apikey: $KEY" "https://uyallpcykygkdcezpgym.supabase.co/rest/v1/cate
 
 - Quiz Engine (TASK 02) `api_quiz_start/submit/result/receipt_by_client` ile hazır; 0014 uygulanınca `api_quiz_detail` pre-start görünümü de gerçek veriyle çalışır.
 - Studio, practice, final, completion, projects, paths, reports mobil repository'leri 0015 sonrası bağlanacak (TASK 01/03/04 sırası). Uygulanmadığı sürece bu ekranlar `BACKEND_NOT_SUPPORTED` / BLOCKED gösterir; sahte başarı yok.
+
+
+## Migration history uzlaştırma — 2026-12-02
+
+- Supabase MCP `list_migrations` başlangıçta yalnız `fk_indexes_0016` gösteriyordu.
+- Mobil sahipli 0014/0015 için **önce nesne doğrulaması** yapıldı (tablolar + fonksiyon imzaları), sonra `schema_migrations`'a `202612020014 mobile_quiz_bridges` ve `202612020015 mobile_missing_domains` kayıtları eklendi (yeniden çalıştırma yok, repair komutu yok).
+- 0016 MCP `apply_migration` ile uygulandı ve kaydedildi.
+- Web sahibine ait dört migration (202611300001..202612010002) history'ye **yazılmadı** — sahiplik web tarafında; CLI `db push` ile doğal kayıt bekleniyor. Bu durum `MIGRATION_STATUS` notu olarak burada kayıtlıdır.
+- Gelecekteki mobil migration'lar MCP `apply_migration` ile uygulanır; repo dosyası ve hosted history birlikte ilerler.

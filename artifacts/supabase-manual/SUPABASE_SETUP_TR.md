@@ -111,3 +111,11 @@ Service role / DB password / OAuth secret **mobilde yok**.
 - Provider durumları (Google/Apple açık/kapalı)
 
 Bunlarla TASK 06 hosted doğrulaması yapılır. SQL uygulanmadan V10.2 PASS sayılmaz.
+
+
+## 9. Güvenlik ayarları (Dashboard)
+
+1. **Authentication → Policies / Password**: *Leaked password protection* **AÇ** (HaveIBeenPwned). Advisor WARN bunu bekliyor.
+2. **Authentication → Providers**: Google/Apple kapalı kalır; açmadan OAuth akışı BLOCKED.
+3. **Database → Advisors**: Security advisor'da kalan `SECURITY DEFINER executable` uyarıları API katmanı için bilinçli; `auth_rls_initplan` ve `multiple_permissive_policies` WARN'ları davranış değiştirmeden planlanacak.
+4. `write_rate_events` (app_private): RLS açık, policy yok = varsayılan DENY; dışarıya kapalı.

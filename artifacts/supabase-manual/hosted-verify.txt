@@ -74,3 +74,13 @@ public_read=200 (70 bytes), owner_delete=200. Bucket policy'leri dogru.
 api_final_detail / api_final_receipt_by_client / api_practice_submit mevcut.
 finalDetail=200 (1 soru, 2 option, anahtar yok), student final_answer_options=0 satir,
 submit=%100 passed, receiptByClient ayni attempt, completion completed=true finalPassed=true, anon=401. Cleanup 204.
+
+== Migration history reconciliation (2026-12-02, MCP) ==
+- list_migrations: fk_indexes_0016 (MCP)
+- 0014/0015: objects verified first, then history rows 202612020014/15 inserted (no rerun, no repair)
+- web 01-04: history untouched (web owner); documented in MANUAL_MIGRATION_PACK.md
+
+== Security definer audit (MCP) ==
+- 44 SECURITY DEFINER fonksiyonun tamaminda explicit search_path var.
+- anon EXECUTE yalniz is_admin() ve course_enrollment_count() (policy/view icin bilincli); digerleri anon=revoke, authenticated=allow.
+- internal fonksiyonlar (complete_lesson, enroll_course, recompute, handle_new_user, role guard) auth_exec=false.

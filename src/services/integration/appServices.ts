@@ -945,8 +945,12 @@ export function createAppServices(options: CreateAppServicesOptions = {}): AppSe
   const webLocalAuthorityEnabled = Platform.OS === 'web' &&
     (options.env?.NODE_ENV ?? process.env.NODE_ENV) === 'development' &&
     (options.env?.EXPO_PUBLIC_BEUN_LOCAL_AUTHORITY_PROXY ?? process.env.EXPO_PUBLIC_BEUN_LOCAL_AUTHORITY_PROXY) === '1';
-  const nativeLocalAuthorityEnabled = Platform.OS !== 'web' &&
-    (options.env?.NODE_ENV ?? process.env.NODE_ENV) !== 'test';
+  // Supabase-only production: the in-process SQLite authority is a dev/test harness
+  // and must never be the runtime backend of a release build.
+  const nativeEnv = (options.env?.NODE_ENV ?? process.env.NODE_ENV)?.trim().toLowerCase();
+  const nativeLocalAuthorityEnabled = Platform.OS !== 'web'
+    && nativeEnv === 'development'
+    && (typeof __DEV__ !== 'boolean' || __DEV__);
   const localAuthorityEnabled = webLocalAuthorityEnabled || nativeLocalAuthorityEnabled;
   const nativeFetcher: ((input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) | undefined =
     nativeLocalAuthorityEnabled
