@@ -48,3 +48,15 @@ api_practice_start(missing source)=400 SOURCE_ATTEMPT_NOT_FOUND
 api_final_intro(missing)=400 FINAL_NOT_FOUND
 api_course_completion(missing)=400 COURSE_NOT_FOUND
 => Engel: admin rolü + seed verisi. Kod tarafı shared RPC yollarında (enroll_course_self, complete_lesson_self).
+
+== Practice E2E after PATCH_PRACTICE_SUBMIT (2026-12-02) ==
+gradedSubmit=200 percent=0
+practiceStart=200 questions=2 (yalniz yanlis sorular)
+practiceSubmit=200 percent=100 review=2
+practiceDuplicate=200 status=completed (idempotent)
+gradedHistory=1 -> 1 (practice graded gecmisi degistirmedi)
+completion=false -> false (practice tamamlanmayi degistirmedi)
+student answer_options=403 (cevap anahtari kapali)
+anon practice_attempts=401 (veri izolasyonu)
+foreign attempt=ATTEMPT_NOT_FOUND (ownership)
+cleanup=0 rows

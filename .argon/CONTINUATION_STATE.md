@@ -1,5 +1,13 @@
 # Beün Academy — current state
 
+## TASK 06 — Practice hosted PASS (2026-12-02)
+
+- Kullanıcı PATCH_PRACTICE_SUBMIT.sql uyguladı; 42702 giderildi.
+- Practice start 200 (yalnız yanlış 2 soru), submit 200 %100 review 2, duplicate submit idempotent.
+- graded history 1→1, completion false→false (practice etkisiz). Cevap anahtarı 403, anon 401, yabancı attempt ATTEMPT_NOT_FOUND. Test verisi temizlendi.
+- Kanıt: `artifacts/supabase-manual/hosted-verify.txt`.
+- Hosted kalan: Storage bucket/policy görsel doğrulama (Dashboard), notifications/materials uçtan uca, seed'li gerçek katalog.
+
 ## TASK 06 — Deep hosted E2E (2026-12-02)
 
 - Admin rolü yükseltildi (b8b06ef8...). Admin Studio: students 200; kategori/kurs/modül/ders/blok INSERT 201; publish gate içerik bloğu isteyip sonra 200 (revision 1).
