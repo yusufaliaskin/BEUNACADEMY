@@ -61,6 +61,7 @@ export function Switch({
         accessibilityRole="switch"
         accessibilityLabel={label}
         accessibilityState={{ checked: value, disabled }}
+        aria-checked={value}
         style={[
           styles.track,
           {

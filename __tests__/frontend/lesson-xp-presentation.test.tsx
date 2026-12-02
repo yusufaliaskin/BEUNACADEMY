@@ -25,7 +25,8 @@ jest.mock('@/design-system/primitives', () => {
   const Container = ({ children }: { children?: React.ReactNode }) => ReactActual.createElement(Native.View, null, children);
   return {
     Screen: Container, Card: Container, Header: Container, ErrorState: Container, Skeleton: Container,
-    OfflineBanner: Container, Badge: Container, Icon: Container,
+    OfflineBanner: Container, Badge: Container, Icon: Container, BottomSheet: Container,
+    TextField: ({ value, onChangeText, testID, placeholder }: { value?: string; onChangeText?: (v: string) => void; testID?: string; placeholder?: string }) => ReactActual.createElement(Native.TextInput, { value, onChangeText, testID, placeholder }),
     Chip: ({ label }: { label: string }) => ReactActual.createElement(Native.Text, null, label),
     Segment: ({ options }: { options: readonly { value: string; label: string }[] }) => ReactActual.createElement(Native.View, null, options.map((option) => ReactActual.createElement(Native.Text, { key: option.value }, option.label))),
     ReadingScaleProvider: ({ children }: { children?: React.ReactNode }) => ReactActual.createElement(ReactActual.Fragment, null, children),

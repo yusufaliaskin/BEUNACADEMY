@@ -31,6 +31,7 @@ export function Checkbox({
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityState={{ checked, disabled }}
+      aria-checked={checked}
       style={({ pressed }) => [
         styles.row,
         { minHeight: minTarget, opacity: pressed && !disabled ? 0.78 : 1 },

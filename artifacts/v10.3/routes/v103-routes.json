@@ -1,0 +1,359 @@
+{
+  "results": [
+    {
+      "name": "guest-login",
+      "route": "/login",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "guest-register",
+      "route": "/register",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "guest-reset-password",
+      "route": "/reset-password",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "guest-verify-email",
+      "route": "/verify-email",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "guest-onboarding",
+      "route": "/onboarding",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "root",
+      "route": "/",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "home",
+      "route": "/home",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "explore",
+      "route": "/explore",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "search",
+      "route": "/search",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "categories",
+      "route": "/categories",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "category",
+      "route": "/category/python-programlama",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "detail",
+      "route": "/course/python-temelleri",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "preview",
+      "route": "/course-preview/python-temelleri",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "course-index",
+      "route": "/course/course-beun-python-101",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "curriculum",
+      "route": "/course/course-beun-python-101/curriculum",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "course-projects",
+      "route": "/course/course-beun-python-101/projects",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "course-completed",
+      "route": "/course/course-beun-python-101/completed",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "lesson",
+      "route": "/lesson/lesson-beun-python-m1-l1?courseId=course-beun-python-101",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "quiz",
+      "route": "/quiz/quiz-beun-python-m1",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "quiz-practice",
+      "route": "/quiz/quiz-beun-python-m1/practice",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "quiz-result",
+      "route": "/quiz/quiz-beun-python-m1/result",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "quiz-history",
+      "route": "/quiz-history",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "learning-paths",
+      "route": "/learning-paths",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "projects",
+      "route": "/projects",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "final",
+      "route": "/final/course-beun-python-101",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "my-learning",
+      "route": "/my-learning",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "saved",
+      "route": "/saved",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "notifications",
+      "route": "/notifications",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "profile",
+      "route": "/profile",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "profile-edit",
+      "route": "/profile/edit",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "settings",
+      "route": "/settings",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "settings-about",
+      "route": "/settings/about",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "settings-language",
+      "route": "/settings/language",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "settings-legal",
+      "route": "/settings/legal",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "settings-password",
+      "route": "/settings/password",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "calendar",
+      "route": "/calendar",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "studio",
+      "route": "/studio",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "studio-editor",
+      "route": "/studio/course-beun-python-101",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "studio-manage",
+      "route": "/studio/manage",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "dev-gallery",
+      "route": "/dev/gallery",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "dev-glass",
+      "route": "/dev/glass-lab",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "session-expired",
+      "route": "/session-expired",
+      "ok": true,
+      "overflow": 0,
+      "unmatched": false,
+      "errors": []
+    },
+    {
+      "name": "learning-path-detail",
+      "route": "",
+      "ok": true,
+      "skipped": "no seeded path link"
+    },
+    {
+      "name": "project-detail",
+      "route": "",
+      "ok": true,
+      "skipped": "no project link"
+    },
+    {
+      "name": "quiz-history-detail",
+      "route": "",
+      "ok": true,
+      "skipped": "no attempt history"
+    }
+  ],
+  "failed": 0
+}

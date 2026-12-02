@@ -394,6 +394,7 @@ function KnowledgeCheckBlock({ block }: { block: Extract<ExtendedLessonBlock, { 
             onPress={() => setSelected(index)}
             accessibilityRole="radio"
             accessibilityState={{ selected: chosen }}
+            aria-checked={chosen}
             accessibilityLabel={option.label}
             style={[styles.knowledgeOption, { borderColor, backgroundColor: chosen ? colors.surfaceMuted : colors.surface }]}
           >
@@ -422,7 +423,7 @@ function PredictBlock({ block }: { block: Extract<ExtendedLessonBlock, { type: '
       <Badge label="Kod çıktısını tahmin et" tone="neutral" icon="terminal-outline" />
       <View style={[styles.codeBlock, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
         <Text variant="caption" tone="muted">{block.language}</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} tabIndex={0}>
           <Text style={[styles.codeText, { color: colors.text.primary }]}>{block.code}</Text>
         </ScrollView>
       </View>
@@ -486,7 +487,7 @@ function ComparisonBlock({ block }: { block: Extract<ExtendedLessonBlock, { type
   const { colors } = useTheme();
   return (
     <Card testID={`lesson-block-comparison-${block.id}`} style={styles.knowledgeCard}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} tabIndex={0}>
         <View style={[styles.comparison, { borderColor: colors.border.subtle }]}>
           <View style={[styles.comparisonRow, { backgroundColor: colors.surfaceMuted, borderBottomColor: colors.border.subtle }]}>
             <View style={styles.comparisonLabel}><Text variant="label"> </Text></View>
@@ -594,7 +595,7 @@ function CodeBlock({
         </Pressable>
       </View>
       {copyError ? <Text tone="danger">Kod kopyalanamadı.</Text> : null}
-      <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={styles.codeScroll}>
+      <ScrollView horizontal showsHorizontalScrollIndicator tabIndex={0} contentContainerStyle={styles.codeScroll}>
         <Text variant="body" style={styles.codeText} selectable>
           {tokens.map((token, index) => (
             <Text

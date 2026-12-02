@@ -209,6 +209,7 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
               onPress={() => toggleItem(index)}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: isChecked }}
+              aria-checked={isChecked}
               accessibilityLabel={item}
               style={[styles.checkRow, { borderColor: colors.border.subtle, minHeight: 44 }]}
               testID={`project-check-${index}`}

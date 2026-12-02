@@ -40,6 +40,7 @@ function BooleanOptionTile({
         accessibilityRole="radio"
         accessibilityLabel={option.label}
         accessibilityState={{ selected, disabled }}
+        aria-checked={selected}
         style={[
           styles.tile,
           {

@@ -6,10 +6,19 @@
 |---|---|---|
 | V10.1 | PASS | E2E 20/20, Jest 74/495, APK doğrulandı |
 | V10.2 | PASS | Tüm öğrenci/admin ekranları Supabase'e bağlı; hosted material/notification E2E, tam generated hosted tipleri, regresyon 65/65 |
-| V10.3 | PENDING | Screen audit/motion, device NOT_RUN |
+| V10.3 | PASS | 45/45 route audit, 21/21 browser E2E, visual 28/28, axe 0 (8 route), device NOT_RUN |
 | V10.4 | PARTIAL | 0016 FK index, gating, 7.78GB cleanup; kaynak SQLite retirement V10.5 sonrası |
 | V10.5 | PENDING | Android rebuild + regression + GitHub |
 | V11.0 | PENDING | Signing/onay |
+
+## V10.3 PASS — frontend/UX kapanış (2026-12-02)
+
+- Route audit: `scripts/e2e/v103-routes.cjs` — 45/45 PASS (40 auth + 5 guest route ailesi; root/home/explore/search/kategoriler/kurs detay+preview+index+curriculum+projects+completed/lesson/quiz+practice+result/history/yollar/projects/final/my-learning/saved/notifications/profile+edit/settings+4 alt/calendar/studio+2/dev+session-expired/login/register/reset/verify/onboarding). Dinamik detaylar ayrıca doğrulandı: `/learning-paths/python-yolu`, `/projects/hesap-makinesi` (0 console error). `quiz-history/{attemptId}` bu izole DB'de attempt olmadığı için NOT_RUN.
+- Görsel/responsive: visual-audit 16 route × {320,390,768} = 28/28 PASS, overflow=0. 412 dp + dark + reduced-motion: home/explore/detail/quiz/settings/learning-paths overflow=0, 0 console error; dark tema ekran görüntüsü doğrulandı (marka kırmızı/lacivert korunuyor).
+- E2E: `v101-flow.cjs` 21/21 PASS (admin dahil), CONSOLE_ERRORS=0.
+- A11y (axe WCAG 2.0/2.1 A+AA, @axe-core/playwright): ilk turda settings 6× switch + lesson 3× radio `aria-checked` eksik ve 1 scrollable-region-focusable bulundu. Düzeltildi: Switch/Radio/Checkbox primitives + BooleanQuestion + LessonBlockRenderer quiz radio + ProjectDetail checkbox `aria-checked`; horizontal ScrollView'lere `tabIndex=0`. Tekrar: 8 route (home/explore/detail/quiz/settings/my-learning/lesson/project) **0 violation**.
+- Jest: frontend+design-system 29 suite / 210 test PASS (LessonScreen rapor sheet mock'u BottomSheet/TextField ile güncellendi). tsc 0.
+- Gerçek cihaz/emülatör yok (`adb` yok) → native motion/Liquid Glass/klavye cihaz doğrulaması **NOT_RUN**; web kanıtı bunun yerine geçmez.
 
 ## V10.2 PASS — kapanış (2026-12-02)
 

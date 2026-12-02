@@ -30,6 +30,7 @@ export function Radio({
       accessibilityRole="radio"
       accessibilityLabel={label}
       accessibilityState={{ selected, disabled }}
+      aria-checked={selected}
       style={({ pressed }) => [
         styles.row,
         { minHeight: minTarget, opacity: pressed && !disabled ? 0.78 : 1 },
