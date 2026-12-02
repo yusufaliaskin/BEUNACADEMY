@@ -28,8 +28,10 @@ import {
 import { MiniVideoPlayer } from '@/features/media/ui/MiniVideoPlayer';
 import {
   Badge,
+  BottomSheet,
   Button,
   Card,
+  Chip,
   ErrorState,
   Header,
   Icon,
@@ -39,7 +41,12 @@ import {
   Skeleton,
   Snackbar,
   Text,
+  TextField,
 } from '@/design-system/primitives';
+import {
+  CONTENT_REPORT_CATEGORIES,
+  type ContentReportCategory,
+} from '@/features/learning/data/localContentReportHttpRepository';
 import { SPACING } from '@/design-system/tokens';
 import { TR_STRINGS } from '@/localization';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
@@ -84,6 +91,25 @@ function LessonScreenContent({
 
   const appServices = useOptionalAppServices();
   const { scale: readingScale, setScale: setReadingScale } = useReadingScale(accountId);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportCategory, setReportCategory] = useState<ContentReportCategory>('typo');
+  const [reportMessage, setReportMessage] = useState('');
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportStatus, setReportStatus] = useState<string | null>(null);
+  const submitReport = async () => {
+    const reportRepo = appServices?.contentReports;
+    if (!reportRepo || reportBusy) return;
+    setReportBusy(true);
+    setReportStatus(null);
+    try {
+      const result = await reportRepo.submit({ category: reportCategory, message: reportMessage, courseId, lessonId });
+      if (!result.ok) { setReportStatus(result.error.safeMessage); return; }
+      setReportMessage('');
+      setReportStatus('Bildiriminiz alındı. Teşekkürler.');
+    } finally {
+      setReportBusy(false);
+    }
+  };
   const resolvedCatalogRepo = useMemo(
     () => catalogRepo ?? appServices?.catalog ?? getDefaultLearningCatalogRepo(),
     [catalogRepo, appServices],
@@ -385,6 +411,14 @@ function LessonScreenContent({
             </View>
           </Card>
         ) : null}
+        <Button
+          testID="lesson-report-toggle"
+          label="İçerik hatası bildir"
+          variant="ghost"
+          size="md"
+          leadingIcon="flag-outline"
+          onPress={() => { setReportStatus(null); setReportOpen(true); }}
+        />
       </Screen>
 
       <MiniVideoPlayer
@@ -443,6 +477,43 @@ function LessonScreenContent({
         />
       </View>
 
+
+      <BottomSheet visible={reportOpen} title="İçerik Hatası Bildir" onClose={() => setReportOpen(false)}>
+        <View style={{ gap: SPACING.sm }}>
+          <Text variant="caption" tone="secondary">Bildiriminiz bu ders ve içerik sürümüyle ilişkilendirilir.</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs }}>
+            {CONTENT_REPORT_CATEGORIES.map((category) => (
+              <Chip
+                key={category}
+                label={{
+                  wrong_info: 'Yanlış bilgi', typo: 'Yazım hatası', video: 'Video', code: 'Kod örneği',
+                  quiz: 'Sınav sorusu', media: 'Görsel/materyal', other: 'Diğer',
+                }[category]}
+                selected={reportCategory === category}
+                onPress={() => setReportCategory(category)}
+              />
+            ))}
+          </View>
+          <TextField
+            label="Açıklama"
+            value={reportMessage}
+            onChangeText={setReportMessage}
+            multiline
+            maxLength={2000}
+            placeholder="Hatayı kısaca açıklayın"
+          />
+          {reportStatus ? <Text variant="caption" tone="secondary" accessibilityLiveRegion="polite">{reportStatus}</Text> : null}
+          <Button
+            label="Bildirimi Gönder"
+            variant="primary"
+            size="lg"
+            loading={reportBusy}
+            disabled={reportBusy || reportMessage.trim().length < 5 || !accountId}
+            onPress={() => void submitReport()}
+            testID="lesson-report-submit"
+          />
+        </View>
+      </BottomSheet>
 
       <Snackbar
         visible={Boolean(snackbarMessage)}

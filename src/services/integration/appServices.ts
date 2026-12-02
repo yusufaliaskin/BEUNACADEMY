@@ -53,8 +53,9 @@ import { SupabaseLearningRepository } from '@/features/learning/data/supabaseLea
 import { LocalLearningHttpRepository, type LocalLearningHttpPort } from '@/features/learning/data/localLearningHttpRepository';
 import { LocalCurriculumService, type LocalCurriculumPort } from '@/features/learning/data/localCurriculumService';
 import { LocalLearningPathHttpRepository, type LocalLearningPathPort } from '@/features/learning/data/localLearningPathHttpRepository';
-import { LocalContentReportHttpRepository } from '@/features/learning/data/localContentReportHttpRepository';
-import { LocalMiniProjectHttpRepository } from '@/features/learning/data/localMiniProjectHttpRepository';
+import { LocalContentReportHttpRepository, type ContentReportInput } from '@/features/learning/data/localContentReportHttpRepository';
+import { SupabaseContentReportsRepository, SupabaseLearningPathsRepository, SupabaseMiniProjectRepository } from '@/features/learning/data/supabaseStudentExtras';
+import { LocalMiniProjectHttpRepository, type LocalMiniProjectPort } from '@/features/learning/data/localMiniProjectHttpRepository';
 import { LocalQuizHistoryHttpRepository } from '@/features/assessment/data/localQuizHistoryHttpRepository';
 import { LocalNotificationHttpRepository } from '@/features/notifications/data/localNotificationHttpRepository';
 import { SupabaseNotificationRepository } from '@/features/notifications/data/supabaseNotificationRepository';
@@ -733,9 +734,9 @@ export interface AppServices {
   /** Learning path discovery/join/progress over the local authority. */
   readonly learningPaths?: LocalLearningPathPort | null;
   readonly quizHistory?: QuizHistoryListPort | null;
-  readonly contentReports?: LocalContentReportHttpRepository | null;
+  readonly contentReports?: { submit(input: ContentReportInput): Promise<Result<{ readonly id: string }>> } | null;
   /** Guided mini projects (guided practice, user-declared completion). */
-  readonly miniProjects?: LocalMiniProjectHttpRepository | null;
+  readonly miniProjects?: LocalMiniProjectPort | null;
   readonly assessment: AssessmentRepository;
   readonly localAssessment?: LocalAssessmentHttpRepository | null;
   /** Practice/final/completion RPCs (0015); null in local authority mode. */
@@ -960,15 +961,19 @@ export function createAppServices(options: CreateAppServicesOptions = {}): AppSe
   const localFetchOptions = nativeFetcher ? { fetcher: nativeFetcher } : {};
   const localCatalog = localAuthorityEnabled ? new LocalCatalogHttpRepository(localFetchOptions) : null;
   const localLearningRepository = localAuthorityEnabled ? new LocalLearningHttpRepository(localFetchOptions) : null;
-  const localLearningPaths: LocalLearningPathPort | null = localAuthorityEnabled
+  const learningPathRepo: LocalLearningPathPort | null = localAuthorityEnabled
     ? new LocalLearningPathHttpRepository(localFetchOptions)
-    : null;
+    : new SupabaseLearningPathsRepository({ client: options.client, accountScope });
   const localQuizHistory = localAuthorityEnabled ? new LocalQuizHistoryHttpRepository(localFetchOptions) : null;
   const supabaseQuizHistory = localAuthorityEnabled
     ? null
     : new SupabaseQuizHistoryRepository({ client: options.client, accountScope });
   const localContentReports = localAuthorityEnabled ? new LocalContentReportHttpRepository(localFetchOptions) : null;
+  const contentReportRepo = localContentReports
+    ?? (localAuthorityEnabled ? null : new SupabaseContentReportsRepository({ client: options.client }));
   const localMiniProjects = localAuthorityEnabled ? new LocalMiniProjectHttpRepository(localFetchOptions) : null;
+  const miniProjectRepo = localMiniProjects
+    ?? (localAuthorityEnabled ? null : new SupabaseMiniProjectRepository({ client: options.client, accountScope }));
   const localCurriculum: LocalCurriculumPort | null =
     localCatalog && localLearningRepository
       ? new LocalCurriculumService({ catalog: localCatalog, learning: localLearningRepository })
@@ -1415,10 +1420,10 @@ export function createAppServices(options: CreateAppServicesOptions = {}): AppSe
     learning,
     localLearning: localLearningRepository,
     localCurriculum,
-    learningPaths: localLearningPaths,
+    learningPaths: learningPathRepo,
     quizHistory: localQuizHistory ?? supabaseQuizHistory,
-    contentReports: localContentReports,
-    miniProjects: localMiniProjects,
+    contentReports: contentReportRepo,
+    miniProjects: miniProjectRepo,
     assessment,
     localAssessment,
     assessmentExtras,

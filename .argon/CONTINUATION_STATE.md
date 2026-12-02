@@ -11,6 +11,14 @@
 | V10.5 | PENDING | Android rebuild + regression + GitHub |
 | V11.0 | PENDING | Signing/onay |
 
+## V10.2 — Student extras batch (2026-12-02)
+
+- `SupabaseLearningPathsRepository`: learning_paths + links + kurs istatistikleri (modules/lessons/progress/enrollments) + `enroll` (bağlı kurslara `enroll_course_self`, kısmi hata = CONFLICT/PARTIAL_ENROLL). appServices `learningPaths` fallback.
+- `SupabaseMiniProjectRepository`: listForCourse/get/listMine/saveProgress (`api_project_progress`). appServices `miniProjects` fallback.
+- `SupabaseContentReportsRepository`: insert + duplicate guard; `LessonScreen`e rapor sheet'i (BottomSheet/Chip/TextField) eklendi. appServices `contentReports` fallback.
+- `src/data/supabase/hosted.types.ts`: hosted information_schema'dan üretilen geçici tipler (24 tablo); legacy `database.types.ts` V10.4'te kaldırılacak.
+- Doğrulama: tsc 0, eslint 0, odaklı UI/history testleri 35/35 PASS.
+
 ## V10.2 — Screen audit findings (2026-12-02)
 
 - MyLearning: Supabase yolu hazır (`MyLearningScreen` + `useLearnerCourses`; route local yoksa buna düşüyor). Saved/Stats/Notifications/Profile/Settings: Supabase servisleri bağlı.
