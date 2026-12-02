@@ -22,6 +22,7 @@ import type { AuthRepository, AssessmentRepository, SyncOutboxPort } from '@/con
 import type { Database } from '@/data/supabase/database.types';
 import { LocalAssessmentHttpRepository } from '@/features/assessment/data/localAssessmentHttpRepository';
 import { SupabaseAssessmentExtrasRepository } from '@/features/assessment/data/supabaseAssessmentExtrasRepository';
+import { SupabaseQuizHistoryRepository, type QuizHistoryListPort } from '@/features/assessment/data/supabaseQuizHistoryRepository';
 import {
   createMemoryQuizDraftPort,
   SupabaseAssessmentRepository,
@@ -731,7 +732,7 @@ export interface AppServices {
   readonly localCurriculum?: LocalCurriculumPort | null;
   /** Learning path discovery/join/progress over the local authority. */
   readonly learningPaths?: LocalLearningPathPort | null;
-  readonly quizHistory?: LocalQuizHistoryHttpRepository | null;
+  readonly quizHistory?: QuizHistoryListPort | null;
   readonly contentReports?: LocalContentReportHttpRepository | null;
   /** Guided mini projects (guided practice, user-declared completion). */
   readonly miniProjects?: LocalMiniProjectHttpRepository | null;
@@ -963,6 +964,9 @@ export function createAppServices(options: CreateAppServicesOptions = {}): AppSe
     ? new LocalLearningPathHttpRepository(localFetchOptions)
     : null;
   const localQuizHistory = localAuthorityEnabled ? new LocalQuizHistoryHttpRepository(localFetchOptions) : null;
+  const supabaseQuizHistory = localAuthorityEnabled
+    ? null
+    : new SupabaseQuizHistoryRepository({ client: options.client, accountScope });
   const localContentReports = localAuthorityEnabled ? new LocalContentReportHttpRepository(localFetchOptions) : null;
   const localMiniProjects = localAuthorityEnabled ? new LocalMiniProjectHttpRepository(localFetchOptions) : null;
   const localCurriculum: LocalCurriculumPort | null =
@@ -1412,7 +1416,7 @@ export function createAppServices(options: CreateAppServicesOptions = {}): AppSe
     localLearning: localLearningRepository,
     localCurriculum,
     learningPaths: localLearningPaths,
-    quizHistory: localQuizHistory,
+    quizHistory: localQuizHistory ?? supabaseQuizHistory,
     contentReports: localContentReports,
     miniProjects: localMiniProjects,
     assessment,

@@ -1,5 +1,20 @@
 # Beün Academy — current state
 
+## PHASE STATUS (2026-12-02)
+
+| Faz | Durum | Not |
+|---|---|---|
+| V10.1 | PASS | E2E 20/20, Jest 74/495, APK doğrulandı |
+| V10.2 | IN_PROGRESS | Practice/final/completion/quiz-history Supabase'de; kalan: paths, projects, reports, MyLearning, material/notification E2E, generated types |
+| V10.3 | PENDING | Screen audit/motion, device NOT_RUN |
+| V10.4 | PARTIAL | 0016 FK index, gating, 7.78GB cleanup; kaynak SQLite retirement V10.5 sonrası |
+| V10.5 | PENDING | Android rebuild + regression + GitHub |
+| V11.0 | PENDING | Signing/onay |
+
+## V10.2 — Quiz History Supabase (2026-12-02)
+
+- `SupabaseQuizHistoryRepository` (own `quiz_attempts` + quizzes/courses join, attemptId=clientAttemptId) appServices'e bağlandı; test 2/2. Kalan local-gated ekranlar: LearningPaths, MiniProjects, ContentReports, MyLearning.
+
 ## V10.4 — Deep cleanup & Supabase-only gating (2026-12-02)
 
 - Migration history uzlaştırıldı: 0014/0015 nesneleri doğrulandıktan sonra history'ye kaydedildi; 0016 MCP ile; web 01-04 sahibinde bırakıldı.
