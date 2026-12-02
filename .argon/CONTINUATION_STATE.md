@@ -1,5 +1,11 @@
 # Beün Academy — current state
 
+## V10.2 — MOBILE_ALL_IN_ONE delivered (2026-12-02)
+
+- `artifacts/supabase-manual/MOBILE_ALL_IN_ONE.sql`: 0014+0015, tek transaction, ön koşul DO bloğu (web şeması yoksa hiçbir değişiklik yapmadan hata), idempotent.
+- PGlite (`verify/verify-mobile-all.mjs`): web 01–04 sonrası iki kez uygulama PASS; ön koşulsuz çalıştırma temiz hata + hiçbir tablo oluşmadı.
+- Web migration'ları pakete dahil edilmedi (web sahibinde). Hosted doğrulama BLOCKED.
+
 ## V10.2 — SQL pack verified in isolated PGlite (2026-12-02)
 
 - `artifacts/supabase-manual/`: README, PRECHECK, 01–06 sıralı, `00_ALL_IN_ONE.sql`, VERIFY, `verify/` harness.

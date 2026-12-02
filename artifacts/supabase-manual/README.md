@@ -102,3 +102,17 @@ Güvenli prosedür (repair yapmadan):
 3. Web sahibiyle koordine et: dört web dosyası için tercih edilen yol `supabase db push --remote` (history doğru yazılır).
 4. Manuel uygulama kaçınılmazsa, **repair komutu çalıştırma**; `docs/shared-backend/MIGRATION_STATUS.md` içine dosya adı + uygulama tarihi + çıktı hash'i "manual applied" olarak yaz. CI/push öncesi bu not esas alınır.
 5. 05/06 mobil sahipli dosyalar için ileride `supabase db push` ile history eşitlemesi planlanır; o zamana kadar 0014/0015'in tekrar çalıştırılması zararsızdır (idempotent) ancak `courses` kolon ALTER'ı `IF NOT EXISTS` olduğu için güvenlidir.
+
+## MOBILE_ALL_IN_ONE.sql (mobil tek parça)
+
+`artifacts/supabase-manual/MOBILE_ALL_IN_ONE.sql` — yalnız mobil sahipli nesneleri (0014 + 0015) içerir; dört web migration'ı **içermez**.
+
+- Başta ön koşul `DO` bloğu: ortak web şeması (profiles, courses, quizzes, answer_options, is_admin, api_score_question vb.) yoksa **hiçbir değişiklik uygulamadan** açık hata verir:
+  `BEUN mobile SQL: ortak web semasi eksik. Once web sahibinin 01-04 migration paketi uygulanmali. Eksik: ...`
+- `BEGIN; ... COMMIT;` tek transaction; tüm DDL idempotent.
+- PGlite doğrulaması (`verify/verify-mobile-all.mjs`):
+  - Web 01–04 sonrası uygulama **iki kez** çalıştırıldı → ikisi de PASS, RLS enabled, `anon` RPC EXECUTE = false.
+  - Web şeması yokken çalıştırma → hata, `practice_attempts` dahil hiçbir mobil tablo oluşmadı.
+- Uygulama sonrası `VERIFY.sql` çalıştır; Dashboard'da `notify pgrst, 'reload schema';` gerekirse VERIFY sonunda mevcut.
+
+Sıra: web sahibi 01–04 → bu dosya → VERIFY. History notu için yukarıdaki "Manuel uygulama ↔ CLI" bölümü geçerli.
