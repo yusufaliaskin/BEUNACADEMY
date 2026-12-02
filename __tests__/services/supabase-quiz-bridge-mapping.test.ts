@@ -1,6 +1,7 @@
 import {
   buildSharedReceipt,
   mapSharedQuizDetail,
+  toSharedQuizResponses,
 } from '@/features/assessment/data/supabaseAssessmentRepository';
 import type { ClientAttemptId, QuizId, Sha256Hex, UserId } from '@/contracts/models';
 
@@ -99,5 +100,28 @@ describe('shared quiz bridge mapping', () => {
     }, info);
     expect(receipt?.lessonCompleted).toBe(true);
     expect(buildSharedReceipt({}, info)).toBeNull();
+  });
+});
+
+
+describe('canonical → shared answer adapter', () => {
+  it('maps each question type to the api_score_question response shape', () => {
+    const mapped = toSharedQuizResponses({
+      q1: { type: 'single', selectedOptionId: 'o1' },
+      q2: { type: 'boolean', selectedOptionId: 'o2' },
+      q3: { type: 'multiple', selectedOptionIds: ['o1', 'o2'] },
+      q4: { type: 'fill', text: 'elif' },
+      q5: { type: 'ordering', orderedOptionIds: ['a', 'b', 'c'] },
+      q6: { type: 'matching', pairs: { p1: 'Hedef A' } },
+      q7: { type: 'image', selection: { kind: 'region', regionId: 'r1' } },
+    });
+
+    expect(mapped.q1).toEqual({ optionId: 'o1' });
+    expect(mapped.q2).toEqual({ optionId: 'o2' });
+    expect(mapped.q3).toEqual({ optionIds: ['o1', 'o2'] });
+    expect(mapped.q4).toEqual({ text: 'elif' });
+    expect(mapped.q5).toEqual({ order: ['a', 'b', 'c'] });
+    expect(mapped.q6).toEqual({ matches: { p1: 'Hedef A' } });
+    expect(mapped.q7).toEqual({ regionId: 'r1' });
   });
 });

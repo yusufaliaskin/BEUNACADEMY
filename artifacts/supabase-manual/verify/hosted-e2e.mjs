@@ -1,105 +1,60 @@
-const URL = 'https://uyallpcykygkdcezpgym.supabase.co';
-const KEY = process.env.BEUN_PUBLISHABLE;
-const stamp = Date.now();
-const log = (m) => console.log(m);
+const URL='https://uyallpcykygkdcezpgym.supabase.co';
+const KEY=process.env.BEUN_PUBLISHABLE;
+const stamp=Date.now();
+const log=(m)=>console.log(m);
+async function login(e,p){const r=await fetch(`${URL}/auth/v1/token?grant_type=password`,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({email:e,password:p})});const b=await r.json().catch(()=>({}));return {status:r.status,token:b.access_token,userId:b.user?.id};}
+const H=(t)=>({apikey:KEY,Authorization:`Bearer ${t}`,'Content-Type':'application/json'});
+async function rest(t,path,init={}){const r=await fetch(`${URL}/rest/v1/${path}`,{...init,headers:{...H(t),...(init.headers||{})}});const txt=await r.text();let body=null;try{body=txt?JSON.parse(txt):null}catch{body=txt.slice(0,200)}return {status:r.status,body};}
+const rpc=(t,fn,args)=>rest(t,`rpc/${fn}`,{method:'POST',body:JSON.stringify(args)});
 
-async function login(email, password) {
-  const res = await fetch(`${URL}/auth/v1/token?grant_type=password`, {
-    method: 'POST',
-    headers: { apikey: KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
-  });
-  const body = await res.json().catch(() => ({}));
-  return { status: res.status, token: body.access_token, userId: body.user?.id };
-}
+const admin=await login('admin@admin.com','123456');
+const student=await login('test@test.com','123456');
+log(`logins admin=${admin.status} student=${student.status}`);
+if(!admin.token||!student.token) process.exit(1);
 
-function authed(token) {
-  return { apikey: KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-}
+const prof=await rest(admin.token,'profiles?select=id,role&role=eq.admin');
+log(`admin_role_rows=${prof.status} ${JSON.stringify(prof.body?.length)}`);
+const st=await rest(admin.token,'rpc/api_studio_students',{method:'POST',body:'{}'});
+log(`studio_students=${st.status} count=${Array.isArray(st.body)?st.body.length:JSON.stringify(st.body).slice(0,80)}`);
 
-async function rest(token, path, init = {}) {
-  const res = await fetch(`${URL}/rest/v1/${path}`, {
-    ...init,
-    headers: { ...authed(token), ...(init.headers || {}) },
-  });
-  const text = await res.text();
-  let body = null;
-  try { body = text ? JSON.parse(text) : null; } catch { body = text.slice(0, 200); }
-  return { status: res.status, body };
-}
+const catId=`cat-qsmoke-${stamp}`, courseId=`course-qsmoke-${stamp}`, modId=`mod-qsmoke-${stamp}`, lessonId=`lesson-qsmoke-${stamp}`, blockId=`blk-qsmoke-${stamp}`;
+const ins=(t,rows)=>rest(admin.token,t,{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(rows)});
+log(`cat=${(await ins('categories',[{id:catId,slug:`qsmoke-${stamp}`,name:'QSmoke'}])).status}`);
+log(`course=${(await ins('courses',[{id:courseId,slug:`qsmoke-${stamp}`,category_id:catId,title:'QSmoke Kursu',description:'Otomatik hosted doğrulama kursu (geçici).',difficulty:'beginner',language:'tr',estimated_minutes:10,published:false}])).status}`);
+log(`module=${(await ins('course_modules',[{id:modId,course_id:courseId,name:'QSmoke Modül',position:1}])).status}`);
+log(`lesson=${(await ins('lessons',[{id:lessonId,module_id:modId,title:'QSmoke Ders',type:'reading',estimated_minutes:5,position:1,preview:true}])).status}`);
+log(`block=${(await ins('lesson_blocks',[{id:blockId,lesson_id:lessonId,type:'markdown',position:1,payload_json:{text:'Hosted smoke içerik.'}}])).status}`);
+const pub=await rpc(admin.token,'api_publish_course',{p_course:courseId});
+log(`publish=${pub.status} ${JSON.stringify(pub.body).slice(0,120)}`);
 
-const admin = await login('admin@admin.com', '123456');
-log(`admin_login=${admin.status} role_check_len=${admin.token ? 'ok' : 'fail'}`);
-const student = await login('test@test.com', '123456');
-log(`student_login=${student.status} has_token=${Boolean(student.token)}`);
-if (!admin.token || !student.token) process.exit(1);
+const guest=await rest(KEY,`v_course_catalog?select=id,title&id=eq.${courseId}`);
+log(`guest_catalog_rows=${guest.status}/${Array.isArray(guest.body)?guest.body.length:'n/a'}`);
+const studentCat=await rest(student.token,`v_course_catalog?select=id,title&id=eq.${courseId}`);
+log(`student_catalog_rows=${studentCat.status}/${Array.isArray(studentCat.body)?studentCat.body.length:'n/a'}`);
 
-// Profiles visible to self/admin
-const adminProfiles = await rest(admin.token, 'profiles?select=id,role,display_name&limit=5');
-log(`admin_profiles=${adminProfiles.status} count=${Array.isArray(adminProfiles.body) ? adminProfiles.body.length : 'n/a'} roles=${JSON.stringify((adminProfiles.body || []).map((p) => p.role))}`);
-const settings = await rest(admin.token, `user_settings?select=profile_id&profile_id=eq.${admin.userId}`);
-log(`admin_settings=${settings.status} rows=${Array.isArray(settings.body) ? settings.body.length : 'n/a'}`);
+const en=await rpc(student.token,'enroll_course_self',{p_course:courseId});
+log(`enroll_shared=${en.status} ${JSON.stringify(en.body).slice(0,120)}`);
+const mine=await rest(student.token,`enrollments?select=id,course_id&course_id=eq.${courseId}`);
+log(`my_enrollment_rows=${mine.status}/${Array.isArray(mine.body)?mine.body.length:'n/a'}`);
+const comp1=await rpc(student.token,'api_course_completion',{p_course:courseId});
+log(`completion_before=${comp1.status} ${JSON.stringify(comp1.body).slice(0,200)}`);
 
-// Admin studio RPC
-const students = await rest(admin.token, 'rpc/api_studio_students', { method: 'POST', body: '{}' });
-log(`admin_studio_students=${students.status} list=${Array.isArray(students.body) ? students.body.length : typeof students.body}`);
+const done=await rpc(student.token,'complete_lesson_self',{p_lesson:lessonId});
+log(`lesson_complete=${done.status} ${JSON.stringify(done.body).slice(0,120)}`);
+const lp=await rest(student.token,`lesson_progress?select=lesson_id,status&lesson_id=eq.${lessonId}`);
+log(`lesson_progress_rows=${lp.status}/${Array.isArray(lp.body)?lp.body.length:'n/a'} ${JSON.stringify(lp.body).slice(0,100)}`);
+const comp2=await rpc(student.token,'api_course_completion',{p_course:courseId});
+log(`completion_after=${comp2.status} ${JSON.stringify(comp2.body).slice(0,200)}`);
 
-// Student cannot run admin RPC (SECURITY DEFINER raises ADMIN_REQUIRED)
-const studentStudio = await rest(student.token, 'rpc/api_studio_students', { method: 'POST', body: '{}' });
-log(`student_studio_denied=${studentStudio.status} msg=${String(students?.body ?? '').slice(0,0)}${JSON.stringify(studentStudio.body).slice(0, 120)}`);
+const practice=await rpc(student.token,'api_practice_start',{p_quiz:'quiz-missing',p_source_attempt:'00000000-0000-0000-0000-000000000000',p_client_attempt:`p-${stamp}`});
+log(`practice_precondition=${practice.status} ${JSON.stringify(practice.body).slice(0,110)}`);
+const finalIntro=await rpc(student.token,'api_final_intro',{p_course:courseId});
+log(`final_intro=${finalIntro.status} ${JSON.stringify(finalIntro.body).slice(0,110)}`);
 
-// Admin creates a clearly-labeled test category/course/module/lesson, publishes
-const catId = `cat-qoder-smoke-${stamp}`;
-const courseId = `course-qoder-smoke-${stamp}`;
-const modId = `mod-qoder-smoke-${stamp}`;
-const lessonId = `lesson-qoder-smoke-${stamp}`;
-const ins = (table, rows) => rest(admin.token, table, { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(rows) });
-
-const c1 = await ins('categories', [{ id: catId, slug: `qoder-smoke-${stamp}`, name: 'Qoder Smoke' }]);
-log(`insert_category=${c1.status}`);
-const c2 = await ins('courses', [{
-  id: courseId, slug: `qoder-smoke-${stamp}`, category_id: catId, title: 'Qoder Smoke Kursu',
-  description: 'Otomatik hosted doğrulama kursu. Geçicidir.', difficulty: 'beginner', language: 'tr',
-  estimated_minutes: 10, published: false,
-}]);
-log(`insert_course=${c2.status} ${JSON.stringify(c2.body).slice(0, 100)}`);
-const c3 = await ins('course_modules', [{ id: modId, course_id: courseId, name: 'Smoke Modül', position: 1 }]);
-log(`insert_module=${c3.status}`);
-const c4 = await ins('lessons', [{
-  id: lessonId, module_id: modId, title: 'Smoke Ders', type: 'reading', estimated_minutes: 5, position: 1, preview: true,
-}]);
-log(`insert_lesson=${c4.status}`);
-const pub = await rest(admin.token, 'rpc/api_publish_course', { method: 'POST', body: JSON.stringify({ p_course: courseId }) });
-log(`publish_course=${pub.status} ${JSON.stringify(pub.body).slice(0, 120)}`);
-
-// Guest + student catalog visibility
-const guestCatalog = await rest(KEY, `v_course_catalog?select=id,title&id=eq.${courseId}`);
-log(`guest_catalog=${guestCatalog.status} rows=${Array.isArray(guestCatalog.body) ? guestCatalog.body.length : 'n/a'}`);
-const studentCatalog = await rest(student.token, `v_course_catalog?select=id,title&id=eq.${courseId}`);
-log(`student_catalog=${studentCatalog.status} rows=${Array.isArray(studentCatalog.body) ? studentCatalog.body.length : 'n/a'}`);
-
-// Student enrolls and reads own enrollment (no further progress writes)
-const enroll = await rest(student.token, 'rpc/enroll_in_course_v2', {
-  method: 'POST', body: JSON.stringify({ p_course_id: courseId, p_operation_id: `qoder-smoke-enroll-${stamp}` }),
-});
-log(`enroll=${enroll.status} ${JSON.stringify(enroll.body).slice(0, 160)}`);
-const myEnroll = await rest(student.token, `enrollments?select=course_id&course_id=eq.${courseId}`);
-log(`student_enrollment_rows=${myEnroll.status} rows=${Array.isArray(myEnroll.body) ? myEnroll.body.length : 'n/a'}`);
-const otherEnroll = await rest(student.token, `enrollments?select=course_id&course_id=eq.course-beun-python-101`);
-log(`student_other_enrollment_rows=${otherEnroll.status} rows=${Array.isArray(otherEnroll.body) ? otherEnroll.body.length : 'n/a'}`);
-
-// Practice/final honest preconditions on empty course (no quiz/final yet)
-const practice = await rest(student.token, 'rpc/api_practice_start', {
-  method: 'POST', body: JSON.stringify({ p_quiz: 'quiz-missing', p_source_attempt: '00000000-0000-0000-0000-000000000000', p_client_attempt: `p-${stamp}` }),
-});
-log(`practice_precondition=${practice.status} ${JSON.stringify(practice.body).slice(0, 120)}`);
-const finalIntro = await rest(student.token, 'rpc/api_final_intro', { method: 'POST', body: JSON.stringify({ p_course: courseId }) });
-log(`final_intro_precondition=${finalIntro.status} ${JSON.stringify(finalIntro.body).slice(0, 120)}`);
-const completion = await rest(student.token, 'rpc/api_course_completion', { method: 'POST', body: JSON.stringify({ p_course: courseId }) });
-log(`completion=${completion.status} ${JSON.stringify(completion.body).slice(0, 220)}`);
-
-// Cleanup: unpublish test course (data stays for inspection; no deletes)
-const unpub = await rest(admin.token, `courses?id=eq.${courseId}`, { method: 'PATCH', body: JSON.stringify({ published: false }) });
-log(`cleanup_unpublish=${unpub.status}`);
-
+// Cleanup: test rows only (created this run). Course cascade removes module/lesson/block/enrollment/progress.
+const delCourse=await rest(admin.token,`courses?id=eq.${courseId}`,{method:'DELETE'});
+const delCat=await rest(admin.token,`categories?id=eq.${catId}`,{method:'DELETE'});
+log(`cleanup=${delCourse.status}/${delCat.status}`);
+const gone=await rest(admin.token,`courses?select=id&id=eq.${courseId}`);
+log(`cleanup_verify_rows=${gone.status}/${Array.isArray(gone.body)?gone.body.length:'n/a'}`);
 process.exit(0);

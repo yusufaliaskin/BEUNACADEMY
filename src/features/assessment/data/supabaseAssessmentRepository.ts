@@ -7,6 +7,7 @@ import type {
   PublicOptionDto,
   PublicQuestionDto,
   QuestionGradingOutcome,
+  QuizAnswerPayload,
   QuizDetailDto,
   QuizDraft,
   QuizId,
@@ -290,6 +291,39 @@ export function isMissingBridgeFunction(error: unknown): boolean {
     : '';
   return code === 'PGRST202' || code === '42883'
     || /does not exist|function .* not found|could not find the function|not implemented|unknown rpc/i.test(message);
+}
+
+/** Maps the mobile canonical answer payload to the shared api_quiz_* response shape. */
+export function toSharedQuizResponses(
+  answers: Readonly<Record<string, QuizAnswerPayload>>,
+): Record<string, Record<string, unknown>> {
+  const out: Record<string, Record<string, unknown>> = {};
+  for (const [questionId, answer] of Object.entries(answers)) {
+    switch (answer.type) {
+      case 'single':
+      case 'boolean':
+        out[questionId] = { optionId: answer.selectedOptionId };
+        break;
+      case 'multiple':
+        out[questionId] = { optionIds: answer.selectedOptionIds };
+        break;
+      case 'fill':
+        out[questionId] = { text: answer.text };
+        break;
+      case 'ordering':
+        out[questionId] = { order: answer.orderedOptionIds };
+        break;
+      case 'matching':
+        out[questionId] = { matches: answer.pairs };
+        break;
+      case 'image': {
+        const selection = answer.selection as { regionId?: string; mode?: string };
+        out[questionId] = selection.regionId ? { regionId: selection.regionId } : {};
+        break;
+      }
+    }
+  }
+  return out;
 }
 
 export interface SharedQuizAttemptInfo {
@@ -779,7 +813,7 @@ export class SupabaseAssessmentRepository implements AssessmentRepository {
         }
         const { data, error } = await bridge.rpc('api_quiz_submit', {
           p_attempt: started.id,
-          p_answers: canonicalAnswers as unknown as Json,
+          p_answers: toSharedQuizResponses(canonicalAnswers as unknown as Record<string, QuizAnswerPayload>) as unknown as Json,
         });
 
         if (this.isStale(epoch, signal)) return this.abortedResult();

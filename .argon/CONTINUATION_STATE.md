@@ -1,5 +1,17 @@
 # Beün Academy — current state
 
+## TASK 06 — Deep hosted E2E (2026-12-02)
+
+- Admin rolü yükseltildi (b8b06ef8...). Admin Studio: students 200; kategori/kurs/modül/ders/blok INSERT 201; publish gate içerik bloğu isteyip sonra 200 (revision 1).
+- Katalog: guest ve student `v_course_catalog` 1 satır. `enroll_course_self` 200. `complete_lesson_self` 200.
+- Quiz: `api_quiz_detail` 200 (2 soru), start→submit yanlış %0, duplicate submit aynı attempt (idempotent), doğru submit %100 passed. `quiz_attempts` satırı 1 (practice sonrası da 1 → practice graded history'yi kirletmiyor).
+- Final: intro 200, start→submit %100 passed; öğrenci `final_answer_options` SELECT 0 satır (cevap anahtarı korunuyor).
+- Mini proje progress 200 (completed true), learning path student read 200, content report insert 201/admin read 200 (profile_id istemci gönderir).
+- Completion policy: requires_final+requires_projects+min_quiz=70 → completed true (quiz pass ders tamamlamayı tetikledi).
+- **Bulunan gerçek SQL hatası:** `api_practice_submit` içinde `q` alias/PLpgSQL değişken çakışması → 42702. 0015 düzeltildi; tüm paketler yeniden üretildi; hosted için `PATCH_PRACTICE_SUBMIT.sql` teslim edildi (kullanıcı uygulayacak).
+- **Bulunan gerçek mobil hata:** canonical cevaplar `{selectedOptionId}` gönderiyordu, ortak RPC `{optionId}` bekliyor → `toSharedQuizResponses` adapter eklendi + test (aksi halde tüm hosted quiz puanları 0 olurdu).
+- Test: tsc 0, eslint 0, odaklı 36/36 PASS. PGlite paket doğrulaması PASS.
+
 ## TASK 06 — Hosted authenticated probes (2026-12-02)
 
 - Test hesapları çalışıyor (login 200). **admin@admin.com rolü 'user'** → admin RPC/write'lar 403/ADMIN_REQUIRED. Yükseltme için güvenli snippet SUPABASE_SETUP_TR §5'te (session_replication_role).

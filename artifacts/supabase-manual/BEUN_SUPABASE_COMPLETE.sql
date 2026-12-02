@@ -2689,11 +2689,11 @@ BEGIN
   IF v_attempt.id IS NULL THEN RAISE EXCEPTION 'ATTEMPT_NOT_FOUND'; END IF;
   IF v_attempt.status = 'completed' THEN RETURN jsonb_build_object('attemptId', p_attempt, 'status', 'completed'); END IF;
 
-  FOR q IN SELECT q.* FROM public.questions q
-           WHERE q.quiz_id = v_attempt.quiz_id AND EXISTS (
+  FOR q IN SELECT pq.* FROM public.questions pq
+           WHERE pq.quiz_id = v_attempt.quiz_id AND EXISTS (
              SELECT 1 FROM public.quiz_answers a
-             WHERE a.attempt_id = v_attempt.source_attempt_id AND a.question_id = q.id AND a.is_correct = false
-           ) ORDER BY q.position LOOP
+             WHERE a.attempt_id = v_attempt.source_attempt_id AND a.question_id = pq.id AND a.is_correct = false
+           ) ORDER BY pq.position LOOP
     SELECT coalesce(jsonb_agg(to_jsonb(o) ORDER BY o.position), '[]'::jsonb) INTO v_options
       FROM public.answer_options o WHERE o.question_id = q.id;
     v_response := coalesce(p_answers->q.id, '{}'::jsonb);
