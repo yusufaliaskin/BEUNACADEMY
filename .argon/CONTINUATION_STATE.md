@@ -1,5 +1,12 @@
 # Beün Academy — current state
 
+## V10.4 — DB hardening via MCP (2026-12-02)
+
+- Supabase MCP aktif; `list_migrations` boştu (manuel kurulum) → MCP `apply_migration` ile `fk_indexes_0016` kaydedildi.
+- Performance advisor: 40 unindexed FK → migration `0016_fk_indexes.sql` uygulandı; doğrulama sorgusu `remaining_unindexed_fks = 0`.
+- Security advisor bulguları incelendi: SECURITY DEFINER EXECUTE uyarıları API tasarımı gereği (authenticated-only, anon revoke'lu); `is_admin/course_enrollment_count` anon çağrısı policy/view için bilinçli. `leaked password protection` Dashboard ayarı (kullanıcı açmalı). `write_rate_events` POLICY yok = varsayılan deny (app_private).
+- Kalan advisor: auth_rls_initplan (25 policy, `(select auth.uid())` refactor) ve multiple permissive policies — davranış değiştirmeden planlanacak; şimdilik WARN.
+
 ## TASK 06 — Hosted complete (2026-12-02)
 
 - Supabase MCP aktif (managed endpoint düzeltildi). `list_tables`: public 49 tablo, hepsi RLS; storage.buckets 3.
