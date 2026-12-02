@@ -11,6 +11,13 @@
 | V10.5 | PENDING | Android rebuild + regression + GitHub |
 | V11.0 | PENDING | Signing/onay |
 
+## V10.2 — Screen audit findings (2026-12-02)
+
+- MyLearning: Supabase yolu hazır (`MyLearningScreen` + `useLearnerCourses`; route local yoksa buna düşüyor). Saved/Stats/Notifications/Profile/Settings: Supabase servisleri bağlı.
+- CourseDetail: Supabase modunda `AuthenticatedCourseDetailScreen` + shared enroll (enroll_course_self) kullanılıyor.
+- **Kalan gerçek local-gated ekranlar:** LearningPaths (list/listMine/get/enroll), MiniProjects (listForCourse/get/saveProgress/listMine), ContentReports UI (yalnız LocalWrittenLessonScreen'de; Supabase `LessonScreen`'de rapor sheet'i yok). QuizHistory çözüldü (42ce663).
+- 0015'te learning path enrollment tablosu yok → enroll, bağlı kurslara `enroll_course_self` ile; yüzde, course_progress'ten hesaplanacak.
+
 ## V10.2 — Quiz History Supabase (2026-12-02)
 
 - `SupabaseQuizHistoryRepository` (own `quiz_attempts` + quizzes/courses join, attemptId=clientAttemptId) appServices'e bağlandı; test 2/2. Kalan local-gated ekranlar: LearningPaths, MiniProjects, ContentReports, MyLearning.
