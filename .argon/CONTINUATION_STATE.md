@@ -5,11 +5,20 @@
 | Faz | Durum | Not |
 |---|---|---|
 | V10.1 | PASS | E2E 20/20, Jest 74/495, APK doğrulandı |
-| V10.2 | IN_PROGRESS | Practice/final/completion/quiz-history Supabase'de; kalan: paths, projects, reports, MyLearning, material/notification E2E, generated types |
+| V10.2 | PASS | Tüm öğrenci/admin ekranları Supabase'e bağlı; hosted material/notification E2E, tam generated hosted tipleri, regresyon 65/65 |
 | V10.3 | PENDING | Screen audit/motion, device NOT_RUN |
 | V10.4 | PARTIAL | 0016 FK index, gating, 7.78GB cleanup; kaynak SQLite retirement V10.5 sonrası |
 | V10.5 | PENDING | Android rebuild + regression + GitHub |
 | V11.0 | PENDING | Signing/onay |
+
+## V10.2 PASS — kapanış (2026-12-02)
+
+- Hosted notification E2E PASS: 3 satır insert (201), öğrenci `audience=all` + kendi hedeflisini görüyor (2), başka kullanıcıya hedefli görünmüyor, `notification_reads` insert/read 201/1, cleanup 204. Materyal/duyuru E2E önceki turda PASS.
+- `hosted.types.ts` MCP `generate_typescript_types` ile yeniden üretildi: 42 tablo + `v_course_catalog` view + 51 RPC + 43 relationship; enum yok (DB'de tanımlı değil). Kapsam testi `__tests__/services/hosted-types-coverage.test.ts` 2/2.
+- Contract guard yeni RPC/tablolarla güncellendi (`api_final_detail`, `api_final_receipt_by_client`, `api_project_progress`, `final_attempts`, `mini_project_progress`); 2/2.
+- Regresyon: b3/b4/f5/f3/local-notifications 65/65 PASS; services+studio 72/72 PASS; tsc 0, eslint 0.
+- Not: client hâlâ legacy `database.types.ts` ile derleniyor (gamification/calendar/downloads gibi legacy tablolar). Tam geçiş, legacy kaynakların kaldırılmasıyla V10.4 TASK 10'da yapılacak; tsc denemesi 240 hata verdi ve o kapsam V10.4 temizliği.
+- Auth: davranışlar (email/OTP/recovery/session/deep link) mevcut; Google/Apple + leaked password Dashboard adımları `artifacts/supabase-manual/SUPABASE_SETUP_TR.md` §6/§9'da. Provider'lar kapalı olduğu için OAuth akışı BLOCKED (haricî).
 
 ## V10.2 — Student extras batch (2026-12-02)
 

@@ -7,3 +7,13 @@
 - Kullanıcı değişikliklerini, yedekleri ve gerçek veriyi koru. Onaysız canlı migration, veri aktarımı/silme, ücretli servis, production signing, push veya yayın yapma. Gizli değerleri okuma çıktısına, dokümana veya bundle’a taşıma.
 - Başlangıç envanterinde generated/vendor/cache/binary içeriğini dışarıda tut. Geliştirmede odaklı regresyon, entegrasyon ve finalde kapsamlı QA çalıştır. Gerçek komut, exit code ve ortamı checkpoint’e yaz. Mock, Expo Web, hosted ve Android cihaz kanıtlarını ayrı değerlendir.
 - Uygulanabilir işlerde fazlar arasında otomatik ilerle. Dış engel varsa bağımsız işleri sürdür ve kesin devam noktasını `.argon/CONTINUATION_STATE.md` içinde tut.
+
+## Bağlayıcı yürütme kuralı — kesintisiz otonom döngü (2026-12-02)
+
+Tek ajan, tek oturum: fazları sırayla (V10.2 → V10.3 → V10.4 → V10.5 → V11.0) tamamla.
+Döngü: checkpoint oku → sıradaki bitmemiş task → uygula → hedefli doğrula → hata varsa kök nedeni düzelt → commit → checkpoint → faz kabulü → sonraki faz.
+
+- Commit, checkpoint, test PASS veya batch bitişi oturum sonu DEĞİLDİR; sıradaki uygulanabilir işe otomatik geç.
+- Durma izni yalnız: tüm fazlar bitti; kota/oturum sınırı; kullanıcı credential/signing yetkisi eksik; onay gerektiren geri döndürülemez veri riski; çözülemeyen haricî engel ve başka iş yok.
+- Bloke işte bağımsız işlere devam et; kota biterse kesin devam noktasını checkpoint'e yaz.
+- Sıradan kodlama/test/temizlik/commit için onay isteme. Alt ajan yok. Yeni plan dosyası yok.
