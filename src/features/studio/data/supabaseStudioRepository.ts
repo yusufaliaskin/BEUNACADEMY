@@ -52,7 +52,10 @@ interface LooseCountQuery extends PromiseLike<{ count: number | null; error: unk
 interface LooseRowQuery extends PromiseLike<{ data: unknown; error: unknown }> {
   select(columns?: string): LooseRowQuery;
   eq(column: string, value: unknown): LooseRowQuery;
-  insert(values: Record<string, unknown>): LooseRowQuery;
+  in(column: string, values: readonly unknown[]): LooseRowQuery;
+  insert(values: Record<string, unknown> | Record<string, unknown>[]): LooseRowQuery;
+  upsert(values: Record<string, unknown> | Record<string, unknown>[]): LooseRowQuery;
+  delete(): LooseRowQuery;
   order(column: string, options?: { ascending?: boolean }): LooseRowQuery;
   limit(count: number): LooseRowQuery;
   abortSignal(signal: AbortSignal): LooseRowQuery;
@@ -117,28 +120,59 @@ function mapCourseRow(row: Tables<'courses'>): CourseSummary {
 export class SupabaseStudioRepository implements StudioRepository, StudioAdminRepository {
   private readonly injectedClient?: SupabaseClient<Database>;
   private readonly accountScope: AccountScopeManager;
-  private notSupported<T>(feature: string): Promise<Result<T>> {
-    return Promise.resolve(err(new AppError({
-      code: 'VALIDATION',
-      messageKey: 'studio.backendNotSupported',
-      safeMessage: `${feature} ortak backend sözleşmesinde henüz yok (BACKEND_GAPS: MISSING). Yerel modda kullanılabilir.`,
-      retryable: false,
-      causeCode: 'BACKEND_NOT_SUPPORTED',
-    })));
-  }
-
-  async updateCoursePolicy(_input: {
+  async updateCoursePolicy(input: {
     readonly courseId: string;
     readonly requiresProjects: boolean;
     readonly minQuizPercent: number;
     readonly requiresFinal?: boolean;
   }): Promise<Result<void>> {
-    return this.notSupported('Kurs tamamlama politikası');
+    return this.withAdmin(async (client, signal) => {
+      const { error } = await client.from('courses').update({
+        requires_projects: input.requiresProjects,
+        min_quiz_percent: Math.max(0, Math.min(100, Math.round(input.minQuizPercent))),
+        ...(input.requiresFinal === undefined ? {} : { requires_final: input.requiresFinal }),
+      } as never).eq('id', input.courseId).abortSignal(signal);
+      if (error) throw error;
+      return ok(undefined);
+    });
   }
-  async listProjects(_courseId?: string): Promise<Result<readonly LocalStudioMiniProject[]>> {
-    return this.notSupported('Mini projeler');
+
+  async listProjects(courseId?: string): Promise<Result<readonly LocalStudioMiniProject[]>> {
+    return this.withAdmin(async (client, signal) => {
+      let query = looseRows(client, 'mini_projects').select('*')
+        .order('updated_at', { ascending: false }).limit(100);
+      if (courseId) query = query.eq('course_id', courseId);
+      const { data, error } = await query.abortSignal(signal);
+      if (error) throw error;
+      const rows = (Array.isArray(data) ? data : []) as Record<string, unknown>[];
+      const courseIds = [...new Set(rows.map((row) => String(row.course_id ?? '')))].filter(Boolean);
+      const titles = new Map<string, string>();
+      if (courseIds.length) {
+        const { data: courses } = await client.from('courses').select('id, title')
+          .in('id', courseIds).abortSignal(signal);
+        for (const course of courses ?? []) titles.set(course.id, course.title);
+      }
+      const asList = (value: unknown): string[] => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+      return ok(rows.map((row) => ({
+        id: String(row.id), courseId: String(row.course_id),
+        courseTitle: titles.get(String(row.course_id)) ?? '',
+        slug: String(row.slug), title: String(row.title), description: String(row.description ?? ''),
+        level: String(row.level ?? 'beginner'), estimatedMinutes: Number(row.estimated_minutes ?? 0),
+        goals: asList(row.goals_json), requirements: asList(row.requirements_json),
+        steps: Array.isArray(row.steps_json)
+          ? (row.steps_json as { title?: unknown; description?: unknown }[]).map((step) => ({
+            title: String(step.title ?? ''), description: String(step.description ?? ''),
+          }))
+          : [],
+        starterCode: String(row.starter_code ?? ''), starterLanguage: String(row.starter_language ?? 'python'),
+        hints: asList(row.hints_json), expectedOutput: String(row.expected_output ?? ''),
+        solutionCode: String(row.solution_code ?? ''), solutionLanguage: String(row.solution_language ?? 'python'),
+        checklist: asList(row.checklist_json), published: row.published === true,
+      })));
+    });
   }
-  async saveProject(_input: {
+
+  async saveProject(input: {
     readonly projectId?: string;
     readonly courseId: string;
     readonly title: string;
@@ -158,25 +192,63 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     readonly checklist: readonly string[];
     readonly published: boolean;
   }): Promise<Result<{ readonly id: string }>> {
-    return this.notSupported('Mini projeler');
+    return this.withAdmin(async (client, signal) => {
+      const id = input.projectId ?? `proj-${randomUUID()}`;
+      const { error } = await looseRows(client, 'mini_projects').upsert({
+        id, course_id: input.courseId, slug: input.slug, title: input.title,
+        description: input.description ?? '', level: input.level,
+        estimated_minutes: Math.max(0, Math.round(input.estimatedMinutes)),
+        goals_json: input.goals ?? [], requirements_json: input.requirements ?? [],
+        steps_json: input.steps ?? [], starter_code: input.starterCode ?? '',
+        starter_language: input.starterLanguage ?? 'python', hints_json: input.hints ?? [],
+        expected_output: input.expectedOutput ?? '', solution_code: input.solutionCode ?? '',
+        solution_language: input.solutionLanguage ?? 'python',
+        checklist_json: input.checklist, published: input.published,
+      }).abortSignal(signal);
+      if (error) throw error;
+      return ok({ id });
+    });
   }
-  async setProjectPublished(_projectId: string, _published: boolean): Promise<Result<void>> {
-    return this.notSupported('Mini projeler');
+
+  async setProjectPublished(projectId: string, published: boolean): Promise<Result<void>> {
+    return this.withAdmin(async (client, signal) => {
+      const { error } = await looseRows(client, 'mini_projects')
+        .upsert({ id: projectId, published }).abortSignal(signal);
+      if (error) throw error;
+      return ok(undefined);
+    });
   }
-  async listReports(_status?: string): Promise<Result<readonly LocalStudioContentReport[]>> {
-    return this.notSupported('İçerik hata bildirimleri');
-  }
-  async updateReport(
-    _reportId: string,
-    _status: 'open' | 'reviewing' | 'resolved' | 'dismissed',
-    _resolutionNote?: string,
-  ): Promise<Result<void>> {
-    return this.notSupported('İçerik hata bildirimleri');
-  }
+
   async listPaths(): Promise<Result<readonly LocalStudioLearningPath[]>> {
-    return this.notSupported('Öğrenme yolları');
+    return this.withAdmin(async (client, signal) => {
+      const { data, error } = await looseRows(client, 'learning_paths').select('*')
+        .order('position', { ascending: true }).limit(100).abortSignal(signal);
+      if (error) throw error;
+      const rows = (Array.isArray(data) ? data : []) as Record<string, unknown>[];
+      const ids = rows.map((row) => String(row.id));
+      const links = ids.length
+        ? ((await looseRows(client, 'learning_path_courses').select('path_id, course_id, position')
+          .in('path_id', ids).abortSignal(signal)).data ?? []) as Record<string, unknown>[]
+        : [];
+      const courseIds = [...new Set(links.map((link) => String(link.course_id)))];
+      const titles = new Map<string, string>();
+      if (courseIds.length) {
+        const { data: courses } = await client.from('courses').select('id, title')
+          .in('id', courseIds).abortSignal(signal);
+        for (const course of courses ?? []) titles.set(course.id, course.title);
+      }
+      return ok(rows.map((row) => ({
+        id: String(row.id), slug: String(row.slug), title: String(row.title),
+        subtitle: String(row.subtitle ?? ''), description: String(row.description ?? ''),
+        level: String(row.level ?? 'beginner'), published: row.published === true,
+        position: Number(row.position ?? 0), estimatedMinutes: Number(row.estimated_minutes ?? 0),
+        courses: links.filter((link) => link.path_id === row.id)
+          .map((link) => ({ id: String(link.course_id), title: titles.get(String(link.course_id)) ?? '' })),
+      })));
+    });
   }
-  async savePath(_input: {
+
+  async savePath(input: {
     readonly pathId?: string;
     readonly title: string;
     readonly slug: string;
@@ -191,15 +263,128 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     readonly skills?: readonly string[];
     readonly nextSteps?: string;
   }): Promise<Result<{ readonly id: string }>> {
-    return this.notSupported('Öğrenme yolları');
+    return this.withAdmin(async (client, signal) => {
+      const id = input.pathId ?? `path-${randomUUID()}`;
+      const { error } = await looseRows(client, 'learning_paths').upsert({
+        id, slug: input.slug, title: input.title, subtitle: input.subtitle ?? '',
+        description: input.description ?? '', level: input.level, published: input.published,
+        purpose: input.purpose ?? null, audience: input.audience ?? null,
+        prerequisites_json: input.prerequisites ?? [], skills_json: input.skills ?? [],
+        next_steps: input.nextSteps ?? null,
+      }).abortSignal(signal);
+      if (error) throw error;
+
+      const { error: deleteError } = await looseRows(client, 'learning_path_courses')
+        .delete().eq('path_id', id).abortSignal(signal);
+      if (deleteError) throw deleteError;
+      for (let index = 0; index < input.courseIds.length; index += 1) {
+        const { error: linkError } = await looseRows(client, 'learning_path_courses').insert({
+          path_id: id, course_id: input.courseIds[index]!, position: index + 1,
+        }).abortSignal(signal);
+        if (linkError) throw linkError;
+      }
+      return ok({ id });
+    });
   }
+
+  async listReports(status?: string): Promise<Result<readonly LocalStudioContentReport[]>> {
+    return this.withAdmin(async (client, signal) => {
+      let query = looseRows(client, 'content_reports').select('*')
+        .order('created_at', { ascending: false }).limit(100);
+      if (status) query = query.eq('status', status);
+      const { data, error } = await query.abortSignal(signal);
+      if (error) throw error;
+      const rows = (Array.isArray(data) ? data : []) as Record<string, unknown>[];
+      const nullable = (value: unknown) => (value === null || value === undefined ? null : String(value));
+      return ok(rows.map((row) => ({
+        id: String(row.id), category: String(row.category), message: String(row.message),
+        status: String(row.status), resolutionNote: nullable(row.resolution_note),
+        courseId: nullable(row.course_id), lessonId: nullable(row.lesson_id), quizId: nullable(row.quiz_id),
+        reporterName: null,
+        createdAt: String(row.created_at), updatedAt: String(row.updated_at),
+      })));
+    });
+  }
+
+  async updateReport(
+    reportId: string,
+    status: 'open' | 'reviewing' | 'resolved' | 'dismissed',
+    resolutionNote?: string,
+  ): Promise<Result<void>> {
+    return this.withAdmin(async (client, signal) => {
+      const { error } = await looseRows(client, 'content_reports')
+        .upsert({ id: reportId, status, resolution_note: resolutionNote ?? null }).abortSignal(signal);
+      if (error) throw error;
+      return ok(undefined);
+    });
+  }
+
   async listCourseFinals(): Promise<Result<readonly LocalStudioFinalSummary[]>> {
-    return this.notSupported('Kurs final sınavı');
+    return this.withAdmin(async (client, signal) => {
+      const { data, error } = await looseRows(client, 'course_finals').select('*')
+        .order('updated_at', { ascending: false }).limit(100).abortSignal(signal);
+      if (error) throw error;
+      const rows = (Array.isArray(data) ? data : []) as Record<string, unknown>[];
+      const counts = new Map<string, number>();
+      if (rows.length) {
+        const { data: questions } = await looseRows(client, 'final_questions').select('final_id').abortSignal(signal);
+        for (const question of (Array.isArray(questions) ? questions : []) as Record<string, unknown>[]) {
+          const key = String(question.final_id);
+          counts.set(key, (counts.get(key) ?? 0) + 1);
+        }
+      }
+      return ok(rows.map((row) => ({
+        id: String(row.id), courseId: String(row.course_id), title: String(row.title),
+        description: row.description === null || row.description === undefined ? null : String(row.description),
+        version: Number(row.version ?? 1), passPercent: Number(row.pass_percent ?? 70),
+        timeLimitSeconds: row.time_limit_seconds === null || row.time_limit_seconds === undefined
+          ? null : Number(row.time_limit_seconds),
+        published: row.published === true, questionCount: counts.get(String(row.id)) ?? 0,
+      })));
+    });
   }
-  async getFinalEditor(_finalId: string): Promise<Result<LocalStudioFinalDetail>> {
-    return this.notSupported('Kurs final sınavı');
+
+  async getFinalEditor(finalId: string): Promise<Result<LocalStudioFinalDetail>> {
+    return this.withAdmin(async (client, signal) => {
+      const { data: finalRow, error } = await looseRows(client, 'course_finals')
+        .select('*').eq('id', finalId).abortSignal(signal).maybeSingle();
+      if (error) throw error;
+      if (!finalRow) return err(notFound('Final sınavı bulunamadı.'));
+      const { data: questionRows } = await looseRows(client, 'final_questions').select('*')
+        .eq('final_id', finalId).order('position', { ascending: true }).abortSignal(signal);
+      const questions = (Array.isArray(questionRows) ? questionRows : []) as Record<string, unknown>[];
+      const questionIds = questions.map((question) => String(question.id));
+      const options = questionIds.length
+        ? ((await looseRows(client, 'final_answer_options').select('*')
+          .in('question_id', questionIds).abortSignal(signal)).data ?? []) as Record<string, unknown>[]
+        : [];
+      return ok({
+        final: {
+          id: String(finalRow.id), courseId: String(finalRow.course_id), title: String(finalRow.title),
+          description: finalRow.description === null || finalRow.description === undefined
+            ? null : String(finalRow.description),
+          version: Number(finalRow.version ?? 1), passPercent: Number(finalRow.pass_percent ?? 70),
+          timeLimitSeconds: finalRow.time_limit_seconds === null || finalRow.time_limit_seconds === undefined
+            ? null : Number(finalRow.time_limit_seconds),
+          published: finalRow.published === true,
+        },
+        questions: questions.map((question) => ({
+          id: String(question.id), type: String(question.type), prompt: String(question.prompt),
+          points: Number(question.points ?? 10),
+          explanation: question.explanation === null || question.explanation === undefined
+            ? '' : String(question.explanation),
+          options: options.filter((option) => option.question_id === question.id).map((option) => ({
+            label: String(option.label), isCorrect: option.is_correct === true,
+            matchKey: option.match_key === null || option.match_key === undefined
+              ? null : String(option.match_key),
+          })),
+          payload: (question.payload_json ?? {}) as Readonly<Record<string, unknown>>,
+        })),
+      });
+    });
   }
-  async saveFinal(_input: {
+
+  async saveFinal(input: {
     readonly courseId: string;
     readonly title: string;
     readonly description: string | null;
@@ -207,11 +392,60 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     readonly timeLimitSeconds: number | null;
     readonly questions: readonly LocalStudioQuizQuestionInput[];
   }): Promise<Result<{ readonly finalId: string; readonly questionCount: number }>> {
-    return this.notSupported('Kurs final sınavı');
+    if (input.questions.length === 0) {
+      return err(new AppError({
+        code: 'VALIDATION', messageKey: 'studio.finalQuestionsRequired',
+        safeMessage: 'Final için en az bir soru gerekli.',
+      }));
+    }
+    return this.withAdmin(async (client, signal) => {
+      const { data: existing } = await looseRows(client, 'course_finals').select('id')
+        .eq('course_id', input.courseId).abortSignal(signal).maybeSingle();
+      const finalId = existing?.id ? String(existing.id) : `final-${randomUUID()}`;
+      const { error: upsertError } = await looseRows(client, 'course_finals').upsert({
+        id: finalId, course_id: input.courseId, title: input.title,
+        description: input.description, pass_percent: input.passPercent,
+        time_limit_seconds: input.timeLimitSeconds,
+      }).abortSignal(signal);
+      if (upsertError) throw upsertError;
+
+      const { error: deleteError } = await looseRows(client, 'final_questions')
+        .delete().eq('final_id', finalId).abortSignal(signal);
+      if (deleteError) throw deleteError;
+
+      const mapped = input.questions.map((question, index) => mapQuizQuestion(question, index));
+      for (let index = 0; index < mapped.length; index += 1) {
+        const question = mapped[index]!;
+        const questionId = `fq-${randomUUID()}`;
+        const { error } = await looseRows(client, 'final_questions').insert({
+          id: questionId, final_id: finalId, type: question.type, prompt: question.prompt,
+          payload_json: question.payload as never, explanation: question.explanation,
+          points: question.points, position: index + 1,
+        }).abortSignal(signal);
+        if (error) throw error;
+        if (question.options.length > 0) {
+          const { error: optionError } = await looseRows(client, 'final_answer_options').insert(
+            question.options.map((option) => ({
+              id: `fo-${randomUUID()}`, question_id: questionId, label: option.label,
+              is_correct: option.isCorrect, match_key: option.matchKey, position: option.position,
+            })),
+          ).abortSignal(signal);
+          if (optionError) throw optionError;
+        }
+      }
+      return ok({ finalId, questionCount: mapped.length });
+    });
   }
-  async setFinalPublished(_finalId: string, _published: boolean): Promise<Result<void>> {
-    return this.notSupported('Kurs final sınavı');
+
+  async setFinalPublished(finalId: string, published: boolean): Promise<Result<void>> {
+    return this.withAdmin(async (client, signal) => {
+      const { error } = await looseRows(client, 'course_finals')
+        .upsert({ id: finalId, published }).abortSignal(signal);
+      if (error) throw error;
+      return ok(undefined);
+    });
   }
+
   constructor(options: SupabaseStudioRepositoryOptions = {}) {
     this.injectedClient = options.client;
     this.accountScope = options.accountScope ?? defaultAccountScopeManager;

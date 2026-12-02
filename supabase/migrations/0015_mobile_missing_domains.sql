@@ -115,6 +115,17 @@ CREATE POLICY p_final_questions_read ON public.final_questions FOR SELECT USING 
     SELECT 1 FROM public.course_finals f WHERE f.id = final_id AND f.published AND public.is_enrolled(f.course_id)
   )
 );
+DROP POLICY IF EXISTS p_finals_admin_all ON public.course_finals;
+CREATE POLICY p_finals_admin_all ON public.course_finals FOR ALL TO authenticated
+  USING (public.is_admin()) WITH CHECK (public.is_admin());
+DROP POLICY IF EXISTS p_final_questions_admin_all ON public.final_questions;
+CREATE POLICY p_final_questions_admin_all ON public.final_questions FOR ALL TO authenticated
+  USING (public.is_admin()) WITH CHECK (public.is_admin());
+DROP POLICY IF EXISTS p_final_answer_options_admin_all ON public.final_answer_options;
+CREATE POLICY p_final_answer_options_admin_all ON public.final_answer_options FOR ALL TO authenticated
+  USING (public.is_admin()) WITH CHECK (public.is_admin());
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.final_answer_options TO authenticated;
+
 DROP POLICY IF EXISTS p_final_attempts_owner ON public.final_attempts;
 CREATE POLICY p_final_attempts_owner ON public.final_attempts FOR ALL TO authenticated
   USING (public.is_admin() OR profile_id = auth.uid())

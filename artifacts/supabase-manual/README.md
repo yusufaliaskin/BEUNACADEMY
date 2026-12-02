@@ -1,0 +1,79 @@
+# BEÜN Academy — Supabase Manuel Uygulama Paketi
+
+Bu klasör, hosted Supabase projesi (`uyallpcykygkdcezpgym`) için **elle** çalıştırılacak SQL setini içerir.
+Amaç: ortak şemayı (web migration'ları) + mobil köprüleri + eksik domainleri sırayla, güvenli biçimde uygulamak.
+
+> Bu dosyalar hazırlandı == uygulandı değildir. Uygulamadan sonra hosted doğrulama yeniden yapılmalıdır.
+
+## Klasör içeriği
+
+| Dosya | Ne yapar |
+|---|---|
+| `PRECHECK.sql` | **Salt okunur** ön kontrol: mevcut şema/rol/bucket durumu |
+| `01_web_core.sql` | Ortak kimlik, katalog, ilerleme, quiz tabloları + RLS/grants |
+| `02_web_storage.sql` | Storage bucket ve politikaları |
+| `03_web_api.sql` | Ortak API RPC'leri (quiz lifecycle, publish/restore, studio okumaları) |
+| `04_web_hardening_and_parity.sql` | Güvenlik sıkılaştırma, studio yazma politikaları, `api_studio_quiz_detail` |
+| `05_mobile_quiz_bridges.sql` | `api_quiz_detail`, `api_quiz_receipt_by_client` |
+| `06_mobile_missing_domains.sql` | Practice, final, completion policy, mini projeler, öğrenme yolları, içerik raporları |
+| `00_ALL_IN_ONE.sql` | Yukarıdaki altı dosyanın sırayla birleşimi (tek yapıştırma) |
+| `VERIFY.sql` | Uygulama sonrası doğrulama (salt okunur + `notify pgrst`) |
+
+## Uygulama sırası (Dashboard → SQL Editor)
+
+1. `PRECHECK.sql` → Run. Çıktıyı sakla (özellikle bölüm 2: web nesneleri **false** olmalı).
+2. Sırayla uygula:
+   1. `01_web_core.sql`
+   2. `02_web_storage.sql`
+   3. `03_web_api.sql`
+   4. `04_web_hardening_and_parity.sql`
+   5. `05_mobile_quiz_bridges.sql`
+   6. `06_mobile_missing_domains.sql`
+3. Her dosyadan sonra hata yoksa devam et. Hata varsa **dur**, çıktıyı olduğu gibi kaydet.
+4. Altısı da bittikten sonra `VERIFY.sql` → Run. Bölüm 1–6'da tümü `true` olmalı.
+5. Dashboard → **Integrations → Data API** açık mı kontrol et. 404 sürerse `VERIFY.sql` sonundaki `notify pgrst, 'reload schema';` yeterlidir.
+
+Alternatif: tek seferde uygulamak istersen `00_ALL_IN_ONE.sql` dosyasını yapıştırabilirsin.
+Çok büyük dosya SQL Editor'da zaman aşımına uğrarsa **sıralı dosyaları** kullan.
+
+## Neden tek dosya riskli olabilir?
+
+- 01–04 web sahibinin migration'larıdır; commit edilmemişlerse migration geçmişiyle uyum için CLI önerilir:
+  `supabase db push --dry-run --remote` → dört dosyayı listelemeli → `supabase db push --remote`.
+- SQL Editor'den uygulanan dosyalar `supabase_migrations.schema_migrations` tablosuna **kaydolmayabilir**.
+  Bu bir hata değildir; `docs/shared-backend/MANUAL_MIGRATION_PACK.md` "manual" notuyla belgelenir.
+- 05/06 mobil sahipliğindedir ve yalnız ekleme yapar (`IF NOT EXISTS`, `CREATE OR REPLACE`). Çakışma üretmez.
+- `06`, `courses` tablosuna üç kolon ekler (`requires_projects`, `requires_final`, `min_quiz_percent`).
+  Hepsi `NOT NULL DEFAULT` olduğu için mevcut satırlar bozulmaz.
+
+## Sahiplik ve çakışma notları
+
+- Web ↔ mobil aynı `public` şemasını kullanır. Ayrı schema/tablo oluşturulmaz.
+- `practice_*`, `course_finals`, `mini_projects*`, `learning_paths*`, `content_reports` bugün **web sözleşmesinde yok** (BACKEND_GAPS: MISSING).
+  Web tarafı ileride aynı adları farklı kolonlarla eklemek isterse **önce bu dosyayla karşılaştırmalıdır**.
+- `answer_options` ve `final_answer_options` tabloları istemciye `REVOKE ALL`; cevap anahtarı yalnız RPC ile, sadece gönderim sonrası döner.
+
+## Geri dönüş (rollback)
+
+- 05: `drop function if exists public.api_quiz_receipt_by_client(text);`
+  `drop function if exists public.api_quiz_detail(text);`
+- 06: veri yoksa `drop table public.content_reports, public.learning_path_courses, public.learning_paths, public.mini_project_progress, public.mini_projects, public.practice_answers, public.practice_attempts, public.final_answers, public.final_attempts, public.final_answer_options, public.final_questions, public.course_finals cascade;`
+  Ardından (yalnız bu paketle eklendiyse):
+  `alter table public.courses drop column if exists min_quiz_percent, drop column if exists requires_final, drop column if exists requires_projects;`
+- Veri yazıldıysa **silme**; yedek alıp öyle ilerle. 01–04'ü geri alma yetkisi web sahibindedir.
+
+## SQL dışı Dashboard adımları
+
+1. **Authentication → URL Configuration**: `beunacademy://auth/callback`, `beunacademy://reset-password` ve web callback'leri.
+2. **Authentication → Providers**: Google/Apple kapalı kalır (mobilde BLOCKED).
+3. **Storage**: `avatars` ve içerik bucket'ları 02'den gelir; bucket sayısını doğrula.
+4. İlk admin: `profiles.role='admin'` yalnız yetkili operatör tarafından, audit kaydıyla.
+
+## Uygulama sonrası bana iletmen gerekenler
+
+- `PRECHECK.sql` çıktısı (bölüm 2–3)
+- Her dosyanın "Success. No rows returned" veya hata çıktısı
+- `VERIFY.sql` tam çıktısı
+- `select id, name, public from storage.buckets;` sonucu
+
+Bu çıktılarla hosted doğrulamayı (TASK 06) gerçek veriyle yapacağım; öncesinde PASS iddiası yok.

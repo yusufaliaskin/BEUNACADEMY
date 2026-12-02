@@ -14,7 +14,14 @@ const SCAN_DIRS = ['src/data/supabase', 'src/features'];
 
 /** Snapshot 2026-12-01. Status: UNVERIFIED against hosted (S1 NOT DEPLOYED). */
 const EXPECTED_RPCS = [
+  'api_course_completion',
+  'api_final_intro',
+  'api_final_result',
+  'api_final_start',
+  'api_final_submit',
   'api_publish_course',
+  'api_practice_start',
+  'api_practice_submit',
   'api_quiz_detail',
   'api_quiz_receipt_by_client',
   'api_quiz_start',
@@ -41,6 +48,17 @@ const EXPECTED_RPCS = [
 /** Snapshot 2026-12-01 — includes dormant legacy/gamification/notes tables that stay unreachable in UI (V10 scope). */
 const EXPECTED_TABLES = [
   'achievements',
+  'announcements',
+  'audit_logs',
+  'content_reports',
+  'course_finals',
+  'course_revisions',
+  'final_answer_options',
+  'final_questions',
+  'learning_path_courses',
+  'learning_paths',
+  'mini_projects',
+  'quiz_attempts',
   'answer_options_view',
   'avatars',
   'categories',
@@ -102,7 +120,11 @@ describe('Supabase contract usage (S3 preparation)', () => {
   });
 
   it('uses only the reviewed table surface', () => {
-    const used = collect(/(?<!Array)\.from(?:<[^>]*>)?\(\s*['"]([A-Za-z0-9_]+)['"]/g);
+    const used = [...new Set([
+      ...collect(/(?<!Array)\.from(?:<[^>]*>)?\(\s*['"]([A-Za-z0-9_]+)['"]/g),
+      // Loose-row/count helpers take the table name as a string argument; keep them visible.
+      ...collect(/(?:looseRows|countRows)\(\s*client,\s*['"]([A-Za-z0-9_]+)['"]/g),
+    ])].sort();
     expect(used).toEqual([...EXPECTED_TABLES].sort());
   });
 });

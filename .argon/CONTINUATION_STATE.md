@@ -1,5 +1,15 @@
 # Beün Academy — current state
 
+## V10.2 TASK 03/04 — Practice/Final/Completion + Studio domains (PARTIAL) — 2026-12-02
+
+- `SupabaseAssessmentExtrasRepository`: practice start/submit, final intro/start/submit/result, `api_course_completion`. Practice hiçbir şekilde graded sonuç/XP/tamamlanma yazmaz.
+- `SupabaseStudioRepository`: policy, mini projeler, öğrenme yolları, içerik raporları, final CRUD gerçek tablolara bağlandı (0015). `BACKEND_NOT_SUPPORTED` stub'ları kaldırıldı.
+- 0015 güncellendi (final tablolarına admin RLS + option grants).
+- Legacy RPC fallback yalnız dev/test (`legacyFallbackAllowed`); production'da fallback yok.
+- Manuel SQL paketi: `artifacts/supabase-manual/` README + PRECHECK + 01–06 + ALL_IN_ONE + VERIFY.
+- Doğrulama: tsc 0, eslint 0 error, Jest **74/495 PASS**, contract guard yeni RPC/tabloları listeliyor.
+- Hosted migration uygulanana kadar TASK 01/03/04 = PARTIAL; PASS iddiası yok.
+
 ## V10.2 TASK 02 — Quiz Engine (IN_PROGRESS, hosted BLOCKED) — 2026-12-02
 
 - `SupabaseAssessmentRepository` artık özel RPC'ler yerine ortak sözleşmeyi kullanıyor: `api_quiz_start` (clientAttemptId ile idempotent) → `api_quiz_submit` (server-side grading) → sonuçtan doğrulanmış receipt; `readReceipt` → `api_quiz_receipt_by_client`; `getQuiz` → `api_quiz_detail` (yoksa legacy `answer_options_view` yoluna dürüst geri düşüş).

@@ -217,3 +217,12 @@ Mobil Admin Studio, ortak Supabase sözleşmesindeki desteğe göre genişletild
 
 Uygulama sırası ve Dashboard adımları: [`MANUAL_MIGRATION_PACK.md`](./MANUAL_MIGRATION_PACK.md).
 Uygulanana kadar mobil bu ekranlarda `BACKEND_NOT_SUPPORTED` / BLOCKED gösterir; sahte başarı yok.
+
+## 2026-12-02 — V10.2 TASK 03/04 ilerlemesi (mobil)
+
+- `SupabaseAssessmentExtrasRepository` eklendi: `api_practice_start/submit`, `api_final_intro/start/submit/result`, `api_course_completion` (0015). Practice XP/tamamlanma/not etkilemez; açıklamalar yalnız gönderim sonrası `review` içinde.
+- `SupabaseStudioRepository` NOT_SUPPORTED stub'ları gerçek tablolara bağlandı: completion policy (`courses` kolonları), mini projeler + yayın, öğrenme yolları + kurs bağları, içerik raporları, final oluşturma/düzenleme/yayınlama (`course_finals`, `final_questions`, `final_answer_options`).
+- 0015'e final tabloları için admin yazma RLS politikaları ve `final_answer_options` insert/update izni eklendi; paket yeniden üretildi.
+- Legacy RPC fallback artık yalnız `__DEV__` / test/development ortamında; production Supabase'de sessiz fallback yok.
+- Manuel SQL paketi: `artifacts/supabase-manual/` (01–06 sıralı, `00_ALL_IN_ONE.sql`, `PRECHECK.sql`, `VERIFY.sql`, `README.md`).
+- Hosted doğrulama hâlâ **BLOCKED**; TASK 01/03/04 mobil implementasyonu PASS değil, PARTIAL.

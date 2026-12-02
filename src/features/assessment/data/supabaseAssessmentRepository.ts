@@ -139,7 +139,7 @@ type PublicQuestionRow = Pick<
   'id' | 'quiz_id' | 'type' | 'prompt' | 'payload_json' | 'points' | 'position'
 >;
 
-function mapPublicQuestion(
+export function mapPublicQuestion(
   row: PublicQuestionRow,
   quizVersion: number,
   options: readonly PublicOptionDto[],
@@ -236,7 +236,14 @@ function bridgeRpc(client: SupabaseClient<Database>): SupabaseClient<QuizBridgeR
   return client as unknown as SupabaseClient<QuizBridgeRpcDatabase>;
 }
 
-function mapSharedQuizError(error: unknown): AppError {
+/** Legacy RPCs exist only for the local PGlite/SQLite harnesses. Production never falls back. */
+function legacyFallbackAllowed(): boolean {
+  if (typeof __DEV__ === 'boolean' && __DEV__) return true;
+  const env = typeof process !== 'undefined' ? process.env?.NODE_ENV : undefined;
+  return env === 'test' || env === 'development';
+}
+
+export function mapSharedQuizError(error: unknown): AppError {
   const message = error && typeof error === 'object' && 'message' in error
     ? String((error as { message?: unknown }).message ?? '')
     : '';
@@ -329,12 +336,13 @@ export function buildSharedReceipt(raw: unknown, info: SharedQuizAttemptInfo): V
   };
 }
 
-export function mapSharedQuizDetail(raw: unknown): QuizDetailDto | null {
-  const obj = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
-  if (!obj || typeof obj.id !== 'string') return null;
-  const version = typeof obj.quizVersion === 'number' ? obj.quizVersion : 1;
-  const questionRows = Array.isArray(obj.questions) ? obj.questions : [];
-  const questions = questionRows
+export function mapSharedQuestionList(
+  rawQuestions: unknown,
+  quizVersion: number,
+  fallbackQuizId: string,
+): PublicQuestionDto[] {
+  const questionRows = Array.isArray(rawQuestions) ? rawQuestions : [];
+  return questionRows
     .map((entry) => (entry && typeof entry === 'object' ? entry as Record<string, unknown> : null))
     .filter((entry): entry is Record<string, unknown> => Boolean(entry))
     .map((entry) => {
@@ -342,14 +350,14 @@ export function mapSharedQuizDetail(raw: unknown): QuizDetailDto | null {
       return mapPublicQuestion(
         {
           id: String(entry.id ?? ''),
-          quiz_id: String(entry.quizId ?? obj.id),
+          quiz_id: String(entry.quizId ?? fallbackQuizId),
           type: String(entry.type ?? 'single'),
           prompt: String(entry.prompt ?? ''),
           payload_json: entry.payload ?? {},
           points: typeof entry.points === 'number' ? entry.points : 10,
           position: typeof entry.position === 'number' ? entry.position : 0,
         } as PublicQuestionRow,
-        version,
+        quizVersion,
         options.map((option) => {
           const row = option as Record<string, unknown>;
           return {
@@ -361,6 +369,13 @@ export function mapSharedQuizDetail(raw: unknown): QuizDetailDto | null {
         }),
       );
     });
+}
+
+export function mapSharedQuizDetail(raw: unknown): QuizDetailDto | null {
+  const obj = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
+  if (!obj || typeof obj.id !== 'string') return null;
+  const version = typeof obj.quizVersion === 'number' ? obj.quizVersion : 1;
+  const questions = mapSharedQuestionList(obj.questions, version, String(obj.id));
   return {
     quiz: {
       id: obj.id,
@@ -727,7 +742,7 @@ export class SupabaseAssessmentRepository implements AssessmentRepository {
         });
         if (this.isStale(epoch, signal)) return this.abortedResult();
         if (startRes.error) {
-          if (isMissingBridgeFunction(startRes.error)) {
+          if (isMissingBridgeFunction(startRes.error) && legacyFallbackAllowed()) {
             // Pre-bridge environments (local PGlite harness / staged hosted) keep the legacy RPC.
             const legacy = await client.rpc('submit_quiz_verified', {
               p_quiz_id: submission.quizId,
@@ -858,7 +873,7 @@ export class SupabaseAssessmentRepository implements AssessmentRepository {
 
       if (this.isStale(epoch, signal)) return this.abortedResult();
       if (error) {
-        if (isMissingBridgeFunction(error)) {
+        if (isMissingBridgeFunction(error) && legacyFallbackAllowed()) {
           const legacy = await client.rpc('read_verified_receipt', {
             p_client_attempt_id: clientAttemptId,
           } as never);
