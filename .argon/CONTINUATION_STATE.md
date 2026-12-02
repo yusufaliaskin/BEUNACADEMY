@@ -1,5 +1,15 @@
 # Beün Academy — current state
 
+## V10.2 TASK 02 — Quiz Engine (IN_PROGRESS, hosted BLOCKED) — 2026-12-02
+
+- `SupabaseAssessmentRepository` artık özel RPC'ler yerine ortak sözleşmeyi kullanıyor: `api_quiz_start` (clientAttemptId ile idempotent) → `api_quiz_submit` (server-side grading) → sonuçtan doğrulanmış receipt; `readReceipt` → `api_quiz_receipt_by_client`; `getQuiz` → `api_quiz_detail` (yoksa legacy `answer_options_view` yoluna dürüst geri düşüş).
+- Cevap anahtarı pre-submit istemciye gitmiyor; client puanı kabul edilmiyor (receipt yalnız sunucu sonucundan). XP shared sözleşmede yok → receipt `xpAwarded=0` (sahte değer yok).
+- Yeni SQL: `supabase/migrations/0014_quiz_mobile_bridges.sql` (api_quiz_detail, api_quiz_receipt_by_client). Teslim/uygulama: `docs/shared-backend/MANUAL_MIGRATION_PACK.md`.
+- `supabase/migrations/0015_mobile_missing_domains.sql`: practice, final, completion policy, mini projeler, öğrenme yolları, içerik raporları (RLS + RPC). Web sahibi onayı/dry-run gerekir; uygulanmadan PASS sayılmaz.
+- Testler: b2 suite shared akışa güncellendi (20/20); `supabase-quiz-bridge-mapping` 3/3; contract guard güncel (api_quiz_* + studio RPC'leri).
+- Backend gap envanteri (ekran ↔ repo metodu ↔ tablo/RPC): BACKEND_GAPS.md yeni tablo.
+- Sıradaki: TASK 03 uygulama bağlantıları (SQL onayına paralel), TASK 04 öğrenci portları; hosted doğrulama migration sonrası.
+
 ## V10.1 PASS (Qoder doğrulaması, 2026-12-02) → V10.2 TASK 01 IN_PROGRESS
 
 - Checkpoint commit `e98dba2` (797 dosya, secret taraması temiz). Kalıcı E2E: `scripts/e2e/v101-flow.cjs` (`PW_PATH` + `QA_WEB_ORIGIN`).

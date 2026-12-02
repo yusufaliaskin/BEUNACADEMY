@@ -202,3 +202,18 @@ Mobil Admin Studio, ortak Supabase sözleşmesindeki desteğe göre genişletild
 - UI artık ortak `StudioAdminRepository` arayüzüyle çalışır; kurs/müfredat/quiz/blok/ders editörleri Supabase sağlayıcısında da kullanılabilir. Analitik/kategori kartları hosted doğrulama yapılana kadar yerel modda kalır.
 - Yeni test: `__tests__/studio/supabase-studio-question-mapping.test.ts` (7 soru tipi payload/answer-key eşlemesi).
 - Hosted doğrulama BE-G14 (dört migration) nedeniyle **BLOCKED**; bu metotlar canlı veriyle doğrulanmadı.
+
+## Eksik Studio/öğrenci domainleri — mobil envanter (2026-12-02)
+
+| Domain | Frontend ekranı | Repository metodu | Gerekli tablo / RPC | Bağımlılık |
+|---|---|---|---|---|
+| Final assessment | `app/final/[courseId]`, `course/[id]/completed` | `FinalAssessmentPort` (Supabase yok), Studio `saveFinal/getFinalEditor/listCourseFinals` | `course_finals`, `final_questions`, `final_answer_options` (private), `final_attempts`, `final_answers`; `api_final_intro/start/submit/result` — **0015** | Web onayı + migration |
+| Mini projects | `course/[id]/projects`, `projects/*`, Studio Projeler sekmesi | `MiniProjectPort` (Supabase yok), Studio `listProjects/saveProject/setProjectPublished` | `mini_projects`, `mini_project_progress`; `api_project_progress` — **0015** | Web onayı + migration |
+| Learning paths | `learning-paths/*`, Öğrenimim | `LearningPathPort` (Supabase yok), Studio `listPaths/savePath` | `learning_paths`, `learning_path_courses`; RLS — **0015** | Web onayı + migration |
+| Content reports | ders içi rapor sheet, Studio Bildirimler | `ContentReportPort` (Supabase yok), Studio `listReports/updateReport` | `content_reports` + RLS — **0015** | Web onayı + migration |
+| Completion policy | `course/[id]/completed`, MyLearning | `CompletionPolicyPort` (Supabase yok), Studio `updateCoursePolicy` | `courses.requires_projects/requires_final/min_quiz_percent`; `api_course_completion`, `api_sync_course_completion` — **0015** | Web onayı + migration |
+| Quiz pre-start detail | `quiz/[id]` | `SupabaseAssessmentRepository.getQuiz` | `api_quiz_detail` — **0014** | Migration |
+| Receipt replay | quiz sonucu yenileme | `SupabaseAssessmentRepository.readReceipt` | `api_quiz_receipt_by_client` — **0014** | Migration |
+
+Uygulama sırası ve Dashboard adımları: [`MANUAL_MIGRATION_PACK.md`](./MANUAL_MIGRATION_PACK.md).
+Uygulanana kadar mobil bu ekranlarda `BACKEND_NOT_SUPPORTED` / BLOCKED gösterir; sahte başarı yok.

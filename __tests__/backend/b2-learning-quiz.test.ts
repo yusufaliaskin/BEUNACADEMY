@@ -1041,24 +1041,25 @@ describe('B2 — Learning, Video/Notes, 7-Type Quiz Assessment & Server-Authorit
       if (retryRes.ok) snap = retryRes.data;
       expect(snap.state).toBe('PENDING_REMOTE');
 
-      // Verified receipt transitions to VERIFIED
       const receipt: VerifiedQuizReceipt = {
-        attemptId: 'srv-att-1',
+        attemptId: 'att-1',
         clientAttemptId: 'attempt-1',
         accountId: 'user-a',
         quizId: 'quiz-1',
         quizVersion: 1,
         requestHash: submission.requestHash,
-        score: 90,
-        maxScore: 90,
+        score: 50,
+        maxScore: 50,
         percent: 100,
         passPercent: 70,
         passed: true,
         xpAwarded: 50,
         lessonCompleted: true,
-        verifiedAt: '2026-11-26T12:05:00Z',
+        verifiedAt: '2026-11-26T12:10:00Z',
         outcomes: [],
       };
+
+      // Verified receipt transitions to VERIFIED
       const verifiedRes = applyVerifiedReceipt(snap, receipt);
       expect(verifiedRes.ok).toBe(true);
       if (verifiedRes.ok) {
@@ -1102,6 +1103,8 @@ describe('B2 — Learning, Video/Notes, 7-Type Quiz Assessment & Server-Authorit
             error: null,
           })),
         },
+        // 0014 bridge not applied in this environment: fall back to the legacy reader.
+        rpc: jest.fn(async () => ({ data: null, error: { code: 'PGRST202', message: 'function not found' } })),
         from: jest.fn((table: string) => {
           fromCalls.push(table);
           if (table === 'quizzes') {
@@ -1253,45 +1256,34 @@ describe('B2 — Learning, Video/Notes, 7-Type Quiz Assessment & Server-Authorit
         answers,
       });
 
-      const receipt: VerifiedQuizReceipt = {
+      let dropResponseOnce = false;
+      let submitCalls = 0;
+      const sharedResult = {
         attemptId: 'att-1',
-        clientAttemptId: 'cli-att-1',
-        accountId: 'user-a',
         quizId: 'quiz-1',
-        quizVersion: 1,
-        requestHash,
         score: 90,
         maxScore: 90,
         percent: 100,
         passPercent: 70,
         passed: true,
-        xpAwarded: 50,
-        lessonCompleted: true,
-        verifiedAt: '2026-11-26T12:10:00Z',
-        outcomes: [],
+        completedAt: '2026-11-26T12:10:00Z',
+        review: [],
       };
-
-      let dropResponseOnce = false;
       const rpcMock = jest.fn(async (fn: string, args: Record<string, unknown>) => {
-        if (fn === 'submit_quiz_verified') {
+        if (fn === 'api_quiz_start') {
+          return { data: { id: 'att-1' }, error: null };
+        }
+        if (fn === 'api_quiz_submit') {
+          submitCalls += 1;
           if (dropResponseOnce) {
             dropResponseOnce = false;
             throw new Error('Request timeout');
           }
-          if (args.p_client_attempt_id === 'cli-att-1' && args.p_request_hash !== requestHash) {
-            return {
-              data: null,
-              error: { code: '23505', message: 'attempt_payload_conflict' },
-            };
-          }
-          return {
-            data: { status: 'VERIFIED', receipt },
-            error: null,
-          };
+          return { data: sharedResult, error: null };
         }
-        if (fn === 'read_verified_receipt') {
-          if (args.p_client_attempt_id === 'cli-att-lost') {
-            return { data: receipt, error: null };
+        if (fn === 'api_quiz_receipt_by_client') {
+          if (args.p_client_attempt === 'cli-att-lost') {
+            return { data: { quizId: 'quiz-1', quizVersion: 1, result: sharedResult }, error: null };
           }
           return { data: null, error: null };
         }
@@ -1329,7 +1321,7 @@ describe('B2 — Learning, Video/Notes, 7-Type Quiz Assessment & Server-Authorit
       const [s1, s2] = await Promise.all([repo.submitQuiz(submission), repo.submitQuiz(submission)]);
       expect(s1.ok).toBe(true);
       expect(s2.ok).toBe(true);
-      expect(rpcMock).toHaveBeenCalledTimes(1);
+      expect(submitCalls).toBe(1); // one api_quiz_submit despite the double tap
 
       // Same clientAttemptId with altered payload is rejected with CONFLICT
       const alteredAnswers: Record<string, QuizAnswerPayload> = {
@@ -1364,7 +1356,7 @@ describe('B2 — Learning, Video/Notes, 7-Type Quiz Assessment & Server-Authorit
       expect(replayed.ok).toBe(true);
       if (replayed.ok) {
         expect(replayed.data?.attemptId).toBe('att-1');
-        expect(replayed.data?.xpAwarded).toBe(50);
+        expect(replayed.data?.xpAwarded).toBe(0); // shared contract does not award XP
       }
 
       // Durable draft roundtrip & cross-account isolation

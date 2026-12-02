@@ -15,6 +15,10 @@ const SCAN_DIRS = ['src/data/supabase', 'src/features'];
 /** Snapshot 2026-12-01. Status: UNVERIFIED against hosted (S1 NOT DEPLOYED). */
 const EXPECTED_RPCS = [
   'api_publish_course',
+  'api_quiz_detail',
+  'api_quiz_receipt_by_client',
+  'api_quiz_start',
+  'api_quiz_submit',
   'api_restore_course',
   'api_save_quiz_questions',
   'api_studio_quiz_detail',

@@ -11,6 +11,7 @@ import type {
   QuizDraft,
   QuizId,
   QuizSummaryDto,
+  Sha256Hex,
   SubmitQuizOutcome,
   UserId,
   VerifiedQuizReceipt,
@@ -220,54 +221,161 @@ function mapPublicQuestion(
   }
 }
 
-function parseGradingOutcomes(raw: unknown): readonly QuestionGradingOutcome[] {
-  if (!Array.isArray(raw)) return [];
-  const outcomes: QuestionGradingOutcome[] = [];
-  for (const item of raw) {
-    const obj = asRecord(item);
-    if (typeof obj.questionId === 'string') {
-      outcomes.push({
-        questionId: obj.questionId,
-        correct: Boolean(obj.correct),
-        pointsAwarded: typeof obj.pointsAwarded === 'number' ? obj.pointsAwarded : 0,
-        maxPoints: typeof obj.maxPoints === 'number' ? obj.maxPoints : 0,
-        explanation: typeof obj.explanation === 'string' ? obj.explanation : null,
-      });
-    }
-  }
-  return outcomes;
+type QuizBridgeRpcDatabase = { public: {
+  Tables: Record<never, never>;
+  Views: Record<never, never>;
+  Functions: {
+    api_quiz_detail: { Args: { p_quiz: string }; Returns: unknown };
+    api_quiz_start: { Args: { p_quiz: string; p_client_attempt: string | null }; Returns: unknown };
+    api_quiz_submit: { Args: { p_attempt: string; p_answers: Json | null }; Returns: unknown };
+    api_quiz_receipt_by_client: { Args: { p_client_attempt: string }; Returns: unknown };
+  };
+} };
+
+function bridgeRpc(client: SupabaseClient<Database>): SupabaseClient<QuizBridgeRpcDatabase> {
+  return client as unknown as SupabaseClient<QuizBridgeRpcDatabase>;
 }
 
-function parseVerifiedReceipt(raw: unknown): VerifiedQuizReceipt | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const obj = raw as Record<string, unknown>;
-  if (
-    typeof obj.attemptId !== 'string' ||
-    typeof obj.clientAttemptId !== 'string' ||
-    typeof obj.accountId !== 'string' ||
-    typeof obj.quizId !== 'string' ||
-    typeof obj.quizVersion !== 'number' ||
-    typeof obj.requestHash !== 'string'
-  ) {
-    return null;
+function mapSharedQuizError(error: unknown): AppError {
+  const message = error && typeof error === 'object' && 'message' in error
+    ? String((error as { message?: unknown }).message ?? '')
+    : '';
+  if (message.includes('ENROLLMENT_REQUIRED')) {
+    return new AppError({
+      code: 'FORBIDDEN', messageKey: 'quiz.enrollmentRequired',
+      safeMessage: 'Bu sınava girmek için kursa kayıtlı olmanız gerekiyor.', causeCode: 'ENROLLMENT_REQUIRED',
+    });
   }
+  if (message.includes('AUTH_REQUIRED')) {
+    return new AppError({
+      code: 'AUTH_REQUIRED', messageKey: 'error.authRequired',
+      safeMessage: 'Sınav için oturum açmanız gerekiyor.', causeCode: '28000',
+    });
+  }
+  if (message.includes('QUIZ_NOT_AVAILABLE') || message.includes('QUIZ_NOT_FOUND')) {
+    return new AppError({
+      code: 'NOT_FOUND', messageKey: 'quiz.notFound',
+      safeMessage: 'Sınav bulunamadı veya yayında değil.', causeCode: 'quiz_not_found',
+    });
+  }
+  if (message.includes('TIME_EXPIRED')) {
+    return new AppError({
+      code: 'CONFLICT', messageKey: 'quiz.timeExpired',
+      safeMessage: 'Sınav süresi doldu.', retryable: false, causeCode: 'TIME_EXPIRED',
+    });
+  }
+  if (message.includes('ATTEMPT_COMPLETED')) {
+    return new AppError({
+      code: 'CONFLICT', messageKey: 'quiz.attemptLocked',
+      safeMessage: 'Gönderilmiş bir denemenin yanıtları değiştirilemez.', retryable: false,
+      causeCode: 'attempt_payload_locked',
+    });
+  }
+  return mapSupabaseError(error);
+}
 
+export function isMissingBridgeFunction(error: unknown): boolean {
+  const code = error && typeof error === 'object' && 'code' in error
+    ? String((error as { code?: unknown }).code ?? '')
+    : '';
+  const message = error && typeof error === 'object' && 'message' in error
+    ? String((error as { message?: unknown }).message ?? '')
+    : '';
+  return code === 'PGRST202' || code === '42883'
+    || /does not exist|function .* not found|could not find the function|not implemented|unknown rpc/i.test(message);
+}
+
+export interface SharedQuizAttemptInfo {
+  readonly accountId: UserId;
+  readonly clientAttemptId: ClientAttemptId;
+  readonly quizId: QuizId;
+  readonly quizVersion: number;
+  readonly requestHash: Sha256Hex;
+}
+
+export function buildSharedReceipt(raw: unknown, info: SharedQuizAttemptInfo): VerifiedQuizReceipt | null {
+  const obj = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
+  if (!obj) return null;
+  const attemptId = typeof obj.attemptId === 'string' ? obj.attemptId : null;
+  if (!attemptId) return null;
+  const review = Array.isArray(obj.review) ? obj.review : [];
+  const outcomes = review
+    .map((entry) => (entry && typeof entry === 'object' ? entry as Record<string, unknown> : null))
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry))
+    .map((entry) => ({
+      questionId: String(entry.questionId ?? '') as QuestionGradingOutcome['questionId'],
+      correct: entry.isCorrect === true,
+      pointsAwarded: typeof entry.pointsAwarded === 'number' ? entry.pointsAwarded : 0,
+      maxPoints: typeof entry.points === 'number' ? entry.points : 0,
+      explanation: typeof entry.explanation === 'string' ? entry.explanation : null,
+    }));
+  const passed = obj.passed === true;
   return {
-    attemptId: obj.attemptId,
-    clientAttemptId: obj.clientAttemptId,
-    accountId: obj.accountId,
-    quizId: obj.quizId,
-    quizVersion: obj.quizVersion,
-    requestHash: obj.requestHash,
+    attemptId,
+    clientAttemptId: info.clientAttemptId,
+    accountId: info.accountId,
+    quizId: info.quizId,
+    quizVersion: info.quizVersion,
+    requestHash: info.requestHash,
     score: typeof obj.score === 'number' ? obj.score : 0,
     maxScore: typeof obj.maxScore === 'number' ? obj.maxScore : 0,
     percent: typeof obj.percent === 'number' ? obj.percent : 0,
     passPercent: typeof obj.passPercent === 'number' ? obj.passPercent : 70,
-    passed: Boolean(obj.passed),
-    xpAwarded: typeof obj.xpAwarded === 'number' ? obj.xpAwarded : 0,
-    lessonCompleted: Boolean(obj.lessonCompleted),
-    verifiedAt: typeof obj.verifiedAt === 'string' ? obj.verifiedAt : '',
-    outcomes: parseGradingOutcomes(obj.outcomes),
+    passed,
+    xpAwarded: 0,
+    lessonCompleted: Boolean(passed && typeof obj.lessonId === 'string' && obj.lessonId.length > 0),
+    verifiedAt: typeof obj.completedAt === 'string' ? obj.completedAt : new Date().toISOString(),
+    outcomes,
+  };
+}
+
+export function mapSharedQuizDetail(raw: unknown): QuizDetailDto | null {
+  const obj = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
+  if (!obj || typeof obj.id !== 'string') return null;
+  const version = typeof obj.quizVersion === 'number' ? obj.quizVersion : 1;
+  const questionRows = Array.isArray(obj.questions) ? obj.questions : [];
+  const questions = questionRows
+    .map((entry) => (entry && typeof entry === 'object' ? entry as Record<string, unknown> : null))
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry))
+    .map((entry) => {
+      const options = Array.isArray(entry.options) ? entry.options : [];
+      return mapPublicQuestion(
+        {
+          id: String(entry.id ?? ''),
+          quiz_id: String(entry.quizId ?? obj.id),
+          type: String(entry.type ?? 'single'),
+          prompt: String(entry.prompt ?? ''),
+          payload_json: entry.payload ?? {},
+          points: typeof entry.points === 'number' ? entry.points : 10,
+          position: typeof entry.position === 'number' ? entry.position : 0,
+        } as PublicQuestionRow,
+        version,
+        options.map((option) => {
+          const row = option as Record<string, unknown>;
+          return {
+            id: String(row.id ?? ''),
+            questionId: String(row.questionId ?? row.question_id ?? entry.id ?? ''),
+            label: String(row.label ?? ''),
+            position: typeof row.position === 'number' ? row.position : 0,
+          };
+        }),
+      );
+    });
+  return {
+    quiz: {
+      id: obj.id,
+      lessonId: typeof obj.lessonId === 'string' ? obj.lessonId : null,
+      courseId: String(obj.courseId ?? ''),
+      title: String(obj.title ?? ''),
+      description: typeof obj.description === 'string' ? obj.description : null,
+      version,
+      questionCount: typeof obj.questionCount === 'number' ? obj.questionCount : questions.length,
+      timeLimitSeconds: typeof obj.timeLimitSeconds === 'number' ? obj.timeLimitSeconds : null,
+      passPercent: typeof obj.passPercent === 'number' ? obj.passPercent : 70,
+      xpReward: typeof obj.xpReward === 'number' ? obj.xpReward : 0,
+      position: typeof obj.position === 'number' ? obj.position : 0,
+    },
+    questions,
   };
 }
 
@@ -361,6 +469,14 @@ export class SupabaseAssessmentRepository implements AssessmentRepository {
     const signal = this.accountScope.getAbortSignal();
 
     try {
+      // Shared contract reader: meta + questions + public options in one SECURITY DEFINER call.
+      const bridge = await bridgeRpc(client).rpc('api_quiz_detail', { p_quiz: quizId });
+      if (this.isStale(epoch, signal)) return this.abortedResult();
+      if (!bridge.error) {
+        const detail = mapSharedQuizDetail(bridge.data);
+        if (detail) return ok(detail);
+      }
+
       const { data: quizRow, error: quizErr } = await client
         .from('quizzes')
         .select('*')
@@ -603,11 +719,51 @@ export class SupabaseAssessmentRepository implements AssessmentRepository {
     const canonicalAnswers = canonicalizeAnswersMap(submission.answers);
     const promise = (async (): Promise<Result<SubmitQuizOutcome>> => {
       try {
-        const { data, error } = await client.rpc('submit_quiz_verified', {
-          p_quiz_id: submission.quizId,
-          p_quiz_version: submission.quizVersion,
-          p_client_attempt_id: submission.clientAttemptId,
-          p_request_hash: submission.requestHash,
+        // Shared contract: idempotent start by clientAttemptId, then server-authoritative submit.
+        const bridge = bridgeRpc(client);
+        const startRes = await bridge.rpc('api_quiz_start', {
+          p_quiz: submission.quizId,
+          p_client_attempt: submission.clientAttemptId,
+        });
+        if (this.isStale(epoch, signal)) return this.abortedResult();
+        if (startRes.error) {
+          if (isMissingBridgeFunction(startRes.error)) {
+            // Pre-bridge environments (local PGlite harness / staged hosted) keep the legacy RPC.
+            const legacy = await client.rpc('submit_quiz_verified', {
+              p_quiz_id: submission.quizId,
+              p_quiz_version: submission.quizVersion,
+              p_client_attempt_id: submission.clientAttemptId,
+              p_request_hash: submission.requestHash,
+              p_answers: canonicalAnswers as unknown as Json,
+            } as never);
+            if (this.isStale(epoch, signal)) return this.abortedResult();
+            if (legacy.error) throw legacy.error;
+            const legacyObj = asRecord(legacy.data);
+            const legacyReceipt = asRecord(legacyObj.receipt);
+            if (legacyObj.status === 'VERIFIED' && legacyReceipt.accountId === accountId) {
+              const outcome: SubmitQuizOutcome = {
+                status: 'VERIFIED',
+                receipt: legacyReceipt as unknown as VerifiedQuizReceipt,
+              };
+              this.verifiedSubmissions.set(attemptKey, { requestHash: submission.requestHash, outcome });
+              return ok(outcome);
+            }
+            return err(new AppError({
+              code: 'UNKNOWN', messageKey: 'quiz.invalidReceipt',
+              safeMessage: 'Sunucu doğrulama belgesi geçersiz.', causeCode: 'INVALID_RECEIPT_SHAPE',
+            }));
+          }
+          throw mapSharedQuizError(startRes.error);
+        }
+        const started = asRecord(startRes.data);
+        if (typeof started.id !== 'string') {
+          return err(new AppError({
+            code: 'UNKNOWN', messageKey: 'quiz.invalidAttempt',
+            safeMessage: 'Sınav denemesi başlatılamadı.', causeCode: 'INVALID_ATTEMPT_SHAPE',
+          }));
+        }
+        const { data, error } = await bridge.rpc('api_quiz_submit', {
+          p_attempt: started.id,
           p_answers: canonicalAnswers as unknown as Json,
         });
 
@@ -630,47 +786,29 @@ export class SupabaseAssessmentRepository implements AssessmentRepository {
           return err(mapped);
         }
 
-        const obj = asRecord(data);
-        if (obj.status === 'PENDING_REMOTE') {
-          return ok({
-            status: 'PENDING_REMOTE',
-            clientAttemptId:
-              typeof obj.clientAttemptId === 'string'
-                ? obj.clientAttemptId
-                : submission.clientAttemptId,
-            operationId: submission.clientAttemptId,
-          });
+        const receipt = buildSharedReceipt(data, {
+          accountId,
+          clientAttemptId: submission.clientAttemptId,
+          quizId: submission.quizId,
+          quizVersion: submission.quizVersion,
+          requestHash: submission.requestHash,
+        });
+        if (!receipt) {
+          return err(
+            new AppError({
+              code: 'UNKNOWN',
+              messageKey: 'quiz.invalidReceipt',
+              safeMessage: 'Sunucu doğrulama belgesi geçersiz.',
+              causeCode: 'INVALID_RECEIPT_SHAPE',
+            }),
+          );
         }
-
-        if (obj.status === 'VERIFIED') {
-          const receipt = parseVerifiedReceipt(obj.receipt);
-          if (!receipt || receipt.accountId !== accountId) {
-            return err(
-              new AppError({
-                code: 'UNKNOWN',
-                messageKey: 'quiz.invalidReceipt',
-                safeMessage: 'Sunucu doğrulama belgesi geçersiz.',
-                causeCode: 'INVALID_RECEIPT_SHAPE',
-              }),
-            );
-          }
-          const outcome: SubmitQuizOutcome = { status: 'VERIFIED', receipt };
-          this.verifiedSubmissions.set(attemptKey, {
-            requestHash: submission.requestHash,
-            outcome,
-          });
-          return ok(outcome);
-        }
-
-        return err(
-          new AppError({
-            code: 'UNKNOWN',
-            messageKey: 'quiz.unknownOutcome',
-            safeMessage: 'Sınav gönderim sonucu belirsiz. Durum kontrol ediliyor.',
-            retryable: true,
-            causeCode: 'UNKNOWN_SUBMIT_OUTCOME',
-          }),
-        );
+        const outcome: SubmitQuizOutcome = { status: 'VERIFIED', receipt };
+        this.verifiedSubmissions.set(attemptKey, {
+          requestHash: submission.requestHash,
+          outcome,
+        });
+        return ok(outcome);
       } catch (caught) {
         const mapped = mapSupabaseError(caught);
         if ((mapped.code === 'NETWORK' || mapped.code === 'UNKNOWN') && this.outbox) {
@@ -714,13 +852,22 @@ export class SupabaseAssessmentRepository implements AssessmentRepository {
     if (this.isStale(epoch, signal)) return this.abortedResult();
 
     try {
-      const { data, error } = await client.rpc('read_verified_receipt', {
-        p_client_attempt_id: clientAttemptId,
+      const { data, error } = await bridgeRpc(client).rpc('api_quiz_receipt_by_client', {
+        p_client_attempt: clientAttemptId,
       });
 
       if (this.isStale(epoch, signal)) return this.abortedResult();
       if (error) {
-        const mapped = mapSupabaseError(error);
+        if (isMissingBridgeFunction(error)) {
+          const legacy = await client.rpc('read_verified_receipt', {
+            p_client_attempt_id: clientAttemptId,
+          } as never);
+          if (legacy.error) return ok(null);
+          const legacyReceipt = legacy.data as unknown as VerifiedQuizReceipt | null;
+          if (!legacyReceipt || legacyReceipt.accountId !== userRes.data) return ok(null);
+          return ok(legacyReceipt);
+        }
+        const mapped = mapSharedQuizError(error);
         logSafeError(mapped);
         return err(mapped);
       }
@@ -729,7 +876,14 @@ export class SupabaseAssessmentRepository implements AssessmentRepository {
         return ok(null);
       }
 
-      const receipt = parseVerifiedReceipt(data);
+      const envelope = asRecord(data);
+      const receipt = buildSharedReceipt(envelope.result, {
+        accountId: userRes.data,
+        clientAttemptId,
+        quizId: typeof envelope.quizId === 'string' ? (envelope.quizId as QuizId) : ('' as QuizId),
+        quizVersion: typeof envelope.quizVersion === 'number' ? envelope.quizVersion : 1,
+        requestHash: '' as Sha256Hex,
+      });
       if (!receipt || receipt.accountId !== userRes.data) {
         return ok(null);
       }
