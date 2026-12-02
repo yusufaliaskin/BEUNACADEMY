@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="Python kaynak kodunun yorumlayıcı ve bytecode üzerinden çıktıya dönüşüm akışı">
+  <rect width="800" height="450" fill="#FFFFFF" />
+  <text x="400" y="54" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" fill="#0F172A">Python Programının Çalışma Akışı</text>
+  <text x="400" y="84" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="14" fill="#475569">Kaynak kod önce ara koda (bytecode) çevrilir, ardından Python Sanal Makinesi tarafından yürütülür</text>
+
+  <rect x="40" y="140" width="200" height="170" rx="16" fill="#F8FAFC" stroke="#0093A4" stroke-width="2.5" />
+  <text x="140" y="185" text-anchor="middle" font-family="system-ui, sans-serif" font-size="17" font-weight="700" fill="#0F172A">1. Kaynak Kod</text>
+  <text x="140" y="218" text-anchor="middle" font-family="monospace" font-size="14" fill="#0093A4">merhaba.py</text>
+  <text x="140" y="252" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" fill="#475569">İnsan tarafından okunabilir</text>
+  <text x="140" y="272" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" fill="#475569">Python ifadeleri</text>
+
+  <line x1="240" y1="225" x2="294" y2="225" stroke="#0F172A" stroke-width="2.5" />
+  <polygon points="294,218 304,225 294,232" fill="#0F172A" />
+
+  <rect x="300" y="140" width="200" height="170" rx="16" fill="#ECFEFF" stroke="#0093A4" stroke-width="3" />
+  <text x="400" y="185" text-anchor="middle" font-family="system-ui, sans-serif" font-size="17" font-weight="700" fill="#0F172A">2. Yorumlayıcı &amp; VM</text>
+  <text x="400" y="218" text-anchor="middle" font-family="monospace" font-size="14" fill="#0E7490">Bytecode (.pyc)</text>
+  <text x="400" y="252" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" fill="#334155">Sözdizimi denetimi ve</text>
+  <text x="400" y="272" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" fill="#334155">satır satır yürütme</text>
+
+  <line x1="500" y1="225" x2="554" y2="225" stroke="#0F172A" stroke-width="2.5" />
+  <polygon points="554,218 564,225 554,232" fill="#0F172A" />
+
+  <rect x="560" y="140" width="200" height="170" rx="16" fill="#FEF2F2" stroke="#E30613" stroke-width="2.5" />
+  <text x="660" y="185" text-anchor="middle" font-family="system-ui, sans-serif" font-size="17" font-weight="700" fill="#0F172A">3. Çalışma Çıktısı</text>
+  <text x="660" y="218" text-anchor="middle" font-family="monospace" font-size="14" fill="#E30613">stdout / sonuç</text>
+  <text x="660" y="252" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" fill="#475569">Terminal çıktısı veya</text>
+  <text x="660" y="272" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" fill="#475569">üretilen veri</text>
+</svg>

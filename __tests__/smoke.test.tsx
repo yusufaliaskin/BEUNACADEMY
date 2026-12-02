@@ -5,7 +5,21 @@ import { parseEnv } from '@/config/env';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import IndexScreen from '@/app/index';
 
+const mockReplace = jest.fn();
+
+jest.mock('expo-router', () => ({
+  useRouter: () => ({
+    push: jest.fn(),
+    replace: mockReplace,
+    back: jest.fn(),
+  }),
+}));
+
 describe('P00 Bootstrap Smoke Tests', () => {
+  beforeEach(() => {
+    mockReplace.mockClear();
+  });
+
   it('parses default environment safely without secrets', () => {
     const parsed = parseEnv({});
     expect(parsed.EXPO_PUBLIC_APP_ENV).toBe('development');
@@ -17,9 +31,10 @@ describe('P00 Bootstrap Smoke Tests', () => {
     expect(() => parseEnv({ EXPO_PUBLIC_SUPABASE_URL: 'not-a-url' })).toThrow();
   });
 
-  it('renders IndexScreen with Beün Academy title', async () => {
+  it('renders IndexScreen with Beün Academy title and triggers AuthGate redirect', async () => {
     await render(<IndexScreen />);
     expect(screen.getByText('Beün Academy')).toBeTruthy();
+    expect(mockReplace).toHaveBeenCalledWith('/(auth)/onboarding');
   });
 
   it('catches render errors in ErrorBoundary', async () => {

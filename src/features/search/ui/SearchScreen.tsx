@@ -1,0 +1,403 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import type { AppError } from '@/contracts/errors';
+import type { CourseSummary, UserId } from '@/contracts/models';
+import type { SupabaseBookmarkRepository } from '@/features/bookmarks/data/supabaseBookmarkRepository';
+import { useBookmarks, useSetBookmark } from '@/features/bookmarks/hooks/useBookmarks';
+import type { SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
+import type { PublicCatalogCourseSummary, PublicCatalogRepository } from '@/features/courses/data/publicCatalogRepository';
+import { createLatestRequestGuard } from '@/features/discovery/domain/searchUtils';
+import {
+  MAX_RECENT_SEARCHES,
+  loadRecentSearches,
+  readRecentSearches,
+  writeRecentSearches,
+} from '@/features/search/recentSearchesStorage';
+import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { useAuthGate } from '@/providers/AuthGateContext';
+import { TR_STRINGS } from '@/localization';
+import { useTabBarInset } from '@/design-system/navigation';
+import {
+  Badge,
+  Chip,
+  EmptyState,
+  ErrorState,
+  Header,
+  OfflineBanner,
+  Screen,
+  SearchField,
+  Skeleton,
+  Snackbar,
+  Text,
+} from '@/design-system/primitives';
+import { CourseCard } from '@/design-system/learning';
+import { SPACING } from '@/design-system/tokens';
+import {
+  buildBookmarkLookup,
+  createUiOperationId,
+  getDefaultBookmarkRepo,
+  getDefaultCatalogRepo,
+  isOfflineError,
+  DIFFICULTY_LABELS,
+} from '@/features/discovery/ui/catalogUiHelpers';
+
+export interface SearchScreenProps {
+  catalogRepo?: SupabaseCatalogRepository;
+  publicCatalogRepo?: PublicCatalogRepository;
+  bookmarkRepo?: SupabaseBookmarkRepository;
+  accountIdOverride?: UserId | null;
+  debounceMs?: number;
+  autoFocus?: boolean;
+  isOffline?: boolean;
+  pendingSyncCount?: number;
+}
+
+export function SearchScreen({
+  catalogRepo,
+  publicCatalogRepo,
+  bookmarkRepo,
+  accountIdOverride,
+  debounceMs = 250,
+  autoFocus = false,
+  isOffline = false,
+  pendingSyncCount = 0,
+}: SearchScreenProps) {
+  const router = useRouter();
+  const { session } = useAuthGate();
+  const accountId = accountIdOverride !== undefined ? accountIdOverride : (session?.user.id ?? null);
+  const accountScopeKey = accountId ?? 'anonymous';
+  const { tabBarHeight, safeBottomInset, scrollBottomPadding } = useTabBarInset();
+
+  const appServices = useOptionalAppServices();
+  const activePublicCatalogRepo = publicCatalogRepo ?? appServices?.publicCatalog ?? null;
+  const resolvedCatalogRepo = useMemo(
+    () => catalogRepo ?? appServices?.catalog ?? getDefaultCatalogRepo(),
+    [catalogRepo, appServices],
+  );
+  const resolvedBookmarkRepo = useMemo(
+    () => bookmarkRepo ?? appServices?.bookmarks ?? getDefaultBookmarkRepo(),
+    [bookmarkRepo, appServices],
+  );
+
+  const [queryText, setQueryText] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [results, setResults] = useState<readonly (CourseSummary | PublicCatalogCourseSummary)[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState<AppError | null>(null);
+  const [recentByAccount, setRecentByAccount] = useState<Readonly<Record<string, readonly string[]>>>(
+    () => {
+      const stored = readRecentSearches(accountScopeKey);
+      return stored.length > 0 ? { [accountScopeKey]: stored } : {};
+    },
+  );
+  const [snackbarMessage, setSnackbarMessage] = useState<string | null>(null);
+
+  const categoriesQuery = useQuery({
+    queryKey: ['catalog-browse', 'search', 'categories'],
+    queryFn: async () => {
+      const result = await (activePublicCatalogRepo ?? resolvedCatalogRepo).listCategories();
+      if (!result.ok) throw result.error;
+      return result.data.map((category) => ({ slug: category.slug, name: category.name }));
+    },
+  });
+
+  const guardRef = useRef(createLatestRequestGuard());
+  const bookmarksQuery = useBookmarks(resolvedBookmarkRepo, accountId);
+  const setBookmarkMutation = useSetBookmark(resolvedBookmarkRepo, accountId);
+
+  const bookmarkLookup = useMemo(
+    () => buildBookmarkLookup(bookmarksQuery.data),
+    [bookmarksQuery.data],
+  );
+
+  const recentSearches = recentByAccount[accountScopeKey] ?? [];
+
+  const executeSearch = useCallback(
+    async (term: string) => {
+      if (!term) return;
+      const handle = guardRef.current.next();
+      setDebouncedQuery(term);
+      setIsSearching(true);
+      setSearchError(null);
+
+      try {
+        const res = await (activePublicCatalogRepo ?? resolvedCatalogRepo).listCourses({ query: term, limit: 25 });
+        if (!guardRef.current.isLatest(handle.id) || handle.signal.aborted) {
+          return;
+        }
+        if (res.ok) {
+          setResults(res.data.items);
+          setRecentByAccount((prev) => {
+            const current = prev[accountScopeKey] ?? [];
+            const next = [term, ...current.filter((item) => item !== term)].slice(
+              0,
+              MAX_RECENT_SEARCHES,
+            );
+            writeRecentSearches(accountScopeKey, next);
+            return { ...prev, [accountScopeKey]: next };
+          });
+        } else {
+          setSearchError(res.error);
+          setResults([]);
+        }
+      } finally {
+        if (guardRef.current.isLatest(handle.id)) {
+          setIsSearching(false);
+        }
+      }
+    },
+    [resolvedCatalogRepo, activePublicCatalogRepo, accountScopeKey],
+  );
+
+  const handleChangeQuery = (text: string) => {
+    setQueryText(text);
+    if (!text.trim()) {
+      guardRef.current.cancelAll();
+      setDebouncedQuery('');
+      setResults([]);
+      setSearchError(null);
+      setIsSearching(false);
+    }
+  };
+
+  useEffect(() => {
+    const trimmed = queryText.trim();
+    if (!trimmed) return;
+
+    const timer = setTimeout(() => {
+      void executeSearch(trimmed);
+    }, debounceMs);
+
+    return () => clearTimeout(timer);
+  }, [queryText, debounceMs, executeSearch]);
+
+  useEffect(() => {
+    const guard = guardRef.current;
+    return () => {
+      guard.cancelAll();
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const stored = await loadRecentSearches(accountScopeKey);
+      if (cancelled || stored.length === 0) return;
+      setRecentByAccount((prev) =>
+        prev[accountScopeKey]?.length ? prev : { ...prev, [accountScopeKey]: stored },
+      );
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [accountScopeKey]);
+
+  const showOfflineBanner =
+    isOffline || Boolean(session?.isOfflineCached) || isOfflineError(searchError);
+
+  const handleBookmarkPress = (course: CourseSummary | PublicCatalogCourseSummary) => {
+    const existing = bookmarkLookup.get(course.id);
+    setBookmarkMutation.mutate(
+      {
+        itemType: 'course',
+        itemId: course.id,
+        desiredState: !existing,
+        expectedRevision: existing?.revision ?? 0,
+        operationId: createUiOperationId('search-bookmark'),
+      },
+      {
+        onError: (err) => {
+          setSnackbarMessage(err.safeMessage || TR_STRINGS.common.errorFallback);
+        },
+      },
+    );
+  };
+
+  const handleClearSearch = () => {
+    setQueryText('');
+    setDebouncedQuery('');
+    setResults([]);
+    setSearchError(null);
+  };
+
+  return (
+    <Screen
+      scroll={false}
+      tabBarHeight={tabBarHeight}
+      safeBottomInset={safeBottomInset}
+      testID="tab-slot-search"
+    >
+      <View style={styles.topBlock}>
+        <Header title="Arama" />
+
+        <OfflineBanner visible={showOfflineBanner} testID="search-offline-banner" />
+
+        {pendingSyncCount > 0 ? (
+          <Badge
+            label={TR_STRINGS.common.storedSyncPending}
+            tone="warning"
+            icon="time-outline"
+          />
+        ) : null}
+
+        <SearchField
+          value={queryText}
+          onChangeText={handleChangeQuery}
+          onClear={handleClearSearch}
+          autoFocus={autoFocus}
+          placeholder="Kurs veya konu ara..."
+          testID="search-input"
+        />
+      </View>
+
+      {!debouncedQuery ? (
+        <View style={styles.idleBlock}>
+          {recentSearches.length > 0 ? (
+            <View style={styles.recentSection} testID="search-recent-section">
+              <View style={styles.recentHeader}>
+                <Text variant="label" tone="secondary">
+                  Son Aramalar
+                </Text>
+                <Chip
+                  label={TR_STRINGS.common.clear}
+                  onPress={() => {
+                    writeRecentSearches(accountScopeKey, []);
+                    setRecentByAccount((prev) => ({ ...prev, [accountScopeKey]: [] }));
+                  }}
+                  testID="search-clear-recent"
+                />
+              </View>
+              <View style={styles.recentChips}>
+                {recentSearches.map((term) => (
+                  <Chip
+                    key={term}
+                    label={term}
+                    leadingIcon="time-outline"
+                    onPress={() => {
+                      setQueryText(term);
+                      setDebouncedQuery(term);
+                    }}
+                  />
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          {categoriesQuery.data && categoriesQuery.data.length > 0 ? (
+            <View style={styles.recentSection} testID="search-categories">
+              <Text variant="label" tone="secondary">Kategoriler</Text>
+              <View style={styles.recentChips}>
+                {categoriesQuery.data.map((category) => (
+                  <Chip
+                    key={category.slug}
+                    label={category.name}
+                    onPress={() => router.push({ pathname: '/(tabs)/explore', params: { category: category.slug } })}
+                  />
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          <View style={styles.idleHint} testID="search-empty-state">
+            <Text variant="body" tone="secondary" align="center">
+              Kurs adı, kategori veya konu başlığı yazarak arayın.
+            </Text>
+          </View>
+        </View>
+      ) : isSearching ? (
+        <View style={styles.skeletonList} testID="search-loading-skeleton">
+          <Skeleton height={84} />
+          <Skeleton height={84} />
+          <Skeleton height={84} />
+        </View>
+      ) : searchError ? (
+        <ErrorState
+          message={searchError.safeMessage || TR_STRINGS.common.errorFallback}
+          onRetry={() => {
+            void executeSearch(debouncedQuery);
+          }}
+          testID="search-error-state"
+        />
+      ) : results.length === 0 ? (
+        <EmptyState
+          title="Sonuç bulunamadı"
+          description={`"${debouncedQuery}" için eşleşen kurs bulunamadı.`}
+          icon="search-outline"
+          actionLabel="Aramayı Temizle"
+          onAction={handleClearSearch}
+          testID="search-no-results-state"
+        />
+      ) : (
+        <FlatList
+          data={results}
+          keyExtractor={(item) => item.id}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[
+            styles.resultsList,
+            { paddingBottom: scrollBottomPadding },
+          ]}
+          renderItem={({ item }) => (
+            <CourseCard
+              variant="list"
+              title={item.title}
+              categoryName={item.category?.name}
+              categorySlug={item.category?.slug}
+              difficultyLabel={DIFFICULTY_LABELS[item.difficulty]}
+              coverUrl={item.coverUrl}
+              lessonCount={'lessonCount' in item ? item.lessonCount : null}
+              estimatedMinutes={item.estimatedMinutes}
+              bookmarked={bookmarkLookup.has(item.id)}
+              onPress={() => router.push(`/course/${activePublicCatalogRepo ? item.slug : item.id}`)}
+              onBookmarkPress={accountId && !activePublicCatalogRepo ? () => handleBookmarkPress(item) : undefined}
+              testID={`search-result-${item.id}`}
+            />
+          )}
+        />
+      )}
+
+      <Snackbar
+        visible={Boolean(snackbarMessage)}
+        message={snackbarMessage ?? ''}
+        tone="danger"
+        actionLabel={TR_STRINGS.common.close}
+        onAction={() => setSnackbarMessage(null)}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  topBlock: {
+    gap: SPACING.md,
+    marginBottom: SPACING.md,
+  },
+  idleBlock: {
+    gap: SPACING.lg,
+  },
+  idleHint: {
+    paddingTop: SPACING.xl,
+    paddingHorizontal: SPACING.lg,
+    alignItems: 'center',
+  },
+  recentSection: {
+    gap: SPACING.sm,
+  },
+  recentHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  recentChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
+  },
+  skeletonList: {
+    gap: SPACING.md,
+  },
+  resultsList: {
+    gap: SPACING.md,
+  },
+});

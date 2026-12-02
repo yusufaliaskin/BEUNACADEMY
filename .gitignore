@@ -31,6 +31,36 @@ expo-env.d.ts
 # Testing & Coverage
 coverage/
 
+# QA evidence outputs (reusable scripts and summaries stay tracked)
+artifacts/**/*.log
+artifacts/**/*.png
+artifacts/**/*.jpg
+artifacts/**/*.jsonl
+artifacts/**/*.mp4
+artifacts/**/*.webm
+artifacts/**/*.db
+artifacts/**/*.db-shm
+artifacts/**/*.db-wal
+artifacts/backend-migration-backup/
+artifacts/*/v101/
+artifacts/v10.1/
+artifacts/design-audit/*.json
+artifacts/design-audit/*.cjs
+.argon/preview-isolated/
+.argon/qa-local/tmp/
+.argon/qa-local/screens/
+.argon/qa-local/evidence/
+.argon/qa-local/runtime/
+.argon/qa-local/live-data/
+.argon/qa-local/native-export-*/
+.argon/qa-local/*.db*
+.argon/qa-local/*.png
+.argon/qa-local/*.jpg
+.argon/qa-local/live-*.log
+*.db-shm
+*.db-wal
+*.tsbuildinfo
+
 # OS & Editors
 .DS_Store
 Thumbs.db

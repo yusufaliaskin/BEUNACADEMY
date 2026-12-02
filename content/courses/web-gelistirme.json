@@ -1,0 +1,1790 @@
+{
+  "schemaVersion": 1,
+  "category": {
+    "id": "cat-web",
+    "slug": "web-gelistirme",
+    "name": "Web Geliştirme",
+    "description": "Semantik HTML5, modern responsive CSS, erişilebilirlik ve tarayıcı içi JavaScript DOM etkileşimi.",
+    "accent": "#E30613",
+    "artworkKey": "cat-web",
+    "position": 2
+  },
+  "course": {
+    "id": "course-beun-web-101",
+    "slug": "web-gelistirme",
+    "title": "Web Geliştirmeye Giriş",
+    "subtitle": "Standartlara uygun HTML5, erişilebilir CSS ve güvenli JavaScript DOM temelleri",
+    "description": "Modern web sayfalarının üç temel katmanını uygulamalı olarak öğrenin: semantik HTML5 iskeleti, Flexbox/Grid ile responsive ve erişilebilir CSS tasarımı ve vanilya JavaScript ile olay tabanlı DOM etkileşimi.",
+    "coverKey": "course-beun-web-101/cover.webp",
+    "difficulty": "beginner",
+    "language": "tr",
+    "outcomes": [
+      "Ekran okuyucular ve arama motorları için doğru semantik HTML5 belge yapısı kurmak",
+      "CSS Kutu Modeli, Flexbox ve medya sorgularıyla mobil uyumlu ve yüksek kontrastlı arayüzler tasarlamak",
+      "JavaScript olay dinleyicileriyle güvenli biçimde DOM güncellemek ve responsive kişisel sayfa oluşturmak"
+    ],
+    "prerequisites": [
+      "Temel metin düzenleyici ve web tarayıcısı kullanımı"
+    ],
+    "skills": [
+      "HTML5 Semantik Yapı",
+      "CSS3 & Responsive Tasarım",
+      "Web Erişilebilirliği",
+      "JavaScript DOM"
+    ],
+    "targetAudience": "Web teknolojilerine sıfırdan başlamak ve kendi portfolyo sayfasını oluşturmak isteyen öğrenciler",
+    "instructorName": "Beün Academy İçerik Ekibi",
+    "instructorTitle": null,
+    "published": true,
+    "contentVersion": 1
+  },
+  "modules": [
+    {
+      "id": "mod-beun-web-1",
+      "name": "HTML ve semantik yapı",
+      "description": "HTML5 belge iskeleti, anlamlı etiketler, başlık hiyerarşisi ve erişilebilir formlar.",
+      "position": 1,
+      "lessons": [
+        {
+          "id": "lesson-beun-web-m1-l1",
+          "title": "Semantik HTML5 İskeleti ve Belge Hiyerarşisi",
+          "type": "reading",
+          "estimatedMinutes": 5,
+          "objective": "header, nav, main, section ve footer gibi semantik HTML5 etiketlerini doğru hiyerarşiyle kullanmak.",
+          "completionRule": "view",
+          "preview": true,
+          "position": 1,
+          "xpReward": 15,
+          "blocks": [
+            {
+              "id": "blk-beun-web-m1-l1-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Semantik HTML5 İskeleti ve Belge Hiyerarşisi"
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l1-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "HTML bir web sayfasının içeriğini ve anlamını tanımlar. Her bölümü sıradan div etiketleriyle sarmak yerine header, nav, main, article ve footer gibi semantik etiketler kullanmak; ekran okuyucu kullanan bireylerin sayfada hızla gezinmesini ve tarayıcıların içerik yapısını doğru yorumlamasını sağlar."
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l1-3",
+              "type": "code",
+              "position": 3,
+              "payload": {
+                "language": "html",
+                "filename": "index.html",
+                "code": "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n  <title>Kişisel Çalışma Sayfası</title>\n</head>\n<body>\n  <header>\n    <h1>Deniz Kaya — Öğrenci Portfolyosu</h1>\n    <nav aria-label=\"Ana gezinme\">\n      <a href=\"#projeler\">Projeler</a>\n      <a href=\"#iletisim\">İletişim</a>\n    </nav>\n  </header>\n  <main>\n    <section id=\"projeler\">\n      <h2>Öne Çıkan Çalışmalar</h2>\n      <p>Semantik HTML ve temiz CSS ile hazırlanmış projeler.</p>\n    </section>\n  </main>\n  <footer>\n    <p>Zonguldak — Açık Eğitim Örneği</p>\n  </footer>\n</body>\n</html>"
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l1-4",
+              "type": "callout",
+              "position": 4,
+              "payload": {
+                "title": "Özet",
+                "text": "lang=\"tr\" niteliği, viewport meta etiketi, mantıklı h1-h6 başlık sırası ve semantik bölge etiketleri sağlam bir HTML5 belgesinin vazgeçilmezleridir."
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l1-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "MDN HTML Öğeleri Referansı: https://developer.mozilla.org/en-US/docs/Web/HTML/Element"
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l1-6",
+              "type": "heading",
+              "position": 6,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Semantik Yapıyı Doğrulama"
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l1-7",
+              "type": "term",
+              "position": 7,
+              "payload": {
+                "term": "Landmark (işaret bölgesi)",
+                "definition": "header, nav, main, aside, footer gibi, ekran okuyucuların sayfada hızla atlamasına yarayan anlamsal bölgeler."
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l1-8",
+              "type": "term",
+              "position": 8,
+              "payload": {
+                "term": "Belge dışanahattı (outline)",
+                "definition": "h1–h6 başlık sırasının oluşturduğu yapı. Atlanan başlık düzeyleri gezinmeyi zorlaştırır."
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l1-9",
+              "type": "table",
+              "position": 9,
+              "payload": {
+                "headers": [
+                  "Etiket",
+                  "Anlamı",
+                  "Ne zaman"
+                ],
+                "rows": [
+                  [
+                    "main",
+                    "Sayfanın ana içeriği",
+                    "Sayfada bir kez"
+                  ],
+                  [
+                    "section",
+                    "Temalı bölüm",
+                    "Başlığı olan gruplar"
+                  ],
+                  [
+                    "article",
+                    "Bağımsız içerik",
+                    "Haber, kart, yorum"
+                  ],
+                  [
+                    "nav",
+                    "Gezinme bağlantıları",
+                    "Menüler, içindekiler"
+                  ]
+                ],
+                "caption": "Semantik etiketlerin görevleri"
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l1-10",
+              "type": "knowledge_check",
+              "position": 10,
+              "payload": {
+                "question": "Bir sayfadaki ana içerik hangi etiketle işaretlenmelidir?",
+                "options": [
+                  {
+                    "label": "main",
+                    "correct": true
+                  },
+                  {
+                    "label": "div class=\"content\"",
+                    "correct": false
+                  },
+                  {
+                    "label": "section her zaman",
+                    "correct": false
+                  }
+                ],
+                "explanation": "main, ana içeriği işaretler ve sayfada genellikle bir kez kullanılır."
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l1-11",
+              "type": "warning",
+              "position": 11,
+              "payload": {
+                "title": "Başlık seviyelerini atlamak ve div yığını kullanmak",
+                "text": "Görsel boyut için h4 kullanıp h2 atlamak belge dışanahattını bozar. Her bölüm mantıksal olarak bir alt seviye başlıkla başlamalı; süsleme için CSS kullanılmalı."
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l1-12",
+              "type": "expandable",
+              "position": 12,
+              "payload": {
+                "title": "ARIA rolüne gerek var mı?",
+                "text": "Yerel semantik etiketler (nav, main, button) zaten doğru rolü taşır. role=\"navigation\" gibi gereksiz ARIA eklemek gürültü yaratır; ARIA yalnızca yerel etiketin anlamı yetmediğinde kullanılır."
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l1-13",
+              "type": "summary",
+              "position": 13,
+              "payload": {
+                "points": [
+                  "Semantik etiketler içeriğin anlamını ve gezinme yapısını taşır.",
+                  "Ana içerik main ile, bağımsız içerik article ile işaretlenir.",
+                  "Başlık hiyerarşisi atlanmadan ilerlemelidir.",
+                  "Gereksiz ARIA yerine doğru yerel etiketi seçin."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l1-14",
+              "type": "references",
+              "position": 14,
+              "payload": {
+                "items": [
+                  {
+                    "title": "MDN — HTML Bölümleme ve Başlıklar",
+                    "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/main"
+                  },
+                  {
+                    "title": "HTML Standard — Sections",
+                    "url": "https://html.spec.whatwg.org/multipage/sections.html"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": []
+        },
+        {
+          "id": "lesson-beun-web-m1-l2",
+          "title": "Uygulama: Erişilebilir Görseller, Bağlantılar ve Formlar",
+          "type": "practice",
+          "estimatedMinutes": 5,
+          "objective": "Her görsele anlamlı alt metni eklemek ve label-input ilişkilendirmesiyle erişilebilir bir iletişim formu kurmak.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "position": 2,
+          "xpReward": 20,
+          "blocks": [
+            {
+              "id": "blk-beun-web-m1-l2-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Uygulama: Erişilebilir Görseller, Bağlantılar ve Formlar"
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l2-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Form alanlarında yalnızca placeholder kullanmak yeterli değildir; kullanıcı yazmaya başladığında yer tutucu kaybolur ve ekran okuyucular alanın amacını net biçimde aktaramaz. Her input öğesi for ve id nitelikleriyle bir label etiketine bağlanmalıdır. Benzer şekilde her bilgilendirici img etiketi açıklayıcı bir alt niteliği taşımalıdır."
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l2-3",
+              "type": "code",
+              "position": 3,
+              "payload": {
+                "language": "html",
+                "filename": "iletisim-formu.html",
+                "code": "<form id=\"iletisim\">\n  <label for=\"eposta\">E-posta adresiniz</label>\n  <input id=\"eposta\" name=\"eposta\" type=\"email\" required autocomplete=\"email\" />\n\n  <label for=\"mesaj\">Mesajınız</label>\n  <textarea id=\"mesaj\" name=\"mesaj\" rows=\"4\" required></textarea>\n\n  <button type=\"submit\">Gönder</button>\n</form>"
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l2-4",
+              "type": "practice",
+              "position": 4,
+              "payload": {
+                "objective": "Kişisel tanıtım bölümü ve erişilebilir iletişim formu içeren tek dosyalık bir HTML5 sayfası hazırlamak.",
+                "requirements": [
+                  "Sayfada tam bir adet h1 ve en az iki alt bölüm (h2) kullanın.",
+                  "En az bir görsele açıklayıcı alt metni ekleyin.",
+                  "Formdaki her alan için eşleşen label[for] ve input[id] tanımlayın."
+                ],
+                "deliverables": [
+                  "Tarayıcıda yerel olarak açılıp klavye (Tab tuşu) ile gezilebilen profil.html dosyası"
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l2-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Özet",
+                "text": "Doğru label-input eşleştirmesi, anlamlı alt metinleri ve yerel HTML5 doğrulama nitelikleri (required, type=\"email\") hem kullanılabilirliği hem erişilebilirliği yükseltir."
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l2-6",
+              "type": "callout",
+              "position": 6,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "MDN Erişilebilir Formlar: https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Forms"
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l2-7",
+              "type": "youtube",
+              "position": 7,
+              "payload": {
+                "videoId": "pQN-pnXPaVg",
+                "title": "HTML Full Course - Build a Website Tutorial"
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l2-8",
+              "type": "heading",
+              "position": 8,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Erişilebilir Görsel ve Form Kalıpları"
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l2-9",
+              "type": "term",
+              "position": 9,
+              "payload": {
+                "term": "alt metni",
+                "definition": "Görselin anlamını metne çeviren alternatif açıklama. Ekran okuyucular ve görsel yüklenemediğinde devreye girer."
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l2-10",
+              "type": "term",
+              "position": 10,
+              "payload": {
+                "term": "label ilişkilendirmesi",
+                "definition": "label for=\"id\" ile input id eşleşmesi; tıklama ve ekran okuyucu okumasını doğru hedefe bağlar."
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l2-11",
+              "type": "table",
+              "position": 11,
+              "payload": {
+                "headers": [
+                  "Görsel türü",
+                  "alt metni",
+                  "Örnek"
+                ],
+                "rows": [
+                  [
+                    "Bilgi taşıyan",
+                    "İçeriği anlatan kısa metin",
+                    "alt=\"Kurum binasının giriş kapısı\""
+                  ],
+                  [
+                    "Süsleme",
+                    "Boş bırakılır",
+                    "alt=\"\""
+                  ],
+                  [
+                    "Buton/ikon",
+                    "Eylemi anlatır",
+                    "alt=\"Aramayı başlat\""
+                  ]
+                ],
+                "caption": "Görsel türüne göre alt metni"
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l2-12",
+              "type": "knowledge_check",
+              "position": 12,
+              "payload": {
+                "question": "Yalnızca süsleme amaçlı bir görsel için alt metni nasıl olmalıdır?",
+                "options": [
+                  {
+                    "label": "alt=\"\" olarak boş bırakılmalı",
+                    "correct": true
+                  },
+                  {
+                    "label": "alt=\"resim\" yazılmalı",
+                    "correct": false
+                  },
+                  {
+                    "label": "Dosya adı yazılmalı",
+                    "correct": false
+                  }
+                ],
+                "explanation": "Süsleme görselleri ekran okuyucudan saklamak için boş alt metni kullanılır."
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l2-13",
+              "type": "warning",
+              "position": 13,
+              "payload": {
+                "title": "“Buraya tıkla” bağlantı metni",
+                "text": "Bağlantı metni tek başına anlamlı olmalı. “İletişim formunu aç” gibi açıklayıcı metin kullanın; “buraya tıkla” ekran okuyucuda bağlamdan kopar."
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l2-14",
+              "type": "expandable",
+              "position": 14,
+              "payload": {
+                "title": "aria-describedby ile ek açıklama",
+                "text": "Hata mesajını input ile aria-describedby=\"hata-eposta\" üzerinden bağlamak, ekran okuyucunun alan odaklandığında hatayı okumasını sağlar. Görsel ipucu tek başına yeterli değildir."
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l2-15",
+              "type": "summary",
+              "position": 15,
+              "payload": {
+                "points": [
+                  "Her görselin rolüne uygun alt metni olmalı; süsleme için alt=\"\" kullanılır.",
+                  "Form alanları label ile ilişkilendirilmelidir.",
+                  "Bağlantı metni tek başına anlamlı olmalıdır.",
+                  "Hata mesajları aria-describedby ile alana bağlanır."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-web-m1-l2-16",
+              "type": "references",
+              "position": 16,
+              "payload": {
+                "items": [
+                  {
+                    "title": "MDN — img ve alt",
+                    "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/img"
+                  },
+                  {
+                    "title": "MDN — label",
+                    "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/label"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": [],
+          "quiz": {
+            "id": "quiz-beun-web-m1",
+            "title": "Modül 1 Mini Quiz: HTML ve Semantik Yapı",
+            "description": "Semantik HTML5 etiketleri, erişilebilirlik nitelikleri ve form yapısını ölçen 4 soruluk değerlendirme.",
+            "quizVersion": 1,
+            "timeLimitSeconds": null,
+            "passPercent": 70,
+            "xpReward": 25,
+            "position": 1,
+            "questions": [
+              {
+                "id": "q-beun-web-m1-1",
+                "type": "single",
+                "prompt": "Bir web sayfasının ana ve benzersiz içeriğini sarmalamak için hangi semantik HTML5 etiketi kullanılmalıdır?",
+                "payload": {},
+                "points": 10,
+                "position": 1,
+                "correctExplanation": "<main> etiketi sayfanın tekrar etmeyen birincil içeriğini belirtir ve ekran okuyucuların doğrudan içeriğe atlamasına yardımcı olur.",
+                "distractorRationales": {
+                  "ao-beun-web-m1-q1-2": "<div> anlamsal bilgi taşımayan genel bir kapsayıcıdır.",
+                  "ao-beun-web-m1-q1-3": "<aside> ana içerikle dolaylı ilgili yan bilgileri sarmalar.",
+                  "ao-beun-web-m1-q1-4": "<footer> sayfa veya bölüm alt bilgisini temsil eder."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-web-m1-q1-1",
+                    "label": "<main>",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-web-m1-q1-2",
+                    "label": "<div>",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-web-m1-q1-3",
+                    "label": "<aside>",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-web-m1-q1-4",
+                    "label": "<footer>",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-web-m1-2",
+                "type": "boolean",
+                "prompt": "Form giriş alanlarında placeholder niteliği kullanmak, <label> etiketine olan ihtiyacı tamamen ortadan kaldırır.",
+                "payload": {},
+                "points": 10,
+                "position": 2,
+                "correctExplanation": "Yanlıştır; placeholder yazı yazıldığında kaybolur ve erişilebilirlik açısından <label> yerine geçmez.",
+                "distractorRationales": {
+                  "ao-beun-web-m1-q2-1": "Yalnızca placeholder kullanmak hem görme engelli kullanıcılar hem de klavye odaklanması için ciddi erişilebilirlik sorunu yaratır."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-web-m1-q2-1",
+                    "label": "Doğru",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-web-m1-q2-2",
+                    "label": "Yanlış",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 2
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-web-m1-3",
+                "type": "matching",
+                "prompt": "HTML5 semantik etiketlerini temel görevleriyle eşleştirin.",
+                "payload": {
+                  "matchOptions": [
+                    "Gezinme bağlantıları bloğu",
+                    "Üst başlık ve tanıtım alanı",
+                    "Bağımsız makale veya kart içeriği"
+                  ]
+                },
+                "points": 15,
+                "position": 3,
+                "correctExplanation": "<nav> gezinme menülerini, <header> üst başlık alanını, <article> ise kendi başına anlamlı bağımsız içeriği temsil eder.",
+                "distractorRationales": {
+                  "eşleştirme": "Her semantik etiket yardımcı teknolojilere farklı bir bölge rolü (landmark) bildirir."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-web-m1-q3-1",
+                    "label": "<nav>",
+                    "isCorrect": true,
+                    "matchKey": "Gezinme bağlantıları bloğu",
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-web-m1-q3-2",
+                    "label": "<header>",
+                    "isCorrect": true,
+                    "matchKey": "Üst başlık ve tanıtım alanı",
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-web-m1-q3-3",
+                    "label": "<article>",
+                    "isCorrect": true,
+                    "matchKey": "Bağımsız makale veya kart içeriği",
+                    "position": 3
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-web-m1-4",
+                "type": "fill",
+                "prompt": "Bir <img> etiketinde görsel yüklenemediğinde veya ekran okuyucu tarafından seslendirildiğinde kullanılan nitelik adı nedir?",
+                "payload": {
+                  "placeholder": "HTML nitelik adı",
+                  "maxLength": 20,
+                  "caseSensitive": false,
+                  "normalizationPolicyVersion": "tr-nfc-v1"
+                },
+                "points": 10,
+                "position": 4,
+                "correctExplanation": "alt niteliği görselin metinsel karşılığını sağlar ve erişilebilir web tasarımının zorunlu parçasıdır.",
+                "distractorRationales": {
+                  "title": "title yalnızca fare üzerine gelindiğinde ipucu gösterir; ekran okuyucular için alt yerine geçmez."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-web-m1-q4-1",
+                    "label": "alt",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-web-2",
+      "name": "CSS, responsive ve erişilebilirlik",
+      "description": "Kutu modeli, Flexbox/Grid yerleşimi, medya sorguları, renk kontrastı ve odak halkaları.",
+      "position": 2,
+      "lessons": [
+        {
+          "id": "lesson-beun-web-m2-l1",
+          "title": "CSS Kutu Modeli, Flexbox ve Responsive Kırılımlar",
+          "type": "reading",
+          "estimatedMinutes": 5,
+          "objective": "box-sizing: border-box kuralını uygulamak ve Flexbox ile mobil öncelikli (mobile-first) yerleşim kurmak.",
+          "completionRule": "view",
+          "preview": false,
+          "position": 1,
+          "xpReward": 15,
+          "blocks": [
+            {
+              "id": "blk-beun-web-m2-l1-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "CSS Kutu Modeli, Flexbox ve Responsive Kırılımlar"
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l1-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Tarayıcıdaki her öğe içten dışa Content (içerik), Padding (iç boşluk), Border (kenarlık) ve Margin (dış boşluk) katmanlarından oluşan bir kutudur. box-sizing: border-box tanımlandığında padding ve border değerleri öğenin genişliğine dahil edilir; böylece kartlar ve ızgaralar taşma yapmadan hizalanır."
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l1-3",
+              "type": "code",
+              "position": 3,
+              "payload": {
+                "language": "css",
+                "filename": "stil.css",
+                "code": "* { box-sizing: border-box; }\n\n.kart-listesi {\n  display: grid;\n  grid-template-columns: 1fr;\n  gap: 1rem;\n}\n\n@media (min-width: 768px) {\n  .kart-listesi {\n    grid-template-columns: repeat(2, 1fr);\n  }\n}"
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l1-4",
+              "type": "callout",
+              "position": 4,
+              "payload": {
+                "title": "Özet",
+                "text": "Mobil öncelikli CSS yaklaşımında varsayılan tek sütun düzeni yazılır, geniş ekranlar için @media (min-width: ...) ile sütun sayısı artırılır."
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l1-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "MDN CSS Kutu Modeli: https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Box_model"
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l1-6",
+              "type": "heading",
+              "position": 6,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Box Model ve Akışkan Yerleşim"
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l1-7",
+              "type": "term",
+              "position": 7,
+              "payload": {
+                "term": "box-sizing: border-box",
+                "definition": "Genişlik ve yüksekliğe padding ve border’ı dahil eder; boyut hesaplarını öngörülebilir kılar."
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l1-8",
+              "type": "term",
+              "position": 8,
+              "payload": {
+                "term": "Flex konteyner",
+                "definition": "display:flex verilen öğe; alt öğeleri tek eksende hizalar ve boşlukları paylaştırır."
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l1-9",
+              "type": "table",
+              "position": 9,
+              "payload": {
+                "headers": [
+                  "Özellik",
+                  "Etkisi",
+                  "Not"
+                ],
+                "rows": [
+                  [
+                    "box-sizing: border-box",
+                    "padding border içeride",
+                    "Genelde önerilen varsayılan"
+                  ],
+                  [
+                    "gap",
+                    "Alt öğeler arası boşluk",
+                    "margin hilesinden temiz"
+                  ],
+                  [
+                    "flex-wrap: wrap",
+                    "Sığmayanları alta alır",
+                    "Kart ızgaralarında kullanışlı"
+                  ]
+                ],
+                "caption": "Flexbox’ta sık kullanılan ayarlar"
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l1-10",
+              "type": "knowledge_check",
+              "position": 10,
+              "payload": {
+                "question": "box-sizing: border-box etkinleştirildiğinde width: 300px nasıl yorumlanır?",
+                "options": [
+                  {
+                    "label": "Padding ve border genişliğe dahil edilir",
+                    "correct": true
+                  },
+                  {
+                    "label": "Padding ve border genişliğe eklenir",
+                    "correct": false
+                  },
+                  {
+                    "label": "Width yok sayılır",
+                    "correct": false
+                  }
+                ],
+                "explanation": "border-box, content + padding + border toplamını verilen genişliğe sığdırır."
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l1-11",
+              "type": "warning",
+              "position": 11,
+              "payload": {
+                "title": "min-width: 100% ile padding birleşimi",
+                "text": "min-width:100% ve yatay padding birlikte kullanıldığında öğe kapsayıcıdan taşar. box-sizing: border-box veya width:100% + padding yerine iç boşluğu kapsayıcıya taşıyın."
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l1-12",
+              "type": "expandable",
+              "position": 12,
+              "payload": {
+                "title": "Mobile-first kırılım yaklaşımı",
+                "text": "Önce tek kolon düzen yazın, sonra @media (min-width: 640px) ile çok kolona geçin. Bu yaklaşım küçük ekranda gereksiz ezme kurallarını azaltır ve içerik öncelikli düşünmeyi zorunlu kılar."
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l1-13",
+              "type": "summary",
+              "position": 13,
+              "payload": {
+                "points": [
+                  "box-sizing: border-box boyut hesaplarını basitleştirir.",
+                  "Flexbox tek eksende hizalama ve boşluk dağıtımı sağlar.",
+                  "gap, margin hilelerine temiz bir alternatiftir.",
+                  "Mobile-first yazıp min-width sorgularıyla büyütün."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l1-14",
+              "type": "references",
+              "position": 14,
+              "payload": {
+                "items": [
+                  {
+                    "title": "MDN — CSS Box Model",
+                    "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_box_model"
+                  },
+                  {
+                    "title": "MDN — Flexbox Temelleri",
+                    "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_flexible_box_layout/Basic_concepts_of_flexbox"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": []
+        },
+        {
+          "id": "lesson-beun-web-m2-l2",
+          "title": "Uygulama: Kontrast, Klavye Odağı ve Hareket Tercihi",
+          "type": "practice",
+          "estimatedMinutes": 5,
+          "objective": "WCAG AA kontrast oranına uyan renkler seçmek, :focus-visible halkasını korumak ve prefers-reduced-motion desteği eklemek.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "position": 2,
+          "xpReward": 20,
+          "blocks": [
+            {
+              "id": "blk-beun-web-m2-l2-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Uygulama: Kontrast, Klavye Odağı ve Hareket Tercihi"
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l2-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Erişilebilir bir CSS tasarımında normal boyutlu metinlerin arka planla en az 4.5:1 kontrast oranına sahip olması gerekir. Klavye kullanıcılarının hangi düğmede olduğunu görebilmesi için outline: none ile odak göstergesi asla körü körüne silinmemeli, bunun yerine belirgin bir :focus-visible stili tanımlanmalıdır."
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l2-3",
+              "type": "code",
+              "position": 3,
+              "payload": {
+                "language": "css",
+                "filename": "erisilebilirlik.css",
+                "code": ":root {\n  --metin: #0F172A;\n  --zemin: #FFFFFF;\n  --vurgu: #0032A0;\n}\n\nbutton:focus-visible,\na:focus-visible {\n  outline: 3px solid var(--vurgu);\n  outline-offset: 2px;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  * {\n    transition-duration: 0.01ms !important;\n    animation-duration: 0.01ms !important;\n  }\n}"
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l2-4",
+              "type": "practice",
+              "position": 4,
+              "payload": {
+                "objective": "Önceki modülde hazırlanan HTML5 sayfasına mobil uyumlu ve erişilebilir bir stil dosyası bağlamak.",
+                "requirements": [
+                  "CSS değişkenleriyle yüksek kontrastlı açık tema renkleri tanımlayın.",
+                  "768px kırılımında proje kartlarını iki sütuna geçiren bir grid kuralı ekleyin.",
+                  "Bağlantı ve düğmeler için görünür :focus-visible çerçevesi yazın."
+                ],
+                "deliverables": [
+                  "Dar (390px) ve geniş (1024px) ekranlarda taşma yapmayan stil.css dosyası"
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l2-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Özet",
+                "text": "Yüksek kontrast, görünür :focus-visible odağı ve prefers-reduced-motion kuralı herkes için rahat kullanılan web arayüzleri oluşturur."
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l2-6",
+              "type": "callout",
+              "position": 6,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "W3C WCAG 2.1 Kontrast Rehberi: https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum.html"
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l2-7",
+              "type": "youtube",
+              "position": 7,
+              "payload": {
+                "videoId": "xuFkgC8K-zQ",
+                "title": "CSS Kutu Modeli (Bilgisayar Programlama)"
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l2-8",
+              "type": "heading",
+              "position": 8,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Kontrast ve Klavye Erişimi"
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l2-9",
+              "type": "term",
+              "position": 9,
+              "payload": {
+                "term": "WCAG AA",
+                "definition": "Erişilebilirlik yönergelerinin orta düzeyi; normal metin için 4.5:1, büyük metin için 3:1 kontrast ister."
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l2-10",
+              "type": "term",
+              "position": 10,
+              "payload": {
+                "term": ":focus-visible",
+                "definition": "Klavye ile odaklanma durumunu fare tıklamasından ayıran sözde sınıf; odak halkasını yalnızca gerektiğinde gösterir."
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l2-11",
+              "type": "table",
+              "position": 11,
+              "payload": {
+                "headers": [
+                  "İçerik",
+                  "AA kontrast",
+                  "Not"
+                ],
+                "rows": [
+                  [
+                    "Normal metin",
+                    "4.5:1",
+                    "14pt altı"
+                  ],
+                  [
+                    "Büyük metin",
+                    "3:1",
+                    "18pt veya 14pt kalın"
+                  ],
+                  [
+                    "Arayüz bileşeni",
+                    "3:1",
+                    "Kenarlık, ikon"
+                  ]
+                ],
+                "caption": "WCAG AA kontrast eşikleri"
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l2-12",
+              "type": "knowledge_check",
+              "position": 12,
+              "payload": {
+                "question": "WCAG AA’ya göre normal gövde metni için gereken en düşük kontrast oranı nedir?",
+                "options": [
+                  {
+                    "label": "4.5:1",
+                    "correct": true
+                  },
+                  {
+                    "label": "2:1",
+                    "correct": false
+                  },
+                  {
+                    "label": "7:1",
+                    "correct": false
+                  }
+                ],
+                "explanation": "Normal metin için 4.5:1, büyük metin için 3:1 gerekir."
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l2-13",
+              "type": "warning",
+              "position": 13,
+              "payload": {
+                "title": "outline: none ile odak halkasını tamamen kaldırmak",
+                "text": "Klavye kullanıcısı hangi öğede olduğunu kaybeder. :focus-visible ile görünür ama estetik bir halka bırakın; hiç kaldırmayın."
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l2-14",
+              "type": "expandable",
+              "position": 14,
+              "payload": {
+                "title": "prefers-reduced-motion desteği",
+                "text": "@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } } hareket hassasiyeti olan kullanıcılar için animasyonları sadeleştirir."
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l2-15",
+              "type": "summary",
+              "position": 15,
+              "payload": {
+                "points": [
+                  "AA normal metin için 4.5:1, büyük metin için 3:1 ister.",
+                  "Odak halkasını kaldırmak yerine :focus-visible ile şekillendirin.",
+                  "prefers-reduced-motion hareket hassasiyetini destekler.",
+                  "Kontrastı tasarım aşamasında ölçün, sonradan düzeltmeyin."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-web-m2-l2-16",
+              "type": "references",
+              "position": 16,
+              "payload": {
+                "items": [
+                  {
+                    "title": "W3C — WCAG Minimum Kontrast",
+                    "url": "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html"
+                  },
+                  {
+                    "title": "MDN — :focus-visible",
+                    "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/:focus-visible"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": [],
+          "quiz": {
+            "id": "quiz-beun-web-m2",
+            "title": "Modül 2 Mini Quiz: CSS, Responsive ve Erişilebilirlik",
+            "description": "Kutu modeli, responsive medya sorguları ve erişilebilirlik ilkelerini ölçen 4 soruluk değerlendirme.",
+            "quizVersion": 1,
+            "timeLimitSeconds": null,
+            "passPercent": 70,
+            "xpReward": 25,
+            "position": 2,
+            "questions": [
+              {
+                "id": "q-beun-web-m2-1",
+                "type": "single",
+                "prompt": "box-sizing: border-box kuralı bir öğenin toplam genişlik hesabını nasıl etkiler?",
+                "payload": {},
+                "points": 10,
+                "position": 1,
+                "correctExplanation": "border-box kullanıldığında padding ve border değerleri belirtilen width içine dahil edilir; kutu beklenmedik biçimde genişlemez.",
+                "distractorRationales": {
+                  "ao-beun-web-m2-q1-2": "margin hiçbir zaman öğenin kendi kutu genişliğine dahil edilmez.",
+                  "ao-beun-web-m2-q1-3": "border-box kenarlığı gizlemez; yalnızca ölçü hesabını değiştirir.",
+                  "ao-beun-web-m2-q1-4": "Kural tüm blok ve satır içi blok kutularda geçerlidir, yalnızca görsellerde değil."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-web-m2-q1-1",
+                    "label": "Padding ve border değerlerini belirtilen width içine dahil eder",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-web-m2-q1-2",
+                    "label": "Margin değerini de width içine dahil eder",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-web-m2-q1-3",
+                    "label": "Öğenin kenarlığını görünmez yapar",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-web-m2-q1-4",
+                    "label": "Yalnızca img etiketlerinde çalışır",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-web-m2-2",
+                "type": "multiple",
+                "prompt": "Erişilebilir bir CSS tasarımı için aşağıdakilerden hangileri iyi uygulamalardır?",
+                "payload": {
+                  "minSelections": 2,
+                  "maxSelections": 3
+                },
+                "points": 15,
+                "position": 2,
+                "correctExplanation": ":focus-visible ile klavye odağını görünür kılmak ve prefers-reduced-motion medya sorgusuna saygı göstermek erişilebilirlik standartlarının temelidir.",
+                "distractorRationales": {
+                  "ao-beun-web-m2-q2-3": "Tüm odak halkalarını kaldırmak klavye kullanıcılarının sayfada nerede olduğunu görmesini engeller.",
+                  "ao-beun-web-m2-q2-4": "Sabit piksel yerine görece birimler (rem) kullanıcı yazı boyutu tercihine uyum sağlar."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-web-m2-q2-1",
+                    "label": "Etkileşimli öğelere görünür :focus-visible stili vermek",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-web-m2-q2-2",
+                    "label": "prefers-reduced-motion: reduce kuralıyla hareketi azaltmak",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-web-m2-q2-3",
+                    "label": "Tüm bağlantılarda outline: none ile odağı tamamen kapatmak",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-web-m2-q2-4",
+                    "label": "Metin kontrastını görmezden gelip açık gri üzerine beyaz kullanmak",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-web-m2-3",
+                "type": "image",
+                "prompt": "CSS Kutu Modeli diyagramında içerik ile kenarlık (border) arasındaki iç boşluğu temsil eden katmanı seçin.",
+                "payload": {
+                  "imageUrl": "lesson-media/course-beun-web-101/lesson-beun-web-m2-l2/css-box-model.svg",
+                  "imageAlt": "CSS Kutu Modeli: dıştan içe Margin, Border, Padding ve Content katmanları",
+                  "aspectRatio": 1.77,
+                  "selectionMode": "region",
+                  "regions": [
+                    {
+                      "regionId": "reg-margin",
+                      "label": "Margin (Dış Boşluk)",
+                      "shape": "rect",
+                      "xNorm": 0.1,
+                      "yNorm": 0.1,
+                      "widthNorm": 0.8,
+                      "heightNorm": 0.13
+                    },
+                    {
+                      "regionId": "reg-border",
+                      "label": "Border (Kenarlık)",
+                      "shape": "rect",
+                      "xNorm": 0.175,
+                      "yNorm": 0.255,
+                      "widthNorm": 0.65,
+                      "heightNorm": 0.12
+                    },
+                    {
+                      "regionId": "reg-padding",
+                      "label": "Padding (İç Boşluk)",
+                      "shape": "rect",
+                      "xNorm": 0.25,
+                      "yNorm": 0.4,
+                      "widthNorm": 0.5,
+                      "heightNorm": 0.13
+                    },
+                    {
+                      "regionId": "reg-content",
+                      "label": "Content (İçerik)",
+                      "shape": "rect",
+                      "xNorm": 0.325,
+                      "yNorm": 0.555,
+                      "widthNorm": 0.35,
+                      "heightNorm": 0.265
+                    }
+                  ]
+                },
+                "points": 15,
+                "position": 3,
+                "correctExplanation": "Padding, içerik (content) ile kenarlık (border) arasında yer alan iç boşluk katmanıdır.",
+                "distractorRationales": {
+                  "reg-margin": "Margin kenarlığın dışındaki komşu öğelerle olan boşluktur.",
+                  "reg-border": "Border kutunun görünür çerçevesidir.",
+                  "reg-content": "Content metin ve görselin yer aldığı en iç alandır."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-web-m2-q3-1",
+                    "label": "target-region",
+                    "isCorrect": true,
+                    "matchKey": "reg-padding",
+                    "position": 1
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-web-m2-4",
+                "type": "boolean",
+                "prompt": "Mobil öncelikli (mobile-first) CSS yazarken küçük ekran kuralları varsayılan olarak tanımlanır ve büyük ekranlar @media (min-width: ...) ile eklenir.",
+                "payload": {},
+                "points": 10,
+                "position": 4,
+                "correctExplanation": "Doğrudur; mobile-first yaklaşımı küçük ekranı temel alır ve ekran genişledikçe min-width medya sorgularıyla yerleşimi zenginleştirir.",
+                "distractorRationales": {
+                  "ao-beun-web-m2-q4-2": "max-width ile masaüstünden küçültmek desktop-first yaklaşımıdır, mobile-first değildir."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-web-m2-q4-1",
+                    "label": "Doğru",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-web-m2-q4-2",
+                    "label": "Yanlış",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-web-3",
+      "name": "JavaScript olayları ve DOM",
+      "description": "DOM seçicileri, güvenli metin güncelleme, olay dinleyicileri ve responsive kişisel sayfa final projesi.",
+      "position": 3,
+      "lessons": [
+        {
+          "id": "lesson-beun-web-m3-l1",
+          "title": "DOM Seçimi, Olay Dinleyicileri ve Güvenli Metin Güncelleme",
+          "type": "reading",
+          "estimatedMinutes": 5,
+          "objective": "querySelector ve addEventListener kullanarak kullanıcı etkileşimlerine yanıt vermek ve innerHTML yerine textContent ile XSS riskinden kaçınmak.",
+          "completionRule": "view",
+          "preview": false,
+          "position": 1,
+          "xpReward": 15,
+          "blocks": [
+            {
+              "id": "blk-beun-web-m3-l1-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "DOM Seçimi, Olay Dinleyicileri ve Güvenli Metin Güncelleme"
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l1-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Belge Nesne Modeli (DOM), tarayıcının HTML belgesini JavaScript ile erişilebilen bir ağaç olarak temsil etmesidir. Kullanıcı girdisini ekrana yazarken innerHTML yerine textContent kullanmak, kötü amaçlı HTML/betik enjeksiyonu (XSS) riskini önleyen en temel güvenlik alışkanlığıdır."
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l1-3",
+              "type": "code",
+              "position": 3,
+              "payload": {
+                "language": "javascript",
+                "filename": "etkilesim.js",
+                "code": "function kategoriFiltrele(kartlar, secilenKategori) {\n  return kartlar.filter((kart) => {\n    return secilenKategori === 'tumu' || kart.kategori === secilenKategori;\n  });\n}\n\nconst ornekKartlar = [\n  { baslik: 'Not Uygulaması', kategori: 'web' },\n  { baslik: 'Bütçe Hesaplayıcı', kategori: 'python' }\n];\n\nconst sonuc = kategoriFiltrele(ornekKartlar, 'web');\nconsole.log('Filtrelenen proje sayısı:', sonuc.length);"
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l1-4",
+              "type": "callout",
+              "position": 4,
+              "payload": {
+                "title": "Özet",
+                "text": "addEventListener HTML ile JavaScript'i temiz biçimde ayırır; kullanıcı girdisini DOM'a yazarken her zaman textContent tercih edilmelidir."
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l1-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "MDN DOM'a Giriş: https://developer.mozilla.org/en-US/docs/Web/API/Document_Object_Model/Introduction"
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l1-6",
+              "type": "heading",
+              "position": 6,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Güvenli DOM Güncelleme"
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l1-7",
+              "type": "term",
+              "position": 7,
+              "payload": {
+                "term": "DOM",
+                "definition": "Tarayıcının sayfayı temsil ettiği ağaç model. JavaScript bu ağacı okuyup günceller."
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l1-8",
+              "type": "term",
+              "position": 8,
+              "payload": {
+                "term": "XSS",
+                "definition": "Kullanıcı girdisinin güvenilmeyen HTML olarak sayfaya enjekte edilmesiyle çalışan siteler arası betik çalıştırma açığı."
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l1-9",
+              "type": "table",
+              "position": 9,
+              "payload": {
+                "headers": [
+                  "Yöntem",
+                  "Davranış",
+                  "Güvenlik"
+                ],
+                "rows": [
+                  [
+                    "textContent",
+                    "Düz metin yazar",
+                    "Güvenli (HTML yorumlanmaz)"
+                  ],
+                  [
+                    "innerHTML",
+                    "HTML ayrıştırır",
+                    "Girdi güvenilmezse XSS riski"
+                  ],
+                  [
+                    "createElement + append",
+                    "Düğüm oluşturur",
+                    "Güvenli, açık yapı"
+                  ]
+                ],
+                "caption": "Metin güncelleme yöntemlerinin karşılaştırması"
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l1-10",
+              "type": "knowledge_check",
+              "position": 10,
+              "payload": {
+                "question": "Kullanıcıdan gelen bir metni sayfaya yazarken hangisi XSS riskini önler?",
+                "options": [
+                  {
+                    "label": "textContent kullanmak",
+                    "correct": true
+                  },
+                  {
+                    "label": "innerHTML ile doğrudan yazmak",
+                    "correct": false
+                  },
+                  {
+                    "label": "eval() ile çalıştırmak",
+                    "correct": false
+                  }
+                ],
+                "explanation": "textContent metni HTML olarak ayrıştırmaz; bu yüzden betik çalışmaz."
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l1-11",
+              "type": "predict",
+              "position": 11,
+              "payload": {
+                "code": "const kutu = document.querySelector(\"#kutu\");\nkutu.textContent = \"<b>Kalın</b>\";\nconsole.log(kutu.textContent);",
+                "language": "javascript",
+                "expectedOutput": "<b>Kalın</b>",
+                "explanation": "textContent etiketi yorumlamaz; metin olduğu gibi saklanır."
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l1-12",
+              "type": "warning",
+              "position": 12,
+              "payload": {
+                "title": "Kullanıcı girdisini innerHTML’e vermek",
+                "text": "Arama kutusu veya yorum alanından gelen değeri innerHTML’e yazmak, <img onerror=...> gibi yüklerle kod çalıştırılmasına yol açar. Metin için textContent, yapı için createElement kullanın."
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l1-13",
+              "type": "expandable",
+              "position": 13,
+              "payload": {
+                "title": "Olay delegasyonu",
+                "text": "Liste öğelerine tek tek dinleyici eklemek yerine üst kapsayıcıya bir dinleyici ekleyip event.target üzerinden hedefi bulmak, dinamik listelerde performans ve bellek tasarrufu sağlar."
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l1-14",
+              "type": "summary",
+              "position": 14,
+              "payload": {
+                "points": [
+                  "DOM, sayfanın JavaScript tarafından güncellenen ağaç modelidir.",
+                  "textContent güvenli metin, innerHTML riskli HTML yazımıdır.",
+                  "addEventListener ile olayları dinleyin; satır içi onclick’ten kaçının.",
+                  "Olay delegasyonu dinamik listelerde verimlidir."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l1-15",
+              "type": "references",
+              "position": 15,
+              "payload": {
+                "items": [
+                  {
+                    "title": "MDN — Node.textContent",
+                    "url": "https://developer.mozilla.org/en-US/docs/Web/API/Node/textContent"
+                  },
+                  {
+                    "title": "MDN — addEventListener",
+                    "url": "https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": []
+        },
+        {
+          "id": "lesson-beun-web-m3-l2",
+          "title": "Final Uygulaması: Responsive Kişisel Sayfa",
+          "type": "practice",
+          "estimatedMinutes": 6,
+          "objective": "Semantik HTML5, responsive CSS ve güvenli DOM form doğrulamasını birleştiren kişisel sayfa tamamlamak.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "position": 2,
+          "xpReward": 20,
+          "blocks": [
+            {
+              "id": "blk-beun-web-m3-l2-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Final Uygulaması: Responsive Kişisel Sayfa"
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l2-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Final projenizde ilk iki modülde oluşturduğunuz semantik kişisel sayfaya gerçek kullanıcı etkileşimi ekliyoruz: form gönderildiğinde sayfanın yenilenmesini event.preventDefault() ile durdurup girdileri kontrol edecek ve durum mesajını erişilebilir bir aria-live alanına textContent ile yazacaksınız."
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l2-3",
+              "type": "code",
+              "position": 3,
+              "payload": {
+                "language": "javascript",
+                "filename": "form-dogrula.js",
+                "code": "function formGirdisiniDogrula(eposta, mesaj) {\n  const temizEposta = eposta.trim();\n  const temizMesaj = mesaj.trim();\n  if (!temizEposta.includes('@')) {\n    return { gecerli: false, uyari: 'Lütfen geçerli bir e-posta adresi girin.' };\n  }\n  if (temizMesaj.length < 10) {\n    return { gecerli: false, uyari: 'Mesajınız en az 10 karakter olmalıdır.' };\n  }\n  return { gecerli: true, uyari: 'Mesajınız doğrulandı.' };\n}\n\nconsole.log(formGirdisiniDogrula('ogrenci@ornek.edu.tr', 'Merhaba, projeleriniz hakkında bilgi almak istiyorum.'));"
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l2-4",
+              "type": "practice",
+              "position": 4,
+              "payload": {
+                "objective": "Mobil ve masaüstünde düzgün çalışan, form doğrulamalı responsive kişisel web sayfası oluşturmak.",
+                "requirements": [
+                  "HTML5 semantik bölümlerini (<header>, <main>, <section>, <footer>) eksiksiz kurun.",
+                  "CSS Grid ile mobil tek sütun, geniş ekranda çok sütunlu proje kartları tasarlayın.",
+                  "Form gönderiminde event.preventDefault() kullanın ve sonucu textContent ile gösterin."
+                ],
+                "deliverables": [
+                  "Yerel tarayıcıda çalışan index.html, stil.css ve app.js dosyaları"
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l2-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Özet",
+                "text": "Semantik HTML, erişilebilir CSS ve güvenli JavaScript DOM etkileşimi bir araya geldiğinde her cihazda sorunsuz çalışan modern web sayfaları elde edilir."
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l2-6",
+              "type": "callout",
+              "position": 6,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "MDN EventTarget.addEventListener(): https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener"
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l2-7",
+              "type": "youtube",
+              "position": 7,
+              "payload": {
+                "videoId": "5fb2aPlgoys",
+                "title": "JavaScript DOM Manipulation – Full Course for Beginners"
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l2-8",
+              "type": "heading",
+              "position": 8,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Katmanları Ayırarak Sayfa Kurmak"
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l2-9",
+              "type": "term",
+              "position": 9,
+              "payload": {
+                "term": "Aşamalı geliştirme (progressive enhancement)",
+                "definition": "Temel içerik ve işlevin JavaScript olmadan da çalışması; gelişmiş etkileşimin katman olarak eklenmesi."
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l2-10",
+              "type": "term",
+              "position": 10,
+              "payload": {
+                "term": "Semantik form",
+                "definition": "label, input ve button’un yerel davranışlarıyla çalışan, JavaScript yalnızca iyileştirme yapan form."
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l2-11",
+              "type": "table",
+              "position": 11,
+              "payload": {
+                "headers": [
+                  "Katman",
+                  "Sorumluluk",
+                  "Araç"
+                ],
+                "rows": [
+                  [
+                    "Yapı",
+                    "İçerik ve anlam",
+                    "HTML"
+                  ],
+                  [
+                    "Sunum",
+                    "Düzen ve görünüm",
+                    "CSS"
+                  ],
+                  [
+                    "Davranış",
+                    "Etkileşim ve doğrulama",
+                    "JavaScript"
+                  ]
+                ],
+                "caption": "HTML, CSS ve JavaScript sorumlulukları"
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l2-12",
+              "type": "knowledge_check",
+              "position": 12,
+              "payload": {
+                "question": "Bir formdaki zorunlu alanı JavaScript olmadan da işaretlemenin doğru yolu hangisidir?",
+                "options": [
+                  {
+                    "label": "input required özniteliği",
+                    "correct": true
+                  },
+                  {
+                    "label": "Yalnızca kırmızı kenarlık",
+                    "correct": false
+                  },
+                  {
+                    "label": "Gizli bir div içine uyarı yazmak",
+                    "correct": false
+                  }
+                ],
+                "explanation": "required yerel HTML doğrulaması sağlar; JavaScript yalnızca deneyimi iyileştirir."
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l2-13",
+              "type": "warning",
+              "position": 13,
+              "payload": {
+                "title": "Satır içi onclick ve stil karışımı",
+                "text": "HTML içine onclick=\"...\" ve style=\"...\" gömmek bakımı zorlaştırır ve CSP’yi zayıflatır. Davranışı addEventListener ile, görünümü CSS sınıflarıyla ayırın."
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l2-14",
+              "type": "expandable",
+              "position": 14,
+              "payload": {
+                "title": "Gerçek dünya kontrol listesi",
+                "text": "Klavye ile tüm etkileşimleri deneyin, 320px genişlikte yatay kaydırma olmadığını doğrulayın, görsellerin alt metnini kontrol edin ve formu JavaScript kapalıyken gönderin."
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l2-15",
+              "type": "summary",
+              "position": 15,
+              "payload": {
+                "points": [
+                  "HTML yapı, CSS sunum, JavaScript davranış katmanıdır.",
+                  "Temel işlev JavaScript olmadan da çalışmalıdır.",
+                  "Yerel doğrulama (required) ile başlayın.",
+                  "Satır içi olay ve stil kullanımından kaçının."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-web-m3-l2-16",
+              "type": "references",
+              "position": 16,
+              "payload": {
+                "items": [
+                  {
+                    "title": "MDN — Form Doğrulama",
+                    "url": "https://developer.mozilla.org/en-US/docs/Learn/Forms/Form_validation"
+                  },
+                  {
+                    "title": "MDN — Progressive Enhancement",
+                    "url": "https://developer.mozilla.org/en-US/docs/Glossary/Progressive_Enhancement"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": [],
+          "quiz": {
+            "id": "quiz-beun-web-m3",
+            "title": "Modül 3 Mini Quiz: JavaScript Olayları ve DOM",
+            "description": "DOM güvenliği, olay akışı ve form doğrulamasını ölçen 4 soruluk final değerlendirmesi.",
+            "quizVersion": 1,
+            "timeLimitSeconds": null,
+            "passPercent": 70,
+            "xpReward": 35,
+            "position": 3,
+            "questions": [
+              {
+                "id": "q-beun-web-m3-1",
+                "type": "single",
+                "prompt": "Kullanıcıdan gelen düz bir metni DOM öğesine güvenli biçimde (HTML olarak yorumlamadan) yazmak için hangisi tercih edilmelidir?",
+                "payload": {},
+                "points": 10,
+                "position": 1,
+                "correctExplanation": "textContent verilen değeri yalnızca düz metin olarak yerleştirir ve tarayıcının içindeki HTML/script etiketlerini çalıştırmasını engeller.",
+                "distractorRationales": {
+                  "ao-beun-web-m3-q1-2": "innerHTML metni HTML olarak ayrıştırır; doğrulanmamış girdide XSS güvenlik açığına yol açar.",
+                  "ao-beun-web-m3-q1-3": "document.write() modern web geliştirmede kullanılmaz ve belge akışını bozar.",
+                  "ao-beun-web-m3-q1-4": "outerHTML tüm öğeyi HTML olarak değiştirir ve yine XSS riski taşır."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-web-m3-q1-1",
+                    "label": "element.textContent",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-web-m3-q1-2",
+                    "label": "element.innerHTML",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-web-m3-q1-3",
+                    "label": "document.write()",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-web-m3-q1-4",
+                    "label": "element.outerHTML",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-web-m3-2",
+                "type": "ordering",
+                "prompt": "Bir HTML formunu JavaScript ile güvenli biçimde işleme adımlarını sıraya koyun.",
+                "payload": {},
+                "points": 15,
+                "position": 2,
+                "correctExplanation": "Önce form seçilip submit olayı dinlenir, varsayılan sayfa yenilemesi preventDefault() ile engellenir, sonra girdiler doğrulanır ve sonuç textContent ile gösterilir.",
+                "distractorRationales": {
+                  "sıralama": "preventDefault() çağrılmazsa tarayıcı sayfayı yeniler ve doğrulama sonucu ekranda kalmaz."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-web-m3-q2-1",
+                    "label": "Formu seç ve submit olay dinleyicisi ekle",
+                    "isCorrect": true,
+                    "matchKey": "1",
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-web-m3-q2-2",
+                    "label": "event.preventDefault() ile varsayılan yenilemeyi durdur",
+                    "isCorrect": true,
+                    "matchKey": "2",
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-web-m3-q2-3",
+                    "label": "Girdileri doğrula ve sonucu textContent ile bildir",
+                    "isCorrect": true,
+                    "matchKey": "3",
+                    "position": 3
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-web-m3-3",
+                "type": "fill",
+                "prompt": "Bir formun submit olayında tarayıcının sayfayı yenilemesini engellemek için olay nesnesi üzerinde çağrılan metodun adı nedir? (parantezsiz yazın)",
+                "payload": {
+                  "placeholder": "Metot adı",
+                  "maxLength": 40,
+                  "caseSensitive": false,
+                  "normalizationPolicyVersion": "tr-nfc-v1"
+                },
+                "points": 10,
+                "position": 3,
+                "correctExplanation": "preventDefault metodu, form gönderimi veya bağlantı tıklaması gibi varsayılan tarayıcı davranışını iptal eder.",
+                "distractorRationales": {
+                  "stopPropagation": "stopPropagation yalnızca olayın üst öğelere kabarcıklanmasını durdurur; form yenilemesini engellemez."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-web-m3-q3-1",
+                    "label": "preventDefault",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-web-m3-4",
+                "type": "multiple",
+                "prompt": "DOM üzerinde öğe seçmek için kullanılan geçerli document metotları hangileridir?",
+                "payload": {
+                  "minSelections": 2,
+                  "maxSelections": 3
+                },
+                "points": 15,
+                "position": 4,
+                "correctExplanation": "querySelector CSS seçicisiyle ilk eşleşen öğeyi, getElementById ise benzersiz id değerine sahip öğeyi döndürür.",
+                "distractorRationales": {
+                  "ao-beun-web-m3-q4-3": "selectCss standard DOM API'sinde bulunan bir metot değildir.",
+                  "ao-beun-web-m3-q4-4": "findHtmlNode geçerli bir tarayıcı DOM metodu değildir."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-web-m3-q4-1",
+                    "label": "document.querySelector()",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-web-m3-q4-2",
+                    "label": "document.getElementById()",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-web-m3-q4-3",
+                    "label": "document.selectCss()",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-web-m3-q4-4",
+                    "label": "document.findHtmlNode()",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

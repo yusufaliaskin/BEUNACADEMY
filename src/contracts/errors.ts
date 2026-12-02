@@ -138,6 +138,7 @@ export const DOMAIN_TOKEN_TO_ERROR_CODE: Readonly<Record<string, AppErrorCode>> 
   course_not_found: 'NOT_FOUND',
   receipt_not_found: 'NOT_FOUND',
   attempt_payload_conflict: 'CONFLICT',
+  operation_payload_conflict: 'CONFLICT',
   revision_conflict: 'CONFLICT',
   attempt_in_progress: 'PENDING',
   rate_limited: 'RATE_LIMIT',

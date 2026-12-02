@@ -1,0 +1,679 @@
+import type { QueryClient } from '@tanstack/react-query';
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
+import { env } from '@/config/env';
+import { AppError, err, ok, type Result } from '@/contracts/errors';
+import type {
+  AccessPolicyMode,
+  AuthProviderId,
+  AuthSession,
+  DeleteAccountInput,
+  PasswordResetInput,
+  SignInInput,
+  SignUpInput,
+  SignUpOutcome,
+} from '@/contracts/models';
+import type { AuthRepository } from '@/contracts/repositories';
+import type { Database } from '@/data/supabase/database.types';
+import { AccountScopeManager, defaultAccountScopeManager } from '@/services/auth/accountScope';
+import { PkceReplayTracker, validateAuthRedirectUrl, validatePkceCallback } from '@/services/auth/pkce';
+import { getSupabaseClient } from '@/services/supabase/client';
+import {
+  generateCorrelationId,
+  logSafeError,
+  mapSupabaseError,
+  normalizeAuthError,
+} from '@/services/supabase/errorMapper';
+
+export type ExtendedAccessPolicyMode =
+  | AccessPolicyMode
+  | 'invite_or_allowlist'
+  | 'open_registration'
+  | 'university_restricted';
+
+export interface SupabaseAuthRepositoryOptions {
+  readonly client?: SupabaseClient<Database>;
+  readonly accountScope?: AccountScopeManager;
+  readonly queryClient?: QueryClient;
+  readonly accessPolicyMode?: ExtendedAccessPolicyMode;
+  readonly allowedUniversityDomains?: readonly string[];
+  readonly replayTracker?: PkceReplayTracker;
+}
+
+const DEFAULT_UNIVERSITY_DOMAINS = ['beun.edu.tr'] as const;
+
+/** True only when public Supabase client configuration is present in this build. */
+export function isSupabaseAuthConfigured(): boolean {
+  return Boolean(env.EXPO_PUBLIC_SUPABASE_URL && env.EXPO_PUBLIC_SUPABASE_ANON_KEY);
+}
+
+function mapSupabaseSession(session: Session, isOfflineCached = false): AuthSession {
+  const now = Math.floor(Date.now() / 1000);
+  const expiresAt = session.expires_at ?? now + 3600;
+  return {
+    user: {
+      id: session.user.id,
+      email: session.user.email ?? null,
+      emailConfirmedAt: session.user.email_confirmed_at ?? null,
+    },
+    expiresAtUnixSeconds: expiresAt,
+    isOfflineCached,
+  };
+}
+
+function isSessionExpired(session: AuthSession, nowUnix = Math.floor(Date.now() / 1000)): boolean {
+  return session.expiresAtUnixSeconds <= nowUnix;
+}
+
+/**
+ * Supabase-backed implementation of AuthRepository with PKCE, policy-gated sign-up,
+ * double-submit protection, account-enumeration normalization, and account-scoped cache isolation.
+ */
+export class SupabaseAuthRepository implements AuthRepository {
+  private readonly injectedClient?: SupabaseClient<Database>;
+  private readonly accountScope: AccountScopeManager;
+  private readonly queryClient?: QueryClient;
+  private readonly accessPolicyMode: ExtendedAccessPolicyMode;
+  private readonly allowedUniversityDomains: readonly string[];
+  private readonly replayTracker: PkceReplayTracker;
+  private readonly inFlightSignIns = new Map<string, Promise<Result<AuthSession>>>();
+  private signUpInFlight = false;
+
+  constructor(options: SupabaseAuthRepositoryOptions = {}) {
+    this.injectedClient = options.client;
+    this.accountScope = options.accountScope ?? defaultAccountScopeManager;
+    this.queryClient = options.queryClient;
+    this.accessPolicyMode =
+      options.accessPolicyMode ??
+      (process.env.ACCESS_POLICY_MODE as ExtendedAccessPolicyMode | undefined) ??
+      env.EXPO_PUBLIC_AUTH_POLICY;
+    this.allowedUniversityDomains = options.allowedUniversityDomains ?? DEFAULT_UNIVERSITY_DOMAINS;
+    this.replayTracker = options.replayTracker ?? new PkceReplayTracker();
+  }
+
+  private resolveClient(): Result<SupabaseClient<Database>> {
+    if (this.injectedClient) {
+      return ok(this.injectedClient);
+    }
+    return getSupabaseClient();
+  }
+
+  async getSession(): Promise<Result<AuthSession | null>> {
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+    const client = clientRes.data;
+
+    try {
+      const { data, error } = await client.auth.getSession();
+      if (error) {
+        const mapped = mapSupabaseError(error);
+        logSafeError(mapped);
+        return err(mapped);
+      }
+
+      if (!data.session) {
+        this.accountScope.transitionAccount(null, this.queryClient);
+        return ok(null);
+      }
+
+      const mappedSession = mapSupabaseSession(data.session, false);
+      if (isSessionExpired(mappedSession)) {
+        this.accountScope.transitionAccount(null, this.queryClient);
+        return ok(null);
+      }
+
+      this.accountScope.transitionAccount(mappedSession.user.id, this.queryClient);
+      return ok(mappedSession);
+    } catch (caught) {
+      const mapped = mapSupabaseError(caught);
+      logSafeError(mapped);
+      return err(mapped);
+    }
+  }
+
+  async getSessionSnapshot(): Promise<Result<AuthSession | null>> {
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+    try {
+      const { data, error } = await clientRes.data.auth.getSession();
+      if (error) {
+        const mapped = mapSupabaseError(error);
+        logSafeError(mapped);
+        return err(mapped);
+      }
+      if (!data.session) return ok(null);
+      const mapped = mapSupabaseSession(data.session, false);
+      return ok(isSessionExpired(mapped) ? null : mapped);
+    } catch (caught) {
+      const mapped = mapSupabaseError(caught);
+      logSafeError(mapped);
+      return err(mapped);
+    }
+  }
+
+  onAuthStateChange(listener: (session: AuthSession | null, event?: string) => void): () => void {
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) {
+      return () => {};
+    }
+
+    const { data } = clientRes.data.auth.onAuthStateChange((event, session) => {
+      if (!session) {
+        listener(null, event);
+        return;
+      }
+      const mapped = mapSupabaseSession(session, false);
+      if (isSessionExpired(mapped)) {
+        listener(null, event);
+        return;
+      }
+      listener(mapped, event);
+    });
+
+    return () => {
+      data.subscription.unsubscribe();
+    };
+  }
+
+  async signInWithPassword(input: SignInInput): Promise<Result<AuthSession>> {
+    const email = input.email.trim().toLowerCase();
+    if (!email || !input.password) {
+      return err(
+        new AppError({
+          code: 'VALIDATION',
+          messageKey: 'auth.missingCredentials',
+          safeMessage: 'E-posta ve parola alanları zorunludur.',
+          causeCode: 'AUTH_MISSING_FIELDS',
+        }),
+      );
+    }
+
+    const existing = this.inFlightSignIns.get(email);
+    if (existing) {
+      return existing;
+    }
+
+    const promise = this.performSignIn(email, input.password).finally(() => {
+      this.inFlightSignIns.delete(email);
+    });
+    this.inFlightSignIns.set(email, promise);
+    return promise;
+  }
+
+  private async performSignIn(email: string, password: string): Promise<Result<AuthSession>> {
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+
+    const correlationId = generateCorrelationId();
+    try {
+      const { data, error } = await clientRes.data.auth.signInWithPassword({
+        email,
+        password,
+      });
+
+      if (error || !data.session) {
+        const normalized = normalizeAuthError(
+          error ?? { message: 'Invalid login credentials' },
+          'signIn',
+          correlationId,
+        );
+        logSafeError(normalized);
+        return err(normalized);
+      }
+
+      const mapped = mapSupabaseSession(data.session, false);
+      this.accountScope.transitionAccount(mapped.user.id, this.queryClient);
+      return ok(mapped);
+    } catch (caught) {
+      const normalized = normalizeAuthError(caught, 'signIn', correlationId);
+      logSafeError(normalized);
+      return err(normalized);
+    }
+  }
+
+  async resendVerificationEmail(email: string): Promise<Result<void>> {
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail) {
+      return err(new AppError({
+        code: 'VALIDATION',
+        messageKey: 'auth.emailRequired',
+        safeMessage: 'Doğrulama e-postası için adres gerekli.',
+      }));
+    }
+    try {
+      const { error } = await clientRes.data.auth.resend({ type: 'signup', email: normalizedEmail });
+      if (error) {
+        const normalized = normalizeAuthError(error, 'resendVerification');
+        logSafeError(normalized);
+        return err(normalized);
+      }
+      return ok(undefined);
+    } catch (caught) {
+      const normalized = normalizeAuthError(caught, 'resendVerification');
+      logSafeError(normalized);
+      return err(normalized);
+    }
+  }
+
+  async signUp(input: SignUpInput): Promise<Result<SignUpOutcome>> {
+    if (
+      this.accessPolicyMode === 'invite_or_allowlist' ||
+      this.accessPolicyMode === 'closed_staging'
+    ) {
+      return err(
+        new AppError({
+          code: 'FORBIDDEN',
+          messageKey: 'auth.signUpDisabled',
+          safeMessage: 'Kayıt işlemi şu anda yalnızca davetiye veya yetkili hesaplarla açıktır.',
+          causeCode: 'ACCESS_POLICY_CLOSED',
+        }),
+      );
+    }
+
+    if (!input.acceptTerms) {
+      return err(
+        new AppError({
+          code: 'VALIDATION',
+          messageKey: 'auth.termsRequired',
+          safeMessage: 'Devam etmek için kullanım koşullarını onaylamanız gerekir.',
+          causeCode: 'TERMS_NOT_ACCEPTED',
+        }),
+      );
+    }
+
+    const email = input.email.trim().toLowerCase();
+    const displayName = input.displayName.trim();
+    if (!email || !input.password || input.password.length < 8 || !displayName) {
+      return err(
+        new AppError({
+          code: 'VALIDATION',
+          messageKey: 'auth.invalidSignUpInput',
+          safeMessage: 'Geçerli bir e-posta, ad soyad ve en az 8 karakterli parola girin.',
+          causeCode: 'SIGNUP_VALIDATION',
+        }),
+      );
+    }
+
+    if (
+      this.accessPolicyMode === 'university_domain' ||
+      this.accessPolicyMode === 'university_restricted'
+    ) {
+      const domain = email.split('@')[1] ?? '';
+      const allowed = this.allowedUniversityDomains.some(
+        (d) => domain === d || domain.endsWith(`.${d}`),
+      );
+      if (!allowed) {
+        return err(
+          new AppError({
+            code: 'FORBIDDEN',
+            messageKey: 'auth.universityDomainRequired',
+            safeMessage: 'Yalnızca kurumsal üniversite e-posta adresleri ile kayıt olunabilir.',
+            causeCode: 'DOMAIN_NOT_ALLOWED',
+          }),
+        );
+      }
+    }
+
+    if (this.signUpInFlight) {
+      return err(
+        new AppError({
+          code: 'PENDING',
+          messageKey: 'auth.signUpInProgress',
+          safeMessage: 'Kayıt işleminiz sürüyor, lütfen bekleyin.',
+          causeCode: 'DOUBLE_SUBMIT_GUARD',
+        }),
+      );
+    }
+
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+
+    this.signUpInFlight = true;
+    const correlationId = generateCorrelationId();
+    try {
+      const { data, error } = await clientRes.data.auth.signUp({
+        email,
+        password: input.password,
+        options: {
+          data: { display_name: displayName },
+        },
+      });
+
+      if (error) {
+        const normalized = normalizeAuthError(error, 'signUp', correlationId);
+        logSafeError(normalized);
+        return err(normalized);
+      }
+
+      const mappedSession = data.session ? mapSupabaseSession(data.session, false) : null;
+      if (mappedSession) {
+        this.accountScope.transitionAccount(mappedSession.user.id, this.queryClient);
+      }
+
+      return ok({
+        requiresEmailVerification: mappedSession === null,
+        session: mappedSession,
+      });
+    } catch (caught) {
+      const normalized = normalizeAuthError(caught, 'signUp', correlationId);
+      logSafeError(normalized);
+      return err(normalized);
+    } finally {
+      this.signUpInFlight = false;
+    }
+  }
+
+  /**
+   * Web-only OAuth/PKCE redirect. Native builds have no browser auth session module,
+   * so they fail closed instead of pretending a provider sheet opened.
+   */
+  async signInWithProvider(provider: AuthProviderId): Promise<Result<void>> {
+    if (provider !== 'google' && provider !== 'apple') {
+      return err(new AppError({
+        code: 'VALIDATION',
+        messageKey: 'auth.providerUnsupported',
+        safeMessage: 'Bu giriş yöntemi desteklenmiyor.',
+        retryable: false,
+      }));
+    }
+    const webOrigin = Platform.OS === 'web' && typeof window !== 'undefined'
+      ? window.location?.origin
+      : null;
+    if (!webOrigin) {
+      return err(new AppError({
+        code: 'FORBIDDEN',
+        messageKey: 'auth.providerBrowserOnly',
+        safeMessage: 'Sosyal giriş şu anda yalnızca web tarayıcısında kullanılabilir.',
+        retryable: false,
+      }));
+    }
+
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+
+    const correlationId = generateCorrelationId();
+    try {
+      const { error } = await clientRes.data.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo: `${webOrigin}/callback` },
+      });
+      if (error) {
+        const normalized = normalizeAuthError(error, 'signIn', correlationId);
+        logSafeError(normalized);
+        return err(normalized);
+      }
+      return ok(undefined);
+    } catch (caught) {
+      const normalized = normalizeAuthError(caught, 'signIn', correlationId);
+      logSafeError(normalized);
+      return err(normalized);
+    }
+  }
+
+  async requestPasswordReset(input: PasswordResetInput): Promise<Result<void>> {
+    const email = input.email.trim().toLowerCase();
+    if (!email) {
+      return err(
+        new AppError({
+          code: 'VALIDATION',
+          messageKey: 'auth.emailRequired',
+          safeMessage: 'E-posta adresi zorunludur.',
+          causeCode: 'EMAIL_REQUIRED',
+        }),
+      );
+    }
+
+    const webOrigins = Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin
+      ? [window.location.origin]
+      : [];
+    const redirectValidation = validateAuthRedirectUrl(input.redirectUrl, webOrigins);
+    if (!redirectValidation.ok) {
+      return redirectValidation;
+    }
+
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+
+    const correlationId = generateCorrelationId();
+    try {
+      const { error } = await clientRes.data.auth.resetPasswordForEmail(email, {
+        redirectTo: redirectValidation.data,
+      });
+
+      if (error) {
+        const normalized = normalizeAuthError(error, 'resetPassword', correlationId);
+        logSafeError(normalized);
+        if (normalized.code === 'RATE_LIMIT' || normalized.code === 'NETWORK') {
+          return err(normalized);
+        }
+        // Normalize non-rate-limit errors to avoid account enumeration
+        return ok(undefined);
+      }
+
+      return ok(undefined);
+    } catch (caught) {
+      const normalized = normalizeAuthError(caught, 'resetPassword', correlationId);
+      logSafeError(normalized);
+      return err(normalized);
+    }
+  }
+
+  async updatePassword(newPassword: string): Promise<Result<void>> {
+    if (!newPassword || newPassword.length < 8) {
+      return err(
+        new AppError({
+          code: 'VALIDATION',
+          messageKey: 'auth.weakPassword',
+          safeMessage: 'Parola en az 8 karakter olmalıdır.',
+          causeCode: 'PASSWORD_TOO_SHORT',
+        }),
+      );
+    }
+
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+
+    const correlationId = generateCorrelationId();
+    try {
+      const { data: sessionData } = await clientRes.data.auth.getSession();
+      if (!sessionData.session) {
+        return err(
+          new AppError({
+            code: 'AUTH_REQUIRED',
+            messageKey: 'error.authRequired',
+            safeMessage: 'Parola güncellemek için aktif oturum gereklidir.',
+            causeCode: 'NO_ACTIVE_SESSION',
+          }),
+        );
+      }
+
+      const { error } = await clientRes.data.auth.updateUser({ password: newPassword });
+      if (error) {
+        const normalized = normalizeAuthError(error, 'updatePassword', correlationId);
+        logSafeError(normalized);
+        return err(normalized);
+      }
+
+      return ok(undefined);
+    } catch (caught) {
+      const normalized = normalizeAuthError(caught, 'updatePassword', correlationId);
+      logSafeError(normalized);
+      return err(normalized);
+    }
+  }
+
+  async changePassword(currentPassword: string, newPassword: string): Promise<Result<void>> {
+    if (!currentPassword || currentPassword.length < 8) {
+      return err(new AppError({
+        code: 'VALIDATION',
+        messageKey: 'auth.currentPasswordInvalid',
+        safeMessage: 'Mevcut parola hatalı.',
+        causeCode: 'CURRENT_PASSWORD_TOO_SHORT',
+      }));
+    }
+    if (!newPassword || newPassword.length < 8) {
+      return err(new AppError({
+        code: 'VALIDATION',
+        messageKey: 'auth.weakPassword',
+        safeMessage: 'Parola en az 8 karakter olmalıdır.',
+        causeCode: 'PASSWORD_TOO_SHORT',
+      }));
+    }
+    if (currentPassword === newPassword) {
+      return err(new AppError({
+        code: 'VALIDATION',
+        messageKey: 'auth.samePassword',
+        safeMessage: 'Yeni parola mevcut paroladan farklı olmalıdır.',
+        causeCode: 'PASSWORD_UNCHANGED',
+      }));
+    }
+
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+    const client = clientRes.data;
+    const correlationId = generateCorrelationId();
+    try {
+      const { data } = await client.auth.getSession();
+      const email = data.session?.user.email;
+      if (!data.session || !email) {
+        return err(new AppError({
+          code: 'AUTH_REQUIRED',
+          messageKey: 'error.authRequired',
+          safeMessage: 'Parola değiştirmek için aktif oturum gereklidir.',
+          causeCode: 'NO_ACTIVE_SESSION',
+        }));
+      }
+      const { error: verifyError } = await client.auth.signInWithPassword({
+        email,
+        password: currentPassword,
+      });
+      if (verifyError) {
+        return err(new AppError({
+          code: 'VALIDATION',
+          messageKey: 'auth.currentPasswordInvalid',
+          safeMessage: 'Mevcut parola hatalı.',
+          causeCode: 'CURRENT_PASSWORD_INVALID',
+        }));
+      }
+      const { error } = await client.auth.updateUser({ password: newPassword });
+      if (error) {
+        const normalized = normalizeAuthError(error, 'updatePassword', correlationId);
+        logSafeError(normalized);
+        return err(normalized);
+      }
+      return ok(undefined);
+    } catch (caught) {
+      const normalized = normalizeAuthError(caught, 'updatePassword', correlationId);
+      logSafeError(normalized);
+      return err(normalized);
+    }
+  }
+
+  async exchangeAuthCode(callbackUrl: string): Promise<Result<AuthSession>> {
+    const webOrigins = Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin
+      ? [window.location.origin]
+      : [];
+    const pkceResult = validatePkceCallback(
+      callbackUrl,
+      this.replayTracker,
+      Math.floor(Date.now() / 1000),
+      webOrigins,
+    );
+    if (!pkceResult.ok) {
+      return pkceResult;
+    }
+
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+
+    const correlationId = generateCorrelationId();
+    try {
+      const { data, error } = await clientRes.data.auth.exchangeCodeForSession(
+        pkceResult.data.code,
+      );
+
+      if (error || !data.session) {
+        const normalized = normalizeAuthError(
+          error ?? { message: 'PKCE exchange failed' },
+          'exchange',
+          correlationId,
+        );
+        logSafeError(normalized);
+        return err(normalized);
+      }
+
+      const mapped = mapSupabaseSession(data.session, false);
+      this.accountScope.transitionAccount(mapped.user.id, this.queryClient);
+      return ok(mapped);
+    } catch (caught) {
+      const normalized = normalizeAuthError(caught, 'exchange', correlationId);
+      logSafeError(normalized);
+      return err(normalized);
+    }
+  }
+
+  async signOut(_options?: { readonly clearPendingOnConfirm?: boolean }): Promise<Result<void>> {
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) {
+      this.accountScope.transitionAccount(null, this.queryClient);
+      return clientRes;
+    }
+
+    try {
+      const { error } = await clientRes.data.auth.signOut();
+      this.accountScope.transitionAccount(null, this.queryClient);
+
+      if (error) {
+        const mapped = mapSupabaseError(error);
+        logSafeError(mapped);
+        return err(mapped);
+      }
+      return ok(undefined);
+    } catch (caught) {
+      this.accountScope.transitionAccount(null, this.queryClient);
+      const mapped = mapSupabaseError(caught);
+      logSafeError(mapped);
+      return err(mapped);
+    }
+  }
+
+  async deleteAccount(input: DeleteAccountInput): Promise<Result<void>> {
+    if (!input.reauthTokenOrPassword.trim() || !input.confirmationPhrase.trim()) {
+      return err(
+        new AppError({
+          code: 'VALIDATION',
+          messageKey: 'auth.deleteConfirmationRequired',
+          safeMessage: 'Hesap silme işlemi için doğrulama ve onay ifadesi gereklidir.',
+          causeCode: 'DELETE_ACCOUNT_VALIDATION',
+        }),
+      );
+    }
+
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+
+    const { data: sessionData } = await clientRes.data.auth.getSession();
+    if (!sessionData.session) {
+      return err(
+        new AppError({
+          code: 'AUTH_REQUIRED',
+          messageKey: 'error.authRequired',
+          safeMessage: 'Bu işlem için oturum açmanız gerekiyor.',
+          causeCode: 'NO_ACTIVE_SESSION',
+        }),
+      );
+    }
+
+    // Account deletion requires an explicit server-side retention/deletion workflow.
+    return err(
+      new AppError({
+        code: 'FORBIDDEN',
+        messageKey: 'auth.deleteAccountServerRequired',
+        safeMessage: 'Hesap silme iş akışı sunucu onayı gerektiriyor.',
+        causeCode: 'DELETE_WORKFLOW_NOT_ENABLED',
+      }),
+    );
+  }
+}

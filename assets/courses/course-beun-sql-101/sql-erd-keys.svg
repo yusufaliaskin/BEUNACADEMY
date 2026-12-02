@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="Kütüphane veritabanında kitaplar, ödünç işlemleri ve üyeler tabloları arasındaki birincil ve yabancı anahtar ilişkisi">
+  <rect width="800" height="450" fill="#FFFFFF" />
+  <text x="400" y="54" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" font-weight="700" fill="#0F172A">İlişkisel Veritabanı: Birincil (PK) ve Yabancı (FK) Anahtarlar</text>
+  <text x="400" y="84" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#475569">Ödünç işlemleri tablosu, yabancı anahtarlarla kitaplar ve üyeler tablolarına bağlanır</text>
+
+  <rect x="40" y="120" width="210" height="220" rx="14" fill="#F8FAFC" stroke="#0093A4" stroke-width="2.5" />
+  <rect x="40" y="120" width="210" height="44" rx="14" fill="#0093A4" />
+  <text x="145" y="148" text-anchor="middle" font-family="monospace" font-size="16" font-weight="700" fill="#FFFFFF">kitaplar</text>
+  <text x="60" y="194" font-family="monospace" font-size="14" font-weight="700" fill="#0F172A">PK kitap_id</text>
+  <text x="60" y="226" font-family="monospace" font-size="13" fill="#475569">baslik (TEXT)</text>
+  <text x="60" y="256" font-family="monospace" font-size="13" fill="#475569">yazar (TEXT)</text>
+  <text x="60" y="286" font-family="monospace" font-size="13" fill="#475569">yayin_yili (INT)</text>
+
+  <rect x="295" y="120" width="210" height="220" rx="14" fill="#FEF2F2" stroke="#E30613" stroke-width="2.5" />
+  <rect x="295" y="120" width="210" height="44" rx="14" fill="#E30613" />
+  <text x="400" y="148" text-anchor="middle" font-family="monospace" font-size="15" font-weight="700" fill="#FFFFFF">odunc_islemleri</text>
+  <text x="315" y="194" font-family="monospace" font-size="14" font-weight="700" fill="#0F172A">PK islem_id</text>
+  <text x="315" y="226" font-family="monospace" font-size="13" font-weight="700" fill="#B91C1C">FK kitap_id</text>
+  <text x="315" y="256" font-family="monospace" font-size="13" font-weight="700" fill="#B91C1C">FK uye_id</text>
+  <text x="315" y="286" font-family="monospace" font-size="13" fill="#475569">odunc_tarihi (DATE)</text>
+
+  <rect x="550" y="120" width="210" height="220" rx="14" fill="#F8FAFC" stroke="#0093A4" stroke-width="2.5" />
+  <rect x="550" y="120" width="210" height="44" rx="14" fill="#0093A4" />
+  <text x="655" y="148" text-anchor="middle" font-family="monospace" font-size="16" font-weight="700" fill="#FFFFFF">uyeler</text>
+  <text x="570" y="194" font-family="monospace" font-size="14" font-weight="700" fill="#0F172A">PK uye_id</text>
+  <text x="570" y="226" font-family="monospace" font-size="13" fill="#475569">ad_soyad (TEXT)</text>
+  <text x="570" y="256" font-family="monospace" font-size="13" fill="#475569">eposta (UNIQUE)</text>
+  <text x="570" y="286" font-family="monospace" font-size="13" fill="#475569">kayit_yili (INT)</text>
+
+  <line x1="250" y1="220" x2="295" y2="220" stroke="#0F172A" stroke-width="2.5" />
+  <line x1="505" y1="250" x2="550" y2="250" stroke="#0F172A" stroke-width="2.5" />
+  <text x="272" y="210" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#0F172A">1:N</text>
+  <text x="528" y="240" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#0F172A">N:1</text>
+</svg>

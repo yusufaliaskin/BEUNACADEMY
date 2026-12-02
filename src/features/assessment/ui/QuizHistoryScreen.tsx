@@ -1,0 +1,86 @@
+import React from 'react';
+import { View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import type { AppError } from '@/contracts/errors';
+import type { QuizHistoryItem } from '@/features/assessment/data/localQuizHistoryHttpRepository';
+import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { useAuthGate } from '@/providers/AuthGateContext';
+import { Badge, EmptyState, ErrorState, Header, ListRow, Screen, Skeleton, Text } from '@/design-system/primitives';
+
+function formatDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('tr-TR');
+}
+
+export function QuizHistoryScreen() {
+  const router = useRouter();
+  const services = useOptionalAppServices();
+  const { session } = useAuthGate();
+  const repo = services?.quizHistory ?? null;
+
+  const query = useQuery<readonly QuizHistoryItem[], AppError>({
+    queryKey: ['quiz-history', session?.user.id ?? null],
+    enabled: Boolean(repo && session),
+    queryFn: async () => {
+      const result = await repo!.list();
+      if (!result.ok) throw result.error;
+      return result.data;
+    },
+  });
+
+  const header = <Header title="Sınav Geçmişi" showBack onBack={() => router.back()} />;
+
+  if (!repo || !session) {
+    return (
+      <Screen scroll>
+        {header}
+        <EmptyState
+          title="Sınav geçmişi için giriş yapın"
+          description="Çözdüğünüz sınavların sonuçları hesabınıza bağlı olarak listelenir."
+          icon="time-outline"
+        />
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen scroll testID="quiz-history-screen">
+      {header}
+      {query.isLoading ? <Skeleton height={120} /> : query.error ? (
+        <ErrorState message={query.error.safeMessage} onRetry={() => void query.refetch()} />
+      ) : query.data && query.data.length > 0 ? (
+        <View style={{ gap: 8 }}>
+          {query.data.map((item) => (
+            <ListRow
+              key={item.attemptId}
+              title={item.quizTitle}
+              subtitle={`${item.courseTitle} · %${item.percent} · ${formatDate(item.submittedAt)}`}
+              trailing={<Badge label={item.passed ? 'Geçti' : 'Kaldı'} tone={item.passed ? 'success' : 'danger'} />}
+              onPress={() => router.push({
+                pathname: '/quiz-history/[attemptId]',
+                params: {
+                  attemptId: item.attemptId,
+                  quizId: item.quizId,
+                  courseId: item.courseId,
+                  lessonId: item.lessonId,
+                  quizTitle: item.quizTitle,
+                },
+              } as never)}
+              testID={`quiz-history-item-${item.attemptId}`}
+            />
+          ))}
+        </View>
+      ) : (
+        <EmptyState
+          title="Henüz sınav çözmediniz"
+          description="Bir sınava girdiğinizde sonuçları burada görüntüleyebilirsiniz."
+          icon="document-text-outline"
+        />
+      )}
+      <Text variant="caption" tone="muted">
+        Son 100 deneme gösterilir. Eski sonuçlar içerik güncellemelerinden etkilenmez.
+      </Text>
+    </Screen>
+  );
+}

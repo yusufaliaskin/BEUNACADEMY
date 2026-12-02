@@ -1,9 +1,10 @@
 # Beün Academy — Data Boundary & Compatibility Audit
 
-**Contract Version:** `v1.0.0`  
+**Contract Version:** `v2.0.0` (V5 Audit Update)  
 **Audit Date:** `2026-11-26`  
-**Owner:** `@data-audit` (`P00-DataAudit`)  
-**Status:** `LOCKED` (for D1, B1, F1 handoff)
+**Owner:** `@data-audit` (`P00-DataAudit-V5`)  
+**Status:** `LOCKED` (for D1, D2, B1–B4, F3–F5 handoff; Cloud target `DB_TARGET_UNVERIFIED_CLOUD` / `PRODUCTION_PENDING`)  
+**Related V5 Contract:** [`five-courses-contract.md`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/docs/contracts/five-courses-contract.md)
 
 ---
 
@@ -147,17 +148,49 @@ Per `00_BASLA.md` and `05_BACKEND.md`, whether Beün Academy is open-registratio
 
 ---
 
-## 6. Environment & Data Boundary Matrix
+## 6. Connected Supabase Target & Environment Boundary Matrix (V5 Audit)
 
-### 6.1. Local Tooling Reality
-- Verified on host: `docker` and `supabase` CLI are **NOT installed** in `PATH`.
-- Node.js `v26.13.1` is available.
+### 6.1. Read-Only Runtime, MCP, CLI & Env Verification (`2026-11-26`)
+1. **Supabase MCP Server:** `C:\Users\yusuf\.gemini\config\plugins\supabase\mcp_config.json` points to `https://mcp.supabase.com/mcp` (`antigravity-plugin v0.1.17`), **however** no Supabase MCP tools (`execute_sql`, `get_advisors`, `list_projects`) are exposed or OAuth-authenticated in this worker runtime, and no workspace `.mcp.json` exists. `list_plugin_accounts` reports Google Workspace plugins only (`gdocs`, `gdrive`, `gmail`, `gsheets`, `gslides`).
+2. **Supabase CLI & Docker:** Neither `supabase` CLI nor `docker` is installed in `PATH` (`NOT_FOUND`). `supabase/config.toml` and `supabase/.temp/` do not exist. Node.js `v26.13.1` is available.
+3. **Environment Files (Names Only — Zero Secrets Read):** Both `BEUN Academy` and `AXON Academy Web` contain `.env.example` only; `.env` and `.env.local` are absent in the workspace. No live `EXPO_PUBLIC_SUPABASE_URL` project ref is bound in repo config.
+4. **Target Classification (`DB_TARGET_UNVERIFIED_CLOUD` / `PRODUCTION_PENDING`):**
+   - Because live target `project_ref`, owner, `dev`/`staging`/`prod` tier, `supabase_migrations.schema_migrations` ledger, and live row counts could **not** be verified read-only from this session, **no remote/cloud Supabase database is assumed or mutated**.
+   - Local schema, RLS, transaction, and E2E tests execute exclusively against in-process `@electric-sql/pglite` (`npm run test:db`) and local `node:sqlite` / `expo-sqlite`.
+   - **Hard Gate:** Any remote `catalog_5_courses.sql` import or `0008` migration requires prior read-only target inspection (`project_ref`, environment classification, existing course count), explicit operator confirmation if `prod`, and zero `supabase db reset --linked` / `TRUNCATE` / `DROP` / `DELETE` of existing courses.
 
 ### 6.2. Environment Isolation Rules
 | Dimension | Local Dev / Test | Staging (Isolated Supabase) | Production (Live Supabase) |
 |---|---|---|---|
-| **Postgres Engine** | In-process `@electric-sql/pglite` (runs all `supabase/migrations/*.sql` cleanly without Docker/CLI) or explicit isolated staging Postgres | Dedicated isolated Supabase staging project (`EXPO_PUBLIC_SUPABASE_URL` staging) | **TOUCH FORBIDDEN** without explicit approval, backup proof, and migration ledger check |
-| **SQLite Engine** | Real `expo-sqlite` / Node SQLite DB on test fixture (never mocked away in D3 acceptance) | Real `expo-sqlite` per-account DB (`account_<uuid>.db`) | Real `expo-sqlite` per-account DB + OS SecureStore for session tokens |
-| **Seed / Fixtures** | Deterministic curriculum + synthetic test accounts (`student-a`, `student-b`, `admin`). **Strictly dev/test guarded** (`NODE_ENV !== 'production'`). | Deterministic official curriculum seed (`0004_seed.sql` style); **zero demo XP/streaks**; isolated QA test accounts only | **NO test seed, NO reset, NO demo users.** Real curriculum & real user data only |
+| **Postgres Engine** | In-process `@electric-sql/pglite` (runs `0001`–`0008` cleanly without Docker/CLI) | Dedicated isolated Supabase staging project (`EXPO_PUBLIC_SUPABASE_URL` staging) | **TOUCH FORBIDDEN** without explicit approval, backup proof, and migration ledger check |
+| **SQLite Engine** | Real `expo-sqlite` / Node SQLite DB on test fixture (never mocked away in D3 acceptance) | Real `expo-sqlite` per-account DB (`beun_user_<accountId>.db`) | Real `expo-sqlite` per-account DB + OS `SecureStore` for session tokens |
+| **Curriculum & Seed** | `dev_seed.sql` (test-only fixture, guarded `NODE_ENV !== 'production'`) or `catalog_5_courses.sql` PGlite verification | `catalog_5_courses.sql` (after existing-content check); **zero demo XP/streaks**; isolated QA test accounts only | **NO `dev_seed.sql`, NO reset, NO demo users.** Additive `catalog_5_courses.sql` only after explicit approval & existing-content check |
 | **Secrets & PII** | `.env.local` gitignored; `.env.example` contains variable names only. Zero real user PII. | Non-prod staging anon key only; `service_role` never in mobile bundle/logs | Encrypted platform storage (`SecureStore`); zero PII/tokens in JS logs, error reports, or `.argon/` |
 | **Destructive Ops** | `reset` allowed only inside ephemeral PGlite / local SQLite test temp files | Reset only on explicit staging reset; never affect Web prod | **Strictly prohibited.** Rollbacks use additive compensating migrations after backup restore verification |
+
+---
+
+## 7. `dev_seed.sql` V5 Audit & `AXON Academy Web` Catalog Parity
+
+1. **`AXON Academy Web` Catalog Parity (`C:\Users\yusuf\Desktop\AXON Academy Web\supabase\migrations\0004_seed.sql`):**
+   - Existing Web seed defines `cat-ai` (`yapay-zeka`), `cat-data` (`veri-bilimi`), `course-axon-ai-101` (`yapay-zekaya-giris`), and `course-axon-data-101` (`sql-ile-veri-sorgulama`).
+   - Beün Academy's 5 V5 starter slugs (`python-temelleri`, `web-gelistirme`, `sql-veritabani`, `siber-guvenlik`, `yapay-zeka-temelleri`) have **zero slug/ID collision** with `AXON Academy Web`. On a shared DB, both sets coexist additively without deleting Web rows.
+2. **Defects Audited in Current `supabase/seed/dev_seed.sql`:**
+   - **Insufficient Catalog:** Seeds only 2 published courses (`course-ai-101`, `course-rn-201`) + 1 draft (`course-draft-301`) instead of the 5 V5 starter courses (30 lessons + 15 module quizzes).
+   - **Forbidden Fabricated Academic Names:** Contains `'Dr. Zeynep Kaya'` (`'Bilgisayar Mühendisliği Öğretim Üyesi'`) and `'Prof. Dr. Ahmet Yılmaz'` (`'Yazılım Mühendisliği'`), explicitly banned by `10_BES_KURS_SUPABASE.md` and `AGENTS.md`.
+   - **Slug Collision Risk:** `course-ai-101` uses `slug = 'yapay-zeka-temelleri'`, which collides with V5 course #5 (`course-beun-ai-101`).
+   - **Required Isolation Fix (`D1`):** Keep `dev_seed.sql` strictly for local PGlite/Jest test suites (`NODE_ENV !== 'production'`), rename `course-ai-101` slug in `dev_seed.sql` to `dev-ai-temelleri`, and scrub fake academic names to `NULL` / `'Test İçerik Hesabı'`. Deliver the real 5 courses separately via `content/` -> `supabase/seed/catalog_5_courses.sql` per [`five-courses-contract.md`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/docs/contracts/five-courses-contract.md).
+
+---
+
+## 8. B4/D2 Technical Integration Fixes & Ownership Lock (`0008` + B1–B4 + F3–F5)
+
+Audit of [`b4-integration-report.md`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/docs/contracts/b4-integration-report.md) §6 against current `src/` and `supabase/migrations/0001..0007` locks these 5 required resolutions:
+
+| # | Observed Gap (Verified in Code) | Locked Technical Resolution | Owner(s) |
+|---|---|---|---|
+| **1** | [`RootProviders.tsx`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/src/providers/RootProviders.tsx) now mounts `AppServicesProvider`, **but** UI screens (`AuthCallbackScreen`, `LoginScreen`, `RegisterScreen`, `ResetPasswordScreen`, `CalendarScreen`, `DownloadsSyncScreen`, `AchievementsScreen`, `NotificationsScreen`, `EditProfileScreen`, `ProfileScreen`, `StatisticsScreen`, `SettingsScreen`, `StudioScreen`, `src/app/studio/index.tsx`, `catalogUiHelpers.ts`, `learningUiHelpers.ts`) still instantiate standalone `new Supabase*Repository()`, bypassing SQLite `AccountDbManager`, `AccountScopedQuizDraftPort`, and `AccountScopeManager`. | All runtime screens/helpers MUST resolve repositories via `useAppServices()` / `useOptionalAppServices()` (`propRepo ?? appServices.<repo>`). Remove module-level un-scoped singletons in `catalogUiHelpers.ts` and `learningUiHelpers.ts`. `SupabasePersonalRepository` constructor fallbacks must share injected `accountScope`. | `F3`–`F5`, `B4` |
+| **2** | `mark_lesson_started(p_lesson_id)` (`0004`) returns `public.lesson_progress` (incrementing `revision >= 1`), **but** `LearningRepository.markLessonStarted` returns `Result<void>`, discarding `revision`. `useVideoCheckpoint` starts at `initialRevision = 0`, causing the first `saveVideoPosition({ revision: 1 })` call to be ignored by `save_video_position_v2` (`IF FOUND AND v_existing.revision >= p_revision`). | **D2 (`0008`):** Add idempotent `mark_lesson_started_v2(p_lesson_id, p_operation_id)` returning `public.lesson_progress` via `operation_idempotency` (preserving `mark_lesson_started(text)` for Web). **B2:** Update `LearningRepository` / `SupabaseLearningRepository.markLessonStarted` (or additive `markLessonStarted` returning `LessonProgress` + `useVideoCheckpoint` `revisionRef` sync with `LessonDetail.progress?.revision` and `markStartedMutation.data?.revision`) so video checkpoints always send `revision > serverRevision`. | `D2`, `B2`, `F4` |
+| **3** | `SupabaseCatalogRepository.enroll` (`src/features/courses/data/supabaseCatalogRepository.ts:795`) calls legacy `enroll_in_course(p_course_id)` instead of `enroll_in_course_v2(p_course_id, p_operation_id)` (used by `SupabaseLearningRepository.enroll`), and its in-memory dedup map omits `payloadHash` conflict checking. | Switch `SupabaseCatalogRepository.enroll` to `enroll_in_course_v2` with `sha256('enroll:' + courseId)` conflict detection (or delegate `useEnrollCourse` to `services.learning.enroll`), keeping `enroll_in_course(text)` in SQL solely for legacy `AXON Academy Web`. | `B1` |
+| **4** | `SupabaseCalendarRepository`, `SupabaseNotificationRepository`, `SupabaseDownloadRepository`, and `SupabaseStudioRepository` do not accept `AccountScopeManager` in constructor options or check `isStale(epoch, signal)` mid-flight (`createAppServices` cannot pass `accountScope` to them). | Add `readonly accountScope?: AccountScopeManager` (default `defaultAccountScopeManager`) and `epoch`/`AbortSignal` staleness checks after every `await` in all 4 B3/Studio repositories, and wire `accountScope` in `createAppServices` (`appServices.ts`). | `B3`, `B4` |
+| **5** | In `0006` (`1101`–`1143`) and `0007` (`591`–`632`), `submit_quiz_verified` / `submit_quiz` invoke `internal_complete_lesson` -> `sync_achievements` **before** `INSERT INTO public.quiz_receipts`, so `quizzes_passed` achievements (`ach-quiz-master`) miss the newly passed receipt in that transaction. | **Never edit `0006` or `0007`.** Author additive [`0008_v5_quiz_achievement_sync_and_lesson_start_v2.sql`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/supabase/migrations/0008_v5_quiz_achievement_sync_and_lesson_start_v2.sql) (`CREATE OR REPLACE FUNCTION public.submit_quiz_verified` & `public.submit_quiz`) to insert `public.quiz_receipts` **before** `internal_complete_lesson` / `sync_missions` / `sync_achievements` within the same atomic transaction, plus PGlite concurrency/achievement regression test. | `D2`, `D4` |

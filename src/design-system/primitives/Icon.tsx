@@ -1,0 +1,41 @@
+import React from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '@/providers/ThemeProvider';
+import type { TextColorTone } from './Text';
+
+export type IconName = React.ComponentProps<typeof Ionicons>['name'];
+
+export interface IconProps {
+  name: IconName;
+  size?: number;
+  tone?: TextColorTone;
+  color?: string;
+  accessibilityLabel?: string;
+}
+
+export function Icon({ name, size = 20, tone = 'primary', color, accessibilityLabel }: IconProps) {
+  const { colors } = useTheme();
+
+  const colorMap: Record<TextColorTone, string> = {
+    primary: colors.text.primary,
+    secondary: colors.text.secondary,
+    muted: colors.text.muted,
+    inverse: colors.text.inverse,
+    accent: colors.accent.primary,
+    onPrimary: colors.accent.onPrimary,
+    success: colors.success,
+    warning: colors.warning,
+    danger: colors.danger,
+    info: colors.info,
+  };
+
+  return (
+    <Ionicons
+      name={name}
+      size={size}
+      color={color ?? colorMap[tone]}
+      accessibilityLabel={accessibilityLabel}
+      accessible={Boolean(accessibilityLabel)}
+    />
+  );
+}

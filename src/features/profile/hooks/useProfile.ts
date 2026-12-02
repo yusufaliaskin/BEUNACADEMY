@@ -1,0 +1,61 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AppError, Result } from '@/contracts/errors';
+import type {
+  UpdatePreferencesInput,
+  UpdateProfileInput,
+  UserId,
+  UserPreferences,
+  UserProfile,
+} from '@/contracts/models';
+import type { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
+
+export function profileQueryKeys(accountId: UserId | null) {
+  const scope = accountId ?? 'anonymous';
+  return {
+    profile: ['account', scope, 'personal', 'profile'] as const,
+    preferences: ['account', scope, 'personal', 'preferences'] as const,
+  };
+}
+
+function unwrapResult<T>(result: Result<T>): T {
+  if (!result.ok) throw result.error;
+  return result.data;
+}
+
+export function useProfile(repo: SupabaseProfileRepository, accountId: UserId | null) {
+  return useQuery<UserProfile, AppError>({
+    queryKey: profileQueryKeys(accountId).profile,
+    queryFn: async () => unwrapResult(await repo.getProfile()),
+    enabled: Boolean(accountId),
+  });
+}
+
+export function useUpdateProfile(repo: SupabaseProfileRepository, accountId: UserId | null) {
+  const queryClient = useQueryClient();
+  const key = profileQueryKeys(accountId).profile;
+  return useMutation<UserProfile, AppError, UpdateProfileInput>({
+    mutationFn: async (input) => unwrapResult(await repo.updateProfile(input)),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(key, updated);
+    },
+  });
+}
+
+export function usePreferences(repo: SupabaseProfileRepository, accountId: UserId | null) {
+  return useQuery<UserPreferences, AppError>({
+    queryKey: profileQueryKeys(accountId).preferences,
+    queryFn: async () => unwrapResult(await repo.getPreferences()),
+    enabled: Boolean(accountId),
+  });
+}
+
+export function useUpdatePreferences(repo: SupabaseProfileRepository, accountId: UserId | null) {
+  const queryClient = useQueryClient();
+  const key = profileQueryKeys(accountId).preferences;
+  return useMutation<UserPreferences, AppError, UpdatePreferencesInput>({
+    mutationFn: async (input) => unwrapResult(await repo.updatePreferences(input)),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(key, updated);
+    },
+  });
+}

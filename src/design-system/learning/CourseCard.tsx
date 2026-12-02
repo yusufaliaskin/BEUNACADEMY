@@ -1,0 +1,284 @@
+import React, { useState } from 'react';
+import { Image, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useTheme } from '@/providers/ThemeProvider';
+import { TR_STRINGS } from '@/localization';
+import { ELEVATION, FIGMA_REFERENCE, RADIUS, SPACING } from '@/design-system/tokens';
+import { usePressMotion } from '@/design-system/motion';
+import { IconButton } from '@/design-system/primitives/IconButton';
+import { Progress } from '@/design-system/primitives/Progress';
+import { Text } from '@/design-system/primitives/Text';
+import { CourseCover } from './CourseCover';
+import { getSubjectVisual } from './subjectVisuals';
+
+export type CourseCardVariant = 'rail' | 'grid' | 'list';
+
+export interface CourseCardProps {
+  title: string;
+  variant?: CourseCardVariant;
+  categoryName?: string | null;
+  categorySlug?: string | null;
+  difficultyLabel?: string | null;
+  coverUrl?: string | null;
+  lessonCount?: number | null;
+  estimatedMinutes?: number | null;
+  progressPercent?: number | null;
+  bookmarked?: boolean;
+  onPress?: () => void;
+  onBookmarkPress?: () => void;
+  testID?: string;
+  style?: StyleProp<ViewStyle>;
+}
+
+function buildMetadataLine(
+  lessonCount?: number | null,
+  estimatedMinutes?: number | null,
+  difficultyLabel?: string | null,
+): string | null {
+  const parts: string[] = [];
+  if (difficultyLabel) parts.push(difficultyLabel);
+  if (typeof lessonCount === 'number' && lessonCount > 0) {
+    parts.push(TR_STRINGS.learning.lessonsCount(lessonCount));
+  }
+  if (typeof estimatedMinutes === 'number' && estimatedMinutes > 0) {
+    parts.push(TR_STRINGS.learning.durationMinutes(estimatedMinutes));
+  }
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+
+
+/**
+ * CourseCard supporting rail (240x230 Figma ref), grid, and list variants.
+ * Bookmark button is an independent touch target that does not fire card onPress.
+ */
+export function CourseCard({
+  title,
+  variant = 'rail',
+  categoryName,
+  categorySlug,
+  difficultyLabel,
+  coverUrl,
+  lessonCount,
+  estimatedMinutes,
+  progressPercent,
+  bookmarked = false,
+  onPress,
+  onBookmarkPress,
+  testID,
+  style,
+}: CourseCardProps) {
+  const { colors } = useTheme();
+  const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
+  const pressMotion = usePressMotion({ disabled: !onPress });
+
+  const showCoverImage = Boolean(coverUrl && failedCoverUrl !== coverUrl);
+  const coverTestID = testID ? `${testID}-cover-image` : 'course-card-cover-image';
+  const metadata = buildMetadataLine(lessonCount, estimatedMinutes, difficultyLabel);
+  const subject = getSubjectVisual(categorySlug ?? categoryName);
+  const bookmarkLabel = bookmarked
+    ? TR_STRINGS.common.bookmarkRemove
+    : TR_STRINGS.common.bookmarkAdd;
+
+  if (variant === 'list') {
+    return (
+      <Animated.View
+        style={[
+          styles.listOuter,
+          ELEVATION.subtle,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.border.subtle,
+            borderRadius: RADIUS.row,
+          },
+          style,
+          pressMotion.animatedStyle,
+        ]}
+      >
+        <Pressable
+          testID={testID}
+          onPress={onPress}
+          onPressIn={pressMotion.onPressIn}
+          onPressOut={pressMotion.onPressOut}
+          accessibilityRole="button"
+          accessibilityLabel={title}
+          style={({ pressed }) => [styles.listMain, { opacity: pressed ? 0.88 : 1 }]}
+        >
+          <View style={styles.listThumb}>
+            {showCoverImage && coverUrl ? (
+              <Image
+                testID={coverTestID}
+                source={{ uri: coverUrl }}
+                style={styles.coverImg}
+                resizeMode="cover"
+                onError={() => setFailedCoverUrl(coverUrl)}
+              />
+            ) : (
+              <CourseCover aspectRatio={1} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} compact testID={`${coverTestID}-fallback`} />
+            )}
+          </View>
+          <View style={styles.listBody}>
+            {categoryName ? (
+              <Text variant="caption" numberOfLines={1} style={{ color: colors.accent.secondary }}>
+                {categoryName}
+              </Text>
+            ) : null}
+            <Text variant="cardTitle" numberOfLines={2}>
+              {title}
+            </Text>
+            {metadata ? (
+              <Text variant="caption" tone="secondary" tabular>
+                {metadata}
+              </Text>
+            ) : null}
+            {typeof progressPercent === 'number' ? (
+              <Progress value={progressPercent} showPercent height={6} />
+            ) : null}
+          </View>
+        </Pressable>
+        {onBookmarkPress ? (
+          <IconButton
+            name={bookmarked ? 'bookmark' : 'bookmark-outline'}
+            selected={bookmarked}
+            accessibilityLabel={bookmarkLabel}
+            onPress={onBookmarkPress}
+          />
+        ) : null}
+      </Animated.View>
+    );
+  }
+
+  const cardSizeStyle: ViewStyle =
+    variant === 'rail'
+      ? {
+          width: FIGMA_REFERENCE.railCourseCard.width,
+          minHeight: FIGMA_REFERENCE.railCourseCard.height,
+        }
+      : {
+          flex: 1,
+          minHeight: 210,
+        };
+
+  return (
+    <Animated.View
+      style={[
+        styles.cardOuter,
+        cardSizeStyle,
+        ELEVATION.card,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.border.subtle,
+          borderRadius: RADIUS.card,
+        },
+        style,
+        pressMotion.animatedStyle,
+      ]}
+    >
+      <Pressable
+        testID={testID}
+        onPress={onPress}
+        onPressIn={pressMotion.onPressIn}
+        onPressOut={pressMotion.onPressOut}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        style={({ pressed }) => [styles.cardPressable, { opacity: pressed ? 0.9 : 1 }]}
+      >
+        <View style={styles.coverWrap}>
+          {showCoverImage && coverUrl ? (
+            <Image
+              testID={coverTestID}
+              source={{ uri: coverUrl }}
+              style={styles.coverImg}
+              resizeMode="cover"
+              onError={() => setFailedCoverUrl(coverUrl)}
+            />
+          ) : (
+            <CourseCover aspectRatio={16 / 9} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} testID={`${coverTestID}-fallback`} />
+          )}
+        </View>
+        <View style={styles.cardBody}>
+          {categoryName ? (
+            <Text variant="caption" numberOfLines={1} style={{ color: colors.accent.secondary }}>
+              {categoryName}
+            </Text>
+          ) : null}
+          <Text variant="cardTitle" numberOfLines={2}>
+            {title}
+          </Text>
+          {metadata ? (
+            <Text variant="caption" tone="secondary" tabular>
+              {metadata}
+            </Text>
+          ) : null}
+          {typeof progressPercent === 'number' ? (
+            <Progress value={progressPercent} showPercent height={6} />
+          ) : null}
+        </View>
+      </Pressable>
+      {onBookmarkPress ? (
+        <View style={styles.floatingBookmark}>
+          <IconButton
+            name={bookmarked ? 'bookmark' : 'bookmark-outline'}
+            variant="surface"
+            selected={bookmarked}
+            accessibilityLabel={bookmarkLabel}
+            onPress={onBookmarkPress}
+          />
+        </View>
+      ) : null}
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  cardOuter: {
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  cardPressable: {
+    flex: 1,
+  },
+  coverWrap: {
+    padding: SPACING.sm,
+    paddingBottom: 0,
+  },
+  coverImg: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+    borderRadius: RADIUS.md,
+  },
+  cardBody: {
+    padding: SPACING.md,
+    gap: SPACING.xs,
+    flex: 1,
+    justifyContent: 'space-between',
+  },
+  floatingBookmark: {
+    position: 'absolute',
+    top: SPACING.md,
+    right: SPACING.md,
+  },
+  listOuter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    padding: SPACING.md,
+    gap: SPACING.sm,
+  },
+  listMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  listThumb: {
+    width: 64,
+    height: 64,
+    overflow: 'hidden',
+    borderRadius: RADIUS.md,
+  },
+  listBody: {
+    flex: 1,
+    gap: SPACING.xs,
+  },
+});

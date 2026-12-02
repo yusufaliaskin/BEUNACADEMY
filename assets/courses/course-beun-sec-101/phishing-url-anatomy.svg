@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="Şüpheli bir bağlantıda protokol, alt alan adı, gerçek kayıtlı alan adı ve yol bileşenlerinin anatomisi">
+  <rect width="800" height="450" fill="#FFFFFF" />
+  <text x="400" y="54" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" font-weight="700" fill="#0F172A">Phishing Kontrolü: URL Anatomisi</text>
+  <text x="400" y="84" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#475569">Bağlantıya tıklamadan önce tarayıcının gerçekten hangi kayıtlı alan adına bağlanacağını inceleyin</text>
+
+  <rect x="40" y="165" width="130" height="120" rx="14" fill="#F8FAFC" stroke="#64748B" stroke-width="2" />
+  <text x="105" y="212" text-anchor="middle" font-family="monospace" font-size="18" font-weight="700" fill="#0F172A">https://</text>
+  <text x="105" y="252" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" fill="#475569">Protokol</text>
+
+  <rect x="185" y="165" width="175" height="120" rx="14" fill="#FFF7ED" stroke="#EA580C" stroke-width="2" />
+  <text x="272" y="212" text-anchor="middle" font-family="monospace" font-size="17" font-weight="700" fill="#9A3412">beun-giris.</text>
+  <text x="272" y="252" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" fill="#9A3412">Alt Alan Adı (Aldatıcı)</text>
+
+  <rect x="375" y="165" width="245" height="120" rx="14" fill="#FEF2F2" stroke="#E30613" stroke-width="3" />
+  <text x="497" y="212" text-anchor="middle" font-family="monospace" font-size="17" font-weight="700" fill="#B91C1C">sahte-alan.example</text>
+  <text x="497" y="252" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#B91C1C">Gerçek Kayıtlı Alan Adı</text>
+
+  <rect x="635" y="165" width="125" height="120" rx="14" fill="#F8FAFC" stroke="#64748B" stroke-width="2" />
+  <text x="697" y="212" text-anchor="middle" font-family="monospace" font-size="18" font-weight="700" fill="#0F172A">/oturum</text>
+  <text x="697" y="252" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" fill="#475569">Sayfa Yolu</text>
+
+  <text x="400" y="346" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#334155">HTTPS kilit simgesi yalnızca aktarım şifrelemesini gösterir; sitenin güvenilir kurum olduğunu kanıtlamaz.</text>
+</svg>

@@ -1,0 +1,1814 @@
+{
+  "schemaVersion": 1,
+  "category": {
+    "id": "cat-ai",
+    "slug": "yapay-zeka",
+    "name": "Yapay Zekâ",
+    "description": "Yapay zekâ ve makine öğrenmesi temelleri, veri kalitesi, model değerlendirme ve üretken yapay zekâda doğrulama ile etik.",
+    "accent": "#0032A0",
+    "artworkKey": "cat-ai",
+    "position": 5
+  },
+  "course": {
+    "id": "course-beun-ai-101",
+    "slug": "yapay-zeka-temelleri",
+    "title": "Yapay Zekâya Giriş",
+    "subtitle": "Makine öğrenmesi mantığı, model değerlendirme ve üretken yapay zekâda kaynak doğrulama ile etik",
+    "description": "Yapay zekânın temel kavramlarını abartıdan uzak, bilimsel ve eleştirel bir çerçevede öğrenin: kural tabanlı sistemlerle makine öğrenmesi farkı, eğitim/test ayrımı, aşırı öğrenme (overfitting), halüsinasyon kontrolü ve etik kullanım ilkeleri.",
+    "coverKey": "course-beun-ai-101/cover.webp",
+    "difficulty": "beginner",
+    "language": "tr",
+    "outcomes": [
+      "Yapay zekâ, makine öğrenmesi ve büyük dil modelleri arasındaki ilişkiyi doğru terimlerle açıklamak",
+      "Eğitim/test veri ayrımı, aşırı öğrenme ve veri yanlılığının model sonuçlarına etkisini değerlendirmek",
+      "Üretken yapay zekâ çıktılarını kaynak doğrulama, halüsinasyon denetimi ve akademik dürüstlük ilkeleriyle kullanmak"
+    ],
+    "prerequisites": [
+      "Temel dijital okuryazarlık ve eleştirel okuma becerisi"
+    ],
+    "skills": [
+      "Yapay Zekâ Okuryazarlığı",
+      "Makine Öğrenmesi Temelleri",
+      "Model Değerlendirme",
+      "Kaynak Doğrulama ve Etik"
+    ],
+    "targetAudience": "Yapay zekâ araçlarını bilinçli, doğrulanabilir ve etik biçimde kullanmak isteyen üniversite öğrencileri",
+    "instructorName": "Beün Academy İçerik Ekibi",
+    "instructorTitle": null,
+    "published": true,
+    "contentVersion": 1
+  },
+  "modules": [
+    {
+      "id": "mod-beun-ai-1",
+      "name": "AI/ML temel kavramlar",
+      "description": "Yapay zekâ, makine öğrenmesi ve derin öğrenme ilişkisi; denetimli ve denetimsiz öğrenme görevleri.",
+      "position": 1,
+      "lessons": [
+        {
+          "id": "lesson-beun-ai-m1-l1",
+          "title": "Yapay Zekâ, Makine Öğrenmesi ve Kural Tabanlı Sistemler",
+          "type": "reading",
+          "estimatedMinutes": 5,
+          "objective": "Kural tabanlı yazılımlar ile veriden örüntü öğrenen makine öğrenmesi modellerini birbirinden ayırt etmek.",
+          "completionRule": "view",
+          "preview": true,
+          "position": 1,
+          "xpReward": 15,
+          "blocks": [
+            {
+              "id": "blk-beun-ai-m1-l1-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Yapay Zekâ, Makine Öğrenmesi ve Kural Tabanlı Sistemler"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l1-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Geleneksel kural tabanlı programlarda geliştirici tüm karar koşullarını (if/else) açıkça yazar. Makine öğrenmesinde (ML) ise sisteme çok sayıda örnek veri verilir ve algoritma bu verilerdeki istatistiksel örüntüleri öğrenerek yeni girdiler için tahmin üretir. Derin öğrenme (Deep Learning), çok katmanlı yapay sinir ağlarını kullanan bir makine öğrenmesi alt dalıdır; büyük dil modelleri (LLM) ise bu yaklaşımla metin dizilerini olasılıksal olarak modeller."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l1-3",
+              "type": "bullets",
+              "position": 3,
+              "payload": {
+                "points": [
+                  "Denetimli öğrenme (Supervised): Etiketli örneklerle öğrenir (ör. spam sınıflandırma, ev fiyatı tahmini).",
+                  "Denetimsiz öğrenme (Unsupervised): Etiketsiz veride doğal grupları veya örüntüleri bulur (ör. kümeleme).",
+                  "Her problem yapay zekâ gerektirmez: kesin ve değişmez kurallı işlerde (ör. vergi hesaplama) klasik kod daha doğru ve şeffaftır."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l1-4",
+              "type": "callout",
+              "position": 4,
+              "payload": {
+                "title": "Özet",
+                "text": "Makine öğrenmesi kesin kurallar yerine veriden olasılıksal örüntüler öğrenir; bu nedenle çıktıları her zaman belirli bir hata payı taşır."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l1-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "Google Machine Learning Crash Course: https://developers.google.com/machine-learning/crash-course"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l1-6",
+              "type": "heading",
+              "position": 6,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Yaklaşımları Ayırt Etmek"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l1-7",
+              "type": "term",
+              "position": 7,
+              "payload": {
+                "term": "Model",
+                "definition": "Veriden örüntü öğrenen ve girdiye çıktı üreten matematiksel yapı."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l1-8",
+              "type": "term",
+              "position": 8,
+              "payload": {
+                "term": "Özellik (feature) / etiket (label)",
+                "definition": "Modelin girdisi olarak kullanılan ölçülebilir değişkenler ve tahmin edilmek istenen hedef değer."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l1-9",
+              "type": "table",
+              "position": 9,
+              "payload": {
+                "headers": [
+                  "Yaklaşım",
+                  "Veri ihtiyacı",
+                  "Örnek"
+                ],
+                "rows": [
+                  [
+                    "Kural tabanlı",
+                    "Az",
+                    "Vergi dilimi hesaplama"
+                  ],
+                  [
+                    "Makine öğrenmesi",
+                    "Örnek veri",
+                    "Spam sınıflandırma"
+                  ],
+                  [
+                    "Derin öğrenme",
+                    "Büyük veri",
+                    "Görüntü tanıma"
+                  ]
+                ],
+                "caption": "Probleme göre çözüm yaklaşımı"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l1-10",
+              "type": "knowledge_check",
+              "position": 10,
+              "payload": {
+                "question": "Kuralları açıkça bilinen bir hesaplama için hangi yaklaşım genellikle daha uygundur?",
+                "options": [
+                  {
+                    "label": "Kural tabanlı yazılım",
+                    "correct": true
+                  },
+                  {
+                    "label": "Derin öğrenme modeli",
+                    "correct": false
+                  },
+                  {
+                    "label": "Kümeleme",
+                    "correct": false
+                  }
+                ],
+                "explanation": "Kurallar nettir ve veri azsa deterministik kural tabanlı çözüm daha güvenilirdir."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l1-11",
+              "type": "warning",
+              "position": 11,
+              "payload": {
+                "title": "Her otomasyonu “yapay zekâ” saymak",
+                "text": "Sabit kurallarla çalışan otomasyon makine öğrenmesi değildir. Terimleri doğru kullanmak, beklentileri ve risk değerlendirmesini doğru kurmayı sağlar."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l1-12",
+              "type": "expandable",
+              "position": 12,
+              "payload": {
+                "title": "Gözetimli ve gözetimsiz öğrenme",
+                "text": "Etiketli veriyle eğitim gözetimli öğrenmedir (sınıflandırma, regresyon). Etiketsiz veride yapı arayan yaklaşım gözetimsizdir (kümeleme). Pekiştirmeli öğrenme ise ödül sinyaliyle deneme yanılma yapar."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l1-13",
+              "type": "summary",
+              "position": 13,
+              "payload": {
+                "points": [
+                  "Kural tabanlı sistemler açık mantıkla çalışır, veri gerektirmez.",
+                  "Makine öğrenmesi örneklerden örüntü öğrenir.",
+                  "Derin öğrenme büyük veri ve karmaşık örüntüler için uygundur.",
+                  "Terimleri doğru kullanmak risk değerlendirmesini doğru kurar."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l1-14",
+              "type": "references",
+              "position": 14,
+              "payload": {
+                "items": [
+                  {
+                    "title": "Google — Machine Learning Crash Course",
+                    "url": "https://developers.google.com/machine-learning/crash-course"
+                  },
+                  {
+                    "title": "scikit-learn — Kullanıcı Rehberi",
+                    "url": "https://scikit-learn.org/stable/user_guide.html"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": []
+        },
+        {
+          "id": "lesson-beun-ai-m1-l2",
+          "title": "Uygulama: Doğru Problem Türünü Seçme (Sınıflandırma, Regresyon, Kümeleme)",
+          "type": "practice",
+          "estimatedMinutes": 5,
+          "objective": "Gerçek hayat senaryolarını sınıflandırma, regresyon, kümeleme veya klasik kural tabanlı çözüm olarak doğru eşleştirmek.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "position": 2,
+          "xpReward": 20,
+          "blocks": [
+            {
+              "id": "blk-beun-ai-m1-l2-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Uygulama: Doğru Problem Türünü Seçme"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l2-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Makine öğrenmesinde başarı, algoritmayı seçmeden önce problemin çıktısını doğru tanımlamakla başlar. Çıktı belirli kategorilerden biri ise sınıflandırma (classification), sürekli bir sayısal değer ise regresyon (regression), elimizde hiç etiket yoksa ve benzer kayıtları gruplamak istiyorsak kümeleme (clustering) problemi söz konusudur."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l2-3",
+              "type": "code",
+              "position": 3,
+              "payload": {
+                "language": "python",
+                "filename": "basit_esik_siniflandirici.py",
+                "code": "def risk_siniflandir(devamsizlik_orani: float) -> str:\n    # Basit kural tabanlı başlangıç (baseline) karşılaştırması\n    if devamsizlik_orani >= 0.30:\n        return \"Yüksek Risk\"\n    return \"Normal\"\n\nfor oran in [0.10, 0.32, 0.25]:\n    print(f\"Oran {oran:.0%} -> {risk_siniflandir(oran)}\")"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l2-4",
+              "type": "practice",
+              "position": 4,
+              "payload": {
+                "objective": "Dört farklı kampüs senaryosu için uygun öğrenme türünü ve gerekli etiketli/etiketsiz veriyi belirlemek.",
+                "requirements": [
+                  "Yemekhane günlük porsiyon tahmini (regresyon) ve e-posta spam tespiti (sınıflandırma) için girdi özelliklerini yazın.",
+                  "Etiketsiz öğrenci kulübü ilgi alanı gruplaması için neden kümeleme seçildiğini açıklayın.",
+                  "Klasik kural tabanlı kodun ML'den daha uygun olduğu bir örnek (ör. mezuniyet kredi kontrolü) ekleyin."
+                ],
+                "deliverables": [
+                  "4 senaryoluk problem eşleştirme tablosu"
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l2-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Özet",
+                "text": "Kategori tahmini sınıflandırma, sayısal değer tahmini regresyon, etiketsiz gruplama ise kümelemedir; kesin kuralı olan işler için gereksiz yere ML kullanılmaz."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l2-6",
+              "type": "callout",
+              "position": 6,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "Scikit-learn Algoritma Seçim Rehberi: https://scikit-learn.org/stable/machine_learning_map.html"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l2-7",
+              "type": "youtube",
+              "position": 7,
+              "payload": {
+                "videoId": "4RixMPF4xis",
+                "title": "AI vs Machine Learning"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l2-8",
+              "type": "heading",
+              "position": 8,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Problem Türünü Doğru Seçmek"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l2-9",
+              "type": "term",
+              "position": 9,
+              "payload": {
+                "term": "Sınıflandırma",
+                "definition": "Girdiyi önceden tanımlı kategorilerden birine atama (ör. spam/değil)."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l2-10",
+              "type": "term",
+              "position": 10,
+              "payload": {
+                "term": "Regresyon",
+                "definition": "Sürekli sayısal bir değer tahmini (ör. fiyat, sıcaklık)."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l2-11",
+              "type": "table",
+              "position": 11,
+              "payload": {
+                "headers": [
+                  "Senaryo",
+                  "Problem türü",
+                  "Hedef"
+                ],
+                "rows": [
+                  [
+                    "E-posta spam mı",
+                    "Sınıflandırma",
+                    "Kategori"
+                  ],
+                  [
+                    "Ev fiyatı tahmini",
+                    "Regresyon",
+                    "Sürekli sayı"
+                  ],
+                  [
+                    "Müşteri segmentleri",
+                    "Kümeleme",
+                    "Grup"
+                  ]
+                ],
+                "caption": "Senaryo → problem türü eşlemesi"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l2-12",
+              "type": "knowledge_check",
+              "position": 12,
+              "payload": {
+                "question": "“Yarın hava sıcaklığını derece olarak tahmin et” hangi problem türüdür?",
+                "options": [
+                  {
+                    "label": "Regresyon",
+                    "correct": true
+                  },
+                  {
+                    "label": "Sınıflandırma",
+                    "correct": false
+                  },
+                  {
+                    "label": "Kümeleme",
+                    "correct": false
+                  }
+                ],
+                "explanation": "Sürekli sayısal çıktı tahmini regresyondur."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l2-13",
+              "type": "warning",
+              "position": 13,
+              "payload": {
+                "title": "Sürekli hedefi sınıflandırma sanmak",
+                "text": "Fiyat gibi sürekli bir değeri kategorilere bölmek bilgi kaybına yol açar. Hedef değişkenin sürekli mi kategorik mi olduğunu önce netleştirin."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l2-14",
+              "type": "expandable",
+              "position": 14,
+              "payload": {
+                "title": "Zaman serisi ve özel yapılar",
+                "text": "Zaman sıralı veride komşu gözlemler bağımlıdır; rastgele eğitim/test ayrımı yerine kronolojik ayrım gerekir. Aksi halde geçmişten geleceği “sızdırırsınız”."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l2-15",
+              "type": "summary",
+              "position": 15,
+              "payload": {
+                "points": [
+                  "Sınıflandırma kategorik, regresyon sayısal hedef tahmin eder.",
+                  "Kümeleme etiketsiz veride grup arar.",
+                  "Hedef değişkenin türü yaklaşımı belirler.",
+                  "Zaman serisinde kronolojik ayrım şarttır."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-ai-m1-l2-16",
+              "type": "references",
+              "position": 16,
+              "payload": {
+                "items": [
+                  {
+                    "title": "scikit-learn — Öğrenme Yöntemleri",
+                    "url": "https://scikit-learn.org/stable/supervised_learning.html"
+                  },
+                  {
+                    "title": "scikit-learn — Kümeleme",
+                    "url": "https://scikit-learn.org/stable/modules/clustering.html"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": [],
+          "quiz": {
+            "id": "quiz-beun-ai-m1",
+            "title": "Modül 1 Mini Quiz: AI/ML Temel Kavramlar",
+            "description": "Denetimli/denetimsiz öğrenme ayrımı ve temel yapay zekâ terminolojisini ölçen 4 soruluk değerlendirme.",
+            "quizVersion": 1,
+            "timeLimitSeconds": null,
+            "passPercent": 70,
+            "xpReward": 25,
+            "position": 1,
+            "questions": [
+              {
+                "id": "q-beun-ai-m1-1",
+                "type": "single",
+                "prompt": "Geçmiş verilere bakarak bir evin satış fiyatını (sürekli sayısal değer) tahmin etmek hangi makine öğrenmesi görevidir?",
+                "payload": {},
+                "points": 10,
+                "position": 1,
+                "correctExplanation": "Sürekli sayısal değer tahmini denetimli öğrenme altındaki regresyon (regression) görevidir.",
+                "distractorRationales": {
+                  "ao-beun-ai-m1-q1-2": "Sınıflandırma sürekli sayı değil ayrık kategori etiketi tahmin eder.",
+                  "ao-beun-ai-m1-q1-3": "Kümeleme etiketsiz veride benzer kayıtları gruplar.",
+                  "ao-beun-ai-m1-q1-4": "Boyut indirgeme özellik sayısını azaltır, fiyat tahmini yapmaz."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-ai-m1-q1-1",
+                    "label": "Regresyon",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-ai-m1-q1-2",
+                    "label": "Sınıflandırma",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-ai-m1-q1-3",
+                    "label": "Kümeleme",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-ai-m1-q1-4",
+                    "label": "Boyut İndirgeme",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-ai-m1-2",
+                "type": "boolean",
+                "prompt": "Kesin ve değişmez kurallara sahip her hesaplama problemi (örneğin ders kredisi toplamı) mutlaka makine öğrenmesi ile çözülmelidir.",
+                "payload": {},
+                "points": 10,
+                "position": 2,
+                "correctExplanation": "Yanlıştır; kesin kurallı işlemlerde deterministik klasik yazılım hem %100 doğru hem de daha hızlı ve denetlenebilirdir.",
+                "distractorRationales": {
+                  "ao-beun-ai-m1-q2-1": "Makine öğrenmesi olasılıksaldır; kesin aritmetik veya mevzuat kurallarında gereksiz hata riski ekler."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-ai-m1-q2-1",
+                    "label": "Doğru",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-ai-m1-q2-2",
+                    "label": "Yanlış",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 2
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-ai-m1-3",
+                "type": "matching",
+                "prompt": "Makine öğrenmesi görevlerini uygun örneklerle eşleştirin.",
+                "payload": {
+                  "matchOptions": [
+                    "E-postayı spam / normal diye ayırma",
+                    "Günlük elektrik tüketimini kWh olarak tahmin etme",
+                    "Etiketsiz müşteri davranışlarını gruplama"
+                  ]
+                },
+                "points": 15,
+                "position": 3,
+                "correctExplanation": "Spam tespiti sınıflandırma, tüketim miktarı regresyon, etiketsiz gruplama ise kümelemedir.",
+                "distractorRationales": {
+                  "eşleştirme": "Çıktı tipi (etiket, sayı veya etiketsiz grup) görev türünü belirler."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-ai-m1-q3-1",
+                    "label": "Sınıflandırma",
+                    "isCorrect": true,
+                    "matchKey": "E-postayı spam / normal diye ayırma",
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-ai-m1-q3-2",
+                    "label": "Regresyon",
+                    "isCorrect": true,
+                    "matchKey": "Günlük elektrik tüketimini kWh olarak tahmin etme",
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-ai-m1-q3-3",
+                    "label": "Kümeleme",
+                    "isCorrect": true,
+                    "matchKey": "Etiketsiz müşteri davranışlarını gruplama",
+                    "position": 3
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-ai-m1-4",
+                "type": "fill",
+                "prompt": "Büyük dil modellerinde metinlerin işlenmek üzere bölündüğü alt birimlere ne ad verilir?",
+                "payload": {
+                  "placeholder": "Terimi yazın",
+                  "maxLength": 20,
+                  "caseSensitive": false,
+                  "normalizationPolicyVersion": "tr-nfc-v1"
+                },
+                "points": 10,
+                "position": 4,
+                "correctExplanation": "Büyük dil modelleri metinleri token adı verilen kelime veya alt-kelime parçalarına bölerek işler.",
+                "distractorRationales": {
+                  "piksel": "Piksel görüntü birimidir; metin alt birimi token'dır."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-ai-m1-q4-1",
+                    "label": "token",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-ai-2",
+      "name": "Veri, model, değerlendirme",
+      "description": "Veri kalitesi, eğitim/test ayrımı, aşırı öğrenme (overfitting), veri yanlılığı ve değerlendirme metrikleri.",
+      "position": 2,
+      "lessons": [
+        {
+          "id": "lesson-beun-ai-m2-l1",
+          "title": "Eğitim/Test Ayrımı, Aşırı Öğrenme ve Veri Yanlılığı",
+          "type": "reading",
+          "estimatedMinutes": 5,
+          "objective": "Aşırı öğrenmeyi (overfitting) tanımlamak ve modelin gerçek başarısını ölçmek için ayrılmış test kümesinin neden şart olduğunu açıklamak.",
+          "completionRule": "view",
+          "preview": false,
+          "position": 1,
+          "xpReward": 15,
+          "blocks": [
+            {
+              "id": "blk-beun-ai-m2-l1-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Eğitim/Test Ayrımı, Aşırı Öğrenme ve Veri Yanlılığı"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l1-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Bir model eğitim verisindeki tüm örnekleri ezberlerse eğitim puanı çok yüksek çıkar ama yeni, görülmemiş verilerde başarısız olur; buna aşırı öğrenme (overfitting) denir. Bunu tespit etmek için veri kümesi baştan eğitim (train) ve ayrılmış test (test) kümelerine bölünür. Ayrıca eğitim verisi belirli grupları eksik veya taraflı temsil ediyorsa model de bu veri yanlılığını (bias) öğrenip kararlarına yansıtır."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l1-3",
+              "type": "bullets",
+              "position": 3,
+              "payload": {
+                "points": [
+                  "Veri sızıntısı (data leakage): Test kümesindeki bilginin eğitim aşamasına karışması ölçümü geçersiz kılar.",
+                  "Dengesiz veri kümelerinde (ör. %99 normal, %1 dolandırıcılık) yalnızca doğruluk (accuracy) yanıltıcıdır; keskinlik (precision) ve duyarlılık (recall) birlikte incelenmelidir.",
+                  "Veri kalitesi, model mimarisinden çoğu zaman daha belirleyicidir."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l1-4",
+              "type": "callout",
+              "position": 4,
+              "payload": {
+                "title": "Özet",
+                "text": "Gerçek genelleme başarısı yalnızca eğitimde hiç görülmemiş ayrılmış test kümesinde ölçülür; dengesiz verilerde accuracy tek başına yeterli değildir."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l1-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "Scikit-learn Model Değerlendirme: https://scikit-learn.org/stable/modules/model_evaluation.html"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l1-6",
+              "type": "heading",
+              "position": 6,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Genelleme ve Sızıntı"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l1-7",
+              "type": "term",
+              "position": 7,
+              "payload": {
+                "term": "Aşırı öğrenme (overfitting)",
+                "definition": "Modelin eğitim verisini ezberleyip yeni veride başarısız olması."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l1-8",
+              "type": "term",
+              "position": 8,
+              "payload": {
+                "term": "Veri sızıntısı (leakage)",
+                "definition": "Test bilgisinin eğitim sürecine karışması; metrikleri gerçekçi olmayan biçimde yükseltir."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l1-9",
+              "type": "table",
+              "position": 9,
+              "payload": {
+                "headers": [
+                  "Belirti",
+                  "Olası neden",
+                  "Çözüm"
+                ],
+                "rows": [
+                  [
+                    "Eğitim doğruluğu yüksek, test düşük",
+                    "Aşırı öğrenme",
+                    "Basitleştirme, düzenlileştirme"
+                  ],
+                  [
+                    "Test doğruluğu şüpheli yüksek",
+                    "Veri sızıntısı",
+                    "Ayrımı baştan düzgün kur"
+                  ],
+                  [
+                    "Her iki metrik de düşük",
+                    "Yetersiz öğrenme",
+                    "Daha iyi özellik/model"
+                  ]
+                ],
+                "caption": "Model performansı teşhis tablosu"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l1-10",
+              "type": "knowledge_check",
+              "position": 10,
+              "payload": {
+                "question": "Ayrı test kümesi kullanmanın temel amacı nedir?",
+                "options": [
+                  {
+                    "label": "Modelin görmediği veride genellemesini ölçmek",
+                    "correct": true
+                  },
+                  {
+                    "label": "Eğitimi hızlandırmak",
+                    "correct": false
+                  },
+                  {
+                    "label": "Veri boyutunu artırmak",
+                    "correct": false
+                  }
+                ],
+                "explanation": "Test kümesi, modelin ezberleyip ezberlemediğini görünmeyen veride ölçer."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l1-11",
+              "type": "warning",
+              "position": 11,
+              "payload": {
+                "title": "Bölmeden önce tüm veri üzerinde ön işleme yapmak",
+                "text": "Ölçekleme veya eksik değer doldurmayı tüm veri üzerinde yapıp sonra bölmek sızıntı yaratır. Ön işleme yalnızca eğitim kümesinde öğrenilmeli, teste uygulanmalıdır."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l1-12",
+              "type": "expandable",
+              "position": 12,
+              "payload": {
+                "title": "Çapraz doğrulama",
+                "text": "Veri azsa k-katlı çapraz doğrulama her katı sırayla test ederek daha güvenilir performans tahmini verir. Sonuç, tek bir bölmeye bağlı şansı azaltır."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l1-13",
+              "type": "summary",
+              "position": 13,
+              "payload": {
+                "points": [
+                  "Test kümesi genellemeyi ölçer.",
+                  "Aşırı öğrenme eğitimde iyi, testte kötü sonuçtur.",
+                  "Ön işleme eğitim kümesinde öğrenilmeli.",
+                  "Çapraz doğrulama güvenilir tahmin sağlar."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l1-14",
+              "type": "references",
+              "position": 14,
+              "payload": {
+                "items": [
+                  {
+                    "title": "scikit-learn — Model Seçimi ve Değerlendirme",
+                    "url": "https://scikit-learn.org/stable/model_selection.html"
+                  },
+                  {
+                    "title": "Google — Overfitting ve Regularization",
+                    "url": "https://developers.google.com/machine-learning/crash-course/regularization-for-simplicity"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": []
+        },
+        {
+          "id": "lesson-beun-ai-m2-l2",
+          "title": "Uygulama: Hata Matrisi ve Metrik Yorumlama",
+          "type": "practice",
+          "estimatedMinutes": 5,
+          "objective": "Küçük bir sınıflandırma çıktısından doğruluk, precision ve recall değerlerini hesaplayıp yanlış pozitif/negatif maliyetini yorumlamak.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "position": 2,
+          "xpReward": 20,
+          "blocks": [
+            {
+              "id": "blk-beun-ai-m2-l2-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Uygulama: Hata Matrisi ve Metrik Yorumlama"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l2-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Tıbbi tarama veya güvenlik alarmı gibi alanlarda gerçek bir riski kaçırmak (Yanlış Negatif — FN) çok maliyetliyken, spam filtresinde önemli bir e-postayı yanlışlıkla spam saymak (Yanlış Pozitif — FP) kullanıcıyı mağdur eder. Bu nedenle hata matrisini (confusion matrix) okuyup alana uygun metriği seçmek şarttır."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l2-3",
+              "type": "code",
+              "position": 3,
+              "payload": {
+                "language": "python",
+                "filename": "metrik_hesapla.py",
+                "code": "tp, fp, fn, tn = 18, 2, 5, 75\n\naccuracy = (tp + tn) / (tp + fp + fn + tn)\nprecision = tp / (tp + fp)\nrecall = tp / (tp + fn)\n\nprint(f\"Accuracy: {accuracy:.2f} | Precision: {precision:.2f} | Recall: {recall:.2f}\")"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l2-4",
+              "type": "practice",
+              "position": 4,
+              "payload": {
+                "objective": "Verilen bir hata matrisinde precision ve recall değerlerini hesaplayıp hangi hatanın daha kritik olduğunu gerekçelendirmek.",
+                "requirements": [
+                  "Yukarıdaki Python örneğinde FN değerini 5'ten 15'e çıkarıp recall değişimini gözlemleyin.",
+                  "Eğitim puanı %99, test puanı %62 olan bir modelde hangi sorunun yaşandığını açıklayın.",
+                  "Veri yanlılığına yol açabilecek bir örnekleme hatasını 2 cümleyle özetleyin."
+                ],
+                "deliverables": [
+                  "Hesaplanmış metrik sonuçları ve kısa yorum notu"
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l2-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Özet",
+                "text": "Precision yanlış alarmları, recall ise kaçırılan pozitif vakaları ölçer; değerlendirme metriği her zaman uygulamanın gerçek risk profiline göre seçilmelidir."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l2-6",
+              "type": "callout",
+              "position": 6,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "Google ML — Sınıflandırma Metrikleri: https://developers.google.com/machine-learning/crash-course/classification/accuracy-precision-recall"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l2-7",
+              "type": "youtube",
+              "position": 7,
+              "payload": {
+                "videoId": "0RT2Q0qwXSA",
+                "title": "Overfitting, Underfitting, and Bad Data Are Ruining Your Predictive Models"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l2-8",
+              "type": "heading",
+              "position": 8,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Metrikleri Doğru Okumak"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l2-9",
+              "type": "term",
+              "position": 9,
+              "payload": {
+                "term": "Precision",
+                "definition": "Pozitif diye işaretlenenlerin ne kadarının gerçekten pozitif olduğu."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l2-10",
+              "type": "term",
+              "position": 10,
+              "payload": {
+                "term": "Recall (duyarlılık)",
+                "definition": "Gerçek pozitiflerin ne kadarının yakalandığı."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l2-11",
+              "type": "table",
+              "position": 11,
+              "payload": {
+                "headers": [
+                  "Metrik",
+                  "Formül",
+                  "Ne zaman öncelikli"
+                ],
+                "rows": [
+                  [
+                    "Precision",
+                    "TP / (TP + FP)",
+                    "Yanlış alarm maliyetliyse"
+                  ],
+                  [
+                    "Recall",
+                    "TP / (TP + FN)",
+                    "Kaçırma maliyetliyse"
+                  ],
+                  [
+                    "F1",
+                    "2PR / (P + R)",
+                    "Denge gerektiğinde"
+                  ]
+                ],
+                "caption": "Precision, recall ve F1"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l2-12",
+              "type": "knowledge_check",
+              "position": 12,
+              "payload": {
+                "question": "Bir hastalık taramasında hasta kişilerin kaçırılmaması kritikse hangi metrik önceliklidir?",
+                "options": [
+                  {
+                    "label": "Recall",
+                    "correct": true
+                  },
+                  {
+                    "label": "Precision",
+                    "correct": false
+                  },
+                  {
+                    "label": "Doğruluk (accuracy)",
+                    "correct": false
+                  }
+                ],
+                "explanation": "Kaçırma maliyeti yüksekse recall (duyarlılık) önceliklidir."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l2-13",
+              "type": "warning",
+              "position": 13,
+              "payload": {
+                "title": "Dengesiz veride yalnızca doğruluk (accuracy) kullanmak",
+                "text": "%95 negatif sınıftan oluşan veride her şeye “negatif” diyen model %95 doğruluk gösterir ama işe yaramaz. Precision, recall ve F1 birlikte okunmalıdır."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l2-14",
+              "type": "expandable",
+              "position": 14,
+              "payload": {
+                "title": "ROC-AUC ve PR-AUC",
+                "text": "Sınıf dengesi bozukken precision-recall eğrisi (PR-AUC) ROC-AUC’tan daha bilgilendirici olabilir çünkü negatiflerin baskınlığından daha az etkilenir."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l2-15",
+              "type": "summary",
+              "position": 15,
+              "payload": {
+                "points": [
+                  "Precision yanlış alarmı, recall kaçırmayı ölçer.",
+                  "Hata maliyetine göre metrik seçin.",
+                  "Dengesiz veride accuracy tek başına yanıltır.",
+                  "F1 iki metriği dengeler."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-ai-m2-l2-16",
+              "type": "references",
+              "position": 16,
+              "payload": {
+                "items": [
+                  {
+                    "title": "scikit-learn — Model Değerlendirme Metrikleri",
+                    "url": "https://scikit-learn.org/stable/modules/model_evaluation.html"
+                  },
+                  {
+                    "title": "Google — Classification Metrikleri",
+                    "url": "https://developers.google.com/machine-learning/crash-course/classification/true-false-positive-negative"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": [],
+          "quiz": {
+            "id": "quiz-beun-ai-m2",
+            "title": "Modül 2 Mini Quiz: Veri, Model ve Değerlendirme",
+            "description": "Aşırı öğrenme, veri ayrımı ve model değerlendirme akışını ölçen 4 soruluk değerlendirme.",
+            "quizVersion": 1,
+            "timeLimitSeconds": null,
+            "passPercent": 70,
+            "xpReward": 25,
+            "position": 2,
+            "questions": [
+              {
+                "id": "q-beun-ai-m2-1",
+                "type": "single",
+                "prompt": "Bir model eğitim verisinde %99 başarı gösterip hiç görmediği test verisinde %60 başarıya düşüyorsa bu durum ne olarak adlandırılır?",
+                "payload": {},
+                "points": 10,
+                "position": 1,
+                "correctExplanation": "Aşırı öğrenme (overfitting), modelin eğitim verisindeki gürültüyü bile ezberleyip yeni verilere genelleme yapamamasıdır.",
+                "distractorRationales": {
+                  "ao-beun-ai-m2-q1-2": "Eksik öğrenmede (underfitting) model eğitim verisinde bile düşük performans gösterir.",
+                  "ao-beun-ai-m2-q1-3": "Normalizasyon veri ölçekleme işlemidir, performans düşüşü değildir.",
+                  "ao-beun-ai-m2-q1-4": "Tokenizasyon metin parçalama adımıdır."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-ai-m2-q1-1",
+                    "label": "Aşırı öğrenme (Overfitting)",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-ai-m2-q1-2",
+                    "label": "Eksik öğrenme (Underfitting)",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-ai-m2-q1-3",
+                    "label": "Veri normalizasyonu",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-ai-m2-q1-4",
+                    "label": "Tokenizasyon",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-ai-m2-2",
+                "type": "multiple",
+                "prompt": "Sınıf dengesizliği yüksek bir veri kümesinde model başarısını değerlendirmek için hangileri yararlı metriklerdir?",
+                "payload": {
+                  "minSelections": 2,
+                  "maxSelections": 3
+                },
+                "points": 15,
+                "position": 2,
+                "correctExplanation": "Precision (keskinlik) ve Recall (duyarlılık), azınlık sınıfındaki yanlış pozitif ve yanlış negatifleri görünür kılar.",
+                "distractorRationales": {
+                  "ao-beun-ai-m2-q2-3": "Dosya boyutu modelin tahmin kalitesini ölçmez.",
+                  "ao-beun-ai-m2-q2-4": "Yalnızca eğitim seti başarısı genelleme performansını göstermez."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-ai-m2-q2-1",
+                    "label": "Precision (Keskinlik)",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-ai-m2-q2-2",
+                    "label": "Recall (Duyarlılık)",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-ai-m2-q2-3",
+                    "label": "Veri dosyasının bayt boyutu",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-ai-m2-q2-4",
+                    "label": "Yalnızca eğitim verisi üzerindeki doğruluk",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-ai-m2-3",
+                "type": "image",
+                "prompt": "Makine öğrenmesi yaşam döngüsü diyagramında modelin hiç görmediği veride tarafsız biçimde ölçüldüğü aşamayı seçin.",
+                "payload": {
+                  "imageUrl": "lesson-media/course-beun-ai-101/lesson-beun-ai-m2-l2/ml-pipeline-diagram.svg",
+                  "imageAlt": "Makine öğrenmesi akışı: veri hazırlama, eğitim kümesi, ayrılmış test kümesi ve izleme adımları",
+                  "aspectRatio": 1.77,
+                  "selectionMode": "region",
+                  "regions": [
+                    {
+                      "regionId": "reg-data",
+                      "label": "1. Veri Hazırlama",
+                      "shape": "rect",
+                      "xNorm": 0.0375,
+                      "yNorm": 0.345,
+                      "widthNorm": 0.205,
+                      "heightNorm": 0.33
+                    },
+                    {
+                      "regionId": "reg-train",
+                      "label": "2. Eğitim Kümesi",
+                      "shape": "rect",
+                      "xNorm": 0.275,
+                      "yNorm": 0.345,
+                      "widthNorm": 0.205,
+                      "heightNorm": 0.33
+                    },
+                    {
+                      "regionId": "reg-eval",
+                      "label": "3. Ayrılmış Test",
+                      "shape": "rect",
+                      "xNorm": 0.5125,
+                      "yNorm": 0.345,
+                      "widthNorm": 0.205,
+                      "heightNorm": 0.33
+                    },
+                    {
+                      "regionId": "reg-monitor",
+                      "label": "4. İzleme & Etik",
+                      "shape": "rect",
+                      "xNorm": 0.75,
+                      "yNorm": 0.345,
+                      "widthNorm": 0.2125,
+                      "heightNorm": 0.33
+                    }
+                  ]
+                },
+                "points": 15,
+                "position": 3,
+                "correctExplanation": "3. aşama olan 'Ayrılmış Test' kümesi eğitimden ayrı tutulduğu için modelin genelleme başarısını tarafsız ölçer.",
+                "distractorRationales": {
+                  "reg-data": "Veri hazırlama temizleme ve bölme adımıdır, değerlendirme değildir.",
+                  "reg-train": "Eğitim kümesi modelin öğrendiği veridir; aynı veriyle ölçüm ezberlemeyi gizler.",
+                  "reg-monitor": "İzleme, model devreye alındıktan sonraki sürekli denetim aşamasıdır."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-ai-m2-q3-1",
+                    "label": "target-region",
+                    "isCorrect": true,
+                    "matchKey": "reg-eval",
+                    "position": 1
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-ai-m2-4",
+                "type": "ordering",
+                "prompt": "Sağlıklı bir makine öğrenmesi geliştirme akışını doğru sıraya dizin.",
+                "payload": {},
+                "points": 15,
+                "position": 4,
+                "correctExplanation": "Önce veri temizlenip eğitim/test olarak ayrılır, model yalnızca eğitim verisiyle eğitilir, ayrılmış test kümesiyle ölçülür ve ardından izleme/etik denetimi yapılır.",
+                "distractorRationales": {
+                  "sıralama": "Veri bölünmeden eğitim yapılırsa test verisi eğitime sızar ve ölçüm güvenilirliğini yitirir."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-ai-m2-q4-1",
+                    "label": "Veriyi temizle ve eğitim/test olarak ayır",
+                    "isCorrect": true,
+                    "matchKey": "1",
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-ai-m2-q4-2",
+                    "label": "Modeli yalnızca eğitim kümesiyle eğit",
+                    "isCorrect": true,
+                    "matchKey": "2",
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-ai-m2-q4-3",
+                    "label": "Ayrılmış test kümesiyle performansı ölç",
+                    "isCorrect": true,
+                    "matchKey": "3",
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-ai-m2-q4-4",
+                    "label": "Canlı kullanımda hata ve yanlılığı izle",
+                    "isCorrect": true,
+                    "matchKey": "4",
+                    "position": 4
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-ai-3",
+      "name": "Üretken AI, doğrulama, etik",
+      "description": "Üretken yapay zekâda halüsinasyon riski, kaynak doğrulama, gizlilik ve akademik dürüstlük.",
+      "position": 3,
+      "lessons": [
+        {
+          "id": "lesson-beun-ai-m3-l1",
+          "title": "Üretken Yapay Zekâ, Halüsinasyonlar ve Kaynak Doğrulama",
+          "type": "reading",
+          "estimatedMinutes": 5,
+          "objective": "Büyük dil modellerinin neden ikna edici ama yanlış bilgi (halüsinasyon) üretebildiğini açıklamak ve birincil kaynak doğrulama adımlarını uygulamak.",
+          "completionRule": "view",
+          "preview": false,
+          "position": 1,
+          "xpReward": 15,
+          "blocks": [
+            {
+              "id": "blk-beun-ai-m3-l1-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Üretken Yapay Zekâ, Halüsinasyonlar ve Kaynak Doğrulama"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l1-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Üretken yapay zekâ modelleri bir bilgi tabanından kesin gerçekleri aramak yerine bağlama göre olasılıksal olarak en akıcı sonraki token'ı üretir. Bu nedenle gerçekte var olmayan akademik makaleler, uydurma kanun maddeleri veya hatalı tarih/sayılar üretebilirler (halüsinasyon). Dilin akıcı ve kendinden emin olması, bilginin doğru olduğu anlamına gelmez."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l1-3",
+              "type": "bullets",
+              "position": 3,
+              "payload": {
+                "points": [
+                  "Modelin verdiği her istatistik, alıntı, yasa veya makale adını birincil resmi kaynaktan bizzat kontrol edin.",
+                  "Kişisel verileri, parolaları, gizli kurumsal belgeleri veya başka kişilerin özel bilgilerini kamusal sohbet modellerine yapıştırmayın.",
+                  "Akademik ödev ve raporlarda yapay zekâyı kavramı anlamak ve eleştirel soru sormak için kullanın; doğrulamadığınız çıktıyı kendi çalışmanız gibi sunmayın."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l1-4",
+              "type": "callout",
+              "position": 4,
+              "payload": {
+                "title": "Özet",
+                "text": "Üretken AI akıcı metin üretir ancak doğruluk garantisi vermez; nihai doğrulama ve etik sorumluluk her zaman insana aittir."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l1-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "OECD Yapay Zekâ İlkeleri: https://oecd.ai/en/ai-principles | NIST AI Risk Management Framework: https://www.nist.gov/itl/ai-risk-management-framework"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l1-6",
+              "type": "heading",
+              "position": 6,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Halüsinasyonu Yakalamak"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l1-7",
+              "type": "term",
+              "position": 7,
+              "payload": {
+                "term": "Halüsinasyon",
+                "definition": "Modelin emin bir dille yanlış veya uydurma bilgi üretmesi."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l1-8",
+              "type": "term",
+              "position": 8,
+              "payload": {
+                "term": "Grounding (dayandırma)",
+                "definition": "Yanıtı güvenilir kaynaklara bağlayarak doğrulama; retrieval-augmented generation (RAG) bu ilkeyi uygular."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l1-9",
+              "type": "table",
+              "position": 9,
+              "payload": {
+                "headers": [
+                  "İddia türü",
+                  "Doğrulama adımı",
+                  "Kaynak"
+                ],
+                "rows": [
+                  [
+                    "Sürüm/tarih",
+                    "Resmî dokümantasyon",
+                    "Ürünün kendi sitesi"
+                  ],
+                  [
+                    "Sayısal veri",
+                    "Birincil rapor",
+                    "Kurum yayını"
+                  ],
+                  [
+                    "Alıntı",
+                    "Kaynağın tam metni",
+                    "Orijinal makale"
+                  ]
+                ],
+                "caption": "İddia türüne göre doğrulama"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l1-10",
+              "type": "knowledge_check",
+              "position": 10,
+              "payload": {
+                "question": "Bir dil modelinin ürettiği teknik bilgiyi doğrulamanın en güvenilir yolu nedir?",
+                "options": [
+                  {
+                    "label": "Resmî birincil dokümantasyonla karşılaştırmak",
+                    "correct": true
+                  },
+                  {
+                    "label": "Modelden tekrar onay istemek",
+                    "correct": false
+                  },
+                  {
+                    "label": "Aynı soruyu ikinci bir modele sormak",
+                    "correct": false
+                  }
+                ],
+                "explanation": "İkinci model de yanılabilir; birincil resmî kaynak esas alınmalıdır."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l1-11",
+              "type": "warning",
+              "position": 11,
+              "payload": {
+                "title": "Akıcı ve emin üsluba güvenmek",
+                "text": "Dil modelleri yanlış bilgiyi de akıcı ve kendinden emin biçimde yazar. Üslup doğruluk kanıtı değildir; iddiaları bağımsız kaynaktan teyit edin."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l1-12",
+              "type": "expandable",
+              "position": 12,
+              "payload": {
+                "title": "Sıcaklık (temperature) ve yaratıcılık",
+                "text": "Düşük sıcaklık daha tutarlı ve tekrarlanabilir çıktı verir; yüksek sıcaklık çeşitlilik artırır ama olgusal sapma riskini büyütebilir. Olgusal görevlerde düşük sıcaklık tercih edilir."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l1-13",
+              "type": "summary",
+              "position": 13,
+              "payload": {
+                "points": [
+                  "Halüsinasyon, emin dille sunulan yanlış bilgidir.",
+                  "İddiaları birincil resmî kaynakla doğrulayın.",
+                  "Akıcı üslup doğruluk kanıtı değildir.",
+                  "Olgusal görevlerde düşük sıcaklık ve dayandırma kullanın."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l1-14",
+              "type": "references",
+              "position": 14,
+              "payload": {
+                "items": [
+                  {
+                    "title": "NIST — AI Risk Management Framework",
+                    "url": "https://www.nist.gov/itl/ai-risk-management-framework"
+                  },
+                  {
+                    "title": "UNESCO — Eğitimde Üretken Yapay Zekâ Rehberi",
+                    "url": "https://www.unesco.org/en/articles/guidance-generative-ai-education-and-research"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": []
+        },
+        {
+          "id": "lesson-beun-ai-m3-l2",
+          "title": "Final Uygulaması: Kaynak Doğrulamalı Öğrenme Akışı",
+          "type": "practice",
+          "estimatedMinutes": 6,
+          "objective": "Bir teknik konuda üretken AI taslağını birincil dokümantasyonla karşılaştırarak hataları ayıklayan doğrulama raporu hazırlamak.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "position": 2,
+          "xpReward": 20,
+          "blocks": [
+            {
+              "id": "blk-beun-ai-m3-l2-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Final Uygulaması: Kaynak Doğrulamalı Öğrenme Akışı"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l2-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Final uygulamasında yapay zekâyı pasif bir kopyalama aracı değil, disiplinli bir öğrenme yardımcısı olarak kullanmayı pekiştiriyoruz. Herhangi bir ders konusunu özetletirken modelden açık belirsizliklerini belirtmesini isteyecek, tüm teknik iddiaları resmi dokümantasyonla (ör. Python docs, MDN, PostgreSQL docs) karşılaştıracak ve kendi cümlelerinizle doğrulanmış kısa bir çalışma notu üreteceksiniz."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l2-3",
+              "type": "steps",
+              "position": 3,
+              "payload": {
+                "steps": [
+                  {
+                    "title": "1. Kapsamlı ve Gizlilik Güvenli İstem",
+                    "description": "Kişisel veri paylaşmadan konuyu, düzeyini ve bilmediği noktada 'emin değilim' demesini iste."
+                  },
+                  {
+                    "title": "2. İddia Listesi Çıkar",
+                    "description": "Çıktıdaki tüm somut teknik iddiaları, kodları ve referansları tek tek işaretle."
+                  },
+                  {
+                    "title": "3. Birincil Kaynakla Doğrula",
+                    "description": "Her iddiayı resmi dokümantasyondan teyit et; kod varsa yerel ortamda çalıştır."
+                  },
+                  {
+                    "title": "4. Kendi Notunu ve Kaynakçanı Yaz",
+                    "description": "Yalnızca doğrulanmış bilgileri kendi ifadelerinle derle ve gerçek kaynak URL'lerini ekle."
+                  }
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l2-4",
+              "type": "practice",
+              "position": 4,
+              "payload": {
+                "objective": "Seçtiğiniz bir teknik kavram için 3 iddiayı birincil resmi kaynaklarla karşılaştırarak doğrulanmış çalışma notu oluşturmak.",
+                "requirements": [
+                  "En az 3 teknik iddiayı (doğru veya yanlış) resmi dokümantasyon URL'siyle eşleştirin.",
+                  "Varsa tespit ettiğiniz eksik/hatalı bir ayrıntıyı 'Düzeltme Notu' başlığında açıklayın.",
+                  "Kişisel veri içermeyen ve akademik etik kurallarına uygun bir özet sunun."
+                ],
+                "deliverables": [
+                  "Birincil kaynak bağlantılı, doğrulanmış 1 sayfalık öğrenme notu"
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l2-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Özet",
+                "text": "Kaynak doğrulama, gizlilik bilinci ve eleştirel değerlendirme ile üretken yapay zekâ güvenli ve verimli bir öğrenme desteğine dönüşür."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l2-6",
+              "type": "callout",
+              "position": 6,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "UNESCO Eğitimde Üretken Yapay Zekâ Rehberi: https://www.unesco.org/en/articles/guidance-generative-ai-education-and-research"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l2-7",
+              "type": "youtube",
+              "position": 7,
+              "payload": {
+                "videoId": "ZFKvTIADp0k",
+                "title": "Tuning Your AI Model to Reduce Hallucinations"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l2-8",
+              "type": "heading",
+              "position": 8,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Doğrulama Raporunu Standartlaştırmak"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l2-9",
+              "type": "term",
+              "position": 9,
+              "payload": {
+                "term": "Birincil kaynak",
+                "definition": "Bilginin ilk ve asıl yayımlandığı kaynak (resmî dokümantasyon, standart, orijinal rapor)."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l2-10",
+              "type": "term",
+              "position": 10,
+              "payload": {
+                "term": "Yeniden üretilebilirlik",
+                "definition": "Aynı adımların aynı sonucu verecek biçimde kayıt altına alınması."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l2-11",
+              "type": "table",
+              "position": 11,
+              "payload": {
+                "headers": [
+                  "Adım",
+                  "Çıktı",
+                  "Kanıt"
+                ],
+                "rows": [
+                  [
+                    "İddia listesi",
+                    "Doğrulanacak maddeler",
+                    "Numaralı liste"
+                  ],
+                  [
+                    "Kaynak eşleme",
+                    "Her iddiaya URL",
+                    "Birincil bağlantı"
+                  ],
+                  [
+                    "Değerlendirme",
+                    "Doğru/Yanlış/Eksik",
+                    "Kısa gerekçe"
+                  ],
+                  [
+                    "Düzeltme",
+                    "Düzeltilmiş metin",
+                    "Değişiklik notu"
+                  ]
+                ],
+                "caption": "Doğrulama raporunun dört adımı"
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l2-12",
+              "type": "knowledge_check",
+              "position": 12,
+              "payload": {
+                "question": "Doğrulama raporunda her iddia için hangisi mutlaka kayıtlı olmalıdır?",
+                "options": [
+                  {
+                    "label": "Birincil kaynak bağlantısı ve gerekçe",
+                    "correct": true
+                  },
+                  {
+                    "label": "Modelin ürettiği ilk metin",
+                    "correct": false
+                  },
+                  {
+                    "label": "Sohbet oturumunun süresi",
+                    "correct": false
+                  }
+                ],
+                "explanation": "İzlenebilirlik için iddia → kaynak → değerlendirme zinciri kayıtlı olmalıdır."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l2-13",
+              "type": "warning",
+              "position": 13,
+              "payload": {
+                "title": "Kaynak uydurmak veya bağlantıyı kontrol etmemek",
+                "text": "Modelin verdiği bağlantılar 404 veya alakasız olabilir. Her bağlantıyı açıp içeriğin iddiayı gerçekten desteklediğini doğrulayın."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l2-14",
+              "type": "expandable",
+              "position": 14,
+              "payload": {
+                "title": "Prompt günlüğü tutmak",
+                "text": "Kullanılan prompt, model sürümü, tarih ve üretilen taslak; doğrulama adımlarıyla birlikte saklandığında süreç yeniden üretilebilir ve akademik dürüstlüğe uygun olur."
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l2-15",
+              "type": "summary",
+              "position": 15,
+              "payload": {
+                "points": [
+                  "İddiaları numaralayıp birincil kaynakla eşleyin.",
+                  "Her değerlendirme gerekçeli olmalıdır.",
+                  "Bağlantıları açıp içeriği kontrol edin.",
+                  "Prompt ve sürüm bilgisini kaydedin."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-ai-m3-l2-16",
+              "type": "references",
+              "position": 16,
+              "payload": {
+                "items": [
+                  {
+                    "title": "NIST — AI Risk Management Framework",
+                    "url": "https://www.nist.gov/itl/ai-risk-management-framework"
+                  },
+                  {
+                    "title": "OpenAI — Prompt Mühendisliği Rehberi",
+                    "url": "https://platform.openai.com/docs/guides/prompt-engineering"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": [],
+          "quiz": {
+            "id": "quiz-beun-ai-m3",
+            "title": "Modül 3 Mini Quiz: Üretken AI, Doğrulama ve Etik",
+            "description": "Halüsinasyon tespiti, veri gizliliği ve sorumlu yapay zekâ kullanımını ölçen 4 soruluk final değerlendirmesi.",
+            "quizVersion": 1,
+            "timeLimitSeconds": null,
+            "passPercent": 70,
+            "xpReward": 35,
+            "position": 3,
+            "questions": [
+              {
+                "id": "q-beun-ai-m3-1",
+                "type": "single",
+                "prompt": "Bir üretken yapay zekâ modelinin akademik bir rapor için önerdiği makale kaynakçasını kullanmadan önce ne yapılmalıdır?",
+                "payload": {},
+                "points": 10,
+                "position": 1,
+                "correctExplanation": "Dil modelleri gerçekçi görünen ancak var olmayan makale adları ve yazarlar uydurabilir; her kaynak birincil veritabanlarından (DOI, dergi, resmi site) bizzat doğrulanmalıdır.",
+                "distractorRationales": {
+                  "ao-beun-ai-m3-q1-2": "Metnin akıcı ve biçimsel olarak düzgün olması kaynağın var olduğunu kanıtlamaz.",
+                  "ao-beun-ai-m3-q1-3": "Aynı modele tekrar 'emin misin?' diye sormak halüsinasyonu ortadan kaldırmaz.",
+                  "ao-beun-ai-m3-q1-4": "Yalnızca yılı güncellemek sahte bir kaynağı gerçek hale getirmez."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-ai-m3-q1-1",
+                    "label": "Her kaynağın varlığını ve içeriğini birincil resmi dizinlerden bizzat doğrulamak",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-ai-m3-q1-2",
+                    "label": "APA biçimi düzgünse kontrol etmeden doğrudan eklemek",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-ai-m3-q1-3",
+                    "label": "Aynı sohbet penceresinde modele 'doğru mu?' diye sorup onayını yeterli görmek",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-ai-m3-q1-4",
+                    "label": "Yayın yılını değiştirip kullanmak",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-ai-m3-2",
+                "type": "boolean",
+                "prompt": "Üretken yapay zekâ çıktısındaki hatalı bir bilgi veya gizlilik ihlali durumunda sorumluluk tamamen yapay zekâ aracına aittir, kullanıcı sorumlu değildir.",
+                "payload": {},
+                "points": 10,
+                "position": 2,
+                "correctExplanation": "Yanlıştır; çıktıyı doğrulamak, gizli veri paylaşmamak ve yayımladığı içeriğin doğruluğunu üstlenmek kullanıcının sorumluluğundadır.",
+                "distractorRationales": {
+                  "ao-beun-ai-m3-q2-1": "Yapay zekâ hukuki veya akademik sorumluluk taşıyan bir kişi değildir; insan gözetimi esastır."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-ai-m3-q2-1",
+                    "label": "Doğru",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-ai-m3-q2-2",
+                    "label": "Yanlış",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 2
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-ai-m3-3",
+                "type": "multiple",
+                "prompt": "Kamusal bir üretken yapay zekâ sohbet aracına ASLA yapıştırılmaması gereken bilgiler hangileridir?",
+                "payload": {
+                  "minSelections": 2,
+                  "maxSelections": 3
+                },
+                "points": 15,
+                "position": 3,
+                "correctExplanation": "Parolalar/API anahtarları ve başkalarına ait kişisel kimlik/sağlık verileri kamusal yapay zekâ araçlarıyla paylaşılmamalıdır.",
+                "distractorRationales": {
+                  "ao-beun-ai-m3-q3-3": "Genel bir algoritma kavramını sormak kişisel veya gizli veri içermez.",
+                  "ao-beun-ai-m3-q3-4": "Anonimleştirilmiş, kendi yazdığınız basit örnek bir döngüyü inceletmek gizlilik ihlali oluşturmaz."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-ai-m3-q3-1",
+                    "label": "Hesap parolaları, gizli API anahtarları ve erişim jetonları",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-ai-m3-q3-2",
+                    "label": "Kişilerin T.C. kimlik numarası, sağlık veya özel finans kayıtları",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-ai-m3-q3-3",
+                    "label": "SQL JOIN kavramının ne anlama geldiğine dair genel bir soru",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-ai-m3-q3-4",
+                    "label": "Kişisel veri içermeyen basit bir Python döngü örneği",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-ai-m3-4",
+                "type": "fill",
+                "prompt": "Üretken yapay zekâ modelinin gerçekte olmayan ancak akıcı ve ikna edici görünen yanlış bilgi üretmesine ne ad verilir?",
+                "payload": {
+                  "placeholder": "Kavramı yazın",
+                  "maxLength": 30,
+                  "caseSensitive": false,
+                  "normalizationPolicyVersion": "tr-nfc-v1"
+                },
+                "points": 10,
+                "position": 4,
+                "correctExplanation": "Modelin gerçekte var olmayan bilgi, kaynak veya olay üretmesi halüsinasyon (hallucination) olarak adlandırılır.",
+                "distractorRationales": {
+                  "regresyon": "Regresyon sayısal tahmin görevidir; yanlış bilgi üretimi halüsinasyondur."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-ai-m3-q4-1",
+                    "label": "halüsinasyon",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-ai-m3-q4-2",
+                    "label": "hallucination",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 2
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

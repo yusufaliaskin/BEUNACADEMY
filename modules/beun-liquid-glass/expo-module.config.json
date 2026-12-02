@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android", "web"],
+  "apple": {
+    "modules": ["BeunLiquidGlassModule"]
+  },
+  "android": {
+    "modules": ["dev.beun.liquidglass.BeunLiquidGlassModule"]
+  }
+}

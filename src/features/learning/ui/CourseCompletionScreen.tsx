@@ -1,0 +1,193 @@
+import React, { useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import type { CourseId } from '@/contracts/models';
+import type { LocalCourseCompletionDto } from '@/features/learning/data/localLearningHttpRepository';
+import { useMotionConfig } from '@/design-system/motion';
+import { Badge, Button, Card, ErrorState, Header, Icon, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { MOTION_DURATION, SPACING } from '@/design-system/tokens';
+import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { useAuthGate } from '@/providers/AuthGateContext';
+
+/**
+ * Honest completion surface: shows the real requirement checklist and only celebrates
+ * when the enrollment is actually completed. No XP, badges or streaks.
+ */
+export function CourseCompletionScreen({ courseId }: { courseId: CourseId }) {
+  const router = useRouter();
+  const services = useOptionalAppServices();
+  const { session } = useAuthGate();
+  const accountId = session?.user.id ?? null;
+  const repo = services?.localLearning ?? null;
+  const { reduceMotion } = useMotionConfig();
+
+  const completionQuery = useQuery({
+    queryKey: ['account', accountId, 'course-completion', courseId],
+    enabled: Boolean(accountId && repo && courseId),
+    queryFn: async () => {
+      const result = await repo!.getCourseCompletion!(courseId);
+      if (!result.ok) throw result.error;
+      return result.data;
+    },
+  });
+
+  const summary: LocalCourseCompletionDto | null = completionQuery.data ?? null;
+  const remaining = useMemo(
+    () => summary?.requirements.filter((requirement) => !requirement.done) ?? [],
+    [summary],
+  );
+
+  if (!accountId) {
+    return (
+      <Screen>
+        <Header title="Kurs Tamamlanması" showBack onBack={() => router.back()} />
+        <ErrorState message="Kurs tamamlanmasını görmek için öğrenci oturumu gerekli." />
+      </Screen>
+    );
+  }
+  if (!repo?.getCourseCompletion) {
+    return (
+      <Screen>
+        <Header title="Kurs Tamamlanması" showBack onBack={() => router.back()} />
+        <ErrorState message="Bu ortamda kurs tamamlanma özeti kullanılamıyor." />
+      </Screen>
+    );
+  }
+  if (completionQuery.isLoading) {
+    return (
+      <Screen>
+        <Header title="Kurs Tamamlanması" showBack onBack={() => router.back()} />
+        <Skeleton height={180} />
+        <Skeleton height={120} />
+      </Screen>
+    );
+  }
+  if (!summary) {
+    return (
+      <Screen>
+        <Header title="Kurs Tamamlanması" showBack onBack={() => router.back()} />
+        <ErrorState
+          message={(completionQuery.error as { safeMessage?: string } | null)?.safeMessage ?? 'Kurs tamamlanma özeti okunamadı.'}
+          onRetry={() => void completionQuery.refetch()}
+        />
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen scroll>
+      <Header title={summary.completed ? 'Kurs Tamamlandı' : 'Kurs Tamamlanması'} showBack onBack={() => router.back()} />
+
+      <Animated.View
+        entering={reduceMotion ? undefined : FadeInDown.duration(MOTION_DURATION.success.default)}
+      >
+        <Card elevated testID="course-completion-hero">
+        <View style={styles.heroTop}>
+          <View style={styles.heroIcon}>
+            <Icon name={summary.completed ? 'trophy-outline' : 'flag-outline'} size={30} tone={summary.completed ? 'success' : 'accent'} />
+          </View>
+          <Badge
+            label={summary.completed ? 'Tamamlandı' : 'Devam ediyor'}
+            tone={summary.completed ? 'success' : 'warning'}
+            icon={summary.completed ? 'checkmark-circle' : 'time-outline'}
+          />
+        </View>
+        <Text variant="pageTitle">{summary.courseTitle}</Text>
+        <Text variant="body" tone="secondary">
+          {summary.completed
+            ? 'Bu kursun tüm zorunlu gereksinimlerini tamamladınız. Öğrenme özetiniz aşağıda.'
+            : `Kursu tamamlamak için ${remaining.length} gereksinim kaldı. Aşağıdaki kontrol listesini inceleyin.`}
+        </Text>
+        <Progress value={summary.percent} showPercent label="Ders tamamlama" />
+        {summary.completed && summary.completedAt ? (
+          <Text variant="caption" tone="secondary">
+            Tamamlanma: {new Date(summary.completedAt).toLocaleDateString('tr-TR')}
+          </Text>
+        ) : null}
+      </Card>
+      </Animated.View>
+
+      <View style={styles.statRow}>
+        <Card style={styles.statCard}>
+          <Text variant="caption" tone="secondary">Dersler</Text>
+          <Text variant="cardTitle">{summary.lessonsCompleted}/{summary.lessonsTotal}</Text>
+        </Card>
+        <Card style={styles.statCard}>
+          <Text variant="caption" tone="secondary">Sınavlar</Text>
+          <Text variant="cardTitle">{summary.quizzesPassed}/{summary.quizzesTotal}</Text>
+        </Card>
+        {summary.projectsTotal > 0 ? (
+          <Card style={styles.statCard}>
+            <Text variant="caption" tone="secondary">Projeler</Text>
+            <Text variant="cardTitle">{summary.projectsCompleted}/{summary.projectsTotal}</Text>
+          </Card>
+        ) : null}
+        <Card style={styles.statCard}>
+          <Text variant="caption" tone="secondary">Final</Text>
+          <Text variant="cardTitle">{summary.final ? (summary.final.passed ? 'Geçti' : 'Bekliyor') : 'Yok'}</Text>
+        </Card>
+      </View>
+
+      <Text variant="sectionTitle">Gereksinimler</Text>
+      {summary.requirements.map((requirement) => (
+        <Card key={requirement.key} testID={`completion-requirement-${requirement.key}`}>
+          <View style={styles.requirementRow}>
+            <Icon
+              name={requirement.done ? 'checkmark-circle' : 'ellipse-outline'}
+              size={20}
+              tone={requirement.done ? 'success' : 'muted'}
+            />
+            <View style={styles.flex1}>
+              <Text variant="body">{requirement.label}</Text>
+              {requirement.detail ? <Text variant="caption" tone="secondary">{requirement.detail}</Text> : null}
+            </View>
+            <Badge label={requirement.done ? 'Tamam' : 'Bekliyor'} tone={requirement.done ? 'success' : 'warning'} />
+          </View>
+        </Card>
+      ))}
+
+      {summary.final && summary.finalRequired ? (
+        <Button
+          label={summary.final.passed ? 'Final Sonucunu Gör' : 'Finale Git'}
+          variant="secondary"
+          size="md"
+          onPress={() => router.push(`/final/${courseId}` as never)}
+          testID="completion-open-final"
+        />
+      ) : null}
+
+      {summary.nextCourse && summary.completed ? (
+        <Card style={styles.nextCard} testID="completion-next-course">
+          <View style={styles.requirementRow}>
+            <Icon name="arrow-forward-circle-outline" size={22} tone="accent" />
+            <View style={styles.flex1}>
+              <Text variant="caption" tone="secondary">Sonraki eğitim önerisi</Text>
+              <Text variant="cardTitle">{summary.nextCourse.title}</Text>
+            </View>
+            <Button
+              label="Kursa Git"
+              variant="secondary"
+              size="md"
+              onPress={() => router.push(`/course/${summary.nextCourse!.id}`)}
+              testID="completion-next-course-btn"
+            />
+          </View>
+        </Card>
+      ) : null}
+
+      <Button label="Kursa Dön" variant="secondary" size="md" onPress={() => router.back()} testID="completion-back" />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  heroIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+  statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  statCard: { flexGrow: 1, flexBasis: '46%', gap: 2 },
+  requirementRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  nextCard: { gap: SPACING.sm },
+  flex1: { flex: 1 },
+});

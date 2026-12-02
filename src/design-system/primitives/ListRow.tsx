@@ -1,0 +1,106 @@
+import React from 'react';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useTheme } from '@/providers/ThemeProvider';
+import { RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import { Icon } from './Icon';
+import { Text } from './Text';
+
+export interface ListRowProps {
+  title: string;
+  subtitle?: string;
+  leading?: React.ReactNode;
+  trailing?: React.ReactNode;
+  onPress?: () => void;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+  testID?: string;
+  style?: StyleProp<ViewStyle>;
+}
+
+export function ListRow({
+  title,
+  subtitle,
+  leading,
+  trailing,
+  onPress,
+  disabled = false,
+  accessibilityLabel,
+  testID,
+  style,
+}: ListRowProps) {
+  const { colors } = useTheme();
+  const minTarget = getMinTouchTarget();
+
+  const content = (
+    <View style={[styles.row, { minHeight: minTarget }, style]}>
+      {leading ? <View style={styles.leading}>{leading}</View> : null}
+      <View style={styles.body}>
+        <Text variant="body" tone={disabled ? 'muted' : 'primary'} numberOfLines={2}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text variant="caption" tone="secondary" numberOfLines={2}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {trailing || onPress ? (
+        <View style={styles.trailing}>
+          {trailing}
+          {onPress ? <Icon name="chevron-forward" size={18} tone="muted" /> : null}
+        </View>
+      ) : null}
+    </View>
+  );
+
+  if (!onPress) {
+    return content;
+  }
+
+  return (
+    <Pressable
+      testID={testID}
+      disabled={disabled}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? title}
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [
+        styles.pressable,
+        {
+          borderRadius: RADIUS.row,
+          backgroundColor: pressed && !disabled ? colors.surfaceMuted : 'transparent',
+        },
+      ]}
+    >
+      {content}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  pressable: {
+    overflow: 'hidden',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.xs,
+  },
+  leading: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  body: {
+    flex: 1,
+    gap: 2,
+  },
+  trailing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.sm,
+  },
+});

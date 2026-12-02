@@ -1,0 +1,1869 @@
+{
+  "schemaVersion": 1,
+  "category": {
+    "id": "cat-python",
+    "slug": "python-programlama",
+    "name": "Python Programlama",
+    "description": "Temel programlama mantığı, algoritmik düşünme ve Python 3 ile pratik uygulama geliştirme.",
+    "accent": "#0032A0",
+    "artworkKey": "cat-python",
+    "position": 1
+  },
+  "course": {
+    "id": "course-beun-python-101",
+    "slug": "python-temelleri",
+    "title": "Python Programlamaya Giriş",
+    "subtitle": "Sıfırdan temiz, okunabilir ve çalıştırılabilir Python kodu yazma temelleri",
+    "description": "Bu başlangıç kursu; Python 3 çalışma ortamının kurulumundan başlayarak değişkenler, karar yapıları, döngüler, fonksiyonlar ve koleksiyonlar üzerinden gerçek bir harcama ve not hesaplayıcısı yazmanıza rehberlik eder.",
+    "coverKey": "course-beun-python-101/cover.webp",
+    "difficulty": "beginner",
+    "language": "tr",
+    "outcomes": [
+      "Python 3 yorumlayıcısının kaynak kodu nasıl çalıştırdığını açıklamak ve temel betikler yürütmek",
+      "Değişken, veri tipi, koşul ve döngü yapılarını kullanarak karar veren programlar yazmak",
+      "Liste, sözlük ve fonksiyonlarla modüler bir not veya harcama hesaplayıcısı oluşturmak"
+    ],
+    "prerequisites": [
+      "Temel bilgisayar ve dosya yönetimi kullanımı"
+    ],
+    "skills": [
+      "Python 3",
+      "Algoritmik Düşünme",
+      "Koşullar ve Döngüler",
+      "Fonksiyonlar",
+      "Veri Yapıları"
+    ],
+    "targetAudience": "Programlamaya yeni başlayan üniversite öğrencileri ve teknik okuryazarlığını geliştirmek isteyenler",
+    "instructorName": "Beün Academy İçerik Ekibi",
+    "instructorTitle": null,
+    "published": true,
+    "contentVersion": 1
+  },
+  "modules": [
+    {
+      "id": "mod-beun-python-1",
+      "name": "Kurulum ve çalışma mantığı",
+      "description": "Python 3 kurulumu, etkileşimli kabuk (REPL), betik çalıştırma ve temel girdi-çıktı akışı.",
+      "position": 1,
+      "lessons": [
+        {
+          "id": "lesson-beun-python-m1-l1",
+          "title": "Python Nasıl Çalışır ve İlk Betik",
+          "type": "reading",
+          "estimatedMinutes": 5,
+          "objective": "Python kaynak kodunun yorumlayıcı ve sanal makine aracılığıyla nasıl yürütüldüğünü açıklamak ve ilk .py dosyasını çalıştırmak.",
+          "completionRule": "view",
+          "preview": true,
+          "position": 1,
+          "xpReward": 15,
+          "blocks": [
+            {
+              "id": "blk-beun-python-m1-l1-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Python Nasıl Çalışır ve İlk Betik"
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l1-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Python, okunabilirliği yüksek ve genel amaçlı bir programlama dilidir. Bir Python dosyası (.py) çalıştırıldığında standart CPython yorumlayıcısı önce dosyanın sözdizimini denetler, ardından kodu ara bir temsil olan bytecode biçimine dönüştürür. Bu ara kod Python Sanal Makinesi (PVM) tarafından satır satır yürütülür ve sonuç standart çıktıya (stdout) veya dosyalara aktarılır."
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l1-3",
+              "type": "bullets",
+              "position": 3,
+              "payload": {
+                "points": [
+                  "Etkileşimli kabuk (REPL): Terminalde python3 veya py yazarak tek tek ifadeleri anında deneyebilirsiniz.",
+                  "Betik dosyası (.py): Birden fazla satırdan oluşan programları kaydedip tekrar çalıştırmak için kullanılır.",
+                  "Girintileme (indentation): Python'da kod blokları süslü parantez yerine 4 boşlukluk girinti ile tanımlanır.",
+                  "Hata iletileri (Traceback): Program durduğunda hangi satırda ve hangi türde hata oluştuğunu açıkça gösterir."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l1-4",
+              "type": "code",
+              "position": 4,
+              "payload": {
+                "language": "python",
+                "filename": "merhaba.py",
+                "code": "ders_adi = \"Python Programlamaya Giriş\"\nhafta = 1\n\nprint(f\"Hoş geldiniz: {ders_adi} (Hafta {hafta})\")\nprint(\"İki sayının toplamı:\", 12 + 8)"
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l1-5",
+              "type": "paragraph",
+              "position": 5,
+              "payload": {
+                "text": "Yukarıdaki örnekte f-string (biçimlendirilmiş metin) kullanılarak değişken değerleri doğrudan metnin içine yerleştirilmiştir. Bu yöntem hem daha okunaklıdır hem de metin birleştirme sırasında tip dönüşümü hatalarını azaltır."
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l1-6",
+              "type": "callout",
+              "position": 6,
+              "payload": {
+                "title": "Özet",
+                "text": "Python betikleri .py uzantısıyla saklanır, yorumlayıcı tarafından bytecode'a çevrilerek yürütülür ve print() ile f-string ifadeleri kullanılarak anlaşılır çıktı üretilir."
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l1-7",
+              "type": "callout",
+              "position": 7,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "Python Resmi Eğitimi: https://docs.python.org/3/tutorial/interpreter.html | PEP 8 Stil Rehberi: https://peps.python.org/pep-0008/"
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l1-8",
+              "type": "heading",
+              "position": 8,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Yorumlayıcıyı ve Hata Okumayı Pekiştir"
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l1-9",
+              "type": "term",
+              "position": 9,
+              "payload": {
+                "term": "Yorumlayıcı (Interpreter)",
+                "definition": "Kaynak kodu satır satır (veya bytecode üzerinden) çalıştıran ve programı ayrı bir derleme adımı olmadan yürüten program. CPython, Python’un resmî ve en yaygın yorumlayıcısıdır."
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l1-10",
+              "type": "term",
+              "position": 10,
+              "payload": {
+                "term": "Bytecode",
+                "definition": "Kaynak kodun taşınabilir ara temsili. CPython önce .py dosyasını bytecode’a çevirir, sonra Python Sanal Makinesi bu bytecode’u yürütür."
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l1-11",
+              "type": "table",
+              "position": 11,
+              "payload": {
+                "headers": [
+                  "Kavram",
+                  "Ne işe yarar",
+                  "Örnek"
+                ],
+                "rows": [
+                  [
+                    "REPL",
+                    "Tek tek ifadeleri anında denemek",
+                    "python3 yazıp >>> isteminde çalışmak"
+                  ],
+                  [
+                    "Betik dosyası",
+                    "Çok satırlı programı saklamak",
+                    "python merhaba.py"
+                  ],
+                  [
+                    "Traceback",
+                    "Hatanın satırını ve türünü göstermek",
+                    "ValueError: invalid literal"
+                  ]
+                ],
+                "caption": "Çalışma biçimleri ve hata çıktısı karşılaştırması"
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l1-12",
+              "type": "knowledge_check",
+              "position": 12,
+              "payload": {
+                "question": "CPython bir .py dosyasını çalıştırırken hangi sıra izlenir?",
+                "options": [
+                  {
+                    "label": "Önce bytecode üretilir, sonra sanal makine yürütür",
+                    "correct": true
+                  },
+                  {
+                    "label": "Kod doğrudan makine diline derlenip işlemciye gönderilir",
+                    "correct": false
+                  },
+                  {
+                    "label": "Tarayıcı JavaScript motorunda çalıştırılır",
+                    "correct": false
+                  }
+                ],
+                "explanation": "CPython kaynak kodu önce bytecode’a çevirir; Python Sanal Makinesi bu ara kodu yürütür."
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l1-13",
+              "type": "predict",
+              "position": 13,
+              "payload": {
+                "code": "print(2 ** 3, 10 // 3, 10 % 3)",
+                "language": "python",
+                "expectedOutput": "8 3 1",
+                "explanation": "** üs alır (2³=8), // tam sayı bölmesidir (10//3=3), % ise kalanı verir (10%3=1)."
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l1-14",
+              "type": "warning",
+              "position": 14,
+              "payload": {
+                "title": "Girintide sekme ve boşluk karıştırmak",
+                "text": "Aynı blokta sekme ile 4 boşluğu karıştırmak IndentationError veya TabError üretir. Editörünüzü yalnızca boşluk kullanacak şekilde ayarlayın; PEP 8 her girinti düzeyinde 4 boşluk önerir."
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l1-15",
+              "type": "expandable",
+              "position": 15,
+              "payload": {
+                "title": "Sanal ortam neden gerekli?",
+                "text": "Projeler farklı sürümlerdeki paketlere ihtiyaç duyabilir. python3 -m venv .venv ile proje başına izole bir ortam oluşturup kaynak .venv/bin/activate (Windows’ta .venv\\Scripts\\activate) ile etkinleştirirsiniz. Böylece sistemdeki Python kurulumunu bozmadan bağımlılıkları yönetirsiniz."
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l1-16",
+              "type": "summary",
+              "position": 16,
+              "payload": {
+                "points": [
+                  "Python kaynak kodu yorumlayıcı tarafından bytecode’a çevrilerek çalıştırılır.",
+                  "print() ve f-string ile okunaklı çıktı üretilir.",
+                  "Girinti sözdiziminin parçasıdır; tutarlı 4 boşluk kullanılır.",
+                  "Traceback, hatanın yerini ve türünü gösteren en önemli ipucudur."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l1-17",
+              "type": "references",
+              "position": 17,
+              "payload": {
+                "items": [
+                  {
+                    "title": "Python Resmî Eğitimi — Yorumlayıcı",
+                    "url": "https://docs.python.org/3/tutorial/interpreter.html"
+                  },
+                  {
+                    "title": "PEP 8 — Stil Rehberi",
+                    "url": "https://peps.python.org/pep-0008/"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": []
+        },
+        {
+          "id": "lesson-beun-python-m1-l2",
+          "title": "Uygulama: Terminal Girdisi ve Hata Okuma",
+          "type": "practice",
+          "estimatedMinutes": 5,
+          "objective": "Kullanıcıdan metin ve sayısal girdi alıp tip dönüşümü yaparak güvenli bir özet çıktısı üretmek.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "position": 2,
+          "xpReward": 20,
+          "blocks": [
+            {
+              "id": "blk-beun-python-m1-l2-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Uygulama: Terminal Girdisi ve Hata Okuma"
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l2-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Python'da input() fonksiyonu kullanıcıdan gelen her veriyi metin (str) olarak döndürür. Bu nedenle matematiksel işlem yapmadan önce değeri int() veya float() ile sayıya çevirmek gerekir. Sayıya dönüştürülemeyen bir metin girildiğinde ValueError oluşur; hata mesajını dikkatle okumak hatanın nedenini saniyeler içinde bulmanızı sağlar."
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l2-3",
+              "type": "code",
+              "position": 3,
+              "payload": {
+                "language": "python",
+                "filename": "sure_hesapla.py",
+                "code": "def haftalik_dakika(gunluk_dakika: int, gun_sayisi: int) -> int:\n    return gunluk_dakika * gun_sayisi\n\ngunluk = int(\"25\")\nhaftalik = haftalik_dakika(gunluk, 5)\nprint(f\"Haftalık toplam çalışma süresi: {haftalik} dakika\")"
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l2-4",
+              "type": "practice",
+              "position": 4,
+              "payload": {
+                "objective": "Günlük çalışma süresini ve hedef gün sayısını alarak haftalık toplam süreyi saat ve dakika cinsinden yazdıran bir betik oluşturmak.",
+                "requirements": [
+                  "En az iki sayısal girdi alın ve int() ile tip dönüşümü yapın.",
+                  "Toplam dakikayı // (tam bölme) ve % (kalan) operatörleriyle saat ve dakikaya ayırın.",
+                  "Sonucu f-string kullanarak okunaklı tek bir satırda yazdırın."
+                ],
+                "deliverables": [
+                  "Çalışır durumda calisma_plani.py dosyası ve örnek terminal çıktısı"
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l2-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Özet",
+                "text": "input() her zaman str döndürür; aritmetik işlem öncesi int() veya float() dönüşümü yapılmalıdır. Hata çıktısındaki satır numarası ve hata türü (ör. SyntaxError, ValueError) ilk kontrol noktasıdır."
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l2-6",
+              "type": "callout",
+              "position": 6,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "Python Girdi/Çıktı Dokümantasyonu: https://docs.python.org/3/tutorial/inputoutput.html | Yerleşik Fonksiyonlar: https://docs.python.org/3/library/functions.html"
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l2-7",
+              "type": "youtube",
+              "position": 7,
+              "payload": {
+                "videoId": "8DvywoWv6fI",
+                "title": "Python for Everybody - Full University Python Course"
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l2-8",
+              "type": "heading",
+              "position": 8,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Girdi, Tip Dönüşümü ve Hata Yönetimi"
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l2-9",
+              "type": "term",
+              "position": 9,
+              "payload": {
+                "term": "stdout / stderr",
+                "definition": "Standart çıktı ve standart hata akışları. print() stdout’a yazar; hata iletileri stderr’e gider, bu yüzden ikisi ayrı yönlendirilebilir."
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l2-10",
+              "type": "term",
+              "position": 10,
+              "payload": {
+                "term": "ValueError",
+                "definition": "Doğru tipte ama geçersiz değer verildiğinde oluşan hata. int(\"7.5\") veya float(\"abc\") ValueError fırlatır."
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l2-11",
+              "type": "table",
+              "position": 11,
+              "payload": {
+                "headers": [
+                  "İfade",
+                  "Dönen değer",
+                  "Dikkat"
+                ],
+                "rows": [
+                  [
+                    "input(\"Ad: \")",
+                    "Her zaman str",
+                    "Sayı için int()/float() ile dönüştürün"
+                  ],
+                  [
+                    "int(\"42\")",
+                    "42",
+                    "Yalnızca tam sayı metni kabul eder"
+                  ],
+                  [
+                    "float(\"3.14\")",
+                    "3.14",
+                    "Ondalık ayırıcı nokta olmalı"
+                  ]
+                ],
+                "caption": "Girdi ve tip dönüşümü davranışları"
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l2-12",
+              "type": "knowledge_check",
+              "position": 12,
+              "payload": {
+                "question": "input() fonksiyonu kullanıcıdan aldığı değeri hangi tipte döndürür?",
+                "options": [
+                  {
+                    "label": "Her zaman str",
+                    "correct": true
+                  },
+                  {
+                    "label": "Girilen değere göre otomatik int veya float",
+                    "correct": false
+                  },
+                  {
+                    "label": "Her zaman float",
+                    "correct": false
+                  }
+                ],
+                "explanation": "input() daima metin (str) döndürür; sayısal işlem için açıkça dönüştürmek gerekir."
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l2-13",
+              "type": "predict",
+              "position": 13,
+              "payload": {
+                "code": "yas = input(\"Yaş: \")\nprint(yas + 1)",
+                "language": "python",
+                "expectedOutput": "TypeError: can only concatenate str (not \"int\") to str",
+                "explanation": "input() str döndürür; str + int işlemi TypeError üretir. Doğrusu int(yas) + 1 olur."
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l2-14",
+              "type": "warning",
+              "position": 14,
+              "payload": {
+                "title": "Dönüşümü try/except olmadan yapmak",
+                "text": "Kullanıcı sayı yerine harf girerse float() ValueError fırlatır ve program çöker. Üretimde try/except ValueError ile anlaşılır mesaj verin ve yeniden sorun."
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l2-15",
+              "type": "expandable",
+              "position": 15,
+              "payload": {
+                "title": "Güvenli sayı okuma kalıbı",
+                "text": "while True: try: deger = float(input(\"Sayı: \")); break; except ValueError: print(\"Geçerli bir sayı girin.\") Bu döngü, geçerli girdi gelene kadar kullanıcıyı yönlendirir."
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l2-16",
+              "type": "summary",
+              "position": 16,
+              "payload": {
+                "points": [
+                  "input() her zaman metin döndürür; sayısal işlem için dönüştürün.",
+                  "Geçersiz dönüşüm ValueError üretir; yakalanmazsa program durur.",
+                  "try/except ile kullanıcı dostu hata mesajı verin.",
+                  "stdout ve stderr farklı akışlardır; hata ayıklamada ayrı okunur."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-python-m1-l2-17",
+              "type": "references",
+              "position": 17,
+              "payload": {
+                "items": [
+                  {
+                    "title": "Python — Yerleşik Fonksiyonlar (input, int, float)",
+                    "url": "https://docs.python.org/3/library/functions.html"
+                  },
+                  {
+                    "title": "Python — Hatalar ve İstisnalar",
+                    "url": "https://docs.python.org/3/tutorial/errors.html"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": [],
+          "quiz": {
+            "id": "quiz-beun-python-m1",
+            "title": "Modül 1 Mini Quiz: Kurulum ve Çalışma Mantığı",
+            "description": "Python yorumlayıcı akışı, girdi-çıktı ve temel sözdizimi kurallarını ölçen 4 soruluk değerlendirme.",
+            "quizVersion": 1,
+            "timeLimitSeconds": null,
+            "passPercent": 70,
+            "xpReward": 25,
+            "position": 1,
+            "questions": [
+              {
+                "id": "q-beun-python-m1-1",
+                "type": "single",
+                "prompt": "Python'da input() fonksiyonu kullanıcı 42 yazdığında hangi veri tipini döndürür?",
+                "payload": {},
+                "points": 10,
+                "position": 1,
+                "correctExplanation": "input() fonksiyonu klavyeden alınan her girdiyi her zaman metin (str) tipinde döndürür; sayısal işlem için int() veya float() dönüşümü gerekir.",
+                "distractorRationales": {
+                  "ao-beun-python-m1-q1-2": "Sayılar otomatik olarak int'e çevrilmez; dönüşümü geliştirici açıkça yapar.",
+                  "ao-beun-python-m1-q1-3": "Ondalıklı sayı (float) dönüşümü de otomatik gerçekleşmez.",
+                  "ao-beun-python-m1-q1-4": "Mantıksal (bool) değer yalnızca koşul veya bool() dönüşümü ile üretilir."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-python-m1-q1-1",
+                    "label": "str (metin)",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-python-m1-q1-2",
+                    "label": "int (tam sayı)",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-python-m1-q1-3",
+                    "label": "float (ondalıklı sayı)",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-python-m1-q1-4",
+                    "label": "bool (mantıksal)",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-python-m1-2",
+                "type": "boolean",
+                "prompt": "Python'da kod bloklarını belirlemek için süslü parantez ({ }) yerine tutarlı girintileme (indentation) kullanılır.",
+                "payload": {},
+                "points": 10,
+                "position": 2,
+                "correctExplanation": "Python sözdiziminde blok sınırları girinti seviyesi ile belirlenir; tutarsız girinti IndentationError hatasına yol açar.",
+                "distractorRationales": {
+                  "ao-beun-python-m1-q2-2": "Süslü parantezler Python'da kod bloğu değil sözlük (dict) veya küme (set) tanımlamak için kullanılır."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-python-m1-q2-1",
+                    "label": "Doğru",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-python-m1-q2-2",
+                    "label": "Yanlış",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-python-m1-3",
+                "type": "ordering",
+                "prompt": "Bir Python betiğinin çalıştırılma adımlarını doğru sıraya dizin.",
+                "payload": {},
+                "points": 15,
+                "position": 3,
+                "correctExplanation": "Önce .py kaynak kodu okunur ve sözdizimi denetlenir, ardından bytecode üretilir ve son olarak Python Sanal Makinesi tarafından yürütülüp çıktı verilir.",
+                "distractorRationales": {
+                  "sıralama": "Bytecode üretilmeden sanal makine yürütmesi başlayamaz; çıktı ise yürütme sonrasında oluşur."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-python-m1-q3-1",
+                    "label": "Kaynak kod (.py) okunur ve sözdizimi denetlenir",
+                    "isCorrect": true,
+                    "matchKey": "1",
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-python-m1-q3-2",
+                    "label": "Yorumlayıcı ara kodu (bytecode) oluşturur",
+                    "isCorrect": true,
+                    "matchKey": "2",
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-python-m1-q3-3",
+                    "label": "Sanal makine komutları yürütüp çıktıyı üretir",
+                    "isCorrect": true,
+                    "matchKey": "3",
+                    "position": 3
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-python-m1-4",
+                "type": "image",
+                "prompt": "Python çalışma akışı diyagramında sözdizimi denetimi ve bytecode yürütmesinin gerçekleştiği aşamayı seçin.",
+                "payload": {
+                  "imageUrl": "lesson-media/course-beun-python-101/lesson-beun-python-m1-l2/python-execution-flow.svg",
+                  "imageAlt": "Python kaynak kodunun yorumlayıcı ve bytecode üzerinden çıktıya dönüşüm akışı",
+                  "aspectRatio": 1.77,
+                  "selectionMode": "region",
+                  "regions": [
+                    {
+                      "regionId": "reg-source",
+                      "label": "1. Kaynak Kod (.py)",
+                      "shape": "rect",
+                      "xNorm": 0.05,
+                      "yNorm": 0.31,
+                      "widthNorm": 0.25,
+                      "heightNorm": 0.38
+                    },
+                    {
+                      "regionId": "reg-interpreter",
+                      "label": "2. Yorumlayıcı & VM",
+                      "shape": "rect",
+                      "xNorm": 0.375,
+                      "yNorm": 0.31,
+                      "widthNorm": 0.25,
+                      "heightNorm": 0.38
+                    },
+                    {
+                      "regionId": "reg-output",
+                      "label": "3. Çalışma Çıktısı",
+                      "shape": "rect",
+                      "xNorm": 0.7,
+                      "yNorm": 0.31,
+                      "widthNorm": 0.25,
+                      "heightNorm": 0.38
+                    }
+                  ]
+                },
+                "points": 15,
+                "position": 4,
+                "correctExplanation": "Ortadaki 'Yorumlayıcı & VM' aşaması kaynak kodu denetleyip bytecode biçiminde yürütür.",
+                "distractorRationales": {
+                  "reg-source": "Kaynak kod yalnızca metin olarak yazılan .py dosyasıdır; yürütme burada yapılmaz.",
+                  "reg-output": "Çalışma çıktısı, yürütme sonucunda oluşan terminal çıktısı veya veridir."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-python-m1-q4-1",
+                    "label": "target-region",
+                    "isCorrect": true,
+                    "matchKey": "reg-interpreter",
+                    "position": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-python-2",
+      "name": "Değişkenler, koşullar ve döngüler",
+      "description": "Temel veri tipleri, if/elif/else karar dalları ve for/while ile tekrarlayan işlemler.",
+      "position": 2,
+      "lessons": [
+        {
+          "id": "lesson-beun-python-m2-l1",
+          "title": "Değişkenler, Veri Tipleri ve Koşullu Dallanma",
+          "type": "reading",
+          "estimatedMinutes": 5,
+          "objective": "Python'daki temel veri tiplerini ayırt etmek ve if/elif/else yapısıyla çok durumlu karar mantığı kurmak.",
+          "completionRule": "view",
+          "preview": false,
+          "position": 1,
+          "xpReward": 15,
+          "blocks": [
+            {
+              "id": "blk-beun-python-m2-l1-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Değişkenler, Veri Tipleri ve Koşullu Dallanma"
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l1-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Değişkenler verileri anlamlı adlarla bellekte referanslamamızı sağlar. Python dinamik tipli bir dildir; ancak okunabilirlik için değişken adlarını küçük harf ve alt çizgi (snake_case) biçiminde yazmak standarttır. Karar mekanizmalarında if, elif ve else dalları yukarıdan aşağıya doğru değerlendirilir ve koşulu sağlayan ilk dal çalışır."
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l1-3",
+              "type": "code",
+              "position": 3,
+              "payload": {
+                "language": "python",
+                "filename": "not_harfi.py",
+                "code": "puan = 84\n\nif puan >= 90:\n    harf = \"AA\"\nelif puan >= 80:\n    harf = \"BA\"\nelif puan >= 70:\n    harf = \"BB\"\nelse:\n    harf = \"Geliştirilmeli\"\n\nprint(f\"Puan: {puan} -> Durum: {harf}\")"
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l1-4",
+              "type": "bullets",
+              "position": 4,
+              "payload": {
+                "points": [
+                  "== eşitlik kontrolü yapar; = ise değer atama operatörüdür.",
+                  "and, or ve not mantıksal operatörleri birden fazla koşulu birleştirir.",
+                  "Eşik değerlerini büyükten küçüğe sıralamak elif zincirlerinde mantık hatalarını önler."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l1-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Özet",
+                "text": "Anlamlı snake_case değişken adları ve doğru sıralanmış if/elif/else koşulları, programın farklı girdilere tutarlı yanıt vermesini sağlar."
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l1-6",
+              "type": "callout",
+              "position": 6,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "Python Kontrol Akışı Araçları: https://docs.python.org/3/tutorial/controlflow.html"
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l1-7",
+              "type": "heading",
+              "position": 7,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Tipler ve Karar Mantığı"
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l1-8",
+              "type": "term",
+              "position": 8,
+              "payload": {
+                "term": "Dinamik tipleme",
+                "definition": "Değişkenin tipinin önceden bildirilmediği; değere göre çalışma zamanında belirlendiği model. type(x) ile anlık tipi görebilirsiniz."
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l1-9",
+              "type": "term",
+              "position": 9,
+              "payload": {
+                "term": "Truthiness",
+                "definition": "Koşullarda değerin doğru/yanlış sayılması. 0, 0.0, \"\", [], {} ve None yanlış; diğer çoğu değer doğrudur."
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l1-10",
+              "type": "table",
+              "position": 10,
+              "payload": {
+                "headers": [
+                  "Tip",
+                  "Örnek",
+                  "Not"
+                ],
+                "rows": [
+                  [
+                    "int",
+                    "42",
+                    "Tam sayı; sınırsız büyüklük"
+                  ],
+                  [
+                    "float",
+                    "3.14",
+                    "Ondalık; ikili kesirlilik hatası olabilir"
+                  ],
+                  [
+                    "str",
+                    "\"Beün\"",
+                    "Değiştirilemez metin dizisi"
+                  ],
+                  [
+                    "bool",
+                    "True / False",
+                    "int’in alt sınıfıdır"
+                  ]
+                ],
+                "caption": "Python’un temel veri tipleri"
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l1-11",
+              "type": "knowledge_check",
+              "position": 11,
+              "payload": {
+                "question": "0.1 + 0.2 == 0.3 ifadesi Python’da neden False döner?",
+                "options": [
+                  {
+                    "label": "Kayan noktalı sayılar ikili sistemde tam temsil edilemez",
+                    "correct": true
+                  },
+                  {
+                    "label": "Python ondalık toplamayı desteklemez",
+                    "correct": false
+                  },
+                  {
+                    "label": "== operatörü yalnızca tam sayılarda çalışır",
+                    "correct": false
+                  }
+                ],
+                "explanation": "0.1 ve 0.2 ikili sistemde tam temsil edilemediği için toplam 0.30000000000000004 çıkar. Para gibi hassas değerlerde Decimal kullanılır."
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l1-12",
+              "type": "predict",
+              "position": 12,
+              "payload": {
+                "code": "puan = 72\nif puan >= 85:\n    harf = \"AA\"\nelif puan >= 70:\n    harf = \"BB\"\nelse:\n    harf = \"FF\"\nprint(harf)",
+                "language": "python",
+                "expectedOutput": "BB",
+                "explanation": "72, 85 eşiğini geçmez ama 70 eşiğini geçer; elif dalı çalışır ve BB yazdırılır."
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l1-13",
+              "type": "warning",
+              "position": 13,
+              "payload": {
+                "title": "Atama (=) ile karşılaştırmayı (==) karıştırmak",
+                "text": "if x = 5 yazmak SyntaxError üretir; karşılaştırma için if x == 5 kullanılmalıdır. Ayrıca \"5\" + 5 gibi farklı tipleri toplamak TypeError üretir; açıkça dönüştürün."
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l1-14",
+              "type": "expandable",
+              "position": 14,
+              "payload": {
+                "title": "Koşul zincirlerinde erken çıkış",
+                "text": "Derin iç içe if’ler yerine erken return veya elif zinciri kullanmak okunabilirliği artırır. Her koşulun tek bir sorumluluğu olmalı; aksi halde test etmek zorlaşır."
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l1-15",
+              "type": "summary",
+              "position": 15,
+              "payload": {
+                "points": [
+                  "int, float, str ve bool temel tiplerdir; dinamik tipleme çalışma zamanında uygulanır.",
+                  "Kayan noktalı karşılaştırmalarda epsilon veya Decimal tercih edin.",
+                  "if/elif/else ilk doğru dalda durur; sıralama önemlidir.",
+                  "= atama, == karşılaştırmadır."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l1-16",
+              "type": "references",
+              "position": 16,
+              "payload": {
+                "items": [
+                  {
+                    "title": "Python — Yerleşik Tipler",
+                    "url": "https://docs.python.org/3/library/stdtypes.html"
+                  },
+                  {
+                    "title": "Python — Decimal Modülü",
+                    "url": "https://docs.python.org/3/library/decimal.html"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": []
+        },
+        {
+          "id": "lesson-beun-python-m2-l2",
+          "title": "Uygulama: for ve while Döngüleriyle Tekrar Kontrolü",
+          "type": "practice",
+          "estimatedMinutes": 6,
+          "objective": "for/range ve while döngülerini uygun senaryolarda seçerek toplam ve filtreleme hesabı yapmak.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "position": 2,
+          "xpReward": 20,
+          "blocks": [
+            {
+              "id": "blk-beun-python-m2-l2-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Uygulama: for ve while Döngüleriyle Tekrar Kontrolü"
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l2-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Bir koleksiyonun her öğesi üzerinde gezinmek veya belirli sayıda tekrar yapmak için for döngüsü en güvenli tercihtir. Tekrar sayısı baştan bilinmiyorsa ve bir koşul bozulana dek devam etmek gerekiyorsa while kullanılır; ancak while döngüsünde koşulu sonlandıracak güncelleme unutulursa sonsuz döngü oluşur."
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l2-3",
+              "type": "code",
+              "position": 3,
+              "payload": {
+                "language": "python",
+                "filename": "harcama_toplam.py",
+                "code": "harcamalar = [120, 45, 310, 80, 195]\ntoplam = 0\nyuz_ustu = 0\n\nfor tutar in harcamalar:\n    toplam += tutar\n    if tutar >= 100:\n        yuz_ustu += 1\n\nprint(f\"Toplam: {toplam} TL, 100 TL ve üzeri işlem sayısı: {yuz_ustu}\")"
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l2-4",
+              "type": "practice",
+              "position": 4,
+              "payload": {
+                "objective": "Verilen bir puan listesinde 70 ve üzeri notların sayısını ve ortalamasını for döngüsüyle hesaplamak.",
+                "requirements": [
+                  "En az 5 sınav puanı içeren bir liste tanımlayın.",
+                  "for döngüsü içinde 70 ve üzeri puanları sayın ve toplamı biriktirin.",
+                  "Bölme işleminden önce liste uzunluğunun 0 olmadığını if ile doğrulayın."
+                ],
+                "deliverables": [
+                  "Çalışır durumda puan_analizi.py betiği"
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l2-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Özet",
+                "text": "for döngüsü bilinen koleksiyon ve aralıklar için idealdir; while döngüsünde ise bitiş koşulunun mutlaka güncellendiğinden emin olunmalıdır."
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l2-6",
+              "type": "callout",
+              "position": 6,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "Python for ve range(): https://docs.python.org/3/tutorial/controlflow.html#for-statements"
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l2-7",
+              "type": "youtube",
+              "position": 7,
+              "payload": {
+                "videoId": "193FHDiyU7o",
+                "title": "Python'da For Döngüleri (Bilgisayar Proglamlama / Python Dilinde Programlama)"
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l2-8",
+              "type": "heading",
+              "position": 8,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Döngü Seçimi ve Sınırlar"
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l2-9",
+              "type": "term",
+              "position": 9,
+              "payload": {
+                "term": "İterasyon",
+                "definition": "Bir işlemin koleksiyon veya aralık üzerinde tekrar tekrar yürütülmesi. for, üzerinde gezilebilir (iterable) nesneleri dolaşır."
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l2-10",
+              "type": "term",
+              "position": 10,
+              "payload": {
+                "term": "Sonsuz döngü",
+                "definition": "Koşulu hiç yanlış olmayan while döngüsü. break ile çıkılmazsa program takılır."
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l2-11",
+              "type": "table",
+              "position": 11,
+              "payload": {
+                "headers": [
+                  "Döngü",
+                  "Ne zaman kullanılır",
+                  "Tipik kalıp"
+                ],
+                "rows": [
+                  [
+                    "for",
+                    "Bilinen koleksiyon/aralık",
+                    "for i in range(n):"
+                  ],
+                  [
+                    "while",
+                    "Koşula bağlı tekrar",
+                    "while devam: ..."
+                  ],
+                  [
+                    "break/continue",
+                    "Erken çıkış / adım atlama",
+                    "if kosul: break"
+                  ]
+                ],
+                "caption": "for ve while seçim rehberi"
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l2-12",
+              "type": "knowledge_check",
+              "position": 12,
+              "payload": {
+                "question": "range(3) hangi sayıları üretir?",
+                "options": [
+                  {
+                    "label": "0, 1, 2",
+                    "correct": true
+                  },
+                  {
+                    "label": "1, 2, 3",
+                    "correct": false
+                  },
+                  {
+                    "label": "0, 1, 2, 3",
+                    "correct": false
+                  }
+                ],
+                "explanation": "range başlangıç 0, bitiş hariç çalışır; bu yüzden range(3) 0,1,2 üretir."
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l2-13",
+              "type": "predict",
+              "position": 13,
+              "payload": {
+                "code": "toplam = 0\nfor sayi in range(1, 5):\n    toplam += sayi\nprint(toplam)",
+                "language": "python",
+                "expectedOutput": "10",
+                "explanation": "1+2+3+4 = 10. range(1,5) 5’i içermez."
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l2-14",
+              "type": "warning",
+              "position": 14,
+              "payload": {
+                "title": "Döngü içinde listeyi değiştirmek",
+                "text": "for döngüsüyle gezdiğiniz listeye eleman ekleyip silmek, elemanların atlanmasına yol açar. Bunun yerine yeni bir liste oluşturun veya kopya üzerinde gezinin."
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l2-15",
+              "type": "expandable",
+              "position": 15,
+              "payload": {
+                "title": "enumerate ve zip ile okunabilir döngüler",
+                "text": "for i, ad in enumerate(isimler): indeks ve değeri birlikte verir. for ad, not_ in zip(isimler, notlar): iki koleksiyonu paralel dolaşır. Manuel sayaç tutmayı azaltır."
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l2-16",
+              "type": "summary",
+              "position": 16,
+              "payload": {
+                "points": [
+                  "for bilinen koleksiyonlar, while koşula bağlı tekrarlar için uygundur.",
+                  "range(başlangıç, bitiş, adım) bitişi içermez.",
+                  "break ve continue akışı kontrol eder.",
+                  "Gezinirken koleksiyonu değiştirmekten kaçının."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-python-m2-l2-17",
+              "type": "references",
+              "position": 17,
+              "payload": {
+                "items": [
+                  {
+                    "title": "Python — for Deyimi",
+                    "url": "https://docs.python.org/3/tutorial/controlflow.html#for-statements"
+                  },
+                  {
+                    "title": "Python — range Fonksiyonu",
+                    "url": "https://docs.python.org/3/library/stdtypes.html#range"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": [],
+          "quiz": {
+            "id": "quiz-beun-python-m2",
+            "title": "Modül 2 Mini Quiz: Değişkenler, Koşullar ve Döngüler",
+            "description": "Koşul değerlendirme, döngü anahtar sözcükleri ve temel veri tiplerini ölçen 4 soruluk değerlendirme.",
+            "quizVersion": 1,
+            "timeLimitSeconds": null,
+            "passPercent": 70,
+            "xpReward": 25,
+            "position": 2,
+            "questions": [
+              {
+                "id": "q-beun-python-m2-1",
+                "type": "single",
+                "prompt": "Python'da bir if/elif/else zincirinde iki koşul birden doğruysa hangisi çalışır?",
+                "payload": {},
+                "points": 10,
+                "position": 1,
+                "correctExplanation": "if/elif/else yapısında koşullar yukarıdan aşağıya kontrol edilir ve doğru olan ilk blok çalıştırıldıktan sonra zincirden çıkılır.",
+                "distractorRationales": {
+                  "ao-beun-python-m2-q1-2": "Zincirde yalnızca ilk eşleşen dal yürütülür; tüm doğru dallar çalışmaz.",
+                  "ao-beun-python-m2-q1-3": "else bloğu yalnızca üstteki hiçbir koşul sağlanmadığında çalışır.",
+                  "ao-beun-python-m2-q1-4": "İki koşulun doğru olması sözdizimi hatası değildir; sıralama önemlidir."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-python-m2-q1-1",
+                    "label": "Yukarıdan aşağıya ilk doğru olan dal",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-python-m2-q1-2",
+                    "label": "Doğru olan tüm dallar sırayla",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-python-m2-q1-3",
+                    "label": "Yalnızca else dalı",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-python-m2-q1-4",
+                    "label": "Hiçbiri, Python hata verir",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-python-m2-2",
+                "type": "multiple",
+                "prompt": "Aşağıdakilerden hangileri Python'da döngü akışını doğrudan kontrol eden anahtar sözcüklerdir?",
+                "payload": {
+                  "minSelections": 2,
+                  "maxSelections": 3
+                },
+                "points": 15,
+                "position": 2,
+                "correctExplanation": "break döngüyü tamamen sonlandırır, continue ise mevcut adımı atlayıp bir sonraki yinelemeye geçer.",
+                "distractorRationales": {
+                  "ao-beun-python-m2-q2-3": "def fonksiyon tanımlamak için kullanılır, döngü kontrol anahtar sözcüğü değildir.",
+                  "ao-beun-python-m2-q2-4": "import dış modülleri programa dahil eder."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-python-m2-q2-1",
+                    "label": "break",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-python-m2-q2-2",
+                    "label": "continue",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-python-m2-q2-3",
+                    "label": "def",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-python-m2-q2-4",
+                    "label": "import",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-python-m2-3",
+                "type": "fill",
+                "prompt": "Python'da bir if koşulundan sonra ek bir alternatif koşul yazmak için kullanılan anahtar sözcük nedir?",
+                "payload": {
+                  "placeholder": "Anahtar sözcüğü yazın",
+                  "maxLength": 20,
+                  "caseSensitive": false,
+                  "normalizationPolicyVersion": "tr-nfc-v1"
+                },
+                "points": 10,
+                "position": 3,
+                "correctExplanation": "Python'da 'else if' ifadesinin kısa ve geçerli yazımı elif anahtar sözcüğüdür.",
+                "distractorRationales": {
+                  "else if": "C/JavaScript'te kullanılan 'else if' Python'da sözdizimi hatası verir; doğru yazım elif'tir."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-python-m2-q3-1",
+                    "label": "elif",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-python-m2-4",
+                "type": "boolean",
+                "prompt": "range(5) ifadesi 0, 1, 2, 3 ve 4 tam sayılarını üretir (5 dahil değildir).",
+                "payload": {},
+                "points": 10,
+                "position": 4,
+                "correctExplanation": "Python'da range(n) sıfırdan başlar ve üst sınır olan n değerini dahil etmeden toplam n adet sayı üretir.",
+                "distractorRationales": {
+                  "ao-beun-python-m2-q4-2": "range(5) 5'i içermez; 1'den 5'e kadar saymak için range(1, 6) yazılmalıdır."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-python-m2-q4-1",
+                    "label": "Doğru",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-python-m2-q4-2",
+                    "label": "Yanlış",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-python-3",
+      "name": "Fonksiyonlar ve koleksiyonlar",
+      "description": "Tekrar kullanılabilir fonksiyonlar, liste ve sözlüklerle veri modelleme ve final not/harcama hesaplayıcısı.",
+      "position": 3,
+      "lessons": [
+        {
+          "id": "lesson-beun-python-m3-l1",
+          "title": "Fonksiyon Tasarımı, Liste ve Sözlükler",
+          "type": "reading",
+          "estimatedMinutes": 5,
+          "objective": "Parametre alan ve return ile değer döndüren fonksiyonlar yazmak, liste ve sözlükleri uygun durumlarda seçmek.",
+          "completionRule": "view",
+          "preview": false,
+          "position": 1,
+          "xpReward": 15,
+          "blocks": [
+            {
+              "id": "blk-beun-python-m3-l1-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Fonksiyon Tasarımı, Liste ve Sözlükler"
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l1-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Fonksiyonlar bir işi tek bir sorumluluk altında toplayarak kod tekrarını azaltır ve test edilebilirliği artırır. Bir fonksiyon sonucu ekrana yazdırmak (print) yerine return ile döndürdüğünde, bu değer başka hesaplamalarda güvenle kullanılabilir. Koleksiyon tarafında sıralı öğeler için list, anahtar-değer eşleştirmeleri için dict ve benzersiz öğeler için set kullanılır."
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l1-3",
+              "type": "code",
+              "position": 3,
+              "payload": {
+                "language": "python",
+                "filename": "ortalama_fonksiyon.py",
+                "code": "def ortalama_hesapla(notlar: list[float]) -> float:\n    if not notlar:\n        return 0.0\n    return round(sum(notlar) / len(notlar), 2)\n\nders_notlari = {\"Algoritma\": [80, 90], \"Veri\": [75, 85]}\nfor ders, puanlar in ders_notlari.items():\n    print(f\"{ders}: {ortalama_hesapla(puanlar)}\")"
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l1-4",
+              "type": "callout",
+              "position": 4,
+              "payload": {
+                "title": "Özet",
+                "text": "return kullanan küçük fonksiyonlar ve doğru seçilmiş koleksiyonlar (list, dict, tuple, set) okunaklı ve hatasız Python programlarının temelidir."
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l1-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "Python Veri Yapıları: https://docs.python.org/3/tutorial/datastructures.html | Fonksiyon Tanımlama: https://docs.python.org/3/tutorial/controlflow.html#defining-functions"
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l1-6",
+              "type": "heading",
+              "position": 6,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Fonksiyon Sözleşmesi ve Koleksiyonlar"
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l1-7",
+              "type": "term",
+              "position": 7,
+              "payload": {
+                "term": "Parametre / argüman",
+                "definition": "Fonksiyon tanımındaki değişken parametre, çağrı sırasında gönderilen değer argümandır."
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l1-8",
+              "type": "term",
+              "position": 8,
+              "payload": {
+                "term": "Saf fonksiyon",
+                "definition": "Aynı girdiye her zaman aynı çıktıyı veren ve dış durumu değiştirmeyen fonksiyon. Test edilmesi ve akıl yürütülmesi kolaydır."
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l1-9",
+              "type": "table",
+              "position": 9,
+              "payload": {
+                "headers": [
+                  "Koleksiyon",
+                  "Özellik",
+                  "Tipik kullanım"
+                ],
+                "rows": [
+                  [
+                    "list",
+                    "Sıralı, değiştirilebilir",
+                    "Sıra önemli kayıtlar"
+                  ],
+                  [
+                    "dict",
+                    "Anahtar-değer, hızlı arama",
+                    "Ad→not eşlemesi"
+                  ],
+                  [
+                    "tuple",
+                    "Sıralı, değiştirilemez",
+                    "Sabit kayıtlar, döndürülen çoklu değer"
+                  ]
+                ],
+                "caption": "Liste, sözlük ve tuple seçimi"
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l1-10",
+              "type": "knowledge_check",
+              "position": 10,
+              "payload": {
+                "question": "Bir fonksiyonun “saf” (pure) sayılması için hangisi doğrudur?",
+                "options": [
+                  {
+                    "label": "Aynı girdi için aynı çıktıyı verir ve dış durumu değiştirmez",
+                    "correct": true
+                  },
+                  {
+                    "label": "Mutlaka print() ile çıktı yazar",
+                    "correct": false
+                  },
+                  {
+                    "label": "Global değişken kullanır",
+                    "correct": false
+                  }
+                ],
+                "explanation": "Saf fonksiyon yan etkisizdir; aynı girdi aynı çıktıyı üretir."
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l1-11",
+              "type": "predict",
+              "position": 11,
+              "payload": {
+                "code": "notlar = {}\nnotlar[\"Ada\"] = 90\nprint(notlar.get(\"Ada\"), notlar.get(\"Ece\", 0))",
+                "language": "python",
+                "expectedOutput": "90 0",
+                "explanation": "get() var olan anahtarın değerini, yoksa verilen varsayılanı (0) döndürür; KeyError oluşmaz."
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l1-12",
+              "type": "warning",
+              "position": 12,
+              "payload": {
+                "title": "Değiştirilebilir varsayılan argüman",
+                "text": "def ekle(x, liste=[]) tanımındaki liste tüm çağrılar arasında paylaşılır. Bunun yerine liste=None alıp içeride liste = liste or [] oluşturun."
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l1-13",
+              "type": "expandable",
+              "position": 13,
+              "payload": {
+                "title": "Tip ipuçları (type hints)",
+                "text": "def ortalama(notlar: list[float]) -> float: imzası, okuyucuya ve editöre girdi ve çıktı tiplerini açıklar. Python çalışma zamanında zorlamaz; static kontrol araçları (mypy, pyright) hataları erken yakalar."
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l1-14",
+              "type": "summary",
+              "position": 14,
+              "payload": {
+                "points": [
+                  "Fonksiyonlar parametre alır, return ile değer döndürür.",
+                  "Saf fonksiyonlar test edilebilir ve öngörülebilirdir.",
+                  "dict anahtar-değer eşlemesinde hızlı arama sağlar.",
+                  "Değiştirilebilir varsayılan argümanlardan kaçının."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l1-15",
+              "type": "references",
+              "position": 15,
+              "payload": {
+                "items": [
+                  {
+                    "title": "Python — Fonksiyon Tanımlama",
+                    "url": "https://docs.python.org/3/tutorial/controlflow.html#defining-functions"
+                  },
+                  {
+                    "title": "Python — Veri Yapıları",
+                    "url": "https://docs.python.org/3/tutorial/datastructures.html"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": []
+        },
+        {
+          "id": "lesson-beun-python-m3-l2",
+          "title": "Final Uygulaması: Basit Not ve Harcama Hesaplayıcısı",
+          "type": "practice",
+          "estimatedMinutes": 6,
+          "objective": "Fonksiyonlar, sözlükler ve listeler kullanarak kategori bazlı harcama ve ağırlıklı not hesaplayan modüler bir betik tamamlamak.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "position": 2,
+          "xpReward": 20,
+          "blocks": [
+            {
+              "id": "blk-beun-python-m3-l2-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Final Uygulaması: Basit Not ve Harcama Hesaplayıcısı"
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l2-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Bu final uygulamasında ilk üç modülde öğrendiğimiz tüm yapı taşlarını birleştiriyoruz. Aşağıdaki örnek, öğrencinin haftalık harcamalarını kategorilere göre gruplar ve toplam bütçe kullanımını hesaplar. Aynı mimariyi ders kredisi ve sınav ağırlığı hesaplamak için de genişletebilirsiniz."
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l2-3",
+              "type": "code",
+              "position": 3,
+              "payload": {
+                "language": "python",
+                "filename": "butce_hesaplayici.py",
+                "code": "def kategori_ozeti(kayitlar: list[dict]) -> dict[str, float]:\n    ozet: dict[str, float] = {}\n    for kayit in kayitlar:\n        kat = kayit[\"kategori\"]\n        ozet[kat] = ozet.get(kat, 0.0) + float(kayit[\"tutar\"])\n    return ozet\n\nornek_kayitlar = [\n    {\"kategori\": \"Ulaşım\", \"tutar\": 45.0},\n    {\"kategori\": \"Yemek\", \"tutar\": 135.5},\n    {\"kategori\": \"Ulaşım\", \"tutar\": 30.0},\n    {\"kategori\": \"Kitap\", \"tutar\": 210.0}\n]\n\nrapor = kategori_ozeti(ornek_kayitlar)\ntoplam = sum(rapor.values())\nfor kat, tutar in rapor.items():\n    print(f\"{kat}: {tutar:.2f} TL\")\nprint(f\"Genel Toplam: {toplam:.2f} TL\")"
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l2-4",
+              "type": "practice",
+              "position": 4,
+              "payload": {
+                "objective": "Kategori bazlı harcama veya ağırlıklı ders notu hesaplayan, boş girdi durumunda güvenli dönen bir Python betiği geliştirmek.",
+                "requirements": [
+                  "En az iki ayrı fonksiyon tanımlayın (hesaplama ve biçimlendirilmiş özet üretimi).",
+                  "Sözlüklerde eksik anahtar hatasını (KeyError) önlemek için .get() metodunu kullanın.",
+                  "Bütçe sınırı aşılırsa veya not 60 altındaysa açıklayıcı bir uyarı mesajı üretin."
+                ],
+                "deliverables": [
+                  "Test edilmiş butce_ve_not.py dosyası ve en az iki farklı veri setiyle doğrulanmış çıktı"
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l2-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Özet",
+                "text": "Hesaplama mantığını fonksiyonlara ayırmak ve dict.get() gibi güvenli yöntemler kullanmak, gerçek hayattaki küçük araçları kolayca bakım yapılabilir kılar."
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l2-6",
+              "type": "callout",
+              "position": 6,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "Python Sözlük Metodları: https://docs.python.org/3/library/stdtypes.html#mapping-types-dict"
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l2-7",
+              "type": "youtube",
+              "position": 7,
+              "payload": {
+                "videoId": "zZnahp1th0g",
+                "title": "Fibonacci Fonksiyonu ile Alıştırma (Bilgisayar Proglamlama / Python Dilinde Programlama)"
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l2-8",
+              "type": "heading",
+              "position": 8,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Para ve Not Hesaplarında Doğruluk"
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l2-9",
+              "type": "term",
+              "position": 9,
+              "payload": {
+                "term": "Modülerlik",
+                "definition": "Bir programı tek sorumluluklu küçük fonksiyonlara ayırma. Hesaplama, biçimlendirme ve girdi okuma ayrı fonksiyonlara taşınır."
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l2-10",
+              "type": "term",
+              "position": 10,
+              "payload": {
+                "term": "Yuvarlama hatası",
+                "definition": "Kayan noktalı sayılarla para hesaplarında biriken küçük sapma. round() veya Decimal ile kontrol altına alınır."
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l2-11",
+              "type": "table",
+              "position": 11,
+              "payload": {
+                "headers": [
+                  "Parça",
+                  "Sorumluluk",
+                  "Örnek fonksiyon"
+                ],
+                "rows": [
+                  [
+                    "Girdi",
+                    "Ham veriyi okuma ve doğrulama",
+                    "oku_harcama()"
+                  ],
+                  [
+                    "Hesaplama",
+                    "Toplam ve ortalama üretme",
+                    "toplam(harcamalar)"
+                  ],
+                  [
+                    "Çıktı",
+                    "Biçimlendirme ve yazdırma",
+                    "raporla(sonuc)"
+                  ]
+                ],
+                "caption": "Hesaplayıcıyı üç sorumluluğa ayırma"
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l2-12",
+              "type": "knowledge_check",
+              "position": 12,
+              "payload": {
+                "question": "Para toplamını iki ondalıkla güvenilir göstermek için hangisi en uygundur?",
+                "options": [
+                  {
+                    "label": "Decimal ile hesaplayıp yalnızca gösterirken biçimlendirmek",
+                    "correct": true
+                  },
+                  {
+                    "label": "Her adımda int() ile kesmek",
+                    "correct": false
+                  },
+                  {
+                    "label": "float toplamı hiç yuvarlamadan yazdırmak",
+                    "correct": false
+                  }
+                ],
+                "explanation": "Decimal ondalık hatayı önler; biçimlendirme yalnızca sunumda yapılır."
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l2-13",
+              "type": "predict",
+              "position": 13,
+              "payload": {
+                "code": "from decimal import Decimal\nprint(Decimal(\"0.1\") + Decimal(\"0.2\"))",
+                "language": "python",
+                "expectedOutput": "0.3",
+                "explanation": "Decimal ondalık değerleri tam temsil eder; float’taki 0.30000000000000004 sorunu oluşmaz."
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l2-14",
+              "type": "warning",
+              "position": 14,
+              "payload": {
+                "title": "Hesaplama ile biçimlendirmeyi karıştırmak",
+                "text": "Ara toplamlarda yuvarlamak, sonucu saptırabilir. Hesaplamayı tam hassasiyetle yapın; yalnızca nihai çıktıda f\"{tutar:.2f}\" ile biçimlendirin."
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l2-15",
+              "type": "expandable",
+              "position": 15,
+              "payload": {
+                "title": "dataclass ile temiz kayıt modeli",
+                "text": "from dataclasses import dataclass ile @dataclass class Harcama: ad: str; tutar: Decimal tanımlamak, sözlükle yönetilen dağınık kayıtları tip güvenli ve okunaklı nesnelere dönüştürür."
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l2-16",
+              "type": "summary",
+              "position": 16,
+              "payload": {
+                "points": [
+                  "Hesaplama, girdi ve sunum sorumluluklarını ayırın.",
+                  "Para için Decimal veya kontrollü yuvarlama kullanın.",
+                  "dict.get varsayılan değerle eksik anahtarları güvenle işler.",
+                  "Modüler fonksiyonlar test edilebilir ve yeniden kullanılabilir."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-python-m3-l2-17",
+              "type": "references",
+              "position": 17,
+              "payload": {
+                "items": [
+                  {
+                    "title": "Python — Decimal Modülü",
+                    "url": "https://docs.python.org/3/library/decimal.html"
+                  },
+                  {
+                    "title": "Python — dataclasses",
+                    "url": "https://docs.python.org/3/library/dataclasses.html"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": [],
+          "quiz": {
+            "id": "quiz-beun-python-m3",
+            "title": "Modül 3 Mini Quiz: Fonksiyonlar ve Koleksiyonlar",
+            "description": "Fonksiyon dönüş değerleri, veri yapısı seçimi ve sözlük güvenliğini ölçen 4 soruluk final değerlendirmesi.",
+            "quizVersion": 1,
+            "timeLimitSeconds": null,
+            "passPercent": 70,
+            "xpReward": 35,
+            "position": 3,
+            "questions": [
+              {
+                "id": "q-beun-python-m3-1",
+                "type": "single",
+                "prompt": "Bir Python fonksiyonunda return ifadesi yazılmazsa fonksiyon çağrıldığında ne döndürür?",
+                "payload": {},
+                "points": 10,
+                "position": 1,
+                "correctExplanation": "return içermeyen bir Python fonksiyonu çalışmasını tamamladığında varsayılan olarak None nesnesini döndürür.",
+                "distractorRationales": {
+                  "ao-beun-python-m3-q1-2": "0 sayısal bir değerdir ve açıkça return 0 yazılmadıkça döndürülmez.",
+                  "ao-beun-python-m3-q1-3": "False mantıksal değerdir; boş dönüş anlamına gelmez.",
+                  "ao-beun-python-m3-q1-4": "return yazmamak Python'da sözdizimi hatası değildir."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-python-m3-q1-1",
+                    "label": "None",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-python-m3-q1-2",
+                    "label": "0",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-python-m3-q1-3",
+                    "label": "False",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-python-m3-q1-4",
+                    "label": "SyntaxError hatası fırlatır",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-python-m3-2",
+                "type": "multiple",
+                "prompt": "Aşağıdakilerden hangileri Python'da oluşturulduktan sonra içeriği değiştirilebilen (mutable) koleksiyon tipleridir?",
+                "payload": {
+                  "minSelections": 2,
+                  "maxSelections": 3
+                },
+                "points": 15,
+                "position": 2,
+                "correctExplanation": "list ve dict oluşturulduktan sonra öğe ekleme, silme ve güncellemeye izin veren değiştirilebilir (mutable) yapılardır.",
+                "distractorRationales": {
+                  "ao-beun-python-m3-q2-3": "tuple (demet) değiştirilemez (immutable) bir koleksiyondur.",
+                  "ao-beun-python-m3-q2-4": "str (metin) karakter düzeyinde yerinde değiştirilemez."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-python-m3-q2-1",
+                    "label": "list",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-python-m3-q2-2",
+                    "label": "dict",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-python-m3-q2-3",
+                    "label": "tuple",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-python-m3-q2-4",
+                    "label": "str",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-python-m3-3",
+                "type": "matching",
+                "prompt": "Python koleksiyon tiplerini en uygun kullanım amaçlarıyla eşleştirin.",
+                "payload": {
+                  "matchOptions": [
+                    "Anahtar-değer eşleştirmesi",
+                    "Sıralı ve değiştirilebilir liste",
+                    "Benzersiz öğeler kümesi"
+                  ]
+                },
+                "points": 15,
+                "position": 3,
+                "correctExplanation": "dict anahtar-değer çiftlerini, list sıralı değiştirilebilir dizileri, set ise tekrar etmeyen benzersiz öğeleri tutar.",
+                "distractorRationales": {
+                  "eşleştirme": "Anahtar ile hızlı erişim için dict, tekrarları otomatik elemek için set seçilmelidir."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-python-m3-q3-1",
+                    "label": "dict",
+                    "isCorrect": true,
+                    "matchKey": "Anahtar-değer eşleştirmesi",
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-python-m3-q3-2",
+                    "label": "list",
+                    "isCorrect": true,
+                    "matchKey": "Sıralı ve değiştirilebilir liste",
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-python-m3-q3-3",
+                    "label": "set",
+                    "isCorrect": true,
+                    "matchKey": "Benzersiz öğeler kümesi",
+                    "position": 3
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-python-m3-4",
+                "type": "fill",
+                "prompt": "Bir fonksiyonun sonucunu çağırıldığı yere geri göndermek için hangi Python anahtar sözcüğü kullanılır?",
+                "payload": {
+                  "placeholder": "Anahtar sözcük",
+                  "maxLength": 20,
+                  "caseSensitive": false,
+                  "normalizationPolicyVersion": "tr-nfc-v1"
+                },
+                "points": 10,
+                "position": 4,
+                "correctExplanation": "return anahtar sözcüğü fonksiyonun çalışmasını bitirir ve belirtilen değeri çağırana iletir.",
+                "distractorRationales": {
+                  "print": "print() yalnızca ekrana metin yazar; çağıran koda değer döndürmez."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-python-m3-q4-1",
+                    "label": "return",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

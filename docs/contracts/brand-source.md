@@ -1,8 +1,8 @@
 # Beün Academy — BEÜN Kurumsal Marka, Logo ve Renk Kaynak Sözleşmesi (`brand-source.md`)
 
-- **Paket ID:** `P00-Reference`
+- **Paket ID:** `P00-Reference-V5`
 - **Sahip:** `@reference`
-- **Durum:** `VERIFIED` (Resmi BEÜN SVG/PNG logoları, Kurumsal Kimlik Kılavuzu © 2024 renk/tipografi sayfaları ve Adobe Swatch Exchange `.ase` RGB paleti resmi `beun.edu.tr` sunucularından doğrulandı ve `assets/brand/` altına SHA256 kanıtıyla kaydedildi)
+- **Durum:** `VERIFIED` (Resmi BEÜN SVG/PNG logoları, Kurumsal Kimlik Kılavuzu © 2024 renk/tipografi sayfaları ve Adobe Swatch Exchange `.ase` RGB paleti resmi `beun.edu.tr` sunucularından doğrulandı; V5 white-first `#FFFFFF` token uyumu güncellendi ve `assets/brand/` altına SHA256 kanıtıyla kaydedildi)
 - **Tarih:** `2026-11-26`
 
 ---
@@ -82,14 +82,14 @@ Yalnızca resmi `beun.edu.tr` sunucularından indirilen ve doğrulanan orijinal 
 | `accent.secondary` | `#0032A0` | `#5B8DEF` | Kurumsal lacivert (`brand.navy.source`) bazlı ikincil aksan. |
 | `accent.brandHighlight` | `#E30A17` | `#FF4D58` | Kurumsal kırmızı (`brand.red.source`) bazlı seçilmiş kurumsal vurgu. **Kural:** Semantik `danger` (hata/silme) durumundan ikon ve bağlamla ayrılır. |
 | `accent.subtle` | `#E6F7FA` | `#0D2A33` | Seçili chip, aktif ders satırı veya bilgi kutusu için hafif turkuaz arka plan tonu. |
-| `canvas` | `#F7F9FC` | `#0B0F17` | Sayfa ana arka planı (Light: temiz soğuk-nötr beyaz; Dark: doğrudan invert edilmemiş derin nötr koyu yüzey). |
+| `canvas` | `#FFFFFF` | `#0B0F17` | Sayfa ana arka planı (V5 White-first: saf beyaz `#FFFFFF` ana canvas; Dark: doğrudan invert edilmemiş derin nötr koyu yüzey). |
 | `surface` | `#FFFFFF` | `#131A26` | Kart (`CourseCard`, `ContinueCard`), liste satırı ve ana içerik yüzeyi. |
 | `surfaceElevated` | `#FFFFFF` | `#1C2536` | Bottom sheet, dialog ve yükseltilmiş menü yüzeyi. |
-| `surfaceMuted` | `#EEF2F6` | `#172030` | Input arka planı (`SearchField`), skeleton ve pasif chip yüzeyi. |
-| `text.primary` | `#111827` | `#F3F6FA` | Birincil başlık ve gövde metni (`canvas`/`surface` üzerinde `> 13:1` kontrast). |
+| `surfaceMuted` | `#F6F7F8` | `#172030` | İkincil nötr yüzey, input arka planı (`SearchField`), skeleton ve pasif chip yüzeyi (`09_MOTION_ADAPTIVE_UI.md` & `src/design-system/tokens/colors.ts` uyumlu). |
+| `text.primary` | `#171A1C` | `#F3F6FA` | Birincil başlık ve gövde metni (`canvas`/`surface` üzerinde `> 16:1` kontrast). |
 | `text.secondary` | `#4B5563` (`#53565A` Cool Gray 11 C uyumlu) | `#A3B1C6` | Yardımcı açıklama, modül/süre bilgisi (`≥ 5.5:1` kontrast). |
-| `text.muted` | `#6B7280` | `#7A899F` | İkincil ipucu ve zaman damgası (`≥ 4.5:1` kontrast). |
-| `border.subtle` / `divider` | `#E2E8F0` | `#232F42` | İnce kart sınırı ve liste ayırıcı çizgi (`1dp`). |
+| `text.muted` | `#596270` | `#7A899F` | İkincil ipucu ve zaman damgası (`≥ 4.5:1` kontrast). |
+| `border.subtle` / `divider` | `#E5E7EA` | `#232F42` | İnce kart sınırı ve liste ayırıcı çizgi (`1dp`). |
 | `focus` | `#007A8C` (`2dp` ring) | `#00E5FF` (`2dp` ring) | Klavye / erişilebilirlik odak halkası (`≥ 3:1` yüzey kontrastı). |
 | `success` | `#1E7E48` (`#28724F` Pantone 555 C bazlı) | `#34D399` | Doğrulanmış (`VERIFIED`) ders/quiz/XP durumu. |
 | `warning` | `#C84B00` (`#FE5000` Orange 021 C türevi) | `#FBBF24` | `PENDING` ("Senkronizasyon bekliyor") ve dikkat uyarıları. |

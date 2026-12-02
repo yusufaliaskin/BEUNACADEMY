@@ -1,0 +1,47 @@
+{
+  "sheet_open_long": {
+    "frames": 103,
+    "ty_start": 48,
+    "ty_end": 0,
+    "peak_overshoot": -1.45,
+    "settle_0_5px_ms": 402,
+    "settle_0_1px_ms": 497,
+    "first_3": [
+      {
+        "t": 0,
+        "ty": 48,
+        "o": 1
+      },
+      {
+        "t": 18,
+        "ty": 32.965,
+        "o": 1
+      },
+      {
+        "t": 30,
+        "ty": 13.2726,
+        "o": 1
+      }
+    ],
+    "last_3": [
+      {
+        "t": 1818,
+        "ty": 0,
+        "o": 1
+      },
+      {
+        "t": 1835,
+        "ty": 0,
+        "o": 1
+      },
+      {
+        "t": 1851,
+        "ty": 0,
+        "o": 1
+      }
+    ]
+  },
+  "curriculum_url": "http://localhost:18081/course/course-beun-python-101/curriculum",
+  "accordion_header_count": 0,
+  "errors": []
+}

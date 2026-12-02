@@ -1,0 +1,102 @@
+import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { ok } from '@/contracts/errors';
+import { FinalAssessmentScreen } from '@/features/assessment/ui/FinalAssessmentScreen';
+
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }) }));
+jest.mock('@/providers/AuthGateContext', () => ({ useAuthGate: () => ({ session: { user: { id: 'student-a' } } }) }));
+
+const mockRepo = {
+  getCourseFinal: jest.fn(),
+  listMyFinalAttempts: jest.fn(),
+  loadDraft: jest.fn(),
+  saveDraft: jest.fn(),
+  clearDraft: jest.fn(),
+  submitFinalAttempt: jest.fn(),
+  readFinalReceipt: jest.fn(),
+};
+jest.mock('@/providers/AppServicesProvider', () => ({
+  useOptionalAppServices: () => ({ localAssessment: mockRepo }),
+}));
+
+const detail = {
+  final: {
+    id: 'final-1', courseId: 'course-1', title: 'Kurs Final Sınavı', description: 'Final açıklaması',
+    version: 1, questionCount: 1, timeLimitSeconds: 600, passPercent: 70,
+  },
+  questions: [
+    {
+      id: 'q1', quizId: 'final-1', quizVersion: 1, type: 'single', prompt: 'Doğru seçenek hangisi?',
+      points: 5, position: 1,
+      options: [
+        { id: 'o1', questionId: 'q1', label: 'Doğru cevap', position: 1 },
+        { id: 'o2', questionId: 'q1', label: 'Yanlış cevap', position: 2 },
+      ],
+    },
+  ],
+};
+
+async function show() {
+  const query = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false, gcTime: 0 } } });
+  return render(
+    <QueryClientProvider client={query}>
+      <FinalAssessmentScreen courseId="course-1" />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  mockRepo.getCourseFinal.mockReset().mockResolvedValue(ok(detail));
+  mockRepo.listMyFinalAttempts.mockReset().mockResolvedValue(ok([]));
+  mockRepo.loadDraft.mockReset().mockResolvedValue(ok(null));
+  mockRepo.saveDraft.mockReset().mockResolvedValue(ok(null));
+  mockRepo.clearDraft.mockReset().mockResolvedValue(ok(undefined));
+  mockRepo.submitFinalAttempt.mockReset();
+  mockRepo.readFinalReceipt.mockReset();
+});
+
+test('renders the final start card with pass rule and empty history', async () => {
+  await show();
+  await waitFor(() => expect(screen.getByTestId('final-start-card')).toBeTruthy());
+  expect(screen.getByText('Kurs Final Sınavı')).toBeTruthy();
+  expect(screen.getByText(/Geçme: %70/)).toBeTruthy();
+  expect(screen.getByText(/Henüz final denemesi yok/)).toBeTruthy();
+});
+
+test('starts a graded attempt and shows the first question', async () => {
+  await show();
+  await waitFor(() => expect(screen.getByTestId('final-start-btn')).toBeTruthy());
+  fireEvent.press(screen.getByTestId('final-start-btn'));
+  await waitFor(() => expect(screen.getByTestId('final-question-q1')).toBeTruthy());
+  expect(screen.getByText('Doğru seçenek hangisi?')).toBeTruthy();
+  expect(screen.getByTestId('final-prev-btn').props.accessibilityState.disabled).toBe(true);
+});
+
+test('lists previous attempts and opens a stored receipt', async () => {
+  mockRepo.listMyFinalAttempts.mockResolvedValue(ok([
+    { attemptId: 'attempt-1', finalId: 'final-1', courseId: 'course-1', title: 'Kurs Final Sınavı', percent: 80, passed: true, submittedAt: '2026-12-01T10:00:00.000Z' },
+  ]));
+  mockRepo.readFinalReceipt.mockResolvedValue(ok({
+    attemptId: 'attempt-1'.padEnd(8, 'x'), clientAttemptId: 'attempt-1', finalId: 'final-1', finalVersion: 1,
+    accountId: 'student-a', requestHash: 'a'.repeat(64), score: 8, maxScore: 10, percent: 80, passPercent: 70,
+    passed: true, verifiedAt: '2026-12-01T10:00:00.000Z',
+    outcomes: [{ questionId: 'q1', correct: true, pointsAwarded: 5, maxPoints: 5, explanation: 'Doğru.' }],
+  }));
+  await show();
+  await waitFor(() => expect(screen.getByTestId('final-history-attempt-1')).toBeTruthy());
+  fireEvent.press(screen.getByTestId('final-history-view-attempt-1'));
+  await waitFor(() => expect(screen.getByTestId('final-result-card')).toBeTruthy());
+  expect(screen.getByText('Geçtiniz')).toBeTruthy();
+});
+
+test('opens the submit confirmation after answering and pressing submit', async () => {
+  await show();
+  await waitFor(() => expect(screen.getByTestId('final-start-btn')).toBeTruthy());
+  fireEvent.press(screen.getByTestId('final-start-btn'));
+  await waitFor(() => expect(screen.getByTestId('final-question-q1')).toBeTruthy());
+  fireEvent.press(screen.getByText('Doğru cevap'));
+  await waitFor(() => expect(screen.getByText('Yanıtlandı')).toBeTruthy());
+  fireEvent.press(screen.getByTestId('final-submit-btn'));
+  await waitFor(() => expect(screen.getByText('Finali gönder')).toBeTruthy());
+});

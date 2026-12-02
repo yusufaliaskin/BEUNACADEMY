@@ -1,0 +1,28 @@
+export {
+  BEUN_TABS,
+  COMPACT_TAB_VIEWPORT_BREAKPOINT,
+  getTabDisplayLabel,
+  type BeunTabDefinition,
+  type BeunTabName,
+} from './tabsConfig';
+export { GlassSurface, type GlassSurfaceProps } from './GlassSurface';
+export { BeunTabBar } from './BeunTabBar';
+export {
+  AdaptiveNavigationRail,
+  type AdaptiveNavigationRailProps,
+} from './AdaptiveNavigationRail';
+export {
+  FloatingCapsuleTabBar,
+  type FloatingCapsuleTabBarProps,
+} from './FloatingCapsuleTabBar';
+export {
+  FLOATING_TAB_BAR_BOTTOM_OFFSET,
+  FLOATING_TAB_BAR_HEIGHT,
+  IOS_STANDARD_TAB_BAR_HEIGHT,
+  useTabBarInset,
+  type TabBarInsetMetrics,
+} from './useTabBarInset';
+export {
+  TabSlotPlaceholder,
+  type TabSlotPlaceholderProps,
+} from './TabSlotPlaceholder';

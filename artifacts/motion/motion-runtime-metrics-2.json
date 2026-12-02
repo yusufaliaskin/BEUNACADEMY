@@ -1,0 +1,295 @@
+{
+  "dot3_count": 1,
+  "onboarding_dots": {
+    "frames": 68,
+    "first": [
+      [
+        1,
+        [
+          24,
+          8,
+          8
+        ]
+      ],
+      [
+        9,
+        [
+          24,
+          8,
+          8
+        ]
+      ],
+      [
+        26,
+        [
+          24,
+          8,
+          8
+        ]
+      ],
+      [
+        43,
+        [
+          24,
+          8,
+          8
+        ]
+      ]
+    ],
+    "mid": [
+      [
+        127,
+        [
+          24,
+          8,
+          8
+        ]
+      ],
+      [
+        143,
+        [
+          24,
+          8,
+          8
+        ]
+      ],
+      [
+        159,
+        [
+          24,
+          8,
+          8
+        ]
+      ],
+      [
+        207,
+        [
+          24,
+          8,
+          8
+        ]
+      ]
+    ],
+    "last": [
+      [
+        1076,
+        [
+          8,
+          8,
+          24
+        ]
+      ],
+      [
+        1093,
+        [
+          8,
+          8,
+          24
+        ]
+      ],
+      [
+        1109,
+        [
+          8,
+          8,
+          24
+        ]
+      ]
+    ],
+    "distinct_dot2_widths": [
+      8,
+      8.03,
+      8.08,
+      8.22,
+      8.36,
+      8.55,
+      8.77,
+      9.09,
+      9.22,
+      9.45,
+      9.91,
+      10.42,
+      10.64,
+      11.06,
+      11.78,
+      12.7,
+      13.3,
+      13.75,
+      15.08,
+      16.72,
+      17.64,
+      18.78,
+      21.53,
+      22.84
+    ],
+    "distinct_dot3_widths": [
+      8,
+      10.45,
+      13.2,
+      15.27,
+      16.91,
+      18.23,
+      19.28,
+      20.2,
+      20.92,
+      21.56,
+      22.08,
+      22.53,
+      22.89,
+      23.22,
+      23.44,
+      23.62,
+      23.77,
+      23.91,
+      23.95,
+      24
+    ]
+  },
+  "onboarding_card": {
+    "frames": 62,
+    "went_away": false,
+    "a": {
+      "start": 1,
+      "end": 1,
+      "min": 1,
+      "max": 1,
+      "distinct": 1,
+      "last_change_ms": 0
+    },
+    "d": {
+      "start": 1,
+      "end": 1,
+      "min": 1,
+      "max": 1,
+      "distinct": 1,
+      "last_change_ms": 0
+    },
+    "w": {
+      "start": 350,
+      "end": 350,
+      "min": 350,
+      "max": 350,
+      "distinct": 1,
+      "last_change_ms": 0
+    },
+    "o": {
+      "start": 1,
+      "end": 1,
+      "min": 1,
+      "max": 1,
+      "distinct": 1,
+      "last_change_ms": 0
+    }
+  },
+  "guest_url": "http://localhost:18081/home",
+  "filter_btn": 1,
+  "sheet_open_deferred": {
+    "frames": 43,
+    "went_away": false,
+    "a": {
+      "start": 1,
+      "end": 1,
+      "min": 1,
+      "max": 1,
+      "distinct": 1,
+      "last_change_ms": 0
+    },
+    "d": {
+      "start": 1,
+      "end": 1,
+      "min": 1,
+      "max": 1,
+      "distinct": 1,
+      "last_change_ms": 0
+    },
+    "tx": {
+      "start": 0,
+      "end": 0,
+      "min": 0,
+      "max": 0,
+      "distinct": 1,
+      "last_change_ms": 0
+    },
+    "ty": {
+      "start": 32.965,
+      "end": 0,
+      "min": -1.4475,
+      "max": 32.965,
+      "distinct": 41,
+      "last_change_ms": 913
+    },
+    "w": {
+      "start": 390,
+      "end": 390,
+      "min": 390,
+      "max": 390,
+      "distinct": 1,
+      "last_change_ms": 0
+    },
+    "o": {
+      "start": 1,
+      "end": 1,
+      "min": 1,
+      "max": 1,
+      "distinct": 1,
+      "last_change_ms": 0
+    }
+  },
+  "sheet_close_deferred": {
+    "frames": 50,
+    "went_away": true,
+    "a": {
+      "start": 1,
+      "end": 1,
+      "min": 1,
+      "max": 1,
+      "distinct": 1,
+      "last_change_ms": 0
+    },
+    "d": {
+      "start": 1,
+      "end": 1,
+      "min": 1,
+      "max": 1,
+      "distinct": 1,
+      "last_change_ms": 0
+    },
+    "tx": {
+      "start": 0,
+      "end": 0,
+      "min": 0,
+      "max": 0,
+      "distinct": 1,
+      "last_change_ms": 0
+    },
+    "ty": {
+      "start": 0,
+      "end": 403.704,
+      "min": 0,
+      "max": 403.704,
+      "distinct": 12,
+      "last_change_ms": 333
+    },
+    "w": {
+      "start": 390,
+      "end": 390,
+      "min": 390,
+      "max": 390,
+      "distinct": 1,
+      "last_change_ms": 0
+    },
+    "o": {
+      "start": 1,
+      "end": 1,
+      "min": 1,
+      "max": 1,
+      "distinct": 1,
+      "last_change_ms": 0
+    }
+  },
+  "post_login_url": "http://localhost:18081/login",
+  "quiz_start": 0,
+  "console_errors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ]
+}

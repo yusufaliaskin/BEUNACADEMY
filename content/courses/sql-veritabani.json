@@ -1,0 +1,1851 @@
+{
+  "schemaVersion": 1,
+  "category": {
+    "id": "cat-data",
+    "slug": "veri-bilimi",
+    "name": "Veri ve SQL",
+    "description": "İlişkisel veritabanı tasarımı, SQL sorgulama, veri bütünlüğü ve güvenli işlem (transaction) yönetimi.",
+    "accent": "#0032A0",
+    "artworkKey": "cat-data",
+    "position": 3
+  },
+  "course": {
+    "id": "course-beun-sql-101",
+    "slug": "sql-veritabani",
+    "title": "SQL ve Veritabanı Temelleri",
+    "subtitle": "İlişkisel tablolar, JOIN sorguları, toplulaştırma ve ACID transaction güvenliği",
+    "description": "İlişkisel veritabanlarının mantığını gerçek bir kütüphane şeması üzerinden öğrenin: birincil/yabancı anahtarlar, SELECT/WHERE/JOIN/GROUP BY sorguları ve veriyi koruyan atomik transaction işlemleri.",
+    "coverKey": "course-beun-sql-101/cover.webp",
+    "difficulty": "beginner",
+    "language": "tr",
+    "outcomes": [
+      "Birincil (PK) ve yabancı (FK) anahtarlarla veri bütünlüğü sağlayan ilişkisel tablolar tanımlamak",
+      "WHERE, JOIN, GROUP BY ve HAVING kullanarak çok tablolu analiz sorguları yazmak",
+      "BEGIN/COMMIT/ROLLBACK ve parametreli sorgularla güvenli veri işlemleri gerçekleştirmek"
+    ],
+    "prerequisites": [
+      "Temel tablo ve veri kavramlarına aşinalık"
+    ],
+    "skills": [
+      "SQL",
+      "İlişkisel Veri Modelleme",
+      "JOIN ve Aggregate",
+      "Transaction (ACID)"
+    ],
+    "targetAudience": "Veri tabanlarıyla güvenli ve tutarlı biçimde çalışmak isteyen yazılım ve veri öğrencileri",
+    "instructorName": "Beün Academy İçerik Ekibi",
+    "instructorTitle": null,
+    "published": true,
+    "contentVersion": 1
+  },
+  "modules": [
+    {
+      "id": "mod-beun-sql-1",
+      "name": "Tablolar, anahtarlar ve SELECT",
+      "description": "İlişkisel tablo şeması, birincil ve yabancı anahtar kısıtları, temel SELECT ve ORDER BY sorguları.",
+      "position": 1,
+      "lessons": [
+        {
+          "id": "lesson-beun-sql-m1-l1",
+          "title": "İlişkisel Tablolar, Birincil ve Yabancı Anahtarlar",
+          "type": "reading",
+          "estimatedMinutes": 5,
+          "objective": "Birincil anahtar (PRIMARY KEY) ile yabancı anahtar (FOREIGN KEY) arasındaki ilişkiyi açıklamak ve kütüphane tablolarını tanımlamak.",
+          "completionRule": "view",
+          "preview": true,
+          "position": 1,
+          "xpReward": 15,
+          "blocks": [
+            {
+              "id": "blk-beun-sql-m1-l1-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "İlişkisel Tablolar, Birincil ve Yabancı Anahtarlar"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l1-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "İlişkisel veritabanları veriyi tekrar etmeden düzenli tablolarda saklar. Her tablodaki satırı benzersiz kılan sütuna Birincil Anahtar (Primary Key — PK) denir; boş (NULL) olamaz ve tekrar edemez. Bir tablonun başka bir tablonun birincil anahtarına referans veren sütunu ise Yabancı Anahtar (Foreign Key — FK) olarak tanımlanır ve geçersiz referansların (yetim kayıtların) oluşmasını engeller."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l1-3",
+              "type": "code",
+              "position": 3,
+              "payload": {
+                "language": "sql",
+                "filename": "kutuphane_sema.sql",
+                "code": "CREATE TABLE kitaplar (\n  kitap_id INTEGER PRIMARY KEY,\n  baslik TEXT NOT NULL,\n  yazar TEXT NOT NULL,\n  yayin_yili INTEGER CHECK (yayin_yili >= 1450)\n);\n\nCREATE TABLE uyeler (\n  uye_id INTEGER PRIMARY KEY,\n  ad_soyad TEXT NOT NULL,\n  eposta TEXT NOT NULL UNIQUE\n);\n\nCREATE TABLE odunc_islemleri (\n  islem_id INTEGER PRIMARY KEY,\n  kitap_id INTEGER NOT NULL REFERENCES kitaplar(kitap_id),\n  uye_id INTEGER NOT NULL REFERENCES uyeler(uye_id),\n  odunc_tarihi DATE NOT NULL\n);"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l1-4",
+              "type": "callout",
+              "position": 4,
+              "payload": {
+                "title": "Özet",
+                "text": "PRIMARY KEY satır benzersizliğini, FOREIGN KEY tablolar arası referans bütünlüğünü, NOT NULL ve CHECK kısıtları ise veri kalitesini veritabanı düzeyinde güvence altına alır."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l1-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "PostgreSQL Kısıtlar Dokümantasyonu: https://www.postgresql.org/docs/current/ddl-constraints.html"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l1-6",
+              "type": "heading",
+              "position": 6,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Anahtar ve Kısıt Mantığı"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l1-7",
+              "type": "term",
+              "position": 7,
+              "payload": {
+                "term": "Birincil anahtar (PRIMARY KEY)",
+                "definition": "Tablodaki her satırı benzersiz tanımlayan sütun veya sütun grubu; NULL olamaz ve tekrar edemez."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l1-8",
+              "type": "term",
+              "position": 8,
+              "payload": {
+                "term": "Yabancı anahtar (FOREIGN KEY)",
+                "definition": "Bir sütunun başka tablodaki birincil anahtara başvurmasını zorunlu kılan kısıt; ilişkisel bütünlüğü korur."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l1-9",
+              "type": "table",
+              "position": 9,
+              "payload": {
+                "headers": [
+                  "Kısıt",
+                  "Ne garanti eder",
+                  "Örnek"
+                ],
+                "rows": [
+                  [
+                    "PRIMARY KEY",
+                    "Benzersiz ve NULL olmayan kimlik",
+                    "ogrenci(id)"
+                  ],
+                  [
+                    "FOREIGN KEY",
+                    "Başvurulan kaydın varlığı",
+                    "ogrenci(bolum_id) → bolum(id)"
+                  ],
+                  [
+                    "NOT NULL",
+                    "Boş bırakılamaz",
+                    "ogrenci(ad)"
+                  ]
+                ],
+                "caption": "Temel bütünlük kısıtları"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l1-10",
+              "type": "knowledge_check",
+              "position": 10,
+              "payload": {
+                "question": "Bir FOREIGN KEY kısıtının temel amacı nedir?",
+                "options": [
+                  {
+                    "label": "Başvurulan satırın var olmasını ve ilişkinin tutarlı kalmasını sağlamak",
+                    "correct": true
+                  },
+                  {
+                    "label": "Sorguları hızlandırmak için otomatik indeks oluşturmak",
+                    "correct": false
+                  },
+                  {
+                    "label": "Sütundaki değerleri şifrelemek",
+                    "correct": false
+                  }
+                ],
+                "explanation": "Yabancı anahtar, ilişkili kaydın varlığını zorunlu kılarak yetim satırları engeller."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l1-11",
+              "type": "predict",
+              "position": 11,
+              "payload": {
+                "code": "CREATE TABLE bolum (id INTEGER PRIMARY KEY, ad TEXT NOT NULL);\nINSERT INTO bolum (ad) VALUES ('Yazılım');\nSELECT COUNT(*) FROM bolum;",
+                "language": "sql",
+                "expectedOutput": "1",
+                "explanation": "Tek satır eklendi; COUNT(*) 1 döndürür."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l1-12",
+              "type": "warning",
+              "position": 12,
+              "payload": {
+                "title": "Yabancı anahtarı tanımlayıp zorlamamak",
+                "text": "Bazı veritabanlarında (ör. SQLite) yabancı anahtar zorlaması bağlantı başına etkinleştirilmelidir: PRAGMA foreign_keys = ON;. Aksi halde geçersiz bolum_id kabul edilir."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l1-13",
+              "type": "expandable",
+              "position": 13,
+              "payload": {
+                "title": "Bileşik ve vekil anahtar",
+                "text": "İki sütunun birlikte PRIMARY KEY (ogrenci_id, ders_id) olması bileşik anahtardır; ilişki tablolarında doğaldır. Tek sütunluk yapay kimlik (id) vekil anahtar olarak okunabilirlik ve indeksleme kolaylığı sağlar."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l1-14",
+              "type": "summary",
+              "position": 14,
+              "payload": {
+                "points": [
+                  "PRIMARY KEY satırı benzersiz ve NULL’suz tanımlar.",
+                  "FOREIGN KEY ilişkili kaydın varlığını zorunlu kılar.",
+                  "SQLite’ta foreign_keys pragması açık olmalıdır.",
+                  "Kısıtlar veriyi giriş anında korur."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l1-15",
+              "type": "references",
+              "position": 15,
+              "payload": {
+                "items": [
+                  {
+                    "title": "PostgreSQL — Kısıtlar",
+                    "url": "https://www.postgresql.org/docs/current/ddl-constraints.html"
+                  },
+                  {
+                    "title": "SQLite — Foreign Key Support",
+                    "url": "https://www.sqlite.org/foreignkeys.html"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": []
+        },
+        {
+          "id": "lesson-beun-sql-m1-l2",
+          "title": "Uygulama: SELECT, Sıralama ve Sütun Seçimi",
+          "type": "practice",
+          "estimatedMinutes": 5,
+          "objective": "SELECT * yerine açık sütun listesi kullanarak ORDER BY ve LIMIT ile okunaklı sorgular yazmak.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "position": 2,
+          "xpReward": 20,
+          "blocks": [
+            {
+              "id": "blk-beun-sql-m1-l2-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Uygulama: SELECT, Sıralama ve Sütun Seçimi"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l2-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Üretim uygulamalarında SELECT * yazmak gereksiz sütunların (hatta hassas alanların) taşınmasına neden olur. Bunun yerine yalnızca ihtiyacınız olan sütunları açıkça belirtmek, ORDER BY ile deterministik sıralama yapmak ve LIMIT ile sonuç sayısını sınırlamak performans ve güvenlik açısından standart yaklaşımdır."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l2-3",
+              "type": "code",
+              "position": 3,
+              "payload": {
+                "language": "sql",
+                "filename": "temel_select.sql",
+                "code": "SELECT kitap_id, baslik, yazar, yayin_yili\nFROM kitaplar\nWHERE yayin_yili >= 2020\nORDER BY yayin_yili DESC, baslik ASC\nLIMIT 10;"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l2-4",
+              "type": "practice",
+              "position": 4,
+              "payload": {
+                "objective": "Yerel SQLite veya PostgreSQL ortamında kütüphane tablolarını oluşturup örnek kitapları yayın yılına göre sıralamak.",
+                "requirements": [
+                  "kitaplar tablosuna en az 4 farklı kitap ekleyin.",
+                  "Yalnızca baslik ve yayin_yili sütunlarını seçerek yeniden eskiye sıralayın.",
+                  "Aynı PRIMARY KEY değeriyle ikinci bir kayıt eklemeyi deneyip kısıt hatasını gözlemleyin."
+                ],
+                "deliverables": [
+                  "Çalıştırılmış DDL ve SELECT sorgu dosyası"
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l2-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Özet",
+                "text": "Açık sütun listesi, deterministik ORDER BY ve LIMIT kullanımı temiz ve öngörülebilir SQL sorgularının ilk adımıdır."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l2-6",
+              "type": "callout",
+              "position": 6,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "PostgreSQL SELECT Kılavuzu: https://www.postgresql.org/docs/current/queries-select-lists.html"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l2-7",
+              "type": "youtube",
+              "position": 7,
+              "payload": {
+                "videoId": "HXV3zeQKqGY",
+                "title": "SQL Tutorial - Full Database Course for Beginners"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l2-8",
+              "type": "heading",
+              "position": 8,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Okunaklı ve Kararlı Sorgular"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l2-9",
+              "type": "term",
+              "position": 9,
+              "payload": {
+                "term": "Projeksiyon",
+                "definition": "SELECT listesinde hangi sütunların döneceğini seçmek. Açık sütun listesi, şema değişimine karşı daha dayanıklıdır."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l2-10",
+              "type": "term",
+              "position": 10,
+              "payload": {
+                "term": "Kararlı sıralama",
+                "definition": "ORDER BY belirtmeden satır sırasına güvenmemek; LIMIT ile birlikte daima ORDER BY kullanmak."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l2-11",
+              "type": "table",
+              "position": 11,
+              "payload": {
+                "headers": [
+                  "Cümle",
+                  "Görev",
+                  "Çalışma sırası"
+                ],
+                "rows": [
+                  [
+                    "SELECT",
+                    "Sütun seçimi",
+                    "3"
+                  ],
+                  [
+                    "WHERE",
+                    "Satır filtresi",
+                    "2"
+                  ],
+                  [
+                    "ORDER BY",
+                    "Sıralama",
+                    "4"
+                  ],
+                  [
+                    "LIMIT",
+                    "Satır sayısı",
+                    "5"
+                  ]
+                ],
+                "caption": "Sorgu cümlelerinin mantıksal sırası"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l2-12",
+              "type": "knowledge_check",
+              "position": 12,
+              "payload": {
+                "question": "LIMIT 10 kullanırken neden ORDER BY eklemek önerilir?",
+                "options": [
+                  {
+                    "label": "Aksi halde hangi 10 satırın döneceği garanti değildir",
+                    "correct": true
+                  },
+                  {
+                    "label": "LIMIT yalnızca ORDER BY ile sözdizimsel olarak geçerlidir",
+                    "correct": false
+                  },
+                  {
+                    "label": "ORDER BY olmadan LIMIT çalışmaz",
+                    "correct": false
+                  }
+                ],
+                "explanation": "Sıralama belirtilmezse veritabanı herhangi bir sırayla satır döndürebilir."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l2-13",
+              "type": "predict",
+              "position": 13,
+              "payload": {
+                "code": "SELECT ad FROM ogrenci\nWHERE puan >= 70\nORDER BY puan DESC\nLIMIT 2;",
+                "language": "sql",
+                "expectedOutput": "Puanı en yüksek iki öğrencinin adları, yüksekten alta",
+                "explanation": "WHERE 70 ve üzerini seçer, ORDER BY DESC azalan sıralar, LIMIT 2 ilk iki satırı verir."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l2-14",
+              "type": "warning",
+              "position": 14,
+              "payload": {
+                "title": "SELECT * kullanmak",
+                "text": "Üretimde SELECT * gereksiz sütunları taşır ve şema değişince uygulamayı bozabilir. İhtiyaç duyduğunuz sütunları açıkça listeleyin."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l2-15",
+              "type": "expandable",
+              "position": 15,
+              "payload": {
+                "title": "NULL değerlerin sıralanması",
+                "text": "PostgreSQL varsayılan olarak NULL’ları büyük sayar (DESC’te başa gelir); SQLite farklı davranır. Taşınabilirlik için ORDER BY puan DESC NULLS LAST gibi açık davranış belirtin."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l2-16",
+              "type": "summary",
+              "position": 16,
+              "payload": {
+                "points": [
+                  "Açık sütun listesi şema değişimine dayanıklıdır.",
+                  "LIMIT ile birlikte mutlaka ORDER BY kullanın.",
+                  "WHERE gruplamadan önce, ORDER BY en sona yakın çalışır.",
+                  "NULL sıralaması veritabanına göre değişebilir."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sql-m1-l2-17",
+              "type": "references",
+              "position": 17,
+              "payload": {
+                "items": [
+                  {
+                    "title": "PostgreSQL — SELECT",
+                    "url": "https://www.postgresql.org/docs/current/sql-select.html"
+                  },
+                  {
+                    "title": "SQLite — SELECT",
+                    "url": "https://www.sqlite.org/lang_select.html"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": [],
+          "quiz": {
+            "id": "quiz-beun-sql-m1",
+            "title": "Modül 1 Mini Quiz: Tablolar, Anahtarlar ve SELECT",
+            "description": "Birincil/yabancı anahtarlar, kısıtlar ve temel SELECT kurallarını ölçen 4 soruluk değerlendirme.",
+            "quizVersion": 1,
+            "timeLimitSeconds": null,
+            "passPercent": 70,
+            "xpReward": 25,
+            "position": 1,
+            "questions": [
+              {
+                "id": "q-beun-sql-m1-1",
+                "type": "single",
+                "prompt": "Bir tabloda her satırı benzersiz biçimde tanımlayan ve NULL değer alamayan anahtar hangisidir?",
+                "payload": {},
+                "points": 10,
+                "position": 1,
+                "correctExplanation": "PRIMARY KEY (Birincil Anahtar) hem benzersizlik (UNIQUE) hem de boş olmama (NOT NULL) kurallarını birlikte zorunlu kılar.",
+                "distractorRationales": {
+                  "ao-beun-sql-m1-q1-2": "FOREIGN KEY başka bir tabloya referans verir; aynı değer birden çok satırda tekrar edebilir.",
+                  "ao-beun-sql-m1-q1-3": "CHECK kısıtı sütun değer aralığını denetler, satır kimliği tanımlamaz.",
+                  "ao-beun-sql-m1-q1-4": "INDEX sorguları hızlandırır ancak tek başına birincil anahtar değildir."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sql-m1-q1-1",
+                    "label": "PRIMARY KEY (Birincil Anahtar)",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-sql-m1-q1-2",
+                    "label": "FOREIGN KEY (Yabancı Anahtar)",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-sql-m1-q1-3",
+                    "label": "CHECK Kısıtı",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-sql-m1-q1-4",
+                    "label": "Sıradan INDEX",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-sql-m1-2",
+                "type": "boolean",
+                "prompt": "FOREIGN KEY kısıtı, ana tabloda karşılığı bulunmayan geçersiz bir kimlik değerinin alt tabloya eklenmesini engeller.",
+                "payload": {},
+                "points": 10,
+                "position": 2,
+                "correctExplanation": "Doğrudur; yabancı anahtar referans bütünlüğünü koruyarak yetim kayıtların oluşmasını veritabanı katmanında önler.",
+                "distractorRationales": {
+                  "ao-beun-sql-m1-q2-2": "Yabancı anahtar kısıtı aktifken ana tabloda olmayan bir ID eklenmeye çalışıldığında veritabanı hata döndürür."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sql-m1-q2-1",
+                    "label": "Doğru",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-sql-m1-q2-2",
+                    "label": "Yanlış",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-sql-m1-3",
+                "type": "image",
+                "prompt": "Kütüphane ilişkisel şema diyagramında hem kitaplar hem uyeler tablolarına yabancı anahtar (FK) ile bağlanan köprü tabloyu seçin.",
+                "payload": {
+                  "imageUrl": "lesson-media/course-beun-sql-101/lesson-beun-sql-m1-l2/sql-erd-keys.svg",
+                  "imageAlt": "Kütüphane veritabanında kitaplar, ödünç işlemleri ve üyeler tabloları arasındaki birincil ve yabancı anahtar ilişkisi",
+                  "aspectRatio": 1.77,
+                  "selectionMode": "region",
+                  "regions": [
+                    {
+                      "regionId": "reg-pk-kitap",
+                      "label": "kitaplar (PK: kitap_id)",
+                      "shape": "rect",
+                      "xNorm": 0.05,
+                      "yNorm": 0.265,
+                      "widthNorm": 0.26,
+                      "heightNorm": 0.49
+                    },
+                    {
+                      "regionId": "reg-fk-odunc",
+                      "label": "odunc_islemleri (FK: kitap_id, uye_id)",
+                      "shape": "rect",
+                      "xNorm": 0.37,
+                      "yNorm": 0.265,
+                      "widthNorm": 0.26,
+                      "heightNorm": 0.49
+                    },
+                    {
+                      "regionId": "reg-pk-uye",
+                      "label": "uyeler (PK: uye_id)",
+                      "shape": "rect",
+                      "xNorm": 0.69,
+                      "yNorm": 0.265,
+                      "widthNorm": 0.26,
+                      "heightNorm": 0.49
+                    }
+                  ]
+                },
+                "points": 15,
+                "position": 3,
+                "correctExplanation": "Ortadaki odunc_islemleri tablosu kitap_id ve uye_id yabancı anahtarlarıyla iki ana tabloyu birbirine bağlar.",
+                "distractorRationales": {
+                  "reg-pk-kitap": "kitaplar yalnızca kitap bilgilerini tutan ana tablodur.",
+                  "reg-pk-uye": "uyeler yalnızca üye bilgilerini tutan ana tablodur."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sql-m1-q3-1",
+                    "label": "target-region",
+                    "isCorrect": true,
+                    "matchKey": "reg-fk-odunc",
+                    "position": 1
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-sql-m1-4",
+                "type": "fill",
+                "prompt": "Bir SELECT sorgusunun döndüreceği maksimum satır sayısını sınırlamak için kullanılan SQL anahtar sözcüğü nedir?",
+                "payload": {
+                  "placeholder": "SQL anahtar sözcüğü",
+                  "maxLength": 20,
+                  "caseSensitive": false,
+                  "normalizationPolicyVersion": "tr-nfc-v1"
+                },
+                "points": 10,
+                "position": 4,
+                "correctExplanation": "LIMIT anahtar sözcüğü sonuç kümesinden en fazla kaç satır döndürüleceğini belirler.",
+                "distractorRationales": {
+                  "COUNT": "COUNT() satır sayısını hesaplayan bir toplulaştırma fonksiyonudur, satır sayısını kesmez."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sql-m1-q4-1",
+                    "label": "LIMIT",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-sql-2",
+      "name": "Filtreleme, JOIN, aggregate",
+      "description": "WHERE koşulları, INNER/LEFT JOIN ile tablo birleştirme ve GROUP BY/HAVING ile özet raporlama.",
+      "position": 2,
+      "lessons": [
+        {
+          "id": "lesson-beun-sql-m2-l1",
+          "title": "INNER JOIN ve LEFT JOIN ile Tabloları Birleştirme",
+          "type": "reading",
+          "estimatedMinutes": 5,
+          "objective": "INNER JOIN ile LEFT JOIN arasındaki farkı ayırt etmek ve hiç ödünç alınmamış kitapları listeleyen sorguyu yazmak.",
+          "completionRule": "view",
+          "preview": false,
+          "position": 1,
+          "xpReward": 15,
+          "blocks": [
+            {
+              "id": "blk-beun-sql-m2-l1-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "INNER JOIN ve LEFT JOIN ile Tabloları Birleştirme"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l1-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "İlişkisel veritabanlarında anlamlı raporlar üretmek için tabloları ortak anahtarlar üzerinden birleştiririz. INNER JOIN yalnızca her iki tabloda da eşleşmesi olan satırları döndürür. LEFT JOIN ise sol tablodaki tüm satırları korur; sağ tabloda eşleşme yoksa o sütunları NULL olarak getirir. Bu özellik 'hiç ödünç alınmamış kitaplar' gibi soruları yanıtlamak için idealdir."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l1-3",
+              "type": "code",
+              "position": 3,
+              "payload": {
+                "language": "sql",
+                "filename": "join_ornekleri.sql",
+                "code": "SELECT k.baslik, u.ad_soyad, o.odunc_tarihi\nFROM odunc_islemleri o\nINNER JOIN kitaplar k ON k.kitap_id = o.kitap_id\nINNER JOIN uyeler u ON u.uye_id = o.uye_id\nORDER BY o.odunc_tarihi DESC;"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l1-4",
+              "type": "callout",
+              "position": 4,
+              "payload": {
+                "title": "Özet",
+                "text": "Yalnızca eşleşen kayıtlar için INNER JOIN, sol tablodaki eşleşmeyen kayıtları da görmek için LEFT JOIN kullanılır."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l1-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "PostgreSQL JOIN İfadeleri: https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-JOIN"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l1-6",
+              "type": "heading",
+              "position": 6,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: JOIN Türleri ve Tuzaklar"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l1-7",
+              "type": "term",
+              "position": 7,
+              "payload": {
+                "term": "Birleştirme anahtarı",
+                "definition": "İki tabloyu ilişkilendiren sütun çifti (ör. ogrenci.bolum_id = bolum.id)."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l1-8",
+              "type": "term",
+              "position": 8,
+              "payload": {
+                "term": "Anti-join",
+                "definition": "Bir tabloda olup diğerinde eşleşmesi olmayan satırları bulma; LEFT JOIN + WHERE ... IS NULL kalıbı."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l1-9",
+              "type": "table",
+              "position": 9,
+              "payload": {
+                "headers": [
+                  "Kavram",
+                  "Anlam",
+                  "Örnek"
+                ],
+                "rows": [
+                  [
+                    "INNER JOIN",
+                    "Yalnızca eşleşen satırlar",
+                    "ogrenci + bolum eşleşen"
+                  ],
+                  [
+                    "LEFT JOIN",
+                    "Sol tablonun tümü + eşleşme",
+                    "Tüm bölümler + öğrenci sayısı"
+                  ],
+                  [
+                    "Join anahtarı",
+                    "İki tabloyu bağlayan sütun",
+                    "o.bolum_id = b.id"
+                  ]
+                ],
+                "caption": "JOIN türleri hızlı başvuru"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l1-10",
+              "type": "comparison",
+              "position": 10,
+              "payload": {
+                "leftTitle": "INNER JOIN",
+                "rightTitle": "LEFT JOIN",
+                "rows": [
+                  {
+                    "label": "Eşleşme yoksa",
+                    "left": "Satır düşer",
+                    "right": "Sol satır korunur, sağ sütunlar NULL"
+                  },
+                  {
+                    "label": "Tipik kullanım",
+                    "left": "İlişkisi olan kayıtlar",
+                    "right": "Tüm ana kayıtlar + varsa ilişki"
+                  },
+                  {
+                    "label": "Sayım örneği",
+                    "left": "COUNT(o.id)",
+                    "right": "COUNT(o.id) NULL’ları saymaz"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l1-11",
+              "type": "knowledge_check",
+              "position": 11,
+              "payload": {
+                "question": "LEFT JOIN kullanıldığında eşleşmeyen sol satırlar için sağ tablo sütunlarına ne olur?",
+                "options": [
+                  {
+                    "label": "NULL olarak doldurulur ve satır korunur",
+                    "correct": true
+                  },
+                  {
+                    "label": "Satır tamamen silinir",
+                    "correct": false
+                  },
+                  {
+                    "label": "Sağ tablodan rastgele bir satır eklenir",
+                    "correct": false
+                  }
+                ],
+                "explanation": "LEFT JOIN sol tabloyu tam tutar; eşleşme yoksa sağ sütunlar NULL olur."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l1-12",
+              "type": "predict",
+              "position": 12,
+              "payload": {
+                "code": "SELECT b.ad, COUNT(o.id) AS n\nFROM bolum b LEFT JOIN ogrenci o ON o.bolum_id = b.id\nGROUP BY b.ad\nORDER BY b.ad;",
+                "language": "sql",
+                "expectedOutput": "Her bölüm için ad ve öğrenci sayısı; öğrencisi olmayan bölüm 0 gösterir",
+                "explanation": "COUNT(o.id) yalnızca NULL olmayan satırları saydığı için boş bölüm 0 döner."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l1-13",
+              "type": "warning",
+              "position": 13,
+              "payload": {
+                "title": "JOIN sonrası satır çoğalması",
+                "text": "Birçok satırla eşleşen JOIN, toplamları şişirir. Çoklu ilişkide önce DISTINCT veya alt sorgu ile tekilleştirip sonra toplam alın."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l1-14",
+              "type": "expandable",
+              "position": 14,
+              "payload": {
+                "title": "USING ve doğal birleştirme",
+                "text": "Aynı ada sahip anahtarlarda ON a.id = b.id yerine USING (id) kısa yazılır. Okunabilirlik artar; ancak sütun adlarını açıkça belirtmek bakım açısından daha güvenlidir."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l1-15",
+              "type": "summary",
+              "position": 15,
+              "payload": {
+                "points": [
+                  "INNER JOIN yalnızca eşleşen satırları, LEFT JOIN tüm sol satırları getirir.",
+                  "COUNT(o.id) NULL satırları saymaz; boş grup 0 verir.",
+                  "Anti-join LEFT JOIN + IS NULL ile yazılır.",
+                  "Çoklu eşleşme toplamları şişirebilir."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l1-16",
+              "type": "references",
+              "position": 16,
+              "payload": {
+                "items": [
+                  {
+                    "title": "PostgreSQL — Tablo İfadeleri ve JOIN",
+                    "url": "https://www.postgresql.org/docs/current/queries-table-expressions.html"
+                  },
+                  {
+                    "title": "SQLite — JOIN",
+                    "url": "https://www.sqlite.org/lang_select.html#fromclause"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": []
+        },
+        {
+          "id": "lesson-beun-sql-m2-l2",
+          "title": "Uygulama: GROUP BY, HAVING ve Aggregate Fonksiyonları",
+          "type": "practice",
+          "estimatedMinutes": 6,
+          "objective": "COUNT, SUM ve AVG fonksiyonlarını GROUP BY ve HAVING ile birlikte kullanarak özet istatistikler üretmek.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "position": 2,
+          "xpReward": 20,
+          "blocks": [
+            {
+              "id": "blk-beun-sql-m2-l2-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Uygulama: GROUP BY, HAVING ve Aggregate Fonksiyonları"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l2-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Toplulaştırma (aggregate) fonksiyonları birden fazla satırdan tek bir özet değer üretir. WHERE koşulu gruplamadan önce tekil satırları filtreler; HAVING ise GROUP BY ile oluşturulan grupları toplulaştırma sonucuna göre (örneğin 2'den fazla kitap ödünç alan üyeler) filtreler."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l2-3",
+              "type": "code",
+              "position": 3,
+              "payload": {
+                "language": "sql",
+                "filename": "aggregate_rapor.sql",
+                "code": "SELECT u.ad_soyad, COUNT(o.islem_id) AS odunc_sayisi\nFROM uyeler u\nLEFT JOIN odunc_islemleri o ON o.uye_id = u.uye_id\nGROUP BY u.uye_id, u.ad_soyad\nHAVING COUNT(o.islem_id) >= 1\nORDER BY odunc_sayisi DESC;"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l2-4",
+              "type": "practice",
+              "position": 4,
+              "payload": {
+                "objective": "Kütüphane tablolarında yazar başına kitap sayısını ve en çok ödünç alınan kitapları hesaplayan iki sorgu yazmak.",
+                "requirements": [
+                  "LEFT JOIN ile hiç ödünç alınmamış kitapların sayısını 0 olarak gösterin.",
+                  "GROUP BY ve HAVING kullanarak birden fazla kitabı olan yazarları listeleyin.",
+                  "NULL kontrollerinde = NULL yerine IS NULL kullanın."
+                ],
+                "deliverables": [
+                  "Doğrulanmış iki raporlama sorgusu ve beklenen sonuç satırları"
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l2-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Özet",
+                "text": "Satır bazlı filtreleme için WHERE, grup bazlı aggregate filtreleme için HAVING kullanılır; NULL değerleri yalnızca IS NULL / IS NOT NULL ile kontrol edilir."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l2-6",
+              "type": "callout",
+              "position": 6,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "PostgreSQL GROUP BY ve HAVING: https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-GROUP"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l2-7",
+              "type": "youtube",
+              "position": 7,
+              "payload": {
+                "videoId": "7S_tz1z_5bA",
+                "title": "SQL Course for Beginners [Full Course]"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l2-8",
+              "type": "heading",
+              "position": 8,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Gruplama ve Aggregate Doğruluğu"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l2-9",
+              "type": "term",
+              "position": 9,
+              "payload": {
+                "term": "Aggregate fonksiyonu",
+                "definition": "Birden çok satırı tek değere indirger: COUNT, SUM, AVG, MIN, MAX."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l2-10",
+              "type": "term",
+              "position": 10,
+              "payload": {
+                "term": "HAVING",
+                "definition": "Gruplama sonrası grupları filtreler; WHERE satırları, HAVING grupları süzer."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l2-11",
+              "type": "table",
+              "position": 11,
+              "payload": {
+                "headers": [
+                  "Cümle",
+                  "Ne zaman çalışır",
+                  "Filtrelediği"
+                ],
+                "rows": [
+                  [
+                    "WHERE",
+                    "Gruplamadan önce",
+                    "Satırlar"
+                  ],
+                  [
+                    "GROUP BY",
+                    "Gruplama",
+                    "Satırları gruplara böler"
+                  ],
+                  [
+                    "HAVING",
+                    "Gruplamadan sonra",
+                    "Gruplar"
+                  ]
+                ],
+                "caption": "WHERE ve HAVING ayrımı"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l2-12",
+              "type": "knowledge_check",
+              "position": 12,
+              "payload": {
+                "question": "“Toplam harcaması 1000’i aşan müşteriler” filtresi hangi cümle ile yazılır?",
+                "options": [
+                  {
+                    "label": "HAVING SUM(tutar) > 1000",
+                    "correct": true
+                  },
+                  {
+                    "label": "WHERE tutar > 1000",
+                    "correct": false
+                  },
+                  {
+                    "label": "ORDER BY tutar > 1000",
+                    "correct": false
+                  }
+                ],
+                "explanation": "Toplam bir aggregate olduğu için grup sonrası HAVING ile filtrelenir."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l2-13",
+              "type": "predict",
+              "position": 13,
+              "payload": {
+                "code": "SELECT musteri, SUM(tutar) AS toplam\nFROM siparis\nGROUP BY musteri\nORDER BY toplam DESC;",
+                "language": "sql",
+                "expectedOutput": "Müşteri başına toplam tutar, en yüksekten alta sıralı",
+                "explanation": "GROUP BY müşteri satırları gruplar, SUM her grubu toplar, ORDER BY azalan sıralar."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l2-14",
+              "type": "warning",
+              "position": 14,
+              "payload": {
+                "title": "GROUP BY dışında kalan sütun",
+                "text": "SELECT musteri, tarih, SUM(tutar) ... GROUP BY musteri yazmak, standartlara aykırı ve belirsiz sonuç üretebilir. Gruplanmayan her sütun aggregate içinde olmalı ya da GROUP BY’a eklenmelidir."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l2-15",
+              "type": "expandable",
+              "position": 15,
+              "payload": {
+                "title": "FILTER ve koşullu aggregate",
+                "text": "SUM(tutar) FILTER (WHERE durum = 'odendi') yalnızca ödenen siparişleri toplar. PostgreSQL 9.4+ destekler; SQLite’ta SUM(CASE WHEN durum='odendi' THEN tutar ELSE 0 END) eşdeğerdir."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l2-16",
+              "type": "summary",
+              "position": 16,
+              "payload": {
+                "points": [
+                  "Aggregate fonksiyonları çok satırı tek değere indirger.",
+                  "WHERE satırları, HAVING grupları filtreler.",
+                  "GROUP BY dışındaki sütunlar aggregate olmalıdır.",
+                  "Koşullu toplam için FILTER veya CASE kullanın."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sql-m2-l2-17",
+              "type": "references",
+              "position": 17,
+              "payload": {
+                "items": [
+                  {
+                    "title": "PostgreSQL — Aggregate Fonksiyonlar",
+                    "url": "https://www.postgresql.org/docs/current/functions-aggregate.html"
+                  },
+                  {
+                    "title": "SQLite — Aggregate Fonksiyonlar",
+                    "url": "https://www.sqlite.org/lang_aggfunc.html"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": [],
+          "quiz": {
+            "id": "quiz-beun-sql-m2",
+            "title": "Modül 2 Mini Quiz: Filtreleme, JOIN ve Aggregate",
+            "description": "JOIN türleri, WHERE/HAVING farkı ve SQL değerlendirme sırasını ölçen 4 soruluk değerlendirme.",
+            "quizVersion": 1,
+            "timeLimitSeconds": null,
+            "passPercent": 70,
+            "xpReward": 25,
+            "position": 2,
+            "questions": [
+              {
+                "id": "q-beun-sql-m2-1",
+                "type": "single",
+                "prompt": "GROUP BY ile gruplanmış sonuçlar üzerinde COUNT(*) > 3 koşulunu uygulamak için hangi ifade kullanılmalıdır?",
+                "payload": {},
+                "points": 10,
+                "position": 1,
+                "correctExplanation": "HAVING ifadesi GROUP BY sonrası oluşan grupları aggregate sonuçlarına göre filtrelemek için kullanılır.",
+                "distractorRationales": {
+                  "ao-beun-sql-m2-q1-2": "WHERE gruplamadan önce tekil satırları filtreler ve içinde aggregate fonksiyon kullanılamaz.",
+                  "ao-beun-sql-m2-q1-3": "ORDER BY yalnızca sonuçları sıralar, filtreleme yapmaz.",
+                  "ao-beun-sql-m2-q1-4": "DISTINCT tekrar eden satırları eler, koşul uygulamaz."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sql-m2-q1-1",
+                    "label": "HAVING",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-sql-m2-q1-2",
+                    "label": "WHERE",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-sql-m2-q1-3",
+                    "label": "ORDER BY",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-sql-m2-q1-4",
+                    "label": "DISTINCT",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-sql-m2-2",
+                "type": "multiple",
+                "prompt": "Aşağıdakilerden hangileri standart SQL toplulaştırma (aggregate) fonksiyonlarıdır?",
+                "payload": {
+                  "minSelections": 2,
+                  "maxSelections": 3
+                },
+                "points": 15,
+                "position": 2,
+                "correctExplanation": "COUNT() satır sayısını, AVG() ise sayısal değerlerin ortalamasını hesaplayan toplulaştırma fonksiyonlarıdır.",
+                "distractorRationales": {
+                  "ao-beun-sql-m2-q2-3": "LOWER() tek bir metin hücresini küçük harfe çeviren skaler fonksiyondur.",
+                  "ao-beun-sql-m2-q2-4": "COALESCE() boş olmayan ilk değeri döndüren skaler ifadedir."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sql-m2-q2-1",
+                    "label": "COUNT()",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-sql-m2-q2-2",
+                    "label": "AVG()",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-sql-m2-q2-3",
+                    "label": "LOWER()",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-sql-m2-q2-4",
+                    "label": "COALESCE()",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-sql-m2-3",
+                "type": "matching",
+                "prompt": "SQL ifadelerini temel işlevleriyle eşleştirin.",
+                "payload": {
+                  "matchOptions": [
+                    "Her iki tabloda eşleşen satırları getirir",
+                    "Sol tablodaki tüm satırları korur",
+                    "Boş (NULL) değer kontrolü yapar"
+                  ]
+                },
+                "points": 15,
+                "position": 3,
+                "correctExplanation": "INNER JOIN kesişimi, LEFT JOIN sol tablonun tamamını, IS NULL ise boş değer kontrolünü gerçekleştirir.",
+                "distractorRationales": {
+                  "eşleştirme": "SQL'de NULL ile eşitlik (=) her zaman bilinmeyen sonuç verir; mutlaka IS NULL kullanılmalıdır."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sql-m2-q3-1",
+                    "label": "INNER JOIN",
+                    "isCorrect": true,
+                    "matchKey": "Her iki tabloda eşleşen satırları getirir",
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-sql-m2-q3-2",
+                    "label": "LEFT JOIN",
+                    "isCorrect": true,
+                    "matchKey": "Sol tablodaki tüm satırları korur",
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-sql-m2-q3-3",
+                    "label": "IS NULL",
+                    "isCorrect": true,
+                    "matchKey": "Boş (NULL) değer kontrolü yapar",
+                    "position": 3
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-sql-m2-4",
+                "type": "ordering",
+                "prompt": "Bir SQL SELECT sorgusunun mantıksal değerlendirilme sırasını baştan sona dizin.",
+                "payload": {},
+                "points": 15,
+                "position": 4,
+                "correctExplanation": "Veritabanı motoru önce FROM/JOIN ile kaynak tabloları belirler, WHERE ile satırları eler, GROUP BY ile gruplar ve son olarak ORDER BY ile sıralar.",
+                "distractorRationales": {
+                  "sıralama": "WHERE gruplamadan önce, ORDER BY ise gruplama ve sütun seçiminden sonra çalışır."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sql-m2-q4-1",
+                    "label": "FROM / JOIN",
+                    "isCorrect": true,
+                    "matchKey": "1",
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-sql-m2-q4-2",
+                    "label": "WHERE",
+                    "isCorrect": true,
+                    "matchKey": "2",
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-sql-m2-q4-3",
+                    "label": "GROUP BY",
+                    "isCorrect": true,
+                    "matchKey": "3",
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-sql-m2-q4-4",
+                    "label": "ORDER BY",
+                    "isCorrect": true,
+                    "matchKey": "4",
+                    "position": 4
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-sql-3",
+      "name": "Transaction ve güvenli veri işlemleri",
+      "description": "ACID ilkeleri, BEGIN/COMMIT/ROLLBACK, SQL enjeksiyonundan korunma ve küçük kütüphane final uygulaması.",
+      "position": 3,
+      "lessons": [
+        {
+          "id": "lesson-beun-sql-m3-l1",
+          "title": "ACID Transaction ve Parametreli Güvenli Sorgular",
+          "type": "reading",
+          "estimatedMinutes": 5,
+          "objective": "Atomik transaction bloklarının yarım kalan veri değişikliklerini nasıl önlediğini açıklamak ve parametreli sorgularla SQL enjeksiyonunu engellemek.",
+          "completionRule": "view",
+          "preview": false,
+          "position": 1,
+          "xpReward": 15,
+          "blocks": [
+            {
+              "id": "blk-beun-sql-m3-l1-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "ACID Transaction ve Parametreli Güvenli Sorgular"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l1-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Bir kitap ödünç verildiğinde hem ödünç kaydı eklenmeli hem de kitabın stok durumu güncellenmelidir. Bu iki adımın biri başarılı olup diğeri hata verirse veri tutarsızlaşır. Transaction (BEGIN ... COMMIT) tüm adımları tek bir atomik birim olarak yürütür; hata oluştuğunda ROLLBACK ile tüm değişiklikler geri alınır. Ayrıca kullanıcı girdileri asla metin birleştirmeyle SQL içine yazılmamalı, her zaman parametreli sorgu ($1, ?) kullanılmalıdır."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l1-3",
+              "type": "code",
+              "position": 3,
+              "payload": {
+                "language": "sql",
+                "filename": "odunc_transaction.sql",
+                "code": "BEGIN;\n\nINSERT INTO odunc_islemleri (islem_id, kitap_id, uye_id, odunc_tarihi)\nVALUES (101, 1, 10, CURRENT_DATE);\n\nCOMMIT;"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l1-4",
+              "type": "callout",
+              "position": 4,
+              "payload": {
+                "title": "Özet",
+                "text": "Atomik transaction'lar yarım kalan güncellemeleri önler; parametreli sorgular ise SQL komutunu kullanıcı verisinden ayırarak SQL enjeksiyonuna karşı kesin koruma sağlar."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l1-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "PostgreSQL Transaction Yönetimi: https://www.postgresql.org/docs/current/tutorial-transactions.html | OWASP SQL Injection Prevention: https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l1-6",
+              "type": "heading",
+              "position": 6,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: İşlem Güvenliği ve Parametreler"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l1-7",
+              "type": "term",
+              "position": 7,
+              "payload": {
+                "term": "Transaction",
+                "definition": "BEGIN ile başlayıp COMMIT veya ROLLBACK ile biten atomik iş birimi. Hata durumunda tümü geri alınır."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l1-8",
+              "type": "term",
+              "position": 8,
+              "payload": {
+                "term": "SQL enjeksiyonu",
+                "definition": "Kullanıcı girdisinin sorgu metnine kod olarak karışması. Parametreli sorgular girdiyi veri olarak bağlar, kod olarak yorumlatmaz."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l1-9",
+              "type": "table",
+              "position": 9,
+              "payload": {
+                "headers": [
+                  "ACID",
+                  "Anlamı",
+                  "Sağladığı"
+                ],
+                "rows": [
+                  [
+                    "Atomicity",
+                    "Ya hep ya hiç",
+                    "Yarım güncelleme olmaz"
+                  ],
+                  [
+                    "Consistency",
+                    "Kurallara uyum",
+                    "Kısıtlar korunur"
+                  ],
+                  [
+                    "Isolation",
+                    "Eşzamanlılık ayrımı",
+                    "Çakışan işlemler yalıtılır"
+                  ],
+                  [
+                    "Durability",
+                    "Kalıcılık",
+                    "Commit sonrası kayıt korunur"
+                  ]
+                ],
+                "caption": "ACID ilkeleri"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l1-10",
+              "type": "knowledge_check",
+              "position": 10,
+              "payload": {
+                "question": "Bir transaction içinde hata oluştuğunda ROLLBACK ne yapar?",
+                "options": [
+                  {
+                    "label": "İşlem başladığından beri yapılan değişiklikleri geri alır",
+                    "correct": true
+                  },
+                  {
+                    "label": "Yalnızca son INSERT’i siler",
+                    "correct": false
+                  },
+                  {
+                    "label": "Tabloyu tamamen boşaltır",
+                    "correct": false
+                  }
+                ],
+                "explanation": "ROLLBACK tüm işlem değişikliklerini başlangıç durumuna döndürür."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l1-11",
+              "type": "predict",
+              "position": 11,
+              "payload": {
+                "code": "BEGIN;\nINSERT INTO notlar (ad) VALUES ('Deneme');\nROLLBACK;\nSELECT COUNT(*) FROM notlar;",
+                "language": "sql",
+                "expectedOutput": "0 (eklenen satır yok)",
+                "explanation": "ROLLBACK eklenen satırı iptal eder; tablo işlem öncesi durumuna döner."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l1-12",
+              "type": "warning",
+              "position": 12,
+              "payload": {
+                "title": "Sorguya string birleştirme ile değer gömmek",
+                "text": "\"SELECT * FROM k WHERE ad = '\" + ad + \"'\" kalıbı enjeksiyona açıktır. WHERE ad = ? parametresi veya sürücünün named parameter API’si kullanılmalıdır."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l1-13",
+              "type": "expandable",
+              "position": 13,
+              "payload": {
+                "title": "İzolasyon düzeyleri",
+                "text": "READ COMMITTED (PostgreSQL varsayılanı) her ifadede güncel commit’li veriyi görür; REPEATABLE READ işlem boyunca tutarlı anlık görüntü verir; SERIALIZABLE en güçlü yalıtımı sağlar, çakışmalarda yeniden deneme gerekebilir."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l1-14",
+              "type": "summary",
+              "position": 14,
+              "payload": {
+                "points": [
+                  "Transaction ya hep ya hiç çalışır; ROLLBACK geri alır.",
+                  "ACID güvenilir veri işleminin temelidir.",
+                  "Parametreli sorgular SQL enjeksiyonunu engeller.",
+                  "İzolasyon düzeyi eşzamanlı davranışı belirler."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l1-15",
+              "type": "references",
+              "position": 15,
+              "payload": {
+                "items": [
+                  {
+                    "title": "PostgreSQL — Transactions",
+                    "url": "https://www.postgresql.org/docs/current/tutorial-transactions.html"
+                  },
+                  {
+                    "title": "OWASP — SQL Injection",
+                    "url": "https://owasp.org/www-community/attacks/SQL_Injection"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": []
+        },
+        {
+          "id": "lesson-beun-sql-m3-l2",
+          "title": "Final Uygulaması: Küçük Kütüphane Sorgu Paketi",
+          "type": "practice",
+          "estimatedMinutes": 6,
+          "objective": "Kütüphane şemasında idempotent veri yükleme, ödünç analizi ve rollback korumalı işlem senaryosunu tek pakette tamamlamak.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "position": 2,
+          "xpReward": 20,
+          "blocks": [
+            {
+              "id": "blk-beun-sql-m3-l2-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Final Uygulaması: Küçük Kütüphane Sorgu Paketi"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l2-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Final çalışmasında bir kütüphane uygulamasının en kritik üç veri işlemini bir araya getiriyoruz: ON CONFLICT ile tekrar çalıştırılabilir (idempotent) kayıt ekleme, LEFT JOIN + GROUP BY ile kitap popülerliği raporu ve ROLLBACK ile güvenli hata geri alma doğrulaması."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l2-3",
+              "type": "code",
+              "position": 3,
+              "payload": {
+                "language": "sql",
+                "filename": "kutuphane_final.sql",
+                "code": "BEGIN;\n\nINSERT INTO kitaplar (kitap_id, baslik, yazar, yayin_yili)\nVALUES (1, 'Veri Yapıları Temelleri', 'B. Kaya', 2023)\nON CONFLICT (kitap_id) DO UPDATE SET baslik = EXCLUDED.baslik;\n\nSELECT k.baslik, COUNT(o.islem_id) AS toplam_odunc\nFROM kitaplar k\nLEFT JOIN odunc_islemleri o ON o.kitap_id = k.kitap_id\nGROUP BY k.kitap_id, k.baslik\nORDER BY toplam_odunc DESC, k.baslik ASC;\n\nCOMMIT;"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l2-4",
+              "type": "practice",
+              "position": 4,
+              "payload": {
+                "objective": "Küçük kütüphane veritabanında tek transaction içinde idempotent veri ekleme ve 3 rapor sorgusu çalıştırmak.",
+                "requirements": [
+                  "ON CONFLICT kullanarak aynı seed sorgusunu iki kez hatasız çalıştırın.",
+                  "En az bir LEFT JOIN ve bir GROUP BY/HAVING raporu ekleyin.",
+                  "Bilinçli bir ROLLBACK denemesiyle tablo satır sayısının değişmediğini doğrulayın."
+                ],
+                "deliverables": [
+                  "İki kez ardışık çalıştırıldığında duplicate üretmeyen kutuphane_final.sql dosyası"
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l2-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Özet",
+                "text": "İdempotent upsert (ON CONFLICT), açık transaction sınırları ve parametreli sorgular, üretim kalitesinde güvenli veritabanı işlemlerinin temelidir."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l2-6",
+              "type": "callout",
+              "position": 6,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "PostgreSQL INSERT ON CONFLICT: https://www.postgresql.org/docs/current/sql-insert.html"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l2-7",
+              "type": "youtube",
+              "position": 7,
+              "payload": {
+                "videoId": "AcqtAEzuoj0",
+                "title": "Database Transactions (ACID)"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l2-8",
+              "type": "heading",
+              "position": 8,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Idempotent Yükleme ve Geri Alma"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l2-9",
+              "type": "term",
+              "position": 9,
+              "payload": {
+                "term": "Idempotent",
+                "definition": "Aynı işlemin birden çok kez çalıştırılmasının sonucu değiştirmemesi. INSERT ... ON CONFLICT bu davranışı sağlar."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l2-10",
+              "type": "term",
+              "position": 10,
+              "payload": {
+                "term": "UPSERT",
+                "definition": "Kayıt varsa güncelle, yoksa ekle. PostgreSQL ON CONFLICT, SQLite ON CONFLICT ile yazılır."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l2-11",
+              "type": "table",
+              "position": 11,
+              "payload": {
+                "headers": [
+                  "İhtiyaç",
+                  "Sorgu kalıbı",
+                  "Garanti"
+                ],
+                "rows": [
+                  [
+                    "Tekrar yükleme",
+                    "INSERT ... ON CONFLICT(id) DO NOTHING",
+                    "Çift kayıt oluşmaz"
+                  ],
+                  [
+                    "Güncelle-veya-ekle",
+                    "INSERT ... ON CONFLICT(id) DO UPDATE",
+                    "Tek satır tutarlı"
+                  ],
+                  [
+                    "Güvenli işlem",
+                    "BEGIN ... COMMIT / ROLLBACK",
+                    "Yarım veri kalmaz"
+                  ]
+                ],
+                "caption": "Idempotent veri yükleme kalıpları"
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l2-12",
+              "type": "knowledge_check",
+              "position": 12,
+              "payload": {
+                "question": "Bir seed betiğini iki kez çalıştırdığınızda verinin çoğalmaması hangi özelliktir?",
+                "options": [
+                  {
+                    "label": "Idempotentlik",
+                    "correct": true
+                  },
+                  {
+                    "label": "Normalizasyon",
+                    "correct": false
+                  },
+                  {
+                    "label": "İzolasyon",
+                    "correct": false
+                  }
+                ],
+                "explanation": "Idempotent işlem tekrarlandığında aynı sonucu verir; çift kayıt oluşturmaz."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l2-13",
+              "type": "warning",
+              "position": 13,
+              "payload": {
+                "title": "WHERE içermeyen UPDATE",
+                "text": "UPDATE notlar SET puan = 100; tüm satırları değiştirir. Hedefi WHERE ile sınırlayın ve önce SELECT ile doğrulayın; üretimde transaction içinde deneyin."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l2-14",
+              "type": "expandable",
+              "position": 14,
+              "payload": {
+                "title": "Yedek ve geri dönüş planı",
+                "text": "Büyük veri yüklemesinden önce şemanın ve kritik tabloların yedeğini alın. Migration’ları sürüm numarasıyla ileri yönlü uygulayın; geri dönüş için yıkıcı DELETE yerine yeni düzeltici migration yazmayı tercih edin."
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l2-15",
+              "type": "summary",
+              "position": 15,
+              "payload": {
+                "points": [
+                  "Idempotent yükleme tekrar çalıştırmada çoğaltmaz.",
+                  "ON CONFLICT / UPSERT ekle-veya-güncelle sağlar.",
+                  "WHERE’siz UPDATE tüm tabloyu değiştirir; dikkat edin.",
+                  "Migration öncesi yedek ve geri dönüş planı şarttır."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sql-m3-l2-16",
+              "type": "references",
+              "position": 16,
+              "payload": {
+                "items": [
+                  {
+                    "title": "SQLite — UPSERT",
+                    "url": "https://www.sqlite.org/lang_upsert.html"
+                  },
+                  {
+                    "title": "PostgreSQL — INSERT ON CONFLICT",
+                    "url": "https://www.postgresql.org/docs/current/sql-insert.html"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": [],
+          "quiz": {
+            "id": "quiz-beun-sql-m3",
+            "title": "Modül 3 Mini Quiz: Transaction ve Güvenli Veri İşlemleri",
+            "description": "ACID atomikliği, ROLLBACK davranışı ve SQL enjeksiyonu savunmasını ölçen 4 soruluk final değerlendirmesi.",
+            "quizVersion": 1,
+            "timeLimitSeconds": null,
+            "passPercent": 70,
+            "xpReward": 35,
+            "position": 3,
+            "questions": [
+              {
+                "id": "q-beun-sql-m3-1",
+                "type": "single",
+                "prompt": "SQL enjeksiyonu (SQL Injection) saldırısını önlemek için en güvenilir ve standart yöntem hangisidir?",
+                "payload": {},
+                "points": 10,
+                "position": 1,
+                "correctExplanation": "Parametreli sorgular (prepared statements) SQL yapısını kullanıcı girdisinden tamamen ayırır; girdi asla çalıştırılabilir komut olarak yorumlanmaz.",
+                "distractorRationales": {
+                  "ao-beun-sql-m3-q1-2": "Sadece tek tırnak temizlemek farklı kodlama ve sayısal enjeksiyon teknikleriyle kolayca atlatılabilir.",
+                  "ao-beun-sql-m3-q1-3": "Tablo adlarını gizlemek güvenlik sağlamaz (security through obscurity).",
+                  "ao-beun-sql-m3-q1-4": "Yalnızca istemci tarafında uzunluk kontrolü yapmak sunucuya doğrudan gönderilen istekleri engellemez."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sql-m3-q1-1",
+                    "label": "Parametreli sorgular (prepared statements) kullanmak",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-sql-m3-q1-2",
+                    "label": "Metin birleştirip yalnızca tek tırnak karakterini silmek",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-sql-m3-q1-3",
+                    "label": "Tablo adlarını kısaltarak gizlemek",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-sql-m3-q1-4",
+                    "label": "Yalnızca mobil uygulamada karakter sınırı koymak",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-sql-m3-2",
+                "type": "boolean",
+                "prompt": "Bir transaction içinde WHERE koşulu unutularak çalıştırılan UPDATE işlemi, COMMIT edilmeden önce ROLLBACK yapılırsa geri alınabilir.",
+                "payload": {},
+                "points": 10,
+                "position": 2,
+                "correctExplanation": "Doğrudur; COMMIT gerçekleşmeden önce ROLLBACK çağrıldığında transaction başlangıcından beri yapılan tüm değişiklikler iptal edilir.",
+                "distractorRationales": {
+                  "ao-beun-sql-m3-q2-2": "Transaction'ın temel amacı COMMIT edilmemiş değişiklikleri atomik olarak geri alabilmektir."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sql-m3-q2-1",
+                    "label": "Doğru",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-sql-m3-q2-2",
+                    "label": "Yanlış",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-sql-m3-3",
+                "type": "ordering",
+                "prompt": "Atomik bir veritabanı güncelleme işleminin doğru yaşam döngüsünü sıralayın.",
+                "payload": {},
+                "points": 15,
+                "position": 3,
+                "correctExplanation": "Önce BEGIN ile transaction başlatılır, ardından ilişkili SQL değişiklikleri yürütülür ve tümü başarılıysa COMMIT ile kalıcı hale getirilir.",
+                "distractorRationales": {
+                  "sıralama": "COMMIT, değişiklikler tamamlandıktan sonra en son aşamada çağrılır."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sql-m3-q3-1",
+                    "label": "BEGIN ile transaction başlat",
+                    "isCorrect": true,
+                    "matchKey": "1",
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-sql-m3-q3-2",
+                    "label": "İlişkili INSERT/UPDATE sorgularını çalıştır",
+                    "isCorrect": true,
+                    "matchKey": "2",
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-sql-m3-q3-3",
+                    "label": "Hata yoksa COMMIT ile işlemi kalıcı kıl",
+                    "isCorrect": true,
+                    "matchKey": "3",
+                    "position": 3
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-sql-m3-4",
+                "type": "fill",
+                "prompt": "Bir transaction sırasında hata oluştuğunda yapılan tüm değişiklikleri geri almak için kullanılan SQL komutu nedir?",
+                "payload": {
+                  "placeholder": "SQL komutu",
+                  "maxLength": 20,
+                  "caseSensitive": false,
+                  "normalizationPolicyVersion": "tr-nfc-v1"
+                },
+                "points": 10,
+                "position": 4,
+                "correctExplanation": "ROLLBACK komutu aktif transaction içindeki tüm bekleyen değişiklikleri iptal eder ve veritabanını işlem öncesi tutarlı duruma döndürür.",
+                "distractorRationales": {
+                  "DELETE": "DELETE tablo satırlarını siler, transaction'ı geri almaz."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sql-m3-q4-1",
+                    "label": "ROLLBACK",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+import React from 'react';
+import { useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import type { VerifiedQuizReceipt } from '@/contracts/models';
+import { QuizResultScreen } from '@/features/assessment/ui/QuizResultScreen';
+import { getDefaultAssessmentRepo } from '@/features/learning/ui/learningUiHelpers';
+import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { useAuthGate } from '@/providers/AuthGateContext';
+import { ErrorState, Header, Screen, Skeleton } from '@/design-system/primitives';
+
+/** Read-only replay of a stored quiz receipt; never re-submits or re-grades. */
+export function QuizHistoryDetailScreen({ attemptId, quizId, courseId, lessonId, quizTitle }: {
+  readonly attemptId: string;
+  readonly quizId: string;
+  readonly courseId: string;
+  readonly lessonId: string;
+  readonly quizTitle: string;
+}) {
+  const router = useRouter();
+  const services = useOptionalAppServices();
+  const { session } = useAuthGate();
+  const repo = services?.localAssessment ?? services?.assessment ?? getDefaultAssessmentRepo();
+  const accountId = session?.user.id ?? null;
+
+  const query = useQuery<VerifiedQuizReceipt | null, Error>({
+    queryKey: ['quiz-history', 'receipt', accountId, attemptId],
+    enabled: Boolean(accountId && attemptId),
+    queryFn: async () => {
+      const result = await repo.readReceipt(attemptId);
+      if (!result.ok) throw result.error;
+      return result.data;
+    },
+  });
+
+  if (query.isLoading) {
+    return (
+      <Screen testID="quiz-history-detail-loading">
+        <Header title="Sınav Sonucu" showBack onBack={() => router.back()} />
+        <Skeleton height={180} />
+      </Screen>
+    );
+  }
+
+  if (query.error || !query.data) {
+    return (
+      <Screen testID="quiz-history-detail-error">
+        <Header title="Sınav Sonucu" showBack onBack={() => router.back()} />
+        <ErrorState
+          title="Sonuç bulunamadı"
+          message={query.error?.message ?? 'Bu deneme kaydına ulaşılamadı.'}
+          onRetry={() => void query.refetch()}
+        />
+      </Screen>
+    );
+  }
+
+  const receipt = query.data;
+  return (
+    <QuizResultScreen
+      quizId={quizId}
+      quizTitle={quizTitle}
+      state="VERIFIED"
+      clientAttemptId={receipt.clientAttemptId}
+      receipt={receipt}
+      courseId={courseId}
+      lessonId={lessonId || undefined}
+      assessmentRepo={repo}
+      accountIdOverride={accountId}
+      onRetake={() => router.push(`/quiz/${quizId}` as never)}
+      onPracticeWrong={receipt.outcomes.some((outcome) => !outcome.correct)
+        ? () => router.push({ pathname: '/quiz/[id]/practice', params: { id: quizId, attemptId } } as never)
+        : undefined}
+      onBackToLesson={lessonId
+        ? () => router.push({ pathname: '/lesson/[id]', params: { id: lessonId, courseId } } as never)
+        : undefined}
+    />
+  );
+}

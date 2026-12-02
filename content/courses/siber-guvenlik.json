@@ -1,0 +1,1832 @@
+{
+  "schemaVersion": 1,
+  "category": {
+    "id": "cat-security",
+    "slug": "siber-guvenlik",
+    "name": "Siber Güvenlik",
+    "description": "Savunma odaklı dijital güvenlik, güçlü kimlik doğrulama, oltalama farkındalığı, gizlilik ve yedekleme alışkanlıkları.",
+    "accent": "#E30613",
+    "artworkKey": "cat-security",
+    "position": 4
+  },
+  "course": {
+    "id": "course-beun-sec-101",
+    "slug": "siber-guvenlik",
+    "title": "Siber Güvenlik ve Dijital Güvenlik",
+    "subtitle": "Bireysel ve kurumsal hesapları korumak için savunma odaklı temel güvenlik alışkanlıkları",
+    "description": "Tamamen savunma ve güvenli dijital davranış odağıyla hazırlanan bu kursta; güçlü parola ve çok faktörlü kimlik doğrulama (MFA), oltalama (phishing) tespiti, güvenli ağ kullanımı, veri gizliliği ve 3-2-1 yedekleme stratejisini uygulamalı olarak öğrenirsiniz.",
+    "coverKey": "course-beun-sec-101/cover.webp",
+    "difficulty": "beginner",
+    "language": "tr",
+    "outcomes": [
+      "Parola yöneticisi, uzun parola cümleleri ve kimlik avına dayanıklı MFA yöntemleriyle hesapları güvenceye almak",
+      "URL anatomisini okuyarak oltalama (phishing) girişimlerini ve ortak Wi-Fi risklerini ayırt etmek",
+      "En az yetki ilkesi, düzenli güvenlik güncellemeleri ve 3-2-1 yedekleme kontrol listesini uygulamak"
+    ],
+    "prerequisites": [
+      "Günlük internet, e-posta ve mobil cihaz kullanımı"
+    ],
+    "skills": [
+      "Kimlik ve MFA Güvenliği",
+      "Phishing Tespiti",
+      "Dijital Gizlilik",
+      "Yedekleme ve Güncelleme"
+    ],
+    "targetAudience": "Dijital hesaplarını, cihazlarını ve kişisel verilerini bilinçli biçimde korumak isteyen tüm öğrenciler",
+    "instructorName": "Beün Academy İçerik Ekibi",
+    "instructorTitle": null,
+    "published": true,
+    "contentVersion": 1
+  },
+  "modules": [
+    {
+      "id": "mod-beun-sec-1",
+      "name": "Kimlik, parola, MFA",
+      "description": "Güçlü ve benzersiz parola stratejisi, parola yöneticileri ve çok faktörlü kimlik doğrulama (MFA).",
+      "position": 1,
+      "lessons": [
+        {
+          "id": "lesson-beun-sec-m1-l1",
+          "title": "Güçlü Parola Cümleleri ve Parola Yöneticileri",
+          "type": "reading",
+          "estimatedMinutes": 5,
+          "objective": "Parola tekrarının neden büyük risk oluşturduğunu açıklamak ve her hesap için benzersiz parola stratejisi oluşturmak.",
+          "completionRule": "view",
+          "preview": true,
+          "position": 1,
+          "xpReward": 15,
+          "blocks": [
+            {
+              "id": "blk-beun-sec-m1-l1-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Güçlü Parola Cümleleri ve Parola Yöneticileri"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l1-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "En yaygın hesap ele geçirme yöntemlerinden biri, bir siteden sızan e-posta ve parola çiftlerinin başka sitelerde otomatik olarak denenmesidir (credential stuffing). Bu riski ortadan kaldırmanın en etkili yolu, her hizmet için tamamen benzersiz ve uzun (en az 14-16 karakter) parolalar kullanmak ve bunları güvenilir bir parola yöneticisinde saklamaktır."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l1-3",
+              "type": "bullets",
+              "position": 3,
+              "payload": {
+                "points": [
+                  "Uzunluk, karmaşık ama kısa parolalardan daha güçlüdür: rastgele 4-5 kelimelik parola cümleleri (passphrase) hem akılda kalıcı hem dayanıklıdır.",
+                  "Aynı parolayı asla e-posta, okul hesabı ve bankacılık arasında paylaşmayın.",
+                  "Parola yöneticisi yalnızca gerçek alan adına otomatik doldurma yaparak oltalama sitelerine karşı ek bir koruma sağlar."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l1-4",
+              "type": "callout",
+              "position": 4,
+              "payload": {
+                "title": "Özet",
+                "text": "Her hesap için benzersiz ve uzun parola kullanmak, parola yöneticisiyle bunları güvenle saklamak kimlik güvenliğinin ilk katmanıdır."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l1-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "NIST Dijital Kimlik Rehberi: https://pages.nist.gov/800-63-3/ | NCSC Parola Rehberi: https://www.ncsc.gov.uk/collection/passwords"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l1-6",
+              "type": "heading",
+              "position": 6,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Parola Gücünü Ölçmek"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l1-7",
+              "type": "term",
+              "position": 7,
+              "payload": {
+                "term": "Entropy (entropi)",
+                "definition": "Parolanın tahmin edilmesi için gereken belirsizliğin ölçüsü. Uzunluk ve karakter çeşitliliği arttıkça artar."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l1-8",
+              "type": "term",
+              "position": 8,
+              "payload": {
+                "term": "Credential stuffing",
+                "definition": "Sızmış kullanıcı/parola çiftlerini başka sitelerde deneyen otomatik saldırı. Parola tekrarı bu saldırıyı mümkün kılar."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l1-9",
+              "type": "table",
+              "position": 9,
+              "payload": {
+                "headers": [
+                  "Yöntem",
+                  "Güç",
+                  "Not"
+                ],
+                "rows": [
+                  [
+                    "Kısa karma parola",
+                    "Düşük",
+                    "Tahmin ve kaba kuvvete açık"
+                  ],
+                  [
+                    "Uzun parola cümlesi",
+                    "Yüksek",
+                    "4-6 kelime, ezberlenebilir"
+                  ],
+                  [
+                    "Parola yöneticisi",
+                    "Çok yüksek",
+                    "Her hesap için benzersiz"
+                  ]
+                ],
+                "caption": "Parola yaklaşımlarının karşılaştırması"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l1-10",
+              "type": "knowledge_check",
+              "position": 10,
+              "payload": {
+                "question": "Aynı parolayı birden çok hesapta kullanmak neden risklidir?",
+                "options": [
+                  {
+                    "label": "Bir sitedeki sızıntı tüm hesapları ele geçirmeye imkân verir",
+                    "correct": true
+                  },
+                  {
+                    "label": "Parolayı daha zor ezberlenir hale getirir",
+                    "correct": false
+                  },
+                  {
+                    "label": "Şifreleme algoritmasını zayıflatır",
+                    "correct": false
+                  }
+                ],
+                "explanation": "Credential stuffing, sızan tek parolayla diğer hesapları dener."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l1-11",
+              "type": "warning",
+              "position": 11,
+              "payload": {
+                "title": "Tahmin edilebilir kalıplar ve kişisel bilgi",
+                "text": "Doğum tarihi, isim + yıl veya “Parola123!” gibi kalıplar sözlük saldırılarında ilk denenir. Kişisel bilgi içermeyen uzun ve benzersiz parola cümleleri kullanın."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l1-12",
+              "type": "expandable",
+              "position": 12,
+              "payload": {
+                "title": "Diceware benzeri parola cümlesi",
+                "text": "Rastgele seçilmiş 5-6 kelimeden oluşan parola cümlesi yüksek entropi ve ezberlenebilirlik sunar. Parolayı yalnızca güvenilir bir parola yöneticisinde saklayın; tarayıcı senkronizasyonunun cihaz güvenliğine bağlı olduğunu unutmayın."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l1-13",
+              "type": "summary",
+              "position": 13,
+              "payload": {
+                "points": [
+                  "Parola tekrarı bir sızıntıyı tüm hesaplara yayar.",
+                  "Uzunluk ve benzersizlik gücün temelidir.",
+                  "Parola yöneticisi her hesap için rastgele parola üretir.",
+                  "Kişisel bilgi ve yaygın kalıplardan kaçının."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l1-14",
+              "type": "references",
+              "position": 14,
+              "payload": {
+                "items": [
+                  {
+                    "title": "NIST SP 800-63B — Dijital Kimlik Doğrulama",
+                    "url": "https://pages.nist.gov/800-63-3/sp800-63b.html"
+                  },
+                  {
+                    "title": "OWASP — Kimlik Bilgisi Doldurma",
+                    "url": "https://owasp.org/www-community/attacks/Credential_stuffing"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": []
+        },
+        {
+          "id": "lesson-beun-sec-m1-l2",
+          "title": "Uygulama: Çok Faktörlü Kimlik Doğrulama (MFA) Katmanları",
+          "type": "practice",
+          "estimatedMinutes": 5,
+          "objective": "SMS, doğrulama uygulaması (TOTP) ve geçiş anahtarı (Passkey/FIDO2) yöntemlerini güvenlik düzeylerine göre karşılaştırmak.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "position": 2,
+          "xpReward": 20,
+          "blocks": [
+            {
+              "id": "blk-beun-sec-m1-l2-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Uygulama: Çok Faktörlü Kimlik Doğrulama (MFA) Katmanları"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l2-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Çok faktörlü kimlik doğrulama (MFA), parolanız bir şekilde öğrenilse bile hesabınıza izinsiz giriş yapılmasını engeller. Kimlik doğrulama faktörleri üç sınıfa ayrılır: bildiğiniz bir şey (parola), sahip olduğunuz bir şey (telefon/güvenlik anahtarı) ve siz olan bir özellik (biyometri). Mümkün olan her yerde SMS yerine zaman tabanlı doğrulama uygulaması (TOTP) veya oltalama dirençli Passkey/FIDO2 tercih edilmelidir."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l2-3",
+              "type": "steps",
+              "position": 3,
+              "payload": {
+                "steps": [
+                  {
+                    "title": "1. Öncelikli Hesapları Belirle",
+                    "description": "Ana e-posta, üniversite hesabı, bulut depolama ve finans hesaplarını listele."
+                  },
+                  {
+                    "title": "2. TOTP veya Passkey Etkinleştir",
+                    "description": "SMS yerine doğrulama uygulaması veya cihaz tabanlı geçiş anahtarı kur."
+                  },
+                  {
+                    "title": "3. Kurtarma Kodlarını Çevrimdışı Sakla",
+                    "description": "Telefon kaybına karşı tek kullanımlık kurtarma kodlarını güvenli fiziksel/şifreli ortamda sakla."
+                  }
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l2-4",
+              "type": "practice",
+              "position": 4,
+              "payload": {
+                "objective": "Kişisel en kritik 3 hesabınız için MFA ve kurtarma kodu denetimi planlamak.",
+                "requirements": [
+                  "En kritik üç hesabınızda hangi MFA yönteminin desteklendiğini kontrol edin.",
+                  "Yalnızca SMS aktifse doğrulama uygulaması veya Passkey geçiş planı oluşturun.",
+                  "Kurtarma e-postası ve kurtarma kodlarının güncel olduğunu doğrulayın."
+                ],
+                "deliverables": [
+                  "Kişisel MFA ve kurtarma denetim özeti (parola/kod içermeden)"
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l2-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Özet",
+                "text": "MFA hesabınızı tek nokta arızasından korur; Passkey/FIDO2 ve TOTP uygulamaları SMS'e kıyasla çok daha yüksek güvenlik sunar."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l2-6",
+              "type": "callout",
+              "position": 6,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "OWASP Çok Faktörlü Doğrulama Rehberi: https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l2-7",
+              "type": "youtube",
+              "position": 7,
+              "payload": {
+                "videoId": "XXrbut5xRbE",
+                "title": "How to Make Strong Passwords! (We Can Secure Our World)"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l2-8",
+              "type": "heading",
+              "position": 8,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: MFA Yöntemlerini Katmanlamak"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l2-9",
+              "type": "term",
+              "position": 9,
+              "payload": {
+                "term": "TOTP",
+                "definition": "Zamana bağlı tek kullanımlık kod; kimlik doğrulama uygulaması ile sunucu arasında paylaşılan anahtardan üretilir."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l2-10",
+              "type": "term",
+              "position": 10,
+              "payload": {
+                "term": "Passkey / FIDO2",
+                "definition": "Cihaza bağlı, oltalama dirençli açık anahtarlı kimlik doğrulama. Sunucuda parola benzeri sır saklanmaz."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l2-11",
+              "type": "table",
+              "position": 11,
+              "payload": {
+                "headers": [
+                  "Yöntem",
+                  "Oltalamaya direnç",
+                  "Kullanım kolaylığı"
+                ],
+                "rows": [
+                  [
+                    "SMS kodu",
+                    "Düşük",
+                    "SIM takas riski"
+                  ],
+                  [
+                    "TOTP uygulaması",
+                    "Orta",
+                    "Kod elle girilir"
+                  ],
+                  [
+                    "Passkey / FIDO2",
+                    "Yüksek",
+                    "Biyometri/cihaz kilidi"
+                  ]
+                ],
+                "caption": "MFA yöntemlerinin karşılaştırması"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l2-12",
+              "type": "knowledge_check",
+              "position": 12,
+              "payload": {
+                "question": "Hangi çok faktörlü yöntem oltalama (phishing) saldırılarına karşı en dirençlidir?",
+                "options": [
+                  {
+                    "label": "Passkey / FIDO2",
+                    "correct": true
+                  },
+                  {
+                    "label": "SMS ile gelen kod",
+                    "correct": false
+                  },
+                  {
+                    "label": "Güvenlik sorusu",
+                    "correct": false
+                  }
+                ],
+                "explanation": "Passkey, alan adına bağlı açık anahtar kullandığı için sahte sitede çalışmaz."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l2-13",
+              "type": "warning",
+              "position": 13,
+              "payload": {
+                "title": "Beklenmeyen MFA isteğini onaylamak",
+                "text": "Hesabınıza ait olmayan bir giriş onayı istendiğinde reddedin ve parolayı değiştirin. Onay yorgunluğu (MFA fatigue) saldırılarının hedefi budur."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l2-14",
+              "type": "expandable",
+              "position": 14,
+              "payload": {
+                "title": "Numara eşleştirme ve bağlam",
+                "text": "Modern uygulamalar, giriş ekranındaki sayıyı onay ekranında göstermenizi ister. Bu, yanlışlıkla onaylamayı ve kör onay saldırılarını azaltır. Mümkünse yedek anahtarı güvenli bir yerde saklayın."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l2-15",
+              "type": "summary",
+              "position": 15,
+              "payload": {
+                "points": [
+                  "MFA ikinci bir faktörle hesabı korur.",
+                  "Passkey oltalama dirençli en güçlü yaygın yöntemdir.",
+                  "Beklenmeyen onay isteklerini reddedin.",
+                  "Yedek MFA yöntemini güvenli saklayın."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sec-m1-l2-16",
+              "type": "references",
+              "position": 16,
+              "payload": {
+                "items": [
+                  {
+                    "title": "CISA — Çok Faktörlü Kimlik Doğrulama",
+                    "url": "https://www.cisa.gov/secure-our-world/use-multifactor-authentication"
+                  },
+                  {
+                    "title": "FIDO Alliance — Passkeys",
+                    "url": "https://fidoalliance.org/passkeys/"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": [],
+          "quiz": {
+            "id": "quiz-beun-sec-m1",
+            "title": "Modül 1 Mini Quiz: Kimlik, Parola ve MFA",
+            "description": "Parola hijyeni, credential stuffing savunması ve MFA faktörlerini ölçen 4 soruluk değerlendirme.",
+            "quizVersion": 1,
+            "timeLimitSeconds": null,
+            "passPercent": 70,
+            "xpReward": 25,
+            "position": 1,
+            "questions": [
+              {
+                "id": "q-beun-sec-m1-1",
+                "type": "single",
+                "prompt": "Aşağıdaki kimlik doğrulama yöntemlerinden hangisi oltalama (phishing) sitelerine karşı en yüksek dayanıklılığı sunar?",
+                "payload": {},
+                "points": 10,
+                "position": 1,
+                "correctExplanation": "Passkey / FIDO2 güvenlik anahtarları kriptografik olarak gerçek alan adına (origin) bağlıdır; sahte bir oltalama sitesinde çalışmaz.",
+                "distractorRationales": {
+                  "ao-beun-sec-m1-q1-2": "SMS kodları SIM değişimi veya sahte giriş ekranlarıyla ele geçirilebilir.",
+                  "ao-beun-sec-m1-q1-3": "Güvenlik soruları kolay tahmin edilebilir veya sosyal medyadan bulunabilir.",
+                  "ao-beun-sec-m1-q1-4": "Yalnızca parola tek faktördür ve sızıntı/oltalama durumunda koruma sağlamaz."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sec-m1-q1-1",
+                    "label": "Passkey / FIDO2 donanım veya cihaz geçiş anahtarı",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-sec-m1-q1-2",
+                    "label": "Yalnızca SMS ile tek kullanımlık kod",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-sec-m1-q1-3",
+                    "label": "İlkokul öğretmeninin adı gibi güvenlik sorusu",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-sec-m1-q1-4",
+                    "label": "Yalnızca 8 karakterli parola",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-sec-m1-2",
+                "type": "boolean",
+                "prompt": "Aynı parolayı birden fazla sitede kullanmak, sitelerden birinde veri sızıntısı olduğunda diğer hesaplarınızı da doğrudan riske atar.",
+                "payload": {},
+                "points": 10,
+                "position": 2,
+                "correctExplanation": "Doğrudur; saldırganlar sızan e-posta/parola çiftlerini otomatik araçlarla diğer platformlarda dener (credential stuffing).",
+                "distractorRationales": {
+                  "ao-beun-sec-m1-q2-2": "Siteler birbirinden bağımsız olsa da aynı parola tekrar kullanıldığı için bir sızıntı tüm hesapları etkiler."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sec-m1-q2-1",
+                    "label": "Doğru",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-sec-m1-q2-2",
+                    "label": "Yanlış",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-sec-m1-3",
+                "type": "multiple",
+                "prompt": "Güçlü bir parola ve hesap güvenliği pratiği için hangileri doğrudur?",
+                "payload": {
+                  "minSelections": 2,
+                  "maxSelections": 3
+                },
+                "points": 15,
+                "position": 3,
+                "correctExplanation": "Her hesap için benzersiz uzun parola kullanmak ve kurtarma kodlarını güvenli biçimde saklamak temel savunma adımlarıdır.",
+                "distractorRationales": {
+                  "ao-beun-sec-m1-q3-3": "Parolaları şifresiz düz metin dosyasında veya sohbet mesajında saklamak ciddi sızıntı riskidir.",
+                  "ao-beun-sec-m1-q3-4": "Beklenmeyen MFA onay bildirimini kabul etmek saldırgana doğrudan erişim verir."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sec-m1-q3-1",
+                    "label": "Her hesap için benzersiz ve uzun parola cümlesi kullanmak",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-sec-m1-q3-2",
+                    "label": "MFA kurtarma kodlarını güvenli ve çevrimdışı biçimde saklamak",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-sec-m1-q3-3",
+                    "label": "Tüm parolaları e-posta taslaklarında düz metin olarak tutmak",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-sec-m1-q3-4",
+                    "label": "Siz başlatmadığınız MFA bildirimlerini alışkanlıkla onaylamak",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-sec-m1-4",
+                "type": "matching",
+                "prompt": "Kimlik doğrulama faktörlerini doğru kategorileriyle eşleştirin.",
+                "payload": {
+                  "matchOptions": [
+                    "Bildiğiniz bir şey",
+                    "Sahip olduğunuz bir şey",
+                    "Siz olan bir özellik"
+                  ]
+                },
+                "points": 15,
+                "position": 4,
+                "correctExplanation": "Parola bilgi faktörü, güvenlik anahtarı sahiplik faktörü, parmak izi ise biyometrik faktördür.",
+                "distractorRationales": {
+                  "eşleştirme": "Gerçek MFA en az iki farklı kategoriden faktörün birleşimini gerektirir."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sec-m1-q4-1",
+                    "label": "Parola cümlesi",
+                    "isCorrect": true,
+                    "matchKey": "Bildiğiniz bir şey",
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-sec-m1-q4-2",
+                    "label": "FIDO2 güvenlik anahtarı",
+                    "isCorrect": true,
+                    "matchKey": "Sahip olduğunuz bir şey",
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-sec-m1-q4-3",
+                    "label": "Parmak izi / Yüz doğrulama",
+                    "isCorrect": true,
+                    "matchKey": "Siz olan bir özellik",
+                    "position": 3
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-sec-2",
+      "name": "Phishing, ağ güvenliği ve güvenli davranış",
+      "description": "Oltalama (phishing) göstergeleri, URL analizi, HTTPS'in gerçek anlamı ve halka açık ağlarda güvenli davranış.",
+      "position": 2,
+      "lessons": [
+        {
+          "id": "lesson-beun-sec-m2-l1",
+          "title": "Phishing Belirtileri ve URL Anatomisini Okuma",
+          "type": "reading",
+          "estimatedMinutes": 5,
+          "objective": "Bir bağlantının alt alan adı ile gerçek kayıtlı alan adını ayırt etmek ve sosyal mühendislik aciliyet tuzaklarını tanımak.",
+          "completionRule": "view",
+          "preview": false,
+          "position": 1,
+          "xpReward": 15,
+          "blocks": [
+            {
+              "id": "blk-beun-sec-m2-l1-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Phishing Belirtileri ve URL Anatomisini Okuma"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l1-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Oltalama (phishing) iletileri genellikle 'hesabınız 2 saat içinde kapatılacak' gibi yapay aciliyet hissi yaratarak kullanıcıyı düşünmeden tıklamaya yönlendirir. Bir URL'yi incelerken ilk `/` işaretinden hemen önceki ana alan adına (kayıtlı alan adı) bakmak gerekir. Örneğin `https://beun-giris.sahte-alan.example/oturum` adresinde gerçek hedef `sahte-alan.example` sunucusudur; başındaki `beun-giris.` yalnızca aldatıcı bir alt alan adıdır."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l1-3",
+              "type": "bullets",
+              "position": 3,
+              "payload": {
+                "points": [
+                  "HTTPS kilit simgesi yalnızca bağlantının şifreli olduğunu gösterir; sitenin resmi kurum olduğunu garanti etmez.",
+                  "Şüpheli bir e-postadaki bağlantıya tıklamak yerine tarayıcıya kurumun bildiğiniz resmi adresini kendiniz yazın.",
+                  "Beklenmeyen dosya eklerini (.zip, makro içeren ofis belgeleri) doğrulanmadan açmayın."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l1-4",
+              "type": "callout",
+              "position": 4,
+              "payload": {
+                "title": "Özet",
+                "text": "Aciliyet baskısı, tutarsız gönderici adresi ve aldatıcı alt alan adları phishing'in başlıca işaretleridir; her zaman gerçek kayıtlı alan adını doğrulayın."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l1-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "NCSC Phishing Farkındalık Rehberi: https://www.ncsc.gov.uk/guidance/phishing"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l1-6",
+              "type": "heading",
+              "position": 6,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Alan Adını Okumak"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l1-7",
+              "type": "term",
+              "position": 7,
+              "payload": {
+                "term": "Kayıtlı alan adı (registered domain)",
+                "definition": "Bağlantının gerçek sahibini belirleyen kök alan adı (ör. ornek.com). Alt alan adları (guvenli.ornek.com) sahibi değiştirmez."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l1-8",
+              "type": "term",
+              "position": 8,
+              "payload": {
+                "term": "Typosquatting",
+                "definition": "Tanınmış alan adına benzer yazımla (ornek.com → ornek.co) kandırma taktiği."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l1-9",
+              "type": "table",
+              "position": 9,
+              "payload": {
+                "headers": [
+                  "URL parçası",
+                  "Örnek",
+                  "Dikkat"
+                ],
+                "rows": [
+                  [
+                    "Alt alan adı",
+                    "beun.secure-login.com",
+                    "Sahibi secure-login.com"
+                  ],
+                  [
+                    "Kayıtlı alan",
+                    "secure-login.com",
+                    "Gerçek sahip bu"
+                  ],
+                  [
+                    "Yol",
+                    "/ogrenci/giris",
+                    "Sahip hakkında bilgi vermez"
+                  ]
+                ],
+                "caption": "URL anatomisi"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l1-10",
+              "type": "knowledge_check",
+              "position": 10,
+              "payload": {
+                "question": "https://beun.ogrenci-giris.com/adres adresinde kayıtlı alan adı hangisidir?",
+                "options": [
+                  {
+                    "label": "ogrenci-giris.com",
+                    "correct": true
+                  },
+                  {
+                    "label": "beun.ogrenci-giris.com",
+                    "correct": false
+                  },
+                  {
+                    "label": "adres",
+                    "correct": false
+                  }
+                ],
+                "explanation": "Kayıtlı alan adı en sağdaki iki etikettir; burada ogrenci-giris.com."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l1-11",
+              "type": "warning",
+              "position": 11,
+              "payload": {
+                "title": "Aciliyet ve tehdit dili",
+                "text": "“Hesabınız 24 saat içinde kapatılacak” gibi aciliyet baskısı, düşünmeden tıklamayı hedefler. Bağlantıya tıklamadan alan adını inceleyin ve resmî uygulamadan giriş yapın."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l1-12",
+              "type": "expandable",
+              "position": 12,
+              "payload": {
+                "title": "Uluslararası alan adı benzerleri (IDN)",
+                "text": "Kiril veya benzer görünümlü karakterlerle yazılan alan adları, Latin harflerle karıştırılabilir. Tarayıcının adres çubuğunda gösterdiği kodlanmış biçime dikkat edin."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l1-13",
+              "type": "summary",
+              "position": 13,
+              "payload": {
+                "points": [
+                  "Gerçek sahip kayıtlı alan adıdır; alt alan adı değildir.",
+                  "Typosquatting küçük yazım farklarıyla kandırır.",
+                  "Aciliyet dili phishing’in güçlü işaretidir.",
+                  "Bağlantıya tıklamadan adresi doğrulayın."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l1-14",
+              "type": "references",
+              "position": 14,
+              "payload": {
+                "items": [
+                  {
+                    "title": "CISA — Oltalama Saldırılarını Tanıma",
+                    "url": "https://www.cisa.gov/secure-our-world/recognize-and-report-phishing"
+                  },
+                  {
+                    "title": "OWASP — Phishing",
+                    "url": "https://owasp.org/www-community/attacks/Phishing"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": []
+        },
+        {
+          "id": "lesson-beun-sec-m2-l2",
+          "title": "Uygulama: Halka Açık Wi-Fi ve Güvenli Ağ Davranışı",
+          "type": "practice",
+          "estimatedMinutes": 5,
+          "objective": "Halka açık ağlarda riskleri azaltacak savunma adımlarını ve şüpheli bildirim doğrulama akışını uygulamak.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "position": 2,
+          "xpReward": 20,
+          "blocks": [
+            {
+              "id": "blk-beun-sec-m2-l2-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Uygulama: Halka Açık Wi-Fi ve Güvenli Ağ Davranışı"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l2-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Kafe, havalimanı veya ortak alanlardaki açık Wi-Fi ağlarında ağ trafiği diğer katılımcılarca izlenebilir veya aynı adda sahte erişim noktaları açılabilir. Hassas işlemler için mobil hücresel veri veya güvenilir kurumsal VPN kullanmak, cihazda otomatik Wi-Fi bağlanma özelliğini kapatmak ve tarayıcı sertifika uyarılarını asla geçersiz kılmamak temel korunma önlemleridir."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l2-3",
+              "type": "steps",
+              "position": 3,
+              "payload": {
+                "steps": [
+                  {
+                    "title": "1. Bağlantıyı Doğrula",
+                    "description": "Ortak ağın resmi adını görevliden teyit et, açık ağlarda otomatik bağlanmayı kapat."
+                  },
+                  {
+                    "title": "2. Şifreli Kanal Kullan",
+                    "description": "Yalnızca HTTPS kullanan sayfalarda oturum aç; tarayıcı sertifika hatası verirse işlemi durdur."
+                  },
+                  {
+                    "title": "3. İkinci Kanaldan Teyit Et",
+                    "description": "Parola veya para/bilgi isteyen mesajları telefon veya resmi portal üzerinden ayrı kanaldan doğrula."
+                  }
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l2-4",
+              "type": "practice",
+              "position": 4,
+              "payload": {
+                "objective": "Üç örnek e-posta/bağlantı senaryosunu phishing göstergelerine göre inceleyip güvenli eylem adımlarını yazmak.",
+                "requirements": [
+                  "Her örnekte kayıtlı alan adını, gönderici tutarlılığını ve aciliyet dilini değerlendirin.",
+                  "Tarayıcı sertifika uyarısı alındığında neden 'Yine de devam et' seçilmemesi gerektiğini açıklayın.",
+                  "Şüpheli iletinin kurumsal bilgi işlem birimine nasıl bildirileceğini not edin."
+                ],
+                "deliverables": [
+                  "Kişisel phishing ve ortak ağ doğrulama rehberi"
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l2-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Özet",
+                "text": "Ortak ağlarda hassas oturum açmaktan kaçınmak, HTTPS sertifika uyarılarına uymak ve şüpheli talepleri ayrı kanaldan teyit etmek dijital güvenliği güçlendirir."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l2-6",
+              "type": "callout",
+              "position": 6,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "CISA Güvenli İnternet Alışkanlıkları: https://www.cisa.gov/secure-our-world"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l2-7",
+              "type": "youtube",
+              "position": 7,
+              "payload": {
+                "videoId": "sg0kQYvTlnc",
+                "title": "How to Avoid Phishing! (We Can Secure Our World)"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l2-8",
+              "type": "heading",
+              "position": 8,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: Halka Açık Ağlarda Savunma"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l2-9",
+              "type": "term",
+              "position": 9,
+              "payload": {
+                "term": "MITM (aradaki adam)",
+                "definition": "Saldırganın iki taraf arasındaki trafiği dinlediği veya değiştirdiği saldırı."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l2-10",
+              "type": "term",
+              "position": 10,
+              "payload": {
+                "term": "VPN",
+                "definition": "Trafiği şifreli bir tünelden geçirerek yerel ağ dinleyicilerine karşı gizleyen çözüm."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l2-11",
+              "type": "table",
+              "position": 11,
+              "payload": {
+                "headers": [
+                  "Risk",
+                  "Azaltma",
+                  "Not"
+                ],
+                "rows": [
+                  [
+                    "Açık ağda dinleme",
+                    "HTTPS + VPN",
+                    "HTTP asla kullanılmamalı"
+                  ],
+                  [
+                    "Sahte erişim noktası",
+                    "Ağ adını doğrulama",
+                    "Otomatik bağlanmayı kapat"
+                  ],
+                  [
+                    "Paylaşım açık kalması",
+                    "Dosya paylaşımını kapat",
+                    "Görünür cihazları azalt"
+                  ]
+                ],
+                "caption": "Halka açık ağ riskleri ve önlemleri"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l2-12",
+              "type": "knowledge_check",
+              "position": 12,
+              "payload": {
+                "question": "Halka açık Wi-Fi’de HTTPS kullanmak neyi garanti etmez?",
+                "options": [
+                  {
+                    "label": "Bağlandığınız sitenin güvenilir olduğunu",
+                    "correct": true
+                  },
+                  {
+                    "label": "Trafiğin şifreli taşındığını",
+                    "correct": false
+                  },
+                  {
+                    "label": "Aradaki dinleyicinin içeriği okuyamamasını",
+                    "correct": false
+                  }
+                ],
+                "explanation": "HTTPS kanalı korur; sahte site yine sertifika alabilir. Alan adı ve site güvenilirliği ayrıca doğrulanmalı."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l2-13",
+              "type": "warning",
+              "position": 13,
+              "payload": {
+                "title": "“Ücretsiz Wi-Fi” için sahte erişim noktaları",
+                "text": "Havalimanı veya kafe adıyla birebir aynı görünen sahte ağlar parola toplar. Görevliye ağ adını sorun, otomatik bağlanmayı kapatın."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l2-14",
+              "type": "expandable",
+              "position": 14,
+              "payload": {
+                "title": "Captive portal tuzakları",
+                "text": "Giriş sayfası isteyen portallar parola veya kart bilgisi isteyebilir. Gerçek portal genellikle yalnızca kabul onayı ister; hassas bilgi girmeyin."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l2-15",
+              "type": "summary",
+              "position": 15,
+              "payload": {
+                "points": [
+                  "Halka açık ağlarda trafik dinlenebilir.",
+                  "HTTPS ve VPN koruma sağlar; HTTP’den kaçının.",
+                  "Sahte erişim noktalarına karşı ağ adını doğrulayın.",
+                  "Dosya paylaşımını kapatın."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sec-m2-l2-16",
+              "type": "references",
+              "position": 16,
+              "payload": {
+                "items": [
+                  {
+                    "title": "CISA — Halka Açık Wi-Fi Güvenliği",
+                    "url": "https://www.cisa.gov/secure-our-world/public-wifi"
+                  },
+                  {
+                    "title": "OWASP — Transport Layer Protection",
+                    "url": "https://owasp.org/www-project-top-ten/"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": [],
+          "quiz": {
+            "id": "quiz-beun-sec-m2",
+            "title": "Modül 2 Mini Quiz: Phishing ve Ağ Güvenliği",
+            "description": "URL anatomisi, HTTPS sınırları ve güvenli ağ alışkanlıklarını ölçen 4 soruluk değerlendirme.",
+            "quizVersion": 1,
+            "timeLimitSeconds": null,
+            "passPercent": 70,
+            "xpReward": 25,
+            "position": 2,
+            "questions": [
+              {
+                "id": "q-beun-sec-m2-1",
+                "type": "single",
+                "prompt": "Bankanızdan veya üniversitenizden gelmiş gibi görünen ve 'Hesabınız 1 saat içinde kapatılacak, hemen tıklayın' diyen bir e-posta aldığınızda en güvenli davranış hangisidir?",
+                "payload": {},
+                "points": 10,
+                "position": 1,
+                "correctExplanation": "E-postadaki bağlantıya tıklamadan, kurumun bildiğiniz resmi adresini tarayıcıya kendiniz yazıp veya resmi uygulamasından hesabınızı kontrol etmek en güvenli yoldur.",
+                "distractorRationales": {
+                  "ao-beun-sec-m2-q1-2": "Bağlantıya tıklayıp giriş yapmak parolanızı ve MFA kodunuzu saldırgana teslim etme riski taşır.",
+                  "ao-beun-sec-m2-q1-3": "E-postayı yanıtlayarak kimlik bilgisi paylaşmak sosyal mühendislik tuzağıdır.",
+                  "ao-beun-sec-m2-q1-4": "Dosya ekini açmak zararlı yazılım bulaşmasına neden olabilir."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sec-m2-q1-1",
+                    "label": "Bağlantıya tıklamadan kurumun resmi adresini tarayıcıya kendiniz yazarak kontrol etmek",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-sec-m2-q1-2",
+                    "label": "Hızlıca bağlantıya tıklayıp parolayı güncellemek",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-sec-m2-q1-3",
+                    "label": "E-postayı yanıtlayıp öğrenci numarası ve parola göndermek",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-sec-m2-q1-4",
+                    "label": "İletideki ekli arşivi indirip çalıştırmak",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-sec-m2-2",
+                "type": "image",
+                "prompt": "Şüpheli URL anatomisi diyagramında tarayıcının gerçekten bağlanacağı kayıtlı alan adını gösteren bölgeyi seçin.",
+                "payload": {
+                  "imageUrl": "lesson-media/course-beun-sec-101/lesson-beun-sec-m2-l2/phishing-url-anatomy.svg",
+                  "imageAlt": "Şüpheli bir bağlantıda protokol, alt alan adı, gerçek kayıtlı alan adı ve yol bileşenlerinin anatomisi",
+                  "aspectRatio": 1.77,
+                  "selectionMode": "region",
+                  "regions": [
+                    {
+                      "regionId": "reg-protocol",
+                      "label": "Protokol (https://)",
+                      "shape": "rect",
+                      "xNorm": 0.05,
+                      "yNorm": 0.365,
+                      "widthNorm": 0.16,
+                      "heightNorm": 0.265
+                    },
+                    {
+                      "regionId": "reg-subdomain",
+                      "label": "Alt Alan Adı (beun-giris.)",
+                      "shape": "rect",
+                      "xNorm": 0.23,
+                      "yNorm": 0.365,
+                      "widthNorm": 0.22,
+                      "heightNorm": 0.265
+                    },
+                    {
+                      "regionId": "reg-domain",
+                      "label": "Kayıtlı Alan Adı (sahte-alan.example)",
+                      "shape": "rect",
+                      "xNorm": 0.47,
+                      "yNorm": 0.365,
+                      "widthNorm": 0.305,
+                      "heightNorm": 0.265
+                    },
+                    {
+                      "regionId": "reg-path",
+                      "label": "Sayfa Yolu (/oturum)",
+                      "shape": "rect",
+                      "xNorm": 0.795,
+                      "yNorm": 0.365,
+                      "widthNorm": 0.155,
+                      "heightNorm": 0.265
+                    }
+                  ]
+                },
+                "points": 15,
+                "position": 2,
+                "correctExplanation": "Tarayıcı gerçekte 'sahte-alan.example' kayıtlı alan adına bağlanır; başındaki 'beun-giris.' saldırganın oluşturduğu alt alan adıdır.",
+                "distractorRationales": {
+                  "reg-protocol": "https:// yalnızca aktarım protokolünü belirtir.",
+                  "reg-subdomain": "beun-giris. alt alan adıdır ve kayıtlı alan adının sahibi tarafından istenen adla açılabilir.",
+                  "reg-path": "/oturum hedef sunucudaki sayfa yoludur."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sec-m2-q2-1",
+                    "label": "target-region",
+                    "isCorrect": true,
+                    "matchKey": "reg-domain",
+                    "position": 1
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-sec-m2-3",
+                "type": "boolean",
+                "prompt": "Bir web adresinin https:// ile başlaması ve kilit simgesi göstermesi, o sitenin kesinlikle güvenilir bir resmi kurum olduğunu kanıtlar.",
+                "payload": {},
+                "points": 10,
+                "position": 3,
+                "correctExplanation": "Yanlıştır; HTTPS yalnızca tarayıcı ile sunucu arasındaki trafiği şifreler. Sahte oltalama siteleri de ücretsiz TLS sertifikası alarak https:// kullanabilir.",
+                "distractorRationales": {
+                  "ao-beun-sec-m2-q3-1": "TLS sertifikası şifreleme sağlar ancak sitenin kötü niyetli olmadığını garanti etmez; alan adını mutlaka kontrol etmek gerekir."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sec-m2-q3-1",
+                    "label": "Doğru",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-sec-m2-q3-2",
+                    "label": "Yanlış",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 2
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-sec-m2-4",
+                "type": "fill",
+                "prompt": "Web trafiğini tarayıcı ile sunucu arasında TLS ile şifreleyerek taşıyan güvenli protokolün kısa adı nedir?",
+                "payload": {
+                  "placeholder": "Protokol kısa adı",
+                  "maxLength": 15,
+                  "caseSensitive": false,
+                  "normalizationPolicyVersion": "tr-nfc-v1"
+                },
+                "points": 10,
+                "position": 4,
+                "correctExplanation": "HTTPS (Hypertext Transfer Protocol Secure), HTTP trafiğini TLS şifrelemesiyle korur.",
+                "distractorRationales": {
+                  "HTTP": "Düz HTTP veriyi şifrelemeden açık metin olarak iletir."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sec-m2-q4-1",
+                    "label": "HTTPS",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-sec-3",
+      "name": "Gizlilik, güncelleme, yedek",
+      "description": "En az yetki ve veri gizliliği, güvenlik yamaları, 3-2-1 yedekleme stratejisi ve savunma odaklı kontrol listesi.",
+      "position": 3,
+      "lessons": [
+        {
+          "id": "lesson-beun-sec-m3-l1",
+          "title": "Veri Gizliliği, En Az Yetki ve Güvenlik Güncellemeleri",
+          "type": "reading",
+          "estimatedMinutes": 5,
+          "objective": "Uygulama izinlerini en az yetki ilkesiyle sınırlandırmak ve işletim sistemi/tarayıcı güncellemelerinin bilinen açıkları nasıl kapattığını açıklamak.",
+          "completionRule": "view",
+          "preview": false,
+          "position": 1,
+          "xpReward": 15,
+          "blocks": [
+            {
+              "id": "blk-beun-sec-m3-l1-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Veri Gizliliği, En Az Yetki ve Güvenlik Güncellemeleri"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l1-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "En az yetki (least privilege) ilkesi, her kullanıcıya veya uygulamaya yalnızca görevini yapması için kesinlikle gereken erişimin verilmesini öngörür. Bir hesap makinesi uygulamasının rehber veya konum iznine ihtiyacı yoktur. Benzer şekilde işletim sistemi, tarayıcı ve uygulama güncellemelerini geciktirmeden yüklemek, kamuya açıklanmış güvenlik açıklarının istismar edilmesini önler."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l1-3",
+              "type": "bullets",
+              "position": 3,
+              "payload": {
+                "points": [
+                  "Mobil uygulamalarda kamera, mikrofon ve konum izinlerini 'Yalnızca uygulamayı kullanırken' olarak sınırlandırın.",
+                  "İşletim sistemi ve tarayıcı için otomatik güvenlik güncellemelerini açık tutun.",
+                  "Kişisel verilerin (T.C. kimlik, adres, finans bilgisi) yalnızca gerekli ve güvenilir platformlarla paylaşılmasına dikkat edin."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l1-4",
+              "type": "callout",
+              "position": 4,
+              "payload": {
+                "title": "Özet",
+                "text": "Gereksiz uygulama izinlerini kaldırmak ve güvenlik yamalarını zamanında uygulamak, saldırı yüzeyini en pratik biçimde daraltır."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l1-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "KVKK Kişisel Verileri Koruma Rehberleri: https://www.kvkk.gov.tr/ | OWASP Mobil Güvenlik Temelleri: https://mas.owasp.org/"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l1-6",
+              "type": "heading",
+              "position": 6,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: En Az Yetki ve Güncelleme Disiplini"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l1-7",
+              "type": "term",
+              "position": 7,
+              "payload": {
+                "term": "En az yetki ilkesi",
+                "definition": "Her kullanıcı ve uygulamanın yalnızca görevini yapmak için gereken en dar izinlere sahip olması."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l1-8",
+              "type": "term",
+              "position": 8,
+              "payload": {
+                "term": "CVE",
+                "definition": "Kamuya açık güvenlik açığı kaydı. Güncellemeler bu kayıtlı açıkları kapatır."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l1-9",
+              "type": "table",
+              "position": 9,
+              "payload": {
+                "headers": [
+                  "İzin",
+                  "Neden dar tutulur",
+                  "Örnek"
+                ],
+                "rows": [
+                  [
+                    "Konum",
+                    "Gereksiz takip riski",
+                    "Yalnızca kullanım anında"
+                  ],
+                  [
+                    "Kamera/Mikrofon",
+                    "Gizli kayıt riski",
+                    "Uygulama içinde sor"
+                  ],
+                  [
+                    "Kişiler",
+                    "Veri sızıntısı",
+                    "Gerekmiyorsa reddet"
+                  ]
+                ],
+                "caption": "Mobil izinlerin daraltılması"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l1-10",
+              "type": "knowledge_check",
+              "position": 10,
+              "payload": {
+                "question": "Bir uygulama yalnızca hesapları düzenlemek için kullanılıyorsa hangi ilke geçerlidir?",
+                "options": [
+                  {
+                    "label": "En az yetki: yalnızca gerekli izinler verilmeli",
+                    "correct": true
+                  },
+                  {
+                    "label": "Tüm izinler verilmeli ki sorun çıkmasın",
+                    "correct": false
+                  },
+                  {
+                    "label": "İzinler önemsizdir",
+                    "correct": false
+                  }
+                ],
+                "explanation": "En az yetki ilkesi, gereksiz izinlerin saldırı yüzeyini artırmasını engeller."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l1-11",
+              "type": "warning",
+              "position": 11,
+              "payload": {
+                "title": "Kaynağı bilinmeyen uygulama yüklemek",
+                "text": "Resmî mağaza dışından yüklenen uygulamalar güncelleme almaz ve kötü amaçlı olabilir. Yalnızca güvenilir kaynaklardan yükleyin."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l1-12",
+              "type": "expandable",
+              "position": 12,
+              "payload": {
+                "title": "Otomatik güncelleme dengesi",
+                "text": "İşletim sistemi ve tarayıcı otomatik güncellemesi açık olmalıdır. Kurumsal ortamda test edilmiş sürüm halkası kullanılır; kişisel cihazda en kısa sürede yamayı uygulamak riski azaltır."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l1-13",
+              "type": "summary",
+              "position": 13,
+              "payload": {
+                "points": [
+                  "En az yetki ilkesi saldırı yüzeyini küçültür.",
+                  "Güncellemeler bilinen açıkları kapatır.",
+                  "Bilinmeyen kaynaklardan uygulama yüklemeyin.",
+                  "Otomatik güncellemeyi açık tutun."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l1-14",
+              "type": "references",
+              "position": 14,
+              "payload": {
+                "items": [
+                  {
+                    "title": "CISA — Yazılımınızı Güncelleyin",
+                    "url": "https://www.cisa.gov/secure-our-world/update-your-software"
+                  },
+                  {
+                    "title": "OWASP Top 10 — Güvenlik Yapılandırma Hataları",
+                    "url": "https://owasp.org/www-project-top-ten/"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": []
+        },
+        {
+          "id": "lesson-beun-sec-m3-l2",
+          "title": "Final Uygulaması: 3-2-1 Yedekleme ve Savunma Kontrol Listesi",
+          "type": "practice",
+          "estimatedMinutes": 6,
+          "objective": "3-2-1 yedekleme kuralını uygulayarak cihaz kaybı veya fidye yazılımına karşı kişisel savunma odaklı güvenlik kontrol listesi hazırlamak.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "position": 2,
+          "xpReward": 20,
+          "blocks": [
+            {
+              "id": "blk-beun-sec-m3-l2-1",
+              "type": "heading",
+              "position": 1,
+              "payload": {
+                "level": 1,
+                "text": "Final Uygulaması: 3-2-1 Yedekleme ve Savunma Kontrol Listesi"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l2-2",
+              "type": "paragraph",
+              "position": 2,
+              "payload": {
+                "text": "Donanım arızası, cihaz kaybı veya fidye yazılımı (ransomware) durumunda tez, proje ve önemli belgelerinizi kaybetmemenin altın kuralı 3-2-1 yedekleme stratejisidir: verinizin toplam 3 kopyası olmalı, bunlar en az 2 farklı depolama ortamında tutulmalı ve 1 kopya cihazdan bağımsız (çevrimdışı veya sürüm geçmişli bulut) ortamda saklanmalıdır. Ayrıca yedeklerin gerçekten geri yüklenebildiği düzenli test edilmelidir."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l2-3",
+              "type": "steps",
+              "position": 3,
+              "payload": {
+                "steps": [
+                  {
+                    "title": "Kimlik Denetimi",
+                    "description": "Benzersiz parolalar, parola yöneticisi ve tüm ana hesaplarda MFA aktif."
+                  },
+                  {
+                    "title": "Cihaz & Yazılım",
+                    "description": "Ekran kilidi, tam disk şifreleme ve otomatik güvenlik güncellemeleri açık."
+                  },
+                  {
+                    "title": "Gizlilik & İzinler",
+                    "description": "Kullanılmayan uygulamalar kaldırıldı, konum/kamera izinleri kısıtlandı."
+                  },
+                  {
+                    "title": "3-2-1 Yedekleme",
+                    "description": "Kritik belgeler için 3 kopya, 2 ortam, 1 dış/çevrimdışı kopya ve geri yükleme testi."
+                  }
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l2-4",
+              "type": "practice",
+              "position": 4,
+              "payload": {
+                "objective": "Kişisel bilgisayar ve telefonunuz için 4 başlıklı savunma odaklı güvenlik kontrol listesi oluşturup uygulamak.",
+                "requirements": [
+                  "Kimlik/MFA, güncelleme, gizlilik izinleri ve 3-2-1 yedekleme başlıklarını kapsayın.",
+                  "Her madde için 'Tamamlandı' veya 'Planlandı' durumu ve periyodik gözden geçirme tarihi ekleyin.",
+                  "Yedeklediğiniz örnek bir test dosyasını geri yükleyerek yedeğin çalıştığını doğrulayın."
+                ],
+                "deliverables": [
+                  "Uygulanmış kişisel savunma odaklı güvenlik kontrol listesi"
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l2-5",
+              "type": "callout",
+              "position": 5,
+              "payload": {
+                "title": "Özet",
+                "text": "Savunma derinliği tek bir araca değil; kimlik güvenliği, güncel yazılım, en az yetki ve test edilmiş 3-2-1 yedekleme alışkanlıklarının bütününe dayanır."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l2-6",
+              "type": "callout",
+              "position": 6,
+              "payload": {
+                "title": "Kaynaklar",
+                "text": "CISA Yedekleme ve Fidye Yazılımı Savunma Rehberi: https://www.cisa.gov/stopransomware"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l2-7",
+              "type": "youtube",
+              "position": 7,
+              "payload": {
+                "videoId": "WJzsX32qMJY",
+                "title": "3‑2‑1 Backup Rule Explained: Protect Your Data from Disaster"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l2-8",
+              "type": "heading",
+              "position": 8,
+              "payload": {
+                "level": 2,
+                "text": "Pekiştirme: 3-2-1 Kuralını Uygulamak"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l2-9",
+              "type": "term",
+              "position": 9,
+              "payload": {
+                "term": "3-2-1 kuralı",
+                "definition": "En az 3 kopya, 2 farklı ortam, 1 kopya çevrimdışı/başka konumda."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l2-10",
+              "type": "term",
+              "position": 10,
+              "payload": {
+                "term": "Değiştirilemez yedek",
+                "definition": "Belirli süre silinemeyen/üzerine yazılamayan yedek kopya; fidye yazılımına karşı direnç sağlar."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l2-11",
+              "type": "table",
+              "position": 11,
+              "payload": {
+                "headers": [
+                  "Kopya",
+                  "Ortam",
+                  "Amaç"
+                ],
+                "rows": [
+                  [
+                    "1",
+                    "Cihaz",
+                    "Günlük çalışma"
+                  ],
+                  [
+                    "2",
+                    "Yerel harici disk/NAS",
+                    "Hızlı geri dönüş"
+                  ],
+                  [
+                    "3",
+                    "Çevrimdışı/bulut",
+                    "Cihaz kaybı ve fidye yazılımı"
+                  ]
+                ],
+                "caption": "3-2-1 yedekleme yerleşimi"
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l2-12",
+              "type": "knowledge_check",
+              "position": 12,
+              "payload": {
+                "question": "3-2-1 kuralındaki “1” neyi ifade eder?",
+                "options": [
+                  {
+                    "label": "En az bir kopyanın çevrimdışı veya ayrı konumda olması",
+                    "correct": true
+                  },
+                  {
+                    "label": "Yedeklerin yılda bir kez alınması",
+                    "correct": false
+                  },
+                  {
+                    "label": "Yalnızca tek cihaz kullanılması",
+                    "correct": false
+                  }
+                ],
+                "explanation": "Bir kopya çevrimdışı olmalı ki fidye yazılımı ona ulaşamasın."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l2-13",
+              "type": "warning",
+              "position": 13,
+              "payload": {
+                "title": "Geri dönüşü test edilmeyen yedek",
+                "text": "Yedeğin var olması yeterli değildir; düzenli geri dönüş testi olmayan yedek güvenilir değildir. Ayda bir küçük dosya geri yükleme denemesi yapın."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l2-14",
+              "type": "expandable",
+              "position": 14,
+              "payload": {
+                "title": "Fidye yazılımına dirençli saklama",
+                "text": "Yedek diski normalde bağlı değilse sadece yedekleme anında bağlanmalı. Bulut tarafında sürümleme ve nesne kilidi (object lock) aktif edilerek silme/şifreleme engellenir."
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l2-15",
+              "type": "summary",
+              "position": 15,
+              "payload": {
+                "points": [
+                  "3-2-1 üç kopya, iki ortam ve bir çevrimdışı kopya ister.",
+                  "Değiştirilemez yedek fidye yazılımına direnir.",
+                  "Yedek ancak geri dönüş testiyle güvenilirdir.",
+                  "Kritik veriyi otomatik ve düzenli yedekleyin."
+                ]
+              }
+            },
+            {
+              "id": "blk-beun-sec-m3-l2-16",
+              "type": "references",
+              "position": 16,
+              "payload": {
+                "items": [
+                  {
+                    "title": "CISA — Verilerinizi Yedekleyin",
+                    "url": "https://www.cisa.gov/secure-our-world/back-up-your-data"
+                  },
+                  {
+                    "title": "CISA — Fidye Yazılımı Rehberi",
+                    "url": "https://www.cisa.gov/stopransomware"
+                  }
+                ]
+              }
+            }
+          ],
+          "assets": [],
+          "quiz": {
+            "id": "quiz-beun-sec-m3",
+            "title": "Modül 3 Mini Quiz: Gizlilik, Güncelleme ve Yedekleme",
+            "description": "En az yetki, 3-2-1 yedekleme ve olay müdahale sıralamasını ölçen 4 soruluk final değerlendirmesi.",
+            "quizVersion": 1,
+            "timeLimitSeconds": null,
+            "passPercent": 70,
+            "xpReward": 35,
+            "position": 3,
+            "questions": [
+              {
+                "id": "q-beun-sec-m3-1",
+                "type": "single",
+                "prompt": "3-2-1 yedekleme kuralındaki '1' sayısı neyi ifade eder?",
+                "payload": {},
+                "points": 10,
+                "position": 1,
+                "correctExplanation": "3-2-1 kuralında en az 1 kopyanın ana cihazdan farklı, çevrimdışı veya fiziksel olarak ayrı (offsite) bir ortamda saklanması gerekir.",
+                "distractorRationales": {
+                  "ao-beun-sec-m3-q1-2": "Yılda yalnızca bir kez yedek almak veri kaybı penceresini tehlikeli biçimde büyütür.",
+                  "ao-beun-sec-m3-q1-3": "Tek bir klasörde kopya tutmak disk arızasında tüm verinin kaybolmasına yol açar.",
+                  "ao-beun-sec-m3-q1-4": "Yalnızca tek bir parolayla tüm hesapları korumak kuralın değil kötü pratiğin örneğidir."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sec-m3-q1-1",
+                    "label": "En az 1 kopyanın cihazdan bağımsız / farklı konumda (offsite) saklanması",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-sec-m3-q1-2",
+                    "label": "Yılda yalnızca 1 kez yedek alınması",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-sec-m3-q1-3",
+                    "label": "Tüm kopyaların aynı diskteki 1 klasörde tutulması",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-sec-m3-q1-4",
+                    "label": "Tüm cihazlarda 1 ortak parola kullanılması",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-sec-m3-2",
+                "type": "multiple",
+                "prompt": "En az yetki (least privilege) ve gizlilik ilkesine uygun davranışlar hangileridir?",
+                "payload": {
+                  "minSelections": 2,
+                  "maxSelections": 3
+                },
+                "points": 15,
+                "position": 2,
+                "correctExplanation": "Kullanılmayan uygulamaları kaldırmak ve konum/kamera izinlerini yalnızca gerekli uygulamalarla sınırlamak saldırı yüzeyini ve veri sızıntısı riskini azaltır.",
+                "distractorRationales": {
+                  "ao-beun-sec-m3-q2-3": "Her yeni uygulamaya tüm izinleri vermek gereksiz veri toplanmasına yol açar.",
+                  "ao-beun-sec-m3-q2-4": "Güvenlik güncellemelerini aylarca ertelemek bilinen açıkları korumasız bırakır."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sec-m3-q2-1",
+                    "label": "Konum ve mikrofon izinlerini yalnızca gerçekten ihtiyaç duyan uygulamalara vermek",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-sec-m3-q2-2",
+                    "label": "Artık kullanılmayan uygulamaları ve eski hesap oturumlarını temizlemek",
+                    "isCorrect": true,
+                    "matchKey": null,
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-sec-m3-q2-3",
+                    "label": "Kurulum hızlansın diye her uygulamaya tüm cihaz izinlerini onaylamak",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 3
+                  },
+                  {
+                    "id": "ao-beun-sec-m3-q2-4",
+                    "label": "İşletim sistemi güvenlik yamalarını sürekli ertelemek",
+                    "isCorrect": false,
+                    "matchKey": null,
+                    "position": 4
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-sec-m3-3",
+                "type": "ordering",
+                "prompt": "Bir hesabınızın parolasının sızdığından şüphelendiğinizde izlemeniz gereken savunma adımlarını doğru sıraya koyun.",
+                "payload": {},
+                "points": 15,
+                "position": 3,
+                "correctExplanation": "Önce güvenli bir cihazdan parola benzersiz bir parolayla değiştirilir, ardından aktif tüm eski oturumlar sonlandırılıp MFA kontrol edilir ve aynı parolanın kullanıldığı başka hesaplar varsa güncellenir.",
+                "distractorRationales": {
+                  "sıralama": "Önce erişim kilidini (parola + oturum sonlandırma) güvenceye almak yetkisiz erişimi hemen keser."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sec-m3-q3-1",
+                    "label": "Güvenli bir cihazdan parolayı yeni ve benzersiz bir parolayla değiştir",
+                    "isCorrect": true,
+                    "matchKey": "1",
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-sec-m3-q3-2",
+                    "label": "Tüm aktif oturumları kapat ve MFA ayarlarını doğrula",
+                    "isCorrect": true,
+                    "matchKey": "2",
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-sec-m3-q3-3",
+                    "label": "Aynı parolanın kullanıldığı başka hesaplar varsa onları da güncelle",
+                    "isCorrect": true,
+                    "matchKey": "3",
+                    "position": 3
+                  }
+                ]
+              },
+              {
+                "id": "q-beun-sec-m3-4",
+                "type": "matching",
+                "prompt": "Savunma önlemlerini korudukları temel riskle eşleştirin.",
+                "payload": {
+                  "matchOptions": [
+                    "Bilinen yazılım açıklarının kapatılması",
+                    "Fidye yazılımı veya disk arızasında veri kurtarma",
+                    "Gereksiz veri erişiminin sınırlandırılması"
+                  ]
+                },
+                "points": 15,
+                "position": 4,
+                "correctExplanation": "Güvenlik güncellemeleri bilinen açıkları kapatır, 3-2-1 yedekleme veri kaybından kurtarır, en az yetki ise gereksiz erişimi sınırlar.",
+                "distractorRationales": {
+                  "eşleştirme": "Her önlem savunma derinliğinde farklı bir tehdit sınıfını hedefler."
+                },
+                "options": [
+                  {
+                    "id": "ao-beun-sec-m3-q4-1",
+                    "label": "Düzenli güvenlik güncellemeleri",
+                    "isCorrect": true,
+                    "matchKey": "Bilinen yazılım açıklarının kapatılması",
+                    "position": 1
+                  },
+                  {
+                    "id": "ao-beun-sec-m3-q4-2",
+                    "label": "3-2-1 yedekleme stratejisi",
+                    "isCorrect": true,
+                    "matchKey": "Fidye yazılımı veya disk arızasında veri kurtarma",
+                    "position": 2
+                  },
+                  {
+                    "id": "ao-beun-sec-m3-q4-3",
+                    "label": "En az yetki (Least Privilege)",
+                    "isCorrect": true,
+                    "matchKey": "Gereksiz veri erişiminin sınırlandırılması",
+                    "position": 3
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

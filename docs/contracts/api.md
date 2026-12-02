@@ -1,19 +1,21 @@
 # Beün Academy — Shared API, Quiz Receipt & Sync Outbox Contract
 
-**Contract Version:** `v1.0.0`  
-**Locked By:** `@data-audit` (`P00-DataAudit`)  
+**Contract Version:** `v1.1.0` (V5 5-Course & B4/D2 Integration Update)  
+**Locked By:** `@data-audit` (`P00-DataAudit-V5`)  
 **Consumers:** Phase F (`F1`–`F5`), Phase B (`B1`–`B4`), Phase D (`D1`–`D4`)  
-**Typed Source of Truth:** [`src/contracts/`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/src/contracts/index.ts)
+**Typed Source of Truth:** [`src/contracts/`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/src/contracts/index.ts)  
+**V5 Catalog Contract:** [`five-courses-contract.md`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/docs/contracts/five-courses-contract.md)
 
 ---
 
 ## 1. Architectural Boundary & Invariants
 
 1. **Layer Flow:** `UI (src/features/*/ui)` → `Hooks` → `Use Cases` → `Repository Interfaces (src/contracts/repositories.ts)` → `Supabase Adapter / SQLite Outbox Adapter`. UI components MUST NEVER import or call Supabase directly.
-2. **Account Scoping:** Every query key, cache entry, SQLite database/partition, and outbox record is scoped to `accountId` (`auth.users.id`). Switching or signing out an account MUST cancel in-flight requests, isolate/clear visible private state, and never replay Account A's outbox queue under Account B.
-3. **Server Authority:** User identity (`auth.uid()`), timestamps (`now()`), quiz grading, XP ledger writes, streak calculation, course completion, and role checks are strictly server-authoritative.
-4. **Idempotency Keys (`operationId` / `clientAttemptId`):** Every mutation intent generates a stable UUID/ULID **once** when the user initiates the action and persists it locally before network transmission. Retries reuse the same key. Timeout yields `UNKNOWN` or `PENDING`, never a new key.
-5. **No Fabricated Defaults:** Missing course/lesson metadata (e.g., `subtitle`, `estimatedMinutes`, `instructorName`) MUST remain `null` and never be fabricated in UI or adapters.
+2. **Root Container Injection (`AppServicesProvider`):** [`RootProviders`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/src/providers/RootProviders.tsx) wraps [`AppServicesProvider`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/src/providers/AppServicesProvider.tsx). Runtime screens (`src/features/**/ui/` and `src/app/`) MUST resolve repositories via `useAppServices()` / `useOptionalAppServices()` when optional `*Repo` test props are omitted — direct `new Supabase*Repository()` instantiation or module-level un-scoped singleton helpers (`catalogUiHelpers.ts`, `learningUiHelpers.ts`) are prohibited in production UI paths.
+3. **Account Scoping:** Every query key, cache entry, SQLite database/partition, outbox record, and repository adapter (`auth`, `catalog`, `learning`, `assessment`, `gamification`, `bookmarks`, `profile`, `calendar`, `notifications`, `downloads`, `studio`) is scoped to `accountId` (`auth.users.id`) via `AccountScopeManager` (epoch + `AbortSignal`). Switching or signing out an account MUST cancel in-flight requests, discard stale `epoch` responses, isolate/clear visible private state, and never replay Account A's outbox queue under Account B.
+4. **Server Authority:** User identity (`auth.uid()`), timestamps (`now()`), quiz grading, XP ledger writes, streak calculation, course completion, and role checks are strictly server-authoritative.
+5. **Idempotency Keys (`operationId` / `clientAttemptId`):** Every mutation intent generates a stable UUID/ULID **once** when the user initiates the action and persists it locally before network transmission. Retries reuse the same key. Timeout yields `UNKNOWN` or `PENDING`, never a new key.
+6. **No Fabricated Defaults or Fake Attribution:** Missing course/lesson metadata (e.g., `subtitle`, `estimatedMinutes`) MUST remain `null` and never be fabricated in UI or adapters. `instructorName` MUST be `null` or `'Beün Academy İçerik Ekibi'` (zero fabricated academic names, ratings, prices, or certificates per [`five-courses-contract.md`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/docs/contracts/five-courses-contract.md)).
 
 ---
 
@@ -59,16 +61,17 @@ All repository methods return `Result<T, AppError>` (`{ ok: true, data } | { ok:
 |---|---|---|---|
 | `listCategories()` | — | `Result<Category[]>` | Ordered by `position`. |
 | `listCourses(query)` | `{ query?, category?, difficulty?, sort?, cursor?, limit? }` | `Result<PaginatedResult<CourseSummary>>` | `category` accepts both `id` and `slug` (`BUG-007`). `query` uses `tr-TR` locale-aware matching including `skills`. `sort` allowlisted: `'newest' \| 'duration' \| 'title'`. Cursor pagination (`limit` bounded 1..50). |
-| `getCourse(input)` | `{ courseIdOrSlug }` | `Result<CourseDetail>` | Published courses only (unless authorized creator/admin); includes modules, ordered lessons, `course_stats`, enrollment & bookmark state. |
-| `getLesson(input)` | `{ courseId, lessonId }` | `Result<LessonDetail>` | Cross-checks `module.course_id === courseId`. Returns known `LessonBlock` union, `LessonAsset[]`, linked `QuizDto \| null`, `previous`/`next` lesson pointers. |
+| `getCourse(input)` | `{ courseIdOrSlug }` | `Result<CourseDetail>` | Published courses only (unless authorized creator/admin); includes modules, ordered lessons, `course_stats` (`0` = `0`, never fabricated), enrollment & bookmark state. `instructorName` is `null` or `'Beün Academy İçerik Ekibi'`. |
+| `getLesson(input)` | `{ courseId, lessonId }` | `Result<LessonDetail>` | Cross-checks `module.course_id === courseId`. Returns known `LessonBlock` union, `LessonAsset[]`, linked `QuizSummaryDto \| null` (`quizzes.lesson_id = lessonId`), `previous`/`next` lesson pointers. |
+| `enroll(input)` *(if exposed on Catalog adapter for `useEnrollCourse`)* | `{ courseId, operationId }` | `Result<Enrollment>` | Calls `enroll_in_course_v2(p_course_id, p_operation_id)` with `sha256('enroll:' + courseId)` payload-conflict (`CONFLICT` / `23505`) checking. |
 
 ### 3.3. `LearningRepository`
 | Method | Input | Output / Behavior | Notes |
 |---|---|---|---|
-| `enroll(input)` | `{ courseId, operationId }` | `Result<Enrollment>` | Idempotent RPC (`enroll_in_course_v2` / `enroll_in_course`). Unique `(profile_id, course_id)`. |
-| `markLessonStarted(input)` | `{ lessonId, operationId }` | `Result<LessonProgress>` | Marks `in_progress` if not already `completed`; never downgrades `completed`. |
+| `enroll(input)` | `{ courseId, operationId }` | `Result<Enrollment>` | Idempotent RPC (`enroll_in_course_v2`). Unique `(profile_id, course_id)`. |
+| `markLessonStarted(input)` | `{ lessonId, operationId }` | `Result<LessonProgress>` *(returns server `revision >= 1`)* | Calls `mark_lesson_started_v2(p_lesson_id, p_operation_id)` (preserving `mark_lesson_started` for Web) so duplicate `operationId` retries do not spuriously bump `revision` and `operation_payload_conflict` returns `CONFLICT`. Marks `in_progress` if not `completed`; returns authoritative `LessonProgress` (`revision`) so `useVideoCheckpoint` synchronizes `revisionRef` via `initialRevision`, `serverRevision`, or `syncServerRevision(...)` before the first `saveVideoPosition` call. |
 | `completeLesson(input)` | `{ lessonId, operationId }` | `Result<CompleteLessonOutcome>` | Checks enrollment & `completion_rule` (`'quiz_pass'` requires verified passing receipt). Idempotent XP (`lesson:<id>:done`). Updates `course_progress` & `enrollments.completed_at`. |
-| `saveVideoPosition(input)` | `{ lessonId, positionSeconds, revision, lastPositionMeta? }` | `Result<VideoCheckpoint>` | Debounced/lifecycle checkpoint; **separate from completion**. Latest valid `revision` wins; stale response cannot overwrite newer local revision. |
+| `saveVideoPosition(input)` | `{ lessonId, positionSeconds, revision, lastPositionMeta? }` | `Result<VideoCheckpoint>` | Debounced/lifecycle checkpoint via `save_video_position_v2`; **separate from completion**. `useVideoCheckpoint` initializes/syncs `revisionRef` monotonically from `max(revisionRef, initialRevision, serverRevision, syncServerRevision)` and sends `revisionRef + 1`. |
 | `listNotes(input)` | `{ lessonId }` | `Result<LearningNote[]>` | Excludes tombstoned notes (`deletedAt !== null`). |
 | `saveNote(input)` | `{ noteId?, lessonId, body, expectedRevision, operationId }` | `Result<LearningNote>` | Offline-capable via outbox; detects revision `CONFLICT` instead of silent overwrite. |
 | `deleteNote(input)` | `{ noteId, expectedRevision, operationId }` | `Result<void>` | Uses `deletedAt` tombstone; partial server sync never deletes unseen local notes. |
@@ -77,7 +80,7 @@ All repository methods return `Result<T, AppError>` (`{ ok: true, data } | { ok:
 ### 3.4. `AssessmentRepository` & 7-Type Quiz Contract
 | Method | Input | Output / Behavior | Notes |
 |---|---|---|---|
-| `getQuiz(input)` | `{ quizId }` | `Result<QuizDetailDto>` | Reads `quizzes`, `questions`, and `public.answer_options_view` (or safe RPC). **Zero answer keys** (`is_correct`, `match_key`, `fill` targets, `image` hotspot answer rects never sent). |
+| `getQuiz(input)` | `{ quizId }` | `Result<QuizDetailDto>` | Reads `quizzes`, public `questions` columns **only** (`id, quiz_id, type, prompt, payload_json, points, position` — **explicitly excluding `explanation`**), and `public.answer_options_view`. **Zero answer keys** (`is_correct`, `match_key`, `fill` targets, `image` hotspot answer rects, or pre-submit explanations ever sent). |
 | `loadDraft(input)` | `{ quizId, quizVersion }` | `Result<QuizDraft \| null>` | Reads durable SQLite draft scoped by `(accountId, quizId, quizVersion)`. |
 | `saveDraft(input)` | `QuizDraft` | `Result<QuizDraft>` | Transactional SQLite write; deleted answers stay deleted across app kill. |
 | `submitQuiz(input)` | `CanonicalQuizSubmission` | `Result<SubmitQuizOutcome>` | Locks immutable payload + `SHA-256` `requestHash` + `clientAttemptId` in SQLite/outbox before calling `submit_quiz_verified`. |
@@ -134,11 +137,13 @@ DRAFT ──(all required valid)──▶ READY ──(user taps submit; lock pa
      - If row exists with **different** `request_hash`: raise `CONFLICT` (`attempt_payload_conflict` / `23505`).
      - If row exists with `status = 'in_progress'`: return `PENDING` (`attempt_in_progress`) so concurrent double-taps do not execute twice.
   5. Validate every question answer shape/bounds; score server-side against private `answer_options` / `questions.payload_json`; never trust client score/XP.
-  6. Persist `quiz_attempts`, `quiz_answers`, immutable receipt snapshot, `award_xp(...)` (using business-unique key e.g. `quiz:<quiz_id>:passed:v<policy_version>`, independent of `client_attempt_id` so distinct failed/passed attempts don't farm XP), `complete_lesson` (if passed and linked lesson has `completion_rule = 'quiz_pass'`), `sync_missions`, `sync_achievements` — **all in one transaction** (all-or-nothing rollback on failure).
+  6. Persist `quiz_attempts`, `quiz_answers`, immutable `quiz_receipts` row, `award_xp(...)` (using business-unique key e.g. `quiz:<quiz_id>:passed:v1`, independent of `client_attempt_id` so distinct failed/passed attempts don't farm XP), `internal_complete_lesson` (if passed and linked lesson exists), `sync_missions`, `sync_achievements` — **all in one transaction** (all-or-nothing rollback on failure).
+     - **`0008` Ordering Invariant:** `INSERT INTO public.quiz_receipts` MUST execute **before** `internal_complete_lesson` / `sync_missions` / `sync_achievements` (in both `submit_quiz_verified` and legacy `submit_quiz`) so `quizzes_passed` achievements (`ach-quiz-master`) observe the newly inserted receipt in the same transaction.
 - **D2 Server RPC `read_verified_receipt(p_client_attempt_id)`:**
-  - Derives `auth.uid()`, returns stored `VerifiedQuizReceipt` only when `profile_id = auth.uid()`, or `null` if not found.
+  - Derives `auth.uid()`, returns stored `VerifiedQuizReceipt` only when `profile_id = auth.uid()`, or `null` if not found. Reveals per-question `explanation` (covering both correct answer reasoning and distractor pedagogical rationales) only post-verification.
 
 ### 3.5. `PersonalRepository`, Progress, Gamification & Optional Studio
+All B3/Studio repositories (`SupabaseCalendarRepository`, `SupabaseNotificationRepository`, `SupabaseDownloadRepository`, `SupabaseStudioRepository`, `SupabaseBookmarkRepository`, `SupabaseProfileRepository`, `SupabasePersonalRepository`) MUST accept `accountScope?: AccountScopeManager` and reject stale responses across account switches (`epoch`/`AbortSignal` check -> `NETWORK` / `ABORT_ERR`).
 | Domain | Methods | Key Rules |
 |---|---|---|
 | **Gamification** | `getProgressSummary()`, `getXpLedger(cursor, limit)`, `getStreakSummary()`, `getMissions()`, `getAchievements()` | Read-only from server-verified tables/views; weekly windows start ISO Monday in user's IANA `tz`. |
@@ -163,3 +168,21 @@ DRAFT ──(all required valid)──▶ READY ──(user taps submit; lock pa
   - `VERIFIED`: Server-confirmed completion/receipt; persisted atomically with durable receipt/state ack (deleting/marking only matching `operation_id` + `expected_revision` so newer local edits survive).
 - **Mandatory Outbox Fields:** `operation_id`, `account_id`, `entity_id`, `kind`, `payload`, `payload_hash`, `revision`, `created_at`, `status`, `attempt_count`, `next_retry_at`, `last_error_code`, `depends_on_operation_id`.
 - **Forbidden in SQLite:** Private answer keys, `SUPABASE_SERVICE_ROLE_KEY`, raw passwords, OAuth/refresh tokens (tokens belong in `expo-secure-store` only).
+
+### 3.6. Course Final Assessment (`FinalAssessmentPort`, local authority)
+
+- **Scope:** one optional final assessment per course (`local_course_finals.course_id UNIQUE`). It is a course-level graded assessment, stored separately from module quizzes (`local_quizzes`) and from practice attempts, so the three can never be confused.
+- **Success rule (explicit):** the minimum pass percentage is applied **per required assessment, never as an average**.
+  - The final's own `pass_percent` applies to the final attempt (percent = earned points / total points, rounded).
+  - The course `min_quiz_percent` applies to the learner's **latest graded attempt of every module quiz** (skipped when 0).
+  - Course completion additionally requires every published lesson complete and, when `requires_projects = 1`, every published mini project complete.
+  - When `requires_final = 1`, a **passed graded final attempt** is required. Practice attempts and module-quiz attempts never satisfy the final.
+- **Attempts:** graded only, no XP and no lesson completion side effects. Exactly one row per `(profile_id, operation_id)`; replay returns the stored receipt; the history keeps failed attempts so retakes stay honest.
+- **Privacy:** public questions never expose answer keys; explanations are returned only inside the learner's own verified receipt.
+- **Routes (loopback authority + native dispatch + Metro proxy allowlist):**
+  - `GET /api/courses/:courseId/final` — enrolled learner; `null` when the course has no published final.
+  - `GET /api/finals/:finalId` — enrolled learner; published final definition.
+  - `POST /api/finals/:finalId/attempts` — `{ operationId, finalVersion, requestHash, answers }`.
+  - `GET /api/final-attempts/:operationId` — the caller's own receipt only.
+  - `GET /api/me/final-attempts` — newest-first history for the caller.
+- **Admin:** `saveFinal`, `getFinalEditor`, `listCourseFinals`, `setFinalPublished` studio actions; `updateCoursePolicy` accepts `requiresFinal` and refuses to require a final that is not published.

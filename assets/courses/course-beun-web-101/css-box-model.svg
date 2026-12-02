@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="CSS Kutu Modeli: dıştan içe Margin, Border, Padding ve Content katmanları">
+  <rect width="800" height="450" fill="#FFFFFF" />
+  <text x="400" y="32" text-anchor="middle" font-family="system-ui, sans-serif" font-size="20" font-weight="700" fill="#0F172A">CSS Kutu Modeli (Box Model)</text>
+
+  <rect x="80" y="45" width="640" height="370" rx="18" fill="#FEF2F2" stroke="#E30613" stroke-width="2.5" stroke-dasharray="8 6" />
+  <text x="400" y="82" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#991B1B">Margin — Komşu öğelerle dış boşluk</text>
+
+  <rect x="140" y="115" width="520" height="285" rx="14" fill="#F1F5F9" stroke="#0F172A" stroke-width="3" />
+  <text x="400" y="148" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#0F172A">Border — Kutunun görünür kenarlığı</text>
+
+  <rect x="200" y="180" width="400" height="205" rx="12" fill="#ECFEFF" stroke="#0093A4" stroke-width="2.5" />
+  <text x="400" y="216" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#0E7490">Padding — İçerik ile kenarlık arası iç boşluk</text>
+
+  <rect x="260" y="250" width="280" height="120" rx="10" fill="#FFFFFF" stroke="#0093A4" stroke-width="2" />
+  <text x="400" y="302" text-anchor="middle" font-family="system-ui, sans-serif" font-size="17" font-weight="700" fill="#0F172A">Content (İçerik)</text>
+  <text x="400" y="330" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" fill="#475569">Metin, görsel veya alt öğeler</text>
+</svg>

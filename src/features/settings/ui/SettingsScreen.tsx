@@ -1,0 +1,333 @@
+import React, { useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import type { ThemePreference, UserId } from '@/contracts/models';
+import type { AuthRepository } from '@/contracts/repositories';
+import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
+import { useSignOut } from '@/features/auth/hooks/useAuth';
+import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
+import { usePreferences, useUpdatePreferences } from '@/features/profile/hooks/useProfile';
+import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { useAuthGate } from '@/providers/AuthGateContext';
+import { clearPendingProtectedPath } from '@/providers/AuthSceneBoundary';
+import { useTheme } from '@/providers/ThemeProvider';
+import { persistThemePreference } from '@/providers/themePreferenceStorage';
+import { SPACING } from '@/design-system/tokens';
+import {
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  Divider,
+  Header,
+  ListRow,
+  Screen,
+  Segment,
+  Switch,
+  Text,
+} from '@/design-system/primitives';
+import { useReadingScale } from '@/features/learning/hooks/useReadingScale';
+import { ReadingScaleControl } from '@/features/learning/ui/ReadingScaleControl';
+import { DeleteAccountDialog } from './DeleteAccountDialog';
+
+const THEME_OPTIONS = [
+  { value: 'system', label: 'Sistem' },
+  { value: 'light', label: 'Açık' },
+  { value: 'dark', label: 'Koyu' },
+] as const;
+
+export interface SettingsScreenProps {
+  readonly authRepo?: AuthRepository;
+  readonly profileRepo?: SupabaseProfileRepository;
+  readonly accountId?: UserId | null;
+  readonly pendingOutboxCount?: number;
+}
+
+export function SettingsScreen({
+  authRepo,
+  profileRepo,
+  accountId: accountIdProp,
+  pendingOutboxCount = 0,
+}: SettingsScreenProps) {
+  const router = useRouter();
+  const {
+    themePreference,
+    highContrast,
+    userReduceMotion,
+    setThemePreference,
+    setHighContrast,
+    setReduceMotion,
+  } = useTheme();
+  const { session, signOutLocal } = useAuthGate();
+  const accountId = accountIdProp !== undefined ? accountIdProp : (session?.user.id ?? null);
+  const { scale: readingScale, setScale: setReadingScale } = useReadingScale(accountId);
+
+  const appServices = useOptionalAppServices();
+  const isLocalMode = Boolean(appServices?.publicCatalog);
+  const aRepo = useMemo(
+    () => authRepo ?? appServices?.auth ?? new SupabaseAuthRepository(),
+    [authRepo, appServices],
+  );
+  const pRepo = useMemo(
+    () => profileRepo ?? appServices?.profile ?? new SupabaseProfileRepository(),
+    [profileRepo, appServices],
+  );
+
+  const signOutMutation = useSignOut(aRepo);
+  const preferencesQuery = usePreferences(pRepo, accountId);
+  const updatePrefsMutation = useUpdatePreferences(pRepo, accountId);
+
+  const [logoutWarningVisible, setLogoutWarningVisible] = useState(false);
+  const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [motionError, setMotionError] = useState<{ accountId: string; message: string } | null>(null);
+
+  const prefs = preferencesQuery.data;
+
+  const handleThemeChange = (next: ThemePreference) => {
+    setThemePreference(next);
+    void persistThemePreference(next);
+    if (accountId) {
+      updatePrefsMutation.mutate({ themePreference: next });
+    }
+  };
+
+  const handleHighContrastToggle = (next: boolean) => {
+    setHighContrast(next);
+    if (accountId) {
+      updatePrefsMutation.mutate({ highContrast: next });
+    }
+  };
+
+  const handleReduceMotionToggle = (next: boolean) => {
+    if (accountId) {
+      setMotionError(null);
+      updatePrefsMutation.mutate({ reduceMotion: next }, {
+        onError: (error) => setMotionError({ accountId, message: error.safeMessage }),
+      });
+    } else {
+      setReduceMotion(next);
+    }
+  };
+
+  const performSignOut = async (clearPendingOnConfirm: boolean) => {
+    setLogoutWarningVisible(false);
+    await signOutMutation.mutateAsync({ clearPendingOnConfirm });
+    await appServices?.transitionAccount(null);
+    clearPendingProtectedPath();
+    signOutLocal();
+    router.replace('/(auth)/login');
+  };
+
+  const handleSignOutPress = () => {
+    if (pendingOutboxCount > 0) {
+      setLogoutWarningVisible(true);
+      return;
+    }
+    void performSignOut(false);
+  };
+
+  const handleDeleteAccountConfirm = async (input: {
+    readonly reauthTokenOrPassword: string;
+    readonly confirmationPhrase: string;
+  }) => {
+    setDeleteLoading(true);
+    setDeleteError(null);
+    const result = await aRepo.deleteAccount(input);
+    setDeleteLoading(false);
+
+    if (!result.ok) {
+      setDeleteError(result.error.safeMessage);
+      return;
+    }
+
+    setDeleteDialogVisible(false);
+    await appServices?.transitionAccount(null);
+    clearPendingProtectedPath();
+    signOutLocal();
+    router.replace('/(auth)/login');
+  };
+
+  return (
+    <Screen scroll contentStyle={styles.container} testID="settings-screen">
+      <Header title="Ayarlar & Güvenlik" showBack onBack={() => router.back()} />
+
+      <Card style={styles.card}>
+        <Text variant="cardTitle">Hesap & Güvenlik</Text>
+        <ListRow
+          title="Parola Değiştir"
+          subtitle="Mevcut parolanızı doğrulayarak güncelleyin"
+          onPress={() => router.push('/settings/password' as never)}
+          testID="settings-change-password-row"
+        />
+        <Divider />
+        <ListRow
+          title="Hesap Bilgileri"
+          subtitle="Görünen ad ve profil bilgileri"
+          onPress={() => router.push('/profile/edit')}
+          testID="settings-account-info-row"
+        />
+        <Divider />
+        <ListRow
+          title="Bildirimler"
+          subtitle="Uygulama içi bildirim kutusu"
+          trailing={<Badge label="Açık" tone="success" />}
+          onPress={() => router.push('/notifications')}
+          testID="settings-notifications-row"
+        />
+      </Card>
+
+      <Card style={styles.card}>
+        <Text variant="cardTitle">Görünüm</Text>
+        <Segment
+          options={THEME_OPTIONS}
+          value={prefs?.themePreference ?? themePreference}
+          onChange={handleThemeChange}
+        />
+        <Divider />
+        <Switch
+          label="Yüksek Kontrast"
+          description="Metin ve kenarlık kontrastını artırır"
+          value={prefs?.highContrast ?? highContrast}
+          onValueChange={handleHighContrastToggle}
+        />
+        <Switch
+          label="Hareketi Azalt"
+          description="Geçiş animasyonlarını sadeleştirir"
+          value={accountId ? (prefs?.reduceMotion ?? false) : userReduceMotion}
+          onValueChange={handleReduceMotionToggle}
+          disabled={Boolean(accountId && (!prefs || updatePrefsMutation.isPending))}
+        />
+        {motionError?.accountId === accountId ? <Text tone="danger">{motionError.message}</Text> : null}
+        <Divider />
+        <ReadingScaleControl
+          scale={readingScale}
+          onChange={setReadingScale}
+          label="Okuma boyutu (ders okuyucu)"
+          testID="settings-reading-size"
+        />
+      </Card>
+
+      {prefs ? (
+        <Card style={styles.card}>
+          <Text variant="cardTitle">Bildirim Tercihleri</Text>
+          <Switch
+            label="Kurs Güncellemeleri"
+            value={prefs.notifyCourseUpdates}
+            onValueChange={(next) =>
+              updatePrefsMutation.mutate({ notifyCourseUpdates: next })
+            }
+          />
+          <Switch
+            label="Haftalık Özet"
+            value={prefs.notifyWeeklySummary}
+            onValueChange={(next) =>
+              updatePrefsMutation.mutate({ notifyWeeklySummary: next })
+            }
+          />
+          <Switch
+            label="Sınav Bildirimleri"
+            value={prefs.notifyAchievements}
+            onValueChange={(next) =>
+              updatePrefsMutation.mutate({ notifyAchievements: next })
+            }
+          />
+          <Switch
+            label="Ders Hatırlatmaları"
+            value={prefs.remindersEnabled}
+            onValueChange={(next) =>
+              updatePrefsMutation.mutate({ remindersEnabled: next })
+            }
+          />
+        </Card>
+      ) : null}
+
+      <Card style={styles.card}>
+        <Text variant="cardTitle">Tercihler & Bilgi</Text>
+        <ListRow
+          title="Dil"
+          subtitle={prefs?.language === 'tr' || !prefs ? 'Türkçe' : prefs.language}
+          trailing={<Badge label="Türkçe" tone="success" />}
+          onPress={() => router.push('/settings/language' as never)}
+          testID="settings-language-row"
+        />
+        <Divider />
+        <ListRow
+          title="Uygulama Hakkında"
+          subtitle="Sürüm, kapsam ve veri kaynağı"
+          onPress={() => router.push('/settings/about' as never)}
+          testID="settings-about-row"
+        />
+        <Divider />
+        <ListRow
+          title="Koşullar & Gizlilik"
+          subtitle="Veri işleme ve kurumsal metin durumu"
+          onPress={() => router.push('/settings/legal' as never)}
+          testID="settings-legal-row"
+        />
+      </Card>
+
+      <Card style={styles.card}>
+        <Text variant="cardTitle">Destek</Text>
+        <Text variant="caption" tone="secondary">
+          Kurumsal destek için üniversite bilgi işlem biriminizle iletişime geçebilirsiniz.
+          Uygulama içinde onaysız bir destek adresi yayımlanmaz.
+        </Text>
+      </Card>
+
+      <View style={styles.dangerActions}>
+        <Button
+          label="Çıkış Yap"
+          variant="secondary"
+          size="lg"
+          fullWidth
+          loading={signOutMutation.isPending}
+          onPress={handleSignOutPress}
+        />
+        {!isLocalMode ? (
+          <Button
+            label="Hesabı Sil"
+            variant="danger"
+            size="lg"
+            fullWidth
+            onPress={() => {
+              setDeleteError(null);
+              setDeleteDialogVisible(true);
+            }}
+          />
+        ) : null}
+      </View>
+
+      <Dialog
+        visible={logoutWarningVisible}
+        title="Bekleyen Senkronizasyon"
+        message={`Cihazınızda henüz sunucuya gönderilmemiş ${pendingOutboxCount} işlem bulunuyor. Çıkış yaparsanız bu işlemler temizlenebilir.`}
+        confirmLabel="Yine de Çıkış Yap"
+        destructive
+        onConfirm={() => void performSignOut(true)}
+        onCancel={() => setLogoutWarningVisible(false)}
+      />
+
+      <DeleteAccountDialog
+        visible={deleteDialogVisible}
+        loading={deleteLoading}
+        errorMessage={deleteError}
+        onConfirm={(input) => void handleDeleteAccountConfirm(input)}
+        onCancel={() => setDeleteDialogVisible(false)}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    gap: SPACING.lg,
+  },
+  card: {
+    gap: SPACING.md,
+  },
+  dangerActions: {
+    gap: SPACING.md,
+  },
+});

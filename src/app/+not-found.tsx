@@ -1,16 +1,23 @@
+import React from 'react';
+import { StyleSheet } from 'react-native';
 import { Link, Stack } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { TR_STRINGS } from '@/localization';
+import { Button, EmptyState, Screen } from '@/design-system/primitives';
 
 export default function NotFoundScreen() {
   return (
     <>
-      <Stack.Screen options={{ title: 'Sayfa Bulunamadı' }} />
-      <View style={styles.container}>
-        <Text style={styles.title}>Bu sayfa bulunamadı.</Text>
-        <Link href="/" style={styles.link}>
-          Ana sayfaya dön
+      <Stack.Screen options={{ title: TR_STRINGS.shell.notFoundTitle }} />
+      <Screen contentStyle={styles.container}>
+        <EmptyState
+          icon="compass-outline"
+          title="Bu sayfa bulunamadı."
+          description={TR_STRINGS.shell.notFoundMessage}
+        />
+        <Link href="/" asChild>
+          <Button label={TR_STRINGS.shell.backHome} variant="primary" size="md" />
         </Link>
-      </View>
+      </Screen>
     </>
   );
 }
@@ -20,18 +27,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
-    backgroundColor: '#FFFFFF',
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 12,
-  },
-  link: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#0F766E',
+    gap: 16,
   },
 });

@@ -14,6 +14,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   slug: 'beun-academy',
   version: '1.0.0',
   scheme: 'beunacademy',
+  icon: './assets/brand/kurumsallogo-tr.png',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   ios: {
@@ -28,16 +29,29 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     package: DEV_BUNDLE_IDENTIFIER,
     adaptiveIcon: {
       backgroundColor: '#FFFFFF',
+      foregroundImage: './assets/brand/kurumsallogo-tr.png',
     },
   },
   web: {
     bundler: 'metro',
-    output: 'static',
+    // Mobile-first product: the web preview is a client SPA. Static SSR added a
+    // second Metro module registry that desynchronized in dev ("unknown module").
+    output: 'single',
   },
   plugins: [
     ['expo-router', { root: './src/app' }],
     'expo-status-bar',
-    'expo-splash-screen',
+    ['expo-splash-screen', {
+      backgroundColor: '#0B1530',
+      image: './assets/brand/kurumsallogo-tr.png',
+      imageWidth: 160,
+      resizeMode: 'contain',
+      dark: {
+        backgroundColor: '#0B1530',
+        image: './assets/brand/kurumsallogo-tr.png',
+      },
+    }],
+    'expo-font',
     'expo-sqlite',
     'expo-secure-store',
     'expo-localization',

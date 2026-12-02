@@ -1,0 +1,93 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+/**
+ * Contract drift guard for the Supabase cutover (S3 preparation).
+ *
+ * Hosted verification is NOT RUN (S1: hosted `public` schema empty, several RPCs
+ * absent). This test does not claim hosted support; it only makes every table/RPC
+ * name the mobile client depends on explicit, so a new name cannot slip into the
+ * cutover without review against `docs/shared-backend/` contracts.
+ */
+const ROOT = path.resolve(__dirname, '../..');
+const SCAN_DIRS = ['src/data/supabase', 'src/features'];
+
+/** Snapshot 2026-12-01. Status: UNVERIFIED against hosted (S1 NOT DEPLOYED). */
+const EXPECTED_RPCS = [
+  'complete_lesson_v2',
+  'current_streak',
+  'enroll_in_course_v2',
+  'get_course_text_download_manifest',
+  'longest_streak',
+  'mark_lesson_started_v2',
+  'read_verified_receipt',
+  'record_study_minutes_v2',
+  'save_video_position_v2',
+  'set_bookmark_v2',
+  'submit_quiz_verified',
+] as const;
+
+/** Snapshot 2026-12-01 — includes dormant legacy/gamification/notes tables that stay unreachable in UI (V10 scope). */
+const EXPECTED_TABLES = [
+  'achievements',
+  'answer_options_view',
+  'categories',
+  'content_downloads',
+  'course_modules',
+  'course_progress',
+  'course_stats',
+  'courses',
+  'enrollments',
+  'learning_activity',
+  'learning_events',
+  'learning_notes',
+  'lesson_assets',
+  'lesson_blocks',
+  'lesson_progress',
+  'lessons',
+  'mission_progress',
+  'missions',
+  'notifications',
+  'profiles',
+  'questions',
+  'quizzes',
+  'saved_items',
+  'streak_days',
+  'user_achievements',
+  'user_devices',
+  'user_levels',
+  'user_preferences',
+  'xp_transactions',
+] as const;
+
+function collect(pattern: RegExp): string[] {
+  const found = new Set<string>();
+  const walk = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+        continue;
+      }
+      if (!/\.(ts|tsx)$/.test(entry.name)) continue;
+      const source = fs.readFileSync(full, 'utf8');
+      for (const match of source.matchAll(pattern)) {
+        found.add(match[1]!);
+      }
+    }
+  };
+  for (const dir of SCAN_DIRS) walk(path.join(ROOT, dir));
+  return [...found].sort();
+}
+
+describe('Supabase contract usage (S3 preparation)', () => {
+  it('uses only the reviewed RPC surface', () => {
+    const used = collect(/\.rpc\(\s*['"]([A-Za-z0-9_]+)['"]/g);
+    expect(used).toEqual([...EXPECTED_RPCS].sort());
+  });
+
+  it('uses only the reviewed table surface', () => {
+    const used = collect(/(?<!Array)\.from(?:<[^>]*>)?\(\s*['"]([A-Za-z0-9_]+)['"]/g);
+    expect(used).toEqual([...EXPECTED_TABLES].sort());
+  });
+});

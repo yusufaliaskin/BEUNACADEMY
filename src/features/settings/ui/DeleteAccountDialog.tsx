@@ -1,0 +1,143 @@
+import React, { useState } from 'react';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useTheme } from '@/providers/ThemeProvider';
+import { TR_STRINGS } from '@/localization';
+import { ELEVATION, RADIUS, SPACING } from '@/design-system/tokens';
+import {
+  Button,
+  PasswordField,
+  SafeKeyboardContainer,
+  Text,
+  TextField,
+} from '@/design-system/primitives';
+
+export const DELETE_CONFIRMATION_PHRASE = 'HESABIMI SIL';
+
+export interface DeleteAccountDialogProps {
+  readonly visible: boolean;
+  readonly loading?: boolean;
+  readonly errorMessage?: string | null;
+  readonly onConfirm: (input: {
+    readonly reauthTokenOrPassword: string;
+    readonly confirmationPhrase: string;
+  }) => void;
+  readonly onCancel: () => void;
+}
+
+export function DeleteAccountDialog({
+  visible,
+  loading = false,
+  errorMessage,
+  onConfirm,
+  onCancel,
+}: DeleteAccountDialogProps) {
+  const { colors } = useTheme();
+  const [password, setPassword] = useState('');
+  const [phrase, setPhrase] = useState('');
+
+  const canConfirm =
+    password.trim().length > 0 &&
+    phrase.trim().toUpperCase() === DELETE_CONFIRMATION_PHRASE &&
+    !loading;
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+      <SafeKeyboardContainer>
+        <Pressable
+          style={[styles.backdrop, { backgroundColor: colors.scrim }]}
+          onPress={onCancel}
+          accessibilityLabel={TR_STRINGS.common.cancel}
+        >
+          <Pressable
+            accessibilityViewIsModal
+            onPress={(e) => e.stopPropagation()}
+            style={[
+              styles.dialog,
+              ELEVATION.elevated,
+              {
+                backgroundColor: colors.surfaceElevated,
+                borderColor: colors.danger,
+                borderRadius: RADIUS.sheet,
+              },
+            ]}
+          >
+            <Text variant="sectionTitle" tone="danger">
+              Kalıcı Hesap Silme
+            </Text>
+            <Text variant="body" tone="secondary">
+              Bu işlem geri alınamaz. Profiliniz, çalışma planlarınız ve yerel önbelleğiniz kalıcı
+              olarak silinir. Devam etmek için parolanızı girin ve onay kutusuna{' '}
+              {DELETE_CONFIRMATION_PHRASE} yazın.
+            </Text>
+
+            <PasswordField
+              label="Mevcut Parola"
+              accessibilityLabel="Mevcut Parola"
+              value={password}
+              onChangeText={setPassword}
+            />
+
+            <TextField
+              label={`Onay İfadesi (${DELETE_CONFIRMATION_PHRASE})`}
+              accessibilityLabel="Hesap Silme Onay İfadesi"
+              value={phrase}
+              onChangeText={setPhrase}
+              autoCapitalize="characters"
+              autoCorrect={false}
+            />
+
+            {errorMessage ? (
+              <Text variant="caption" tone="danger" accessibilityRole="alert">
+                {errorMessage}
+              </Text>
+            ) : null}
+
+            <View style={styles.actions}>
+              <Button
+                label={TR_STRINGS.common.cancel}
+                variant="ghost"
+                size="md"
+                onPress={onCancel}
+              />
+              <Button
+                label="Hesabı Kalıcı Sil"
+                variant="danger"
+                size="md"
+                disabled={!canConfirm}
+                loading={loading}
+                onPress={() =>
+                  onConfirm({
+                    reauthTokenOrPassword: password,
+                    confirmationPhrase: phrase.trim(),
+                  })
+                }
+              />
+            </View>
+          </Pressable>
+        </Pressable>
+      </SafeKeyboardContainer>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: SPACING.xl,
+  },
+  dialog: {
+    width: '100%',
+    maxWidth: 420,
+    borderWidth: 1,
+    padding: SPACING.xl,
+    gap: SPACING.md,
+  },
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: SPACING.sm,
+    marginTop: SPACING.xs,
+  },
+});

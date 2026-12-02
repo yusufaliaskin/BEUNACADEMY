@@ -1,0 +1,187 @@
+import React, { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AppError } from '@/contracts/errors';
+import type { LearningPathDetail } from '@/features/learning/data/localLearningPathHttpRepository';
+import { GuestAuthSheet } from '@/components/GuestAuthSheet';
+import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { useAuthGate } from '@/providers/AuthGateContext';
+import { Badge, Button, Card, EmptyState, ErrorState, Header, ListRow, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { SPACING } from '@/design-system/tokens';
+
+export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const services = useOptionalAppServices();
+  const { session } = useAuthGate();
+  const repo = services?.learningPaths ?? null;
+  const [gateVisible, setGateVisible] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const query = useQuery<LearningPathDetail, AppError>({
+    queryKey: ['learning-paths', 'detail', pathId, session?.user.id ?? null],
+    enabled: Boolean(repo && pathId),
+    queryFn: async () => {
+      const result = await repo!.get(pathId);
+      if (!result.ok) throw result.error;
+      return result.data;
+    },
+  });
+
+  const join = useMutation({
+    mutationFn: async (id: string) => {
+      const result = await repo!.enroll(id);
+      if (!result.ok) throw result.error;
+      return result.data;
+    },
+    onSuccess: async () => {
+      setMessage('Öğrenme yoluna katıldınız.');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['learning-paths'] }),
+        queryClient.invalidateQueries({ queryKey: ['account', session?.user.id ?? null, 'local', 'enrollments'] }),
+      ]);
+    },
+    onError: (error: AppError) => setMessage(error.safeMessage),
+  });
+
+  const header = <Header title="Öğrenme Yolu" showBack onBack={() => router.back()} />;
+
+  if (!repo) {
+    return <Screen scroll>{header}<EmptyState title="Öğrenme yolları kapalı" description="Yerel backend etkin değil." icon="map-outline" /></Screen>;
+  }
+  if (query.isLoading) {
+    return <Screen scroll>{header}<Skeleton height={120} /><Skeleton height={220} /></Screen>;
+  }
+  if (query.error || !query.data) {
+    return (
+      <Screen scroll>
+        {header}
+        <ErrorState message={query.error?.safeMessage ?? 'Öğrenme yolu açılamadı.'} onRetry={() => void query.refetch()} />
+      </Screen>
+    );
+  }
+
+  const path = query.data;
+  const isEnrolled = path.enrollmentStatus !== null;
+  const nextCourse = path.courses.find((course) => !course.completed) ?? path.courses[0] ?? null;
+
+  const handlePrimary = () => {
+    if (!session) {
+      setGateVisible(true);
+      return;
+    }
+    if (!isEnrolled) {
+      join.mutate(path.id);
+      return;
+    }
+    if (nextCourse) router.push(`/course/${nextCourse.id}` as never);
+  };
+
+  return (
+    <Screen scroll testID="learning-path-detail">
+      {header}
+
+      <Card style={styles.hero}>
+        <View style={styles.rowBetween}>
+          <Badge label="Öğrenme yolu" tone="accent" icon="map-outline" />
+          <Badge label={`${path.courseCount} kurs`} tone="neutral" />
+        </View>
+        <Text variant="pageTitle">{path.title}</Text>
+        <Text variant="body" tone="secondary">{path.subtitle}</Text>
+        <Text variant="body">{path.description}</Text>
+        {path.purpose ? (
+          <View style={styles.metaBlock}>
+            <Text variant="label">Amaç</Text>
+            <Text variant="caption" tone="secondary">{path.purpose}</Text>
+          </View>
+        ) : null}
+        {path.audience ? (
+          <View style={styles.metaBlock}>
+            <Text variant="label">Kimler için</Text>
+            <Text variant="caption" tone="secondary">{path.audience}</Text>
+          </View>
+        ) : null}
+        {path.prerequisites.length > 0 ? (
+          <View style={styles.metaBlock}>
+            <Text variant="label">Ön koşullar</Text>
+            {path.prerequisites.map((item) => (
+              <Text key={item} variant="caption" tone="secondary">• {item}</Text>
+            ))}
+          </View>
+        ) : null}
+        {path.skills.length > 0 ? (
+          <View style={styles.metaBlock}>
+            <Text variant="label">Kazanılacak beceriler</Text>
+            {path.skills.map((item) => (
+              <Text key={item} variant="caption" tone="secondary">• {item}</Text>
+            ))}
+          </View>
+        ) : null}
+        {isEnrolled ? (
+          <View style={styles.progressBlock}>
+            <Progress value={path.percent} label="Yol ilerlemesi" showPercent testID="learning-path-progress" />
+            <Text variant="caption" tone="secondary">
+              {path.completedCourses}/{path.courseCount} kurs tamamlandı
+            </Text>
+          </View>
+        ) : null}
+        {message ? <Text variant="caption" tone="secondary" accessibilityLiveRegion="polite">{message}</Text> : null}
+        <Button
+          label={
+            !session
+              ? 'Katılmak için giriş yap'
+              : isEnrolled
+                ? nextCourse ? 'Kaldığın yerden devam et' : 'Tüm kurslar tamamlandı'
+                : 'Öğrenme yoluna katıl'
+          }
+          variant="primary"
+          size="lg"
+          fullWidth
+          disabled={isEnrolled && !nextCourse}
+          loading={join.isPending}
+          onPress={handlePrimary}
+          testID="learning-path-primary"
+        />
+      </Card>
+
+      {path.nextSteps ? (
+        <Card testID="learning-path-next-steps">
+          <Text variant="cardTitle">Sonraki Adım</Text>
+          <Text variant="caption" tone="secondary">{path.nextSteps}</Text>
+        </Card>
+      ) : null}
+
+      <Text variant="sectionTitle">Yol Haritası</Text>
+      <Card>
+        {path.courses.map((course, index) => (
+          <ListRow
+            key={course.id}
+            leading={<Text variant="cardTitle" tone="muted">{String(index + 1).padStart(2, '0')}</Text>}
+            title={course.title}
+            subtitle={`${course.category.name} · ${course.completedLessons}/${course.totalLessons} ders · %${course.percent}`}
+            trailing={<Badge label={course.completed ? 'Tamamlandı' : 'Devam'} tone={course.completed ? 'success' : 'warning'} />}
+            onPress={() => router.push(`/course/${course.id}` as never)}
+            testID={`learning-path-course-${course.id}`}
+          />
+        ))}
+      </Card>
+
+      <GuestAuthSheet
+        visible={gateVisible}
+        onClose={() => setGateVisible(false)}
+        title="Öğrenme yoluna katılmak için giriş yapın"
+        message="Yol ilerlemeniz ve kurs kayıtlarınız hesabınıza bağlıdır."
+        pendingPath={`/learning-paths/${path.slug}`}
+        testID="learning-path-auth-sheet"
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  hero: { gap: SPACING.md },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  progressBlock: { gap: SPACING.xs },
+  metaBlock: { gap: 2 },
+});

@@ -1,47 +1,59 @@
-# Beün Academy | Neon / Swarm başlangıç sözleşmesi
-**V1.0 · 26 Kasım 2026 · Greenfield mobil uygulama**
+# BEÜN ACADEMY — TEK BAŞLANGIÇ BELGESİ (V10.1 / altı faz)
 
-## Kullanım (kullanıcı için)
-ZIP'i aç. İçindeki `BEUN_ACADEMY_MASTER` klasörünü yeni Beün Academy çalışma alanında `docs/master/` olarak sakla. Henüz proje yoksa klasörü çalışma alanının dışında tutup Neon'a tam yolunu ver; P00 iş paketi onu yeni repo içine alacak. Antigravity'de erişilebiliyorsa Gemini 4 Neon / High seç. Aşağıdaki tek komutu gönder. Her dosyayı ayrı sohbet mesajına yapıştırma; dosya yolu vererek bağlamı ekonomik tut.
+**Bu klasör tek güncel ürün ve yürütme şartnamesidir.** Bağlayıcı direktif: `C:\Users\yusuf\Downloads\BEUN_Academy_Qoder_DeepSeek_6_Faz_MASTER (1).md` (**V10.1 → V10.2 → V10.3 → V10.4 → V10.5 → V11.0**). Bu belge o direktifin yerel okuma haritasıdır; çelişki halinde indirilen direktif üstündür. Önceki 125 görev kartlı / 10 fazlı yönetim yürürlükten kaldırılmıştır; yeni master üretilmez.
 
-```text
-/swarm Beün Academy GREENFIELD geliştirmesini başlat. Ana orkestratör Gemini 4 Neon High; kendin uygulama kodu yazma. Önce docs/master/00_BASLA.md ve 01_ORKESTRASYON.md dosyalarını oku, 02_URUN_MARKA_FIGMA.md ile 03_SKILL_KATALOGU.md'yi kullanarak P00'ı başlat. Sonra 04_FRONTEND.md, 05_BACKEND.md, 06_DATABASE.md ve 07_QA_RELEASE.md içindeki bağımlılık sırasına göre büyük iş paketleri halinde ilerle. Her pakete ayrı uzman persona/model/yazma alanı ata, gerçek SKILL.md dosyalarını okut; en fazla 2–3 aktif kodlayıcı ve ihtiyaç halinde bir bağımsız verifier kullan. Mikro görevlere veya tekrarlanan planlara bölme. Eski AXON'u doğrulanmış arşiv dışında taşıma; production Supabase'i silme. Beün kurumsal renkleri ve yeni Figma ana referans, iOS native Liquid Glass, Android gerçek refraksiyon. 08_DURUM_SABLONU.md üzerinden tek devam kaydı tut. P00 sonunda çalışan temiz proje iskeleti ve doğrulanmış kontrat teslim et; engel olmayan işlere devam et, yalnız yıkıcı/ücretli/production/kimlik işlemlerinde gerekli onayı iste. Gerçek kod, gerçek görsel ve gerçek standalone APK hedefle.
-```
+Proje: `C:\Users\yusuf\Desktop\BEUN Academy` · Web (salt okunur sözleşme kaynağı): `C:\Users\yusuf\Desktop\BEUN Academy Web` · Devam kaydı: `.argon/CONTINUATION_STATE.md`
 
-## Belge haritası
-| Dosya | Okuyucu | Amaç |
-|---|---|---|
-| 00_BASLA.md | Neon | Başlatma ve sıra |
-| 01_ORKESTRASYON.md | Neon + lead'ler | Swarm, model, sahiplik, P00, çalışma kuralları |
-| 02_URUN_MARKA_FIGMA.md | Ürün/Design Lead | Beün kimliği, Figma analizi, ekran sözleşmesi |
-| 03_SKILL_KATALOGU.md | Neon ve tüm ajanlar (ilgili satır) | Kaynakları doğrulanmış skill yönlendirmesi |
-| 04_FRONTEND.md | F Lead | Tasarım, navigasyon, cam, bütün mobil ekranlar |
-| 05_BACKEND.md | B Lead | Auth, katalog, öğrenme, quiz, kişisel servisler |
-| 06_DATABASE.md | D Lead | Supabase, RLS, SQLite, offline sync |
-| 07_QA_RELEASE.md | QA ve build ajanı | Entegrasyon, performans, gerçek cihaz, APK/iOS |
-| 08_DURUM_SABLONU.md | Neon | Tek devam kaydı ve kabul kanıtları |
-| AGENTS.md | Proje ajanları | Repo'ya alınacak kısa kalıcı kurallar |
+## Değişmez kararlar (V10.1 altı faz)
 
-## Kesin ürün kararları
-- Görünen ürün adı **Beün Academy**. Eski AXON UI ve mor/lavanta marka kimliği taşınmaz. Kurumsal BEÜN kırmızı ve turkuaz, nötr açık/koyu zeminler; doğru logo kaynak varlığından gelir. Marka izni doğrulanana dek resmi üniversite ürünü olarak yayınlanmaz.
-- Mobil, React Native + Expo + TypeScript + Expo Router. Android ve iOS; Expo Web yalnız hızlı görsel kontrol. Supabase Auth/Postgres/Storage + SQLite offline. Sürüm ve bağımlılıkları P00 güncel uyumluluk matrisinden seçer.
-- Üç ana faz **Frontend (F), Backend (B), Database (D)**. P00 ortak hazırlık kapısı, QA ortak kapanış kapısı; bunlar dördüncü/beşinci ana ürün fazı değildir.
-- Sıfırdan kaynak kod: eski AXON'u yalnız şartname, güvenlik dersleri, doğrulanmış marka varlıkları ve veri uyumluluğu için salt okunur incele. Yeni repo bağımsızdır. OpenAtlas, AXON Web, Beün AI ve diğer projelere yazma.
-- Gerçek öğrenme: keşif → kursa başla → ders → quiz → doğrulanmış ilerleme/XP → devam. Ücretsiz eğitim varsayımı; Figma'daki varsa checkout/ücretli alanları kopyalama. Erişim politikası (herkese açık kayıt mı, üniversiteyle sınırlı mı) henüz kesin değil; P00'da karar kaydı, staging'de güvenli varsayılan, prod açılışında onay.
-- Ana beş sekme önceki ürün tercihiyle Ana Sayfa, Keşfet, Öğrenimim, Kaydedilenler, Arama. Yeni Figma farklı nav gösteriyorsa bilgi mimarisi farkını raporla, ürün onayı olmadan sekmeleri sessizce değiştirme. Profil/ayarlar ikincil.
+- **Tek ajan.** Alt ajan/swarm/worker/dispatch yok. Tek ana ajan planlar, araştırır, tasarlar, kodlar, denetler ve doğrular. A1–A7 yalnız uzmanlık şapkalarıdır.
+- **Faz sırası.** V10.1 teknik stabilizasyon; V10.2 tam Supabase geçişi; V10.3 tasarım/UI/motion; V10.4 mimari/güvenlik/temizlik/performans; V10.5 nihai QA ve gerçek Android; V11.0 production APK/AAB ve GitHub teslimi. Sonraki faz kullanıcı talimatıyla başlar.
+- **V10.1 gerçeği.** Local SQLite authority geliştirme runtime'ı olarak kalır; kapsamlı SQLite retirement V10.4'te, hosted Supabase geçişi V10.2'de. Bu fazda canlı demo verisi silinmez, GitHub push yapılmaz.
+- **Supabase Only hedefi.** Tek Supabase projesi, tek PostgreSQL, tek Auth, tek Storage. Hosted migration sahibi web projesidir; mobil bağımsız hosted migration yapmaz.
+- **Ürün:** ücretsiz eğitim; 5 kurs/15 modül/30 ders, 7 soru tipi, quiz/final/practice, 15 mini proje, öğrenim yolları, Admin Studio, resmi YouTube player. XP/rozet/streak/ödeme/indirme/offline paket/mobil not/sosyal/mesajlaşma yok.
+- **Tasarım:** white-first; BEÜN kırmızı/lacivert/beyaz; turkuaz/lime yasak; Apple motion + native Liquid Glass; floating 5 sekmeli navbar; tablet rail; light/dark; a11y; 320–768 responsive.
+- **Kanıt:** gerçek komut + exit code + browser/native kanıt. Mock testi hosted PASS değildir; web motion native PASS değildir. BLOCKED/NOT RUN ayrı raporlanır.
 
-## Yürütme sırası (az sayıda büyük paket)
-| Sıra | Paket | Önkoşul / bitiş kapısı |
-|---|---|---|
-| 0 | P00: temiz kurulum + referans/kontrat hazırlığı | Arşiv, marka ve Figma erişim durumu; çalışan iskelet; env ve API kontratı |
-| 1 | F1: design system + shell; D1: Supabase şema/RLS | P00; ortak türler/semantik tokenlar kilitli; staging schema ve RLS testleri |
-| 2 | F2: native navigation/glass; B1: Auth/katalog | F1 shell; D1 schema; gerçek auth/katalog akışı, cam prototipi ve fallback |
-| 3 | F3: keşif/kurs ekranları; B2: öğrenme/quiz/XP; D2: transaction/receipt | B1 ve D1; B2/D2 önce ortak receipt kontratı, sonra çakışmasız implementasyon |
-| 4 | F4: ders/quiz ekranları; D3: SQLite/outbox; B3: kişisel servisler | B2 kontratı; D3 bağımsız yerel test + entegrasyon; gerçek ders/quiz akışı |
-| 5 | F5: auth/kişisel ekranlar + motion/a11y; B4: entegrasyon/güvenlik; D4: veri uyumu | Önceki paketlerin sözleşme ve kanıtları; bütün route'lar ve platformlar denetlenir |
-| 6 | Ortak QA/release | Tam regresyon, taze bağımsız APK, iOS imkanları, açık blocker listesi |
+## Bu belgenin geçersiz kıldığı eski kararlar
 
-Bu sıra kesin bir bağımlılık çerçevesidir, takvim vaadi değildir. Bağımsız işlere erken geçilebilir; aynı anda en fazla 2–3 aktif kodlayıcı, kritik kapıda 1 verifier. Her satırda tek büyük teslim; alt kontrol maddeleri ayrı Swarm görevi değildir. Faz belgelerindeki iş paketlerini sırf bitiş sayısı artsın diye mikro görevlere bölme.
+| Eski | Neden geçersiz |
+|---|---|
+| Tek ajan / alt ajan yasak (V8) | Kullanıcı V10 multi-agent kararı |
+| SQLite development authority korunur (V9 §19) | Supabase Only Override |
+| Production'da SQLite cache | Supabase Only Override |
+| Offline eğitim paketi / local fallback | Supabase Only Override |
+| Sol/Terra/Luna, `/swarm`, `/goal` akışı (`02_ORKESTRASYON.md`, `16_GOAL.md`) | V10 orchestration |
+| `09_DATABASE.md`, `12_CACHE_OFFLINE.md` | Supabase Only |
+| `15_FAZLAR.md` F00–F09 | V10 P00–P27 + S0–S8 |
 
-## Sonucun dürüstlüğü
-`IMPLEMENTED` kaynak kod; `TESTED` güncel otomatik test; `REVIEWED` bağımsız inceleme; `VERIFIED` o özelliğin bütün gerekli kabul kanıtları; `BLOCKED` dış engel; `PARTIAL` eksik koşul. Figma erişimi yoksa VISUAL_REFERENCE_PENDING; marka RGB/izin yoksa BRAND_SOURCE_PENDING; fiziksel cihaz yoksa DEVICE_PENDING; canlı migration yoksa PRODUCTION_PENDING. Gerçek kodlama engellenmeyen kapsamda sürer. Bir `.hbc` JS bundle veya Metro'ya bağlı dev APK nihai standalone APK değildir.
+Çelişen belgeler yalnız çalışma/mimari yürütme bakımından geçersizdir; içlerindeki çelişmeyen ürün/tasarım gereksinimleri V10 ile birlikte okunabilir.
+
+## Okuma haritası
+
+| Belge | İçerik |
+|---|---|
+| `00_MASTER_DIREKTIF_V10.md` | **Bağlayıcı master**: orchestration, ajan kadrosu, Supabase Only, S0–S8, fazlar, QA, yasaklar |
+| `03_SKILL_KATALOGU.md` | Gerçek skill envanteri ve görev eşlemesi |
+| `04_URUN_MARKA_FIGMA.md` | Ürün, marka, Figma tarayıcı protokolü |
+| `05_FRONTEND.md` | Ekran/component tasarım gereksinimleri |
+| `06_MOTION_NATIVE_ADAPTIVE.md` | Apple motion, native cam, responsive |
+| `07_AUTH_MISAFIR.md` | Auth/misafır gereksinimleri (çalışma modeli V10) |
+| `08_BACKEND.md` | Repository/öğrenme sözleşmeleri |
+| `10_YOUTUBE_KURSLAR.md` | Resmi YouTube player ve içerik |
+| `11_ADMIN_STUDIO.md` | Admin Studio yüzeyleri |
+| `13_QA_RELEASE.md` | QA, kanıt, release standardı |
+| `14_DURUM_SABLONU.md` | Devam kaydı şablonu |
+| `17_TASARIM_REFERANSLARI.md` | 17 referans görselin ekran uyarlaması |
+| `01_PLAN_DENETIM.md` | Tarihsel denetim yöntemi (yürütme modeli V10) |
+| `02_ORKESTRASYON.md`, `09_DATABASE.md`, `12_CACHE_OFFLINE.md`, `15_FAZLAR.md`, `16_GOAL.md` | **Yürürlükten kaldırıldı** (V10) |
+
+## İlk yürütme kuyruğu
+
+1. **K0 — Baseline (A7):** `tsc --noEmit`, tam Jest, ESLint, 49 route envanteri, preview port durumu.
+2. **K1 — S0 envanter/yedek (A6):** SQLite/local authority envanteri, DB yedekleri, migration head.
+3. **K2 — S1 sözleşme (A1):** web `docs/shared-backend/` gerçekliği, schema mapping, BACKEND_GAPS.
+4. **K3 — P02 UI bulguları (A3/A2):** UI-ONB-002, UI-EXPLORE-001, UI-HOME-001, UI-SEARCH-001, UI-LESSON-002, UI-TABLE-002, UI-COVER-001, UI-CTA-001 doğrulama.
+5. **K4 — Motion envanteri (A3).**
+6. **K5 — Supabase foundation (A1+A4):** S2.
+
+Kullanıcı onayı gereken işler: canlı schema/migration, gerçek veri aktarımı, ücretli servis, mağaza yayını, veri kaybı riski. Bunlar dışında kesintisiz ilerle; "devam edeyim mi" diye sorma; her dilimde checkpoint güncelle ve sıradaki bağımsız karta geç.

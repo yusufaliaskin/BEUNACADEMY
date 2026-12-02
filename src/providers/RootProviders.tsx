@@ -1,17 +1,42 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
+import type { AuthSession, ThemePreference } from '@/contracts';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { AppServicesProvider } from '@/providers/AppServicesProvider';
+import { AuthGateProvider, type AuthGateStatus } from '@/providers/AuthGateContext';
+import { ThemeProvider } from '@/providers/ThemeProvider';
+import { MotionPreferenceBridge } from '@/providers/MotionPreferenceBridge';
+import { ThemePreferenceBridge } from '@/providers/ThemePreferenceBridge';
+import {
+  getThemePreferenceSync,
+  readThemePreference,
+} from '@/providers/themePreferenceStorage';
+import type { AppServices } from '@/services/integration';
 
 interface RootProvidersProps {
   children: React.ReactNode;
+  initialThemePreference?: ThemePreference;
+  initialAuthStatus?: AuthGateStatus;
+  resolveSession?: () => Promise<AuthSession | null>;
+  services?: AppServices;
+  restoreSession?: boolean;
 }
 
 /**
- * Root provider composition: ErrorBoundary, GestureHandler, SafeArea, and TanStack Query.
+ * Root provider composition:
+ * GestureHandlerRootView -> SafeAreaProvider -> ThemeProvider -> ErrorBoundary -> AuthGateProvider -> QueryClientProvider -> AppServicesProvider.
  */
-export function RootProviders({ children }: RootProvidersProps) {
+export function RootProviders({
+  children,
+  initialThemePreference = 'light',
+  initialAuthStatus,
+  resolveSession,
+  services,
+  restoreSession = false,
+}: RootProvidersProps) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -24,12 +49,60 @@ export function RootProviders({ children }: RootProvidersProps) {
       }),
   );
 
+  // Resolve the cached theme before the first themed paint so cold starts never
+  // flash light mode. Web reads synchronously; native keeps the splash up until
+  // SecureStore resolves, and tests start ready to avoid async act warnings.
+  const syncPreference = getThemePreferenceSync();
+  const isTestEnv = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
+  const [bootPreference, setBootPreference] = useState<ThemePreference>(
+    syncPreference ?? initialThemePreference,
+  );
+  const [bootReady, setBootReady] = useState<boolean>(
+    Platform.OS === 'web' || syncPreference !== null || isTestEnv,
+  );
+
+  useEffect(() => {
+    if (bootReady) return;
+    let active = true;
+    void readThemePreference().then((preference) => {
+      if (!active) return;
+      if (preference) setBootPreference(preference);
+      setBootReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [bootReady]);
+
+  const safeAreaInitialMetrics = initialWindowMetrics ?? {
+    frame: { x: 0, y: 0, width: 375, height: 812 },
+    insets: { top: 0, left: 0, right: 0, bottom: 0 },
+  };
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <ErrorBoundary>
-          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-        </ErrorBoundary>
+      <SafeAreaProvider initialMetrics={safeAreaInitialMetrics}>
+        <ThemeProvider initialPreference={bootPreference} initialReady={bootReady}>
+          <ErrorBoundary>
+            <AuthGateProvider
+              initialStatus={initialAuthStatus ?? (restoreSession ? 'loading' : undefined)}
+              resolveSession={restoreSession ? undefined : resolveSession}
+            >
+              <QueryClientProvider client={queryClient}>
+                <AppServicesProvider
+                  queryClient={queryClient}
+                  services={services}
+                  restoreSessionEnabled={restoreSession}
+                  sessionResolver={restoreSession ? resolveSession : undefined}
+                >
+                  <MotionPreferenceBridge />
+                  <ThemePreferenceBridge />
+                  {children}
+                </AppServicesProvider>
+              </QueryClientProvider>
+            </AuthGateProvider>
+          </ErrorBoundary>
+        </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

@@ -43,6 +43,9 @@ export interface AuthSession {
   readonly user: AuthUser;
   readonly expiresAtUnixSeconds: number;
   readonly isOfflineCached: boolean;
+  /** Present for local-authority sessions; remote Supabase sessions derive role from the profile. */
+  readonly role?: 'student' | 'admin';
+  readonly displayName?: string;
 }
 
 export interface SignInInput {
@@ -62,9 +65,21 @@ export interface SignUpOutcome {
   readonly session: AuthSession | null;
 }
 
+export type AuthProviderId = 'google' | 'apple';
+
 export interface PasswordResetInput {
   readonly email: string;
   readonly redirectUrl: string;
+}
+
+/**
+ * Result of starting a code-based password recovery. `development` means the local
+ * authority has no mail transport and returned the single-use code inline; `unavailable`
+ * means delivery could not be performed and no code was disclosed.
+ */
+export interface PasswordRecoveryStart {
+  readonly delivery: 'development' | 'unavailable';
+  readonly code?: string;
 }
 
 export interface DeleteAccountInput {
@@ -481,6 +496,54 @@ export interface QuizDetailDto {
   readonly questions: readonly PublicQuestionDto[];
 }
 
+/** Course-level final assessment, distinct from module quiz lessons. */
+export interface FinalAssessmentSummaryDto {
+  readonly id: string;
+  readonly courseId: CourseId;
+  readonly title: string;
+  readonly description: string | null;
+  readonly version: number;
+  readonly questionCount: number;
+  readonly timeLimitSeconds: number | null;
+  readonly passPercent: number;
+}
+
+/**
+ * Final question DTOs reuse the public quiz question shape. Their `quizId` field
+ * carries the final assessment id (the id is opaque to renderers).
+ */
+export interface FinalAssessmentDetailDto {
+  readonly final: FinalAssessmentSummaryDto;
+  readonly questions: readonly PublicQuestionDto[];
+}
+
+export interface FinalAttemptSummaryDto {
+  readonly attemptId: string;
+  readonly finalId: string;
+  readonly courseId: CourseId;
+  readonly title: string;
+  readonly percent: number;
+  readonly passed: boolean;
+  readonly submittedAt: IsoUtcTimestamp;
+}
+
+/** Verified final-attempt receipt with per-question explanations for graded attempts. */
+export interface FinalAttemptReceiptDto {
+  readonly attemptId: string;
+  readonly clientAttemptId: ClientAttemptId;
+  readonly finalId: string;
+  readonly finalVersion: number;
+  readonly accountId: UserId;
+  readonly requestHash: Sha256Hex;
+  readonly score: number;
+  readonly maxScore: number;
+  readonly percent: number;
+  readonly passPercent: number;
+  readonly passed: boolean;
+  readonly verifiedAt: IsoUtcTimestamp;
+  readonly outcomes: readonly QuestionGradingOutcome[];
+}
+
 export type ImageSelectionAnswer =
   | { readonly kind: 'point'; readonly xNorm: number; readonly yNorm: number }
   | { readonly kind: 'region'; readonly regionId: string };
@@ -792,4 +855,221 @@ export interface SyncStatusSnapshot {
   readonly conflictCount: number;
   readonly terminalErrorCount: number;
   readonly lastSyncedAt: IsoUtcTimestamp | null;
+}
+
+/* -------------------------------------------------------------------------- */
+/* R1: 4-Layer Cache Engine, .beun Package Format & 11-State Download Models  */
+/* -------------------------------------------------------------------------- */
+
+export type CacheLayer = 'L1' | 'L2' | 'L3' | 'L4';
+
+export type CacheStrategy = 'stale-while-revalidate' | 'network-first' | 'cache-first';
+
+export type CacheSyncState = 'fresh' | 'stale' | 'offline' | 'pending_sync';
+
+export interface CacheMetadata {
+  readonly cacheKey: string;
+  readonly userScope: string;
+  readonly entityId: string;
+  readonly contentVersion: number;
+  readonly updatedAt: IsoUtcTimestamp;
+  readonly expiresAt: IsoUtcTimestamp;
+  readonly lastAccessedAt: IsoUtcTimestamp;
+  readonly byteSize: number;
+  readonly syncState: CacheSyncState;
+  readonly layer: CacheLayer;
+}
+
+export interface CacheReadResult<T> {
+  readonly data: T;
+  readonly source: 'network' | CacheLayer;
+  readonly metadata: CacheMetadata;
+  readonly stale: boolean;
+  readonly revalidating: boolean;
+}
+
+export const BEUN_PACKAGE_FORMAT = 'BEUN' as const;
+export const BEUN_PACKAGE_SCHEMA_VERSION = '1.0.0' as const;
+export const BEUN_READER_VERSION = '1.0.0' as const;
+
+export type BeunAssetKind = 'image' | 'diagram' | 'material';
+
+export interface BeunPackageAssetEntry {
+  readonly id: string;
+  readonly path: string;
+  readonly kind: BeunAssetKind;
+  readonly mimeType: string;
+  readonly bytes: number;
+  readonly sha256: Sha256Hex;
+  readonly lessonId: LessonId | null;
+}
+
+export interface BeunPackageLessonIndexEntry {
+  readonly lessonId: LessonId;
+  readonly moduleId: ModuleId;
+  readonly path: string;
+  readonly title: string;
+  readonly type: LessonType;
+  readonly blocksVersion: number;
+  readonly bytes: number;
+  readonly sha256: Sha256Hex;
+}
+
+export interface BeunPackageChecksums {
+  readonly algorithm: 'SHA-256';
+  readonly files: Readonly<Record<string, Sha256Hex>>;
+}
+
+export interface BeunPackageManifest {
+  readonly format: typeof BEUN_PACKAGE_FORMAT;
+  readonly schemaVersion: string;
+  readonly minimumReaderVersion: string;
+  readonly packageId: string;
+  readonly courseId: CourseId;
+  readonly courseSlug: string;
+  readonly courseTitle: string;
+  readonly contentVersion: number;
+  readonly createdAt: IsoUtcTimestamp;
+  readonly totalBytes: number;
+  readonly lessonCount: number;
+  readonly assetCount: number;
+  readonly requiresEnrollment: boolean;
+  readonly allowedAccountId: UserId | null;
+  readonly checksumsPath: string;
+  readonly coursePath: string;
+  readonly lessons: readonly BeunPackageLessonIndexEntry[];
+  readonly assets: readonly BeunPackageAssetEntry[];
+  readonly manifestSha256: Sha256Hex;
+}
+
+export interface BeunPackageCoursePayload {
+  readonly course: CourseSummary;
+  readonly outcomes: readonly string[];
+  readonly prerequisites: readonly string[];
+  readonly targetAudience: string | null;
+  readonly instructorName: string | null;
+  readonly instructorTitle: string | null;
+  readonly modules: readonly (CourseModule & { readonly lessons: readonly LessonSummary[] })[];
+}
+
+export interface BeunPackageLessonPayload {
+  readonly course: CourseSummary;
+  readonly module: CourseModule;
+  readonly lesson: LessonSummary;
+  readonly blocks: readonly LessonBlock[];
+  readonly assets: readonly LessonAsset[];
+  readonly quiz: QuizSummaryDto | null;
+  readonly previousLesson: { readonly id: LessonId; readonly title: string } | null;
+  readonly nextLesson: { readonly id: LessonId; readonly title: string } | null;
+}
+
+export const DOWNLOAD_STATES = [
+  'NOT_DOWNLOADED',
+  'QUEUED',
+  'DOWNLOADING',
+  'PAUSED',
+  'VERIFYING',
+  'INSTALLING',
+  'READY',
+  'UPDATE_AVAILABLE',
+  'FAILED',
+  'CANCELLED',
+  'DELETING',
+] as const;
+
+export type DownloadState = (typeof DOWNLOAD_STATES)[number];
+
+export interface BeunInstalledPackage {
+  readonly packageId: string;
+  readonly accountId: UserId;
+  readonly courseId: CourseId;
+  readonly courseSlug: string;
+  readonly title: string;
+  readonly contentVersion: number;
+  readonly fileName: string;
+  readonly localUri: string;
+  readonly manifestUri: string;
+  readonly totalBytes: number;
+  readonly lessonCount: number;
+  readonly installedAt: IsoUtcTimestamp;
+  readonly lastAccessedAt: IsoUtcTimestamp;
+  readonly manifestSha256: Sha256Hex;
+  readonly etag: string | null;
+  readonly requiresEnrollment: boolean;
+  readonly state: DownloadState;
+  readonly remoteVersionAvailable: number | null;
+}
+
+export interface DownloadTaskRecord {
+  readonly courseId: CourseId;
+  readonly accountId: UserId;
+  readonly packageId: string;
+  readonly contentVersion: number;
+  readonly state: DownloadState;
+  readonly bytesDownloaded: number;
+  readonly totalBytes: number | null;
+  readonly progressRatio: number;
+  readonly etag: string | null;
+  readonly sourceUrl: string | null;
+  readonly stagingPath: string | null;
+  readonly targetFileName: string | null;
+  readonly wifiOnly: boolean;
+  readonly errorCode: AppErrorCode | null;
+  readonly errorMessage: string | null;
+  readonly createdAt: IsoUtcTimestamp;
+  readonly updatedAt: IsoUtcTimestamp;
+}
+
+export interface DownloadPreferences {
+  readonly wifiOnly: boolean;
+  readonly minFreeSpaceBufferBytes: number;
+}
+
+export interface DownloadReconciliationReport {
+  readonly accountId: UserId;
+  readonly interruptedMovedToPaused: number;
+  readonly interruptedMovedToFailed: number;
+  readonly missingPackagesMarkedFailed: number;
+  readonly orphanedStagingRemoved: number;
+  readonly completedDeletions: number;
+  readonly verifiedReadyCount: number;
+}
+
+export interface DownloadedCourseStorageItem {
+  readonly courseId: CourseId;
+  readonly courseSlug: string;
+  readonly title: string;
+  readonly packageId: string;
+  readonly contentVersion: number;
+  readonly remoteVersionAvailable: number | null;
+  readonly updateAvailable: boolean;
+  readonly totalBytes: number;
+  readonly lessonCount: number;
+  readonly state: DownloadState;
+  readonly installedAt: IsoUtcTimestamp;
+  readonly lastAccessedAt: IsoUtcTimestamp;
+}
+
+export interface StorageBreakdown {
+  readonly totalAppBytes: number;
+  readonly packagesBytes: number;
+  readonly temporaryCacheBytes: number;
+  readonly l3ImageCacheBytes: number;
+  readonly l3MediaCacheBytes: number;
+  readonly l2DatabaseBytes: number;
+  readonly stagingAndPartialBytes: number;
+  readonly availableDiskBytes: number | null;
+  readonly totalDiskBytes: number | null;
+  readonly downloadedCourseCount: number;
+  readonly downloadedLessonCount: number;
+  readonly downloadedCourses: readonly DownloadedCourseStorageItem[];
+}
+
+export interface ClearTemporaryCacheOutcome {
+  readonly clearedL1Entries: number;
+  readonly clearedL3Files: number;
+  readonly clearedDownloadTempFiles: number;
+  readonly freedBytes: number;
+  readonly preservedPackagesCount: number;
+  readonly preservedPendingOutboxCount: number;
 }

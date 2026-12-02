@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="Makine öğrenmesi akışı: veri hazırlama, eğitim kümesi, ayrılmış test kümesi ve izleme adımları">
+  <rect width="800" height="450" fill="#FFFFFF" />
+  <text x="400" y="54" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" font-weight="700" fill="#0F172A">Makine Öğrenmesi Yaşam Döngüsü</text>
+  <text x="400" y="84" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#475569">Modelin gerçek genelleme başarısı, eğitimde hiç görmediği ayrılmış test kümesiyle ölçülür</text>
+
+  <rect x="30" y="155" width="165" height="150" rx="14" fill="#F8FAFC" stroke="#0093A4" stroke-width="2.5" />
+  <text x="112" y="202" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#0F172A">1. Veri Hazırlama</text>
+  <text x="112" y="236" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">Temizleme, eksik</text>
+  <text x="112" y="256" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">değer ve bölme</text>
+
+  <line x1="195" y1="230" x2="215" y2="230" stroke="#0F172A" stroke-width="2.5" />
+  <polygon points="215,224 223,230 215,236" fill="#0F172A" />
+
+  <rect x="220" y="155" width="165" height="150" rx="14" fill="#F8FAFC" stroke="#0093A4" stroke-width="2.5" />
+  <text x="302" y="202" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#0F172A">2. Eğitim Kümesi</text>
+  <text x="302" y="236" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">Model ağırlıklarının</text>
+  <text x="302" y="256" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">öğrenilmesi</text>
+
+  <line x1="385" y1="230" x2="405" y2="230" stroke="#0F172A" stroke-width="2.5" />
+  <polygon points="405,224 413,230 405,236" fill="#0F172A" />
+
+  <rect x="410" y="155" width="165" height="150" rx="14" fill="#ECFEFF" stroke="#0093A4" stroke-width="3" />
+  <text x="492" y="202" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#0E7490">3. Ayrılmış Test</text>
+  <text x="492" y="236" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" fill="#334155">Görülmemiş veride</text>
+  <text x="492" y="256" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" fill="#334155">tarafsız ölçüm</text>
+
+  <line x1="575" y1="230" x2="595" y2="230" stroke="#0F172A" stroke-width="2.5" />
+  <polygon points="595,224 603,230 595,236" fill="#0F172A" />
+
+  <rect x="600" y="155" width="170" height="150" rx="14" fill="#FEF2F2" stroke="#E30613" stroke-width="2.5" />
+  <text x="685" y="202" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#0F172A">4. İzleme &amp; Etik</text>
+  <text x="685" y="236" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">Hata, yanlılık ve</text>
+  <text x="685" y="256" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">kaynak kontrolü</text>
+</svg>
