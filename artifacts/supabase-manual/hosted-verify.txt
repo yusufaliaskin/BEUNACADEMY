@@ -1,0 +1,33 @@
+== 2026-12-02T12:56:47Z hosted verification ==
+REST categories?select=id,name,slug&limit=3 -> 200 []
+REST courses?select=id,title,published&limit=3 -> 200 []
+REST v_course_catalog?select=id,title&limit=3 -> 200 []
+REST quizzes?select=id,title&limit=3 -> 200 []
+REST profiles?select=id,display_name&limit=1 -> 401 {"code":"42501","details":null,"hint":"Grant the required privileges to the current role with: GRANT SELECT ON public.profiles TO anon;","message":"permission denied for table prof
+REST mini_projects?select=id&limit=1 -> 401 {"code":"42501","details":null,"hint":"Grant the required privileges to the current role with: GRANT SELECT ON public.mini_projects TO anon;","message":"permission denied for table
+REST learning_paths?select=id&limit=1 -> 401 {"code":"42501","details":null,"hint":"Grant the required privileges to the current role with: GRANT SELECT ON public.learning_paths TO anon;","message":"permission denied for tabl
+REST content_reports?select=id&limit=1 -> 401 {"code":"42501","details":null,"hint":"Grant the required privileges to the current role with: GRANT SELECT ON public.content_reports TO anon;","message":"permission denied for tab
+-- auth health --
+auth_health=200
+-- storage buckets --
+[]
+HTTP=200
+
+-- RPC existence (anon probe, 2026-12-02T13:0xZ):
+--   api_quiz_intro / api_quiz_detail / api_quiz_start / api_quiz_submit
+--   api_course_completion / api_final_intro / api_practice_start
+--   api_project_progress / api_quiz_receipt_by_client / api_studio_students
+--   -> hepsi 401 42501 "permission denied for function ..." (fonksiyon VAR, anon EXECUTE kapalı)
+--   PGRST202 yok => imzalar PostgREST cache'inde.
+
+-- Auth:
+--   /auth/v1/health 200
+--   signup denemesi: example.test reddedildi (email_address_invalid), example.org -> 429 email rate limit
+--   => email confirmation akışı aktif ve rate limit düşük; gerçek test hesabı Dashboard'dan açılmalı.
+
+-- Storage:
+--   /storage/v1/bucket (publishable/anon) -> 200 [] (anon listeleme kısıtlı; kanıt değil)
+--   => Dashboard Storage'da 3 bucket manuel kontrol edilmeli.
+
+-- Data:
+--   categories/courses/v_course_catalog/quizzes -> 200 [] (şema görünür, veri yok; seed web sahibinde)

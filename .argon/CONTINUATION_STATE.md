@@ -1,5 +1,15 @@
 # Beün Academy — current state
 
+## TASK 06 — Hosted verification started (2026-12-02)
+
+- Kurulum kullanıcı tarafından başarıyla uygulandı. Kanıt: `artifacts/supabase-manual/hosted-verify.txt`.
+- **PGRST205 giderildi**: `categories`, `courses`, `v_course_catalog`, `quizzes` REST 200 (boş veri).
+- RPC'ler mevcut ve `anon` için kapalı (401/42501): quiz, practice, final, completion, project, studio.
+- Auth health 200; signup email rate-limit (429) ve email doğrulama aktif → gerçek test hesabı Dashboard'dan açılmalı.
+- Storage bucket listesi publishable/anon ile boş görünüyor (anon liste kısıtı) → Dashboard kontrolü gerekli.
+- Veri yok: seed web sahibinde; Admin Studio/öğrenci E2E host'ta bu yüzden BLOCKED.
+- Sonraki adım: kullanıcı (a) VERIFY_COMPLETE çıktısı, (b) Storage ekranı, (c) test admin+öğrenci hesapları ve seed'i sağlayınca hosted E2E.
+
 ## V10.2 — BEUN_SUPABASE_COMPLETE delivered (2026-12-02)
 
 - `artifacts/supabase-manual/BEUN_SUPABASE_COMPLETE.sql` (151 KB): 01–06, tek transaction, normalize edilmiş BEGIN/COMMIT, ön koşul DO bloğu (Supabase ortamı + temiz şema; kısmi/kurulu şemayı reddeder).
