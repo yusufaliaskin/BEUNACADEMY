@@ -1,5 +1,12 @@
 # Beün Academy — current state
 
+## V10.2 — BEUN_SUPABASE_COMPLETE delivered (2026-12-02)
+
+- `artifacts/supabase-manual/BEUN_SUPABASE_COMPLETE.sql` (151 KB): 01–06, tek transaction, normalize edilmiş BEGIN/COMMIT, ön koşul DO bloğu (Supabase ortamı + temiz şema; kısmi/kurulu şemayı reddeder).
+- PGlite `verify/verify-complete.mjs`: temiz kurulum PASS (>=25 tablo, >=40 fonksiyon, 3 bucket, RLS, anon RPC false, answer-key kapalı); rerun reddi (42 tablo sabit), kısmi şema reddi, Supabase-dışı ortam reddi, anon draft 0 satır, anon insert denied.
+- `VERIFY_COMPLETE.sql`, `MIGRATION_HISTORY_GUIDE.md`, `SUPABASE_SETUP_TR.md` eklendi. Panoya alma tek PowerShell komutu README'de.
+- Kullanıcı SQL'i uygulayacak; sonuç gelince TASK 06 hosted doğrulaması. V10.2 hâlâ PARTIAL.
+
 ## V10.2 — MOBILE_ALL_IN_ONE delivered (2026-12-02)
 
 - `artifacts/supabase-manual/MOBILE_ALL_IN_ONE.sql`: 0014+0015, tek transaction, ön koşul DO bloğu (web şeması yoksa hiçbir değişiklik yapmadan hata), idempotent.

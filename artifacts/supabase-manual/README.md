@@ -116,3 +116,11 @@ Güvenli prosedür (repair yapmadan):
 - Uygulama sonrası `VERIFY.sql` çalıştır; Dashboard'da `notify pgrst, 'reload schema';` gerekirse VERIFY sonunda mevcut.
 
 Sıra: web sahibi 01–04 → bu dosya → VERIFY. History notu için yukarıdaki "Manuel uygulama ↔ CLI" bölümü geçerli.
+
+## BEUN_SUPABASE_COMPLETE.sql (tam kurulum — 01–06)
+
+- Ortak web (01–04) + mobil (05/06) tek dosyada, tek transaction; web SQL içeriği değiştirilmedi (yalnız dosya içindeki BEGIN/COMMIT'ler birleşik transaction için normalize edildi).
+- Başlangıç kontrolleri: Supabase ortamı (auth/storage) + **temiz şema** zorunlu; kuruluysa `ZATEN uygulanmis`, kısmiyse `YARIM/UYUMSUZ kurulum` hatası — hiçbir değişiklik uygulanmaz.
+- PGlite doğrulaması `verify/verify-complete.mjs`: temiz kurulum, ikinci çalıştırma reddi (42 tablo sabit), kısmi şema reddi, Supabase-dışı ortam reddi, anon draft 0 satır, anon kurs insert denied, answer_options istemci SELECT false, anon RPC EXECUTE false.
+- Panoya alma: `Set-Clipboard -Value (Get-Content -Raw -Encoding UTF8 'C:\Users\yusuf\Desktop\BEUN Academy\artifacts\supabase-manual\BEUN_SUPABASE_COMPLETE.sql')`
+- Kurulum sonrası: `VERIFY_COMPLETE.sql`; history: `MIGRATION_HISTORY_GUIDE.md`; Dashboard adımları: `SUPABASE_SETUP_TR.md`.
