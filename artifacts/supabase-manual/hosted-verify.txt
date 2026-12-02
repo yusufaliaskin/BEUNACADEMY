@@ -31,3 +31,20 @@ HTTP=200
 
 -- Data:
 --   categories/courses/v_course_catalog/quizzes -> 200 [] (şema görünür, veri yok; seed web sahibinde)
+
+
+== Authenticated E2E (2026-12-02, admin@admin.com / test@test.com) ==
+admin_login=200 student_login=200
+admin_profiles(role)=user  <-- admin@admin.com HENÜZ ADMIN DEĞİL (role guard)
+admin_studio_students=400 ADMIN_REQUIRED
+student_studio_denied=400 ADMIN_REQUIRED (doğru)
+admin writes (categories/courses/modules/lessons)=403 RLS (admin değil)
+publish_course=400 ADMIN_REQUIRED
+guest/student catalog rows=0 (veri yok)
+enroll_in_course_v2=PGRST202 (mobil app bu RPC'yi kullanmıyor; sharedContract=TRUE -> enroll_course_self)
+enroll_course_self(missing)=400 COURSE_NOT_AVAILABLE (fonksiyon var, doğru hata)
+complete_lesson_self(missing)=400 LESSON_NOT_FOUND (fonksiyon var, doğru hata)
+api_practice_start(missing source)=400 SOURCE_ATTEMPT_NOT_FOUND
+api_final_intro(missing)=400 FINAL_NOT_FOUND
+api_course_completion(missing)=400 COURSE_NOT_FOUND
+=> Engel: admin rolü + seed verisi. Kod tarafı shared RPC yollarında (enroll_course_self, complete_lesson_self).

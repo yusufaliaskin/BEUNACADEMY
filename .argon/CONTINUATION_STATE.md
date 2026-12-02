@@ -1,5 +1,12 @@
 # Beün Academy — current state
 
+## TASK 06 — Hosted authenticated probes (2026-12-02)
+
+- Test hesapları çalışıyor (login 200). **admin@admin.com rolü 'user'** → admin RPC/write'lar 403/ADMIN_REQUIRED. Yükseltme için güvenli snippet SUPABASE_SETUP_TR §5'te (session_replication_role).
+- Shared RPC'ler doğrulandı: `enroll_course_self` (COURSE_NOT_AVAILABLE), `complete_lesson_self` (LESSON_NOT_FOUND), practice/final/completion domain hataları.
+- Mobil app yolu shared: `enrollSharedCourse`/`completeSharedLesson`; legacy `enroll_in_course_v2` yalnız sharedContract=false'ta.
+- Kalan engel: admin rolü + seed (katalog boş). Sonrasında hosted admin→publish→student E2E.
+
 ## TASK 06 — Hosted verification started (2026-12-02)
 
 - Kurulum kullanıcı tarafından başarıyla uygulandı. Kanıt: `artifacts/supabase-manual/hosted-verify.txt`.

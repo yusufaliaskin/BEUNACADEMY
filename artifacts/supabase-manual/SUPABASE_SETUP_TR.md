@@ -49,9 +49,14 @@ Manuel uygulama `schema_migrations`'a yazmaz. Repair çalıştırma. Prosedür: 
 1. Uygulamadan bir kullanıcı kaydet (veya Dashboard → Authentication → Add user).
 2. SQL Editor:
    ```sql
-   update public.profiles set role = 'admin' where id = '<auth-user-uuid>';
+   begin;
+   set local session_replication_role = replica;  -- tek seferlik bootstrap: role guard'ı devre dışı bırakır
+   update public.profiles set role = 'admin'
+     where id = (select id from auth.users where email = 'admin@admin.com');
+   commit;
+   select id, role from public.profiles where role = 'admin';
    ```
-   `profiles.role` trigger korumalıdır; bu güncelleme yalnız service role/SQL Editor gibi güvenli bağlamda yapılmalı.
+   `profiles.role` trigger'ı (`prevent_profile_role_escalation`) normal oturumlarda yükseltmeyi bloklar; bootstrap için yukarıdaki güvenli yöntemi kullan, sonra `session_replication_role` otomatik sıfırlanır.
 3. Uygulamada admin girişini doğrula (`/studio`).
 
 ## 6. Dashboard adımları (SQL değil)
