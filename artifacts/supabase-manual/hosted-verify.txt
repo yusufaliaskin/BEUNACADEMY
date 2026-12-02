@@ -60,3 +60,17 @@ student answer_options=403 (cevap anahtari kapali)
 anon practice_attempts=401 (veri izolasyonu)
 foreign attempt=ATTEMPT_NOT_FOUND (ownership)
 cleanup=0 rows
+
+== Supabase MCP enabled (2026-12-02) ==
+- Managed MCP 'supabase' endpoint duzeltildi (https://mcp.supabase.com/mcp?project_ref=uyallpcykygkdcezpgym); 28 arac hazir.
+- list_tables: public 49 tablo (hepsi RLS), storage.buckets 3 satir -> bucket'lar VAR (API /bucket listesi kisitliydi).
+- Test kalintilari silindi (qoder-smoke kurs/kategori, Deep E2E raporu).
+
+== Storage API (student JWT) ==
+owner_upload=200 (avatars/<uid>/probe.png), foreign_upload=403 RLS, anon_upload=403,
+public_read=200 (70 bytes), owner_delete=200. Bucket policy'leri dogru.
+
+== Final bridges + E2E (after PATCH_FINAL_BRIDGES) ==
+api_final_detail / api_final_receipt_by_client / api_practice_submit mevcut.
+finalDetail=200 (1 soru, 2 option, anahtar yok), student final_answer_options=0 satir,
+submit=%100 passed, receiptByClient ayni attempt, completion completed=true finalPassed=true, anon=401. Cleanup 204.

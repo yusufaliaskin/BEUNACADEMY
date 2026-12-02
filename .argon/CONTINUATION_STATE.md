@@ -1,5 +1,12 @@
 # Beün Academy — current state
 
+## TASK 06 — Hosted complete (2026-12-02)
+
+- Supabase MCP aktif (managed endpoint düzeltildi). `list_tables`: public 49 tablo, hepsi RLS; storage.buckets 3.
+- Storage gerçek API: owner upload 200, foreign 403 RLS, anon 403, public read 200, owner delete 200.
+- Final köprüleri mevcut; final E2E: detail 200 (anahtarsız), submit %100, receipt aynı attempt, completion true, anon 401. Test verisi temizlendi.
+- Kalan hosted: notifications/announcements/materials uçtan uca, mobil UI E2E (V10.5), seed'li gerçek katalog (web sahibi).
+
 ## TASK 03 — Screen wiring (Supabase modes) — 2026-12-02
 
 - Practice ekranı: `createSupabasePracticeRepository` (receipt → startPractice → subset submit) + `appServices.assessmentExtras`; yerel mod aynen korunuyor. Unit test 2/2.
