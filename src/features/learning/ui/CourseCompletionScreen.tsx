@@ -20,7 +20,14 @@ export function CourseCompletionScreen({ courseId }: { courseId: CourseId }) {
   const services = useOptionalAppServices();
   const { session } = useAuthGate();
   const accountId = session?.user.id ?? null;
-  const repo = services?.localLearning ?? null;
+  const repo = services?.localLearning ?? (services?.assessmentExtras && accountId
+    ? {
+      getCourseCompletion: async (targetCourseId: string) => {
+        const res = await services.assessmentExtras!.completionSummary(targetCourseId as never);
+        return res;
+      },
+    }
+    : null);
   const { reduceMotion } = useMotionConfig();
 
   const completionQuery = useQuery({

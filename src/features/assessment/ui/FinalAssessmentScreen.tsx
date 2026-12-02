@@ -32,14 +32,27 @@ import {
 import { SPACING } from '@/design-system/tokens';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
+import { createSupabaseFinalPort } from '@/features/assessment/data/supabaseFinalPort';
 
 type Phase = 'start' | 'taking' | 'result';
 
-function finalRepoOf(services: ReturnType<typeof useOptionalAppServices>): FinalAssessmentPort | null {
+function finalRepoOf(
+  services: ReturnType<typeof useOptionalAppServices>,
+  courseId: string,
+  accountId: string | null,
+): FinalAssessmentPort | null {
   const candidate = services?.localAssessment as (FinalAssessmentPort & { readonly __final?: unknown }) | null | undefined;
-  return candidate && typeof (candidate as FinalAssessmentPort).getCourseFinal === 'function'
-    ? (candidate as FinalAssessmentPort)
-    : null;
+  if (candidate && typeof (candidate as FinalAssessmentPort).getCourseFinal === 'function') {
+    return candidate as FinalAssessmentPort;
+  }
+  if (services?.assessmentExtras && accountId) {
+    return createSupabaseFinalPort({
+      extras: services.assessmentExtras,
+      courseId,
+      accountId: accountId as never,
+    });
+  }
+  return null;
 }
 
 function isAnswered(question: PublicQuestionDto, answer: QuizAnswerPayload | undefined): boolean {
@@ -53,7 +66,7 @@ export function FinalAssessmentScreen({ courseId }: { courseId: CourseId }) {
   const services = useOptionalAppServices();
   const { session } = useAuthGate();
   const accountId: UserId | null = session?.user.id ?? null;
-  const repo = finalRepoOf(services);
+  const repo = finalRepoOf(services, courseId, accountId);
 
   const [phase, setPhase] = useState<Phase>('start');
   const [answers, setAnswers] = useState<Record<string, QuizAnswerPayload>>({});

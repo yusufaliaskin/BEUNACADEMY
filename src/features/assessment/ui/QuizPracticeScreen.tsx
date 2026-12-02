@@ -6,6 +6,7 @@ import type { PublicQuestionDto, QuizAnswerPayload } from '@/contracts/models';
 import { computeQuizRequestHash } from '@/features/assessment/domain/canonicalHash';
 import { validateQuestionAnswer } from '@/features/assessment/domain/questionValidator';
 import { renderDynamicQuestion } from '@/features/assessment/ui/QuizScreen';
+import { createSupabasePracticeRepository } from '@/features/assessment/data/supabasePracticePort';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { createUiOperationId } from '@/features/discovery/ui/catalogUiHelpers';
@@ -32,7 +33,17 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
   const router = useRouter();
   const services = useOptionalAppServices();
   const { session } = useAuthGate();
-  const repo = services?.localAssessment ?? null;
+  const repo = useMemo(() => {
+    if (services?.localAssessment) return services.localAssessment;
+    if (services?.assessment && services.assessmentExtras) {
+      return createSupabasePracticeRepository({
+        assessment: services.assessment,
+        extras: services.assessmentExtras,
+        sourceClientAttemptId: attemptId,
+      });
+    }
+    return null;
+  }, [services, attemptId]);
   const [answers, setAnswers] = useState<Record<string, QuizAnswerPayload>>({});
   const [index, setIndex] = useState(0);
   const [submitting, setSubmitting] = useState(false);
@@ -81,7 +92,7 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
     return (
       <Screen testID="quiz-practice-unavailable">
         {header}
-        <ErrorState message="Tekrar çalışma yalnız yerel değerlendirme modunda kullanılabilir." />
+        <ErrorState message="Tekrar çalışma şu anda açılamıyor. Bağlantıyı kontrol edip tekrar deneyin." />
       </Screen>
     );
   }

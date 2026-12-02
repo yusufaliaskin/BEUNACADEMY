@@ -21,6 +21,7 @@ import type {
 import type { AuthRepository, AssessmentRepository, SyncOutboxPort } from '@/contracts/repositories';
 import type { Database } from '@/data/supabase/database.types';
 import { LocalAssessmentHttpRepository } from '@/features/assessment/data/localAssessmentHttpRepository';
+import { SupabaseAssessmentExtrasRepository } from '@/features/assessment/data/supabaseAssessmentExtrasRepository';
 import {
   createMemoryQuizDraftPort,
   SupabaseAssessmentRepository,
@@ -736,6 +737,8 @@ export interface AppServices {
   readonly miniProjects?: LocalMiniProjectHttpRepository | null;
   readonly assessment: AssessmentRepository;
   readonly localAssessment?: LocalAssessmentHttpRepository | null;
+  /** Practice/final/completion RPCs (0015); null in local authority mode. */
+  readonly assessmentExtras?: SupabaseAssessmentExtrasRepository | null;
   readonly gamification: SupabaseGamificationRepository;
   readonly bookmarks: SupabaseBookmarkRepository;
   readonly calendar: SupabaseCalendarRepository;
@@ -1044,6 +1047,9 @@ export function createAppServices(options: CreateAppServicesOptions = {}): AppSe
     outbox: outboxPort ?? undefined,
   });
   const assessment: AssessmentRepository = localAssessment ?? supabaseAssessment;
+  const assessmentExtras = localAuthorityEnabled
+    ? null
+    : new SupabaseAssessmentExtrasRepository({ client: options.client, accountScope });
 
   const gamification = new SupabaseGamificationRepository({
     client: options.client,
@@ -1407,6 +1413,7 @@ export function createAppServices(options: CreateAppServicesOptions = {}): AppSe
     miniProjects: localMiniProjects,
     assessment,
     localAssessment,
+    assessmentExtras,
     gamification,
     bookmarks,
     calendar,

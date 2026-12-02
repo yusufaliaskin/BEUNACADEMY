@@ -1,5 +1,13 @@
 # Beün Academy — current state
 
+## TASK 03 — Screen wiring (Supabase modes) — 2026-12-02
+
+- Practice ekranı: `createSupabasePracticeRepository` (receipt → startPractice → subset submit) + `appServices.assessmentExtras`; yerel mod aynen korunuyor. Unit test 2/2.
+- Final ekranı: `createSupabaseFinalPort` (finalDetail/start/submit/receipt/list) + `finalRepoOf` Supabase dalı.
+- Completion ekranı: `extras.completionSummary` (policy state + course/enrollment/progress/final join) ile Supabase dalı.
+- Yeni SQL: `api_final_detail`, `api_final_receipt_by_client` (0015 additive). **Kullanıcı `PATCH_FINAL_BRIDGES.sql` uygulamalı** (hosted final + completion canlı akışı için).
+- tsc 0, eslint 0; odaklı test 6/6.
+
 ## TASK 06 — Practice hosted PASS (2026-12-02)
 
 - Kullanıcı PATCH_PRACTICE_SUBMIT.sql uyguladı; 42702 giderildi.

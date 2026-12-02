@@ -2,10 +2,15 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type {
   CourseId,
+  FinalAssessmentDetailDto,
+  FinalAssessmentSummaryDto,
+  FinalAttemptReceiptDto,
+  FinalAttemptSummaryDto,
   PublicQuestionDto,
   QuestionGradingOutcome,
   QuizAnswerPayload,
   QuizId,
+  Sha256Hex,
   UserId,
 } from '@/contracts/models';
 import type { Database, Json } from '@/data/supabase/database.types';
@@ -85,6 +90,8 @@ type ExtrasRpcDatabase = { public: {
     api_practice_start: { Args: { p_quiz: string; p_source_attempt: string; p_client_attempt: string }; Returns: unknown };
     api_practice_submit: { Args: { p_attempt: string; p_answers: Json }; Returns: unknown };
     api_final_intro: { Args: { p_course: string }; Returns: unknown };
+    api_final_detail: { Args: { p_course: string }; Returns: unknown };
+    api_final_receipt_by_client: { Args: { p_course: string; p_client_attempt: string }; Returns: unknown };
     api_final_start: { Args: { p_course: string; p_client_attempt: string }; Returns: unknown };
     api_final_submit: { Args: { p_attempt: string; p_answers: Json }; Returns: unknown };
     api_final_result: { Args: { p_attempt: string }; Returns: unknown };
@@ -299,6 +306,162 @@ export class SupabaseAssessmentExtrasRepository {
       const { data, error } = await this.rpc(client).rpc('api_final_result', { p_attempt: attemptId });
       if (error) throw error;
       return ok(this.mapFinalResult(data, attemptId));
+    });
+  }
+
+  finalDetail(courseId: CourseId): Promise<Result<FinalAssessmentDetailDto>> {
+    return this.guard(async (client) => {
+      const { data, error } = await this.rpc(client).rpc('api_final_detail', { p_course: courseId });
+      if (error) throw error;
+      const obj = asRecord(data);
+      const summary: FinalAssessmentSummaryDto = {
+        id: String(obj.id ?? ''),
+        courseId,
+        title: String(obj.title ?? ''),
+        description: str(obj.description),
+        version: num(obj.version, 1),
+        questionCount: num(obj.questionCount),
+        timeLimitSeconds: typeof obj.timeLimitSeconds === 'number' ? obj.timeLimitSeconds : null,
+        passPercent: num(obj.passPercent, 70),
+      };
+      return ok({
+        final: summary,
+        questions: mapSharedQuestionList(obj.questions, summary.version, summary.id),
+      });
+    });
+  }
+
+  finalReceiptByClient(input: {
+    readonly courseId: CourseId;
+    readonly clientAttemptId: string;
+    readonly userId: UserId;
+    readonly requestHash: Sha256Hex;
+  }): Promise<Result<FinalAttemptReceiptDto | null>> {
+    return this.guard(async (client) => {
+      const { data, error } = await this.rpc(client).rpc('api_final_receipt_by_client', {
+        p_course: input.courseId,
+        p_client_attempt: input.clientAttemptId,
+      });
+      if (error) throw error;
+      if (data === null || data === undefined) return ok(null);
+      const envelope = asRecord(data);
+      const result = asRecord(envelope.result);
+      return ok({
+        attemptId: str(result.attemptId) ?? str(envelope.attemptId) ?? '',
+        clientAttemptId: input.clientAttemptId as FinalAttemptReceiptDto['clientAttemptId'],
+        finalId: String(result.finalId ?? envelope.finalId ?? ''),
+        finalVersion: num(envelope.version, 1),
+        accountId: input.userId,
+        requestHash: input.requestHash,
+        score: num(result.score),
+        maxScore: num(result.maxScore),
+        percent: num(result.percent),
+        passPercent: num(result.passPercent, 70),
+        passed: result.passed === true,
+        verifiedAt: str(result.completedAt) ?? new Date().toISOString(),
+        outcomes: mapOutcomes(result.review),
+      });
+    });
+  }
+
+  completionSummary(courseId: CourseId): Promise<Result<{
+    courseId: string; courseTitle: string; courseSlug: string; completed: boolean;
+    completedAt: string | null; percent: number; lessonsCompleted: number; lessonsTotal: number;
+    quizzesPassed: number; quizzesTotal: number; projectsCompleted: number; projectsTotal: number;
+    final: { id: string; title: string; passPercent: number; percent: number | null; passed: boolean } | null;
+    finalRequired: boolean;
+    requirements: readonly { key: string; label: string; done: boolean; detail: string | null }[];
+    nextCourse: { id: string; slug: string; title: string } | null;
+  }>> {
+    return this.guard(async (client) => {
+      const stateRes = await this.rpc(client).rpc('api_course_completion', { p_course: courseId });
+      if (stateRes.error) throw stateRes.error;
+      const state = asRecord(stateRes.data);
+      const { data: course } = await client.from('courses').select('id, title, slug')
+        .eq('id', courseId).maybeSingle();
+      const loose = client as unknown as {
+        from(table: string): {
+          select(columns: string): {
+            eq(column: string, value: unknown): {
+              maybeSingle(): Promise<{ data: Record<string, unknown> | null; error: unknown }>;
+            };
+          };
+        };
+      };
+      const enrollment = (await loose.from('enrollments').select('completed_at').eq('course_id', courseId).maybeSingle()).data;
+      const progress = (await loose.from('course_progress').select('percent').eq('course_id', courseId).maybeSingle()).data;
+      const finals = (await loose.from('course_finals').select('id, title, pass_percent').eq('course_id', courseId).maybeSingle()).data;
+      const attempts = (await loose.from('final_attempts').select('percent, passed, completed_at')
+        .eq('course_id', courseId).maybeSingle()).data;
+
+      const lessonsTotal = num(state.lessons);
+      const lessonsCompleted = num(state.completedLessons);
+      const quizzesTotal = num(state.quizzes);
+      const quizzesPassed = num(state.passedQuizzes);
+      const projectsTotal = num(state.projectsRequired);
+      const projectsCompleted = num(state.projectsCompleted);
+      const finalRequired = state.requiresFinal === true;
+      const finalPassed = state.finalPassed === true;
+      const completed = state.completed === true;
+
+      const requirements: { key: string; label: string; done: boolean; detail: string | null }[] = [
+        { key: 'lessons', label: 'Dersler', done: lessonsTotal === 0 || lessonsCompleted >= lessonsTotal,
+          detail: `${lessonsCompleted} / ${lessonsTotal}` },
+        { key: 'quizzes', label: 'Sınavlar', done: quizzesTotal === 0 || quizzesPassed >= quizzesTotal,
+          detail: `${quizzesPassed} / ${quizzesTotal}` },
+      ];
+      if (state.requiresProjects === true) {
+        requirements.push({ key: 'projects', label: 'Mini projeler', done: projectsTotal > 0 && projectsCompleted >= projectsTotal,
+          detail: `${projectsCompleted} / ${projectsTotal}` });
+      }
+      if (finalRequired) {
+        requirements.push({ key: 'final', label: 'Final sınavı', done: finalPassed, detail: finalPassed ? 'Geçti' : 'Bekliyor' });
+      }
+
+      return ok({
+        courseId,
+        courseTitle: course?.title ?? '',
+        courseSlug: course?.slug ?? '',
+        completed,
+        completedAt: enrollment && typeof enrollment.completed_at === 'string' ? enrollment.completed_at : null,
+        percent: progress && typeof progress.percent === 'number' ? progress.percent : 0,
+        lessonsCompleted, lessonsTotal,
+        quizzesPassed, quizzesTotal,
+        projectsCompleted, projectsTotal,
+        final: finals ? {
+          id: String(finals.id), title: String(finals.title), passPercent: num(finals.pass_percent, 70),
+          percent: attempts && typeof attempts.percent === 'number' ? attempts.percent : null,
+          passed: attempts ? attempts.passed === true : false,
+        } : null,
+        finalRequired,
+        requirements,
+        nextCourse: null,
+      });
+    });
+  }
+
+  myFinalAttempts(): Promise<Result<readonly FinalAttemptSummaryDto[]>> {
+    return this.guard(async (client) => {
+      const { data, error } = await (client as unknown as {
+        from(table: string): {
+          select(columns: string): {
+            order(column: string, options?: { ascending?: boolean }): {
+              limit(count: number): PromiseLike<{ data: unknown; error: unknown }>;
+            };
+          };
+        };
+      }).from('final_attempts').select('*').order('started_at', { ascending: false }).limit(50);
+      if (error) throw error;
+      const rows = (Array.isArray(data) ? data : []) as Record<string, unknown>[];
+      return ok(rows.filter((row) => row.status === 'completed').map((row) => ({
+        attemptId: String(row.id),
+        finalId: String(row.final_id),
+        courseId: String(row.course_id) as CourseId,
+        title: String(row.final_id),
+        percent: num(row.percent),
+        passed: row.passed === true,
+        submittedAt: String(row.completed_at ?? row.started_at ?? ''),
+      })));
     });
   }
 
