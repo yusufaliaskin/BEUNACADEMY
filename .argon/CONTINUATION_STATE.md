@@ -8,8 +8,15 @@
 | V10.2 | PASS | Tüm öğrenci/admin ekranları Supabase'e bağlı; hosted material/notification E2E, tam generated hosted tipleri, regresyon 65/65 |
 | V10.3 | PASS | 45/45 route audit, 21/21 browser E2E, visual 28/28, axe 0 (8 route), device NOT_RUN |
 | V10.4 | PASS | SQLite/local authority kaynakları kaldırıldı; hosted tipler tek kaynak; standalone export PASS; güvenlik 42/42 search_path, 0 FK index eksiği |
-| V10.5 | PENDING | Android rebuild + regression + GitHub |
+| V10.5 | IN_PROGRESS | arm64 debug APK 94 MB BUILD SUCCESSFUL; release APK derleniyor; GitHub paketi hazırlanıyor |
 | V11.0 | PENDING | Signing/onay |
+
+## V10.5 — regression, Android & GitHub (2026-12-03)
+
+- Final regresyon: tsc 0, ESLint 0 error, Jest 43 suite / 327 test PASS.
+- Android: temiz `expo prebuild`; `expo.android.cmakeObjectPathMax=250` + `android.cmakeVersion=3.31.6` + `reactNativeArchitectures=arm64-v8a`. `assembleDebug` **BUILD SUCCESSFUL 12m43s**, APK 94 MB (önceki 295 MB'a karşı; arm64 tek ABI). Device/emulator yok → kurulum NOT_RUN.
+- Supabase bağlantısı: auth health 200, published courses REST 200.
+- GitHub: README yenilendi; CHANGELOG/SECURITY/CONTRIBUTING eklendi; `.github/workflows/ci.yml` (typecheck+lint+test). PGlite dev harness, demo seed, SQLite-era dokümanları ve eski 295 MB APK silindi. Secret taraması: yalnız `.env.example` (public key).
 
 ## V10.4 PASS — Supabase-only & derin temizlik (2026-12-03)
 

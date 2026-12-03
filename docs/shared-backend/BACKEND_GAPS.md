@@ -226,3 +226,15 @@ Uygulanana kadar mobil bu ekranlarda `BACKEND_NOT_SUPPORTED` / BLOCKED gösterir
 - Legacy RPC fallback artık yalnız `__DEV__` / test/development ortamında; production Supabase'de sessiz fallback yok.
 - Manuel SQL paketi: `artifacts/supabase-manual/` (01–06 sıralı, `00_ALL_IN_ONE.sql`, `PRECHECK.sql`, `VERIFY.sql`, `README.md`).
 - Hosted doğrulama hâlâ **BLOCKED**; TASK 01/03/04 mobil implementasyonu PASS değil, PARTIAL.
+
+## 2026-12-03 — V10.4 Supabase-only kapanışı
+
+- Mobil artık SQLite/local authority içermez; tüm kalıcı okuma/yazma hosted Supabase üzerindedir.
+- `database.types.ts` = MCP `generate_typescript_types` (42 tablo + `v_course_catalog` + RPC'ler).
+- Kaldırılan legacy çağrılar: `enroll_in_course_v2`, `mark_lesson_started_v2`, `complete_lesson_v2`, `save_video_position_v2`, `record_study_minutes_v2`, `submit_quiz_verified`, `read_verified_receipt`, `answer_options_view`, `course_stats`, `saved_items`.
+- Yerine: `enroll_course_self`, `complete_lesson_self`, `api_quiz_*`, `api_final_*`, `api_practice_*`, `api_project_progress`, `course_bookmarks`, `learning_notes`, `notification_reads`.
+- **Açık boşluklar (web sahibi):**
+  - `user_devices` tablosu hosted şemada yok → push token kaydı kapalı (pushEnabled=false).
+  - Video konum kaydı için RPC yok (`lesson_progress` yalnız okunabilir) → oynatıcı konumu istemci oturumunda tutulur, kalıcı değildir.
+  - Çalışma dakikası RPC'si yok; istatistik yazımı devre dışı.
+  - Google/Apple OAuth ve leaked-password protection Dashboard ayarları kullanıcıda (`SUPABASE_SETUP_TR.md` §9).

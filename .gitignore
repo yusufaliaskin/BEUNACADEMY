@@ -72,3 +72,5 @@ artifacts/design-audit/*.cjs
 .DS_Store
 Thumbs.db
 *.pem
+
+artifacts/v10.4/export/
