@@ -1,4 +1,4 @@
-// Generated from hosted Supabase project uyallpcykygkdcezpgym (public schema) via MCP on 2026-12-02.
+// Generated from hosted Supabase project uyallpcykygkdcezpgym (public schema) via MCP on 2026-12-03.
 // Regenerate with supabase generate_typescript_types when hosted schema changes.
 
 export type Json =
@@ -2271,6 +2271,14 @@ export type HostedDatabase = {
       }
       api_save_quiz_questions: {
         Args: { p_questions: Json; p_quiz: string }
+        Returns: Json
+      }
+      api_save_video_position: {
+        Args: {
+          p_lesson: string
+          p_position_seconds: number
+          p_revision?: number
+        }
         Returns: Json
       }
       api_score_question: {

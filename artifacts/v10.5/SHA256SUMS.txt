@@ -1,3 +1,1 @@
-86edc6ddc0ec1db29478406cedded1ee730f170693805c3570b268955689bbe2 *artifacts/v10.5/beun-academy-debug-arm64.apk
-17acde7ffbc4cacb09725fdad6c97cb2add9ddb64c34df84f3d636a9bcbdc6e5 *artifacts/v10.5/beun-academy-release-debug-key.apk
-51307e34e2d224fc959d6a334869768a07d4dd042e39d0ac46a3e4a0407abcb0 *artifacts/v10.5/beun-academy-release-debugkey.aab
+17acde7ffbc4cacb09725fdad6c97cb2add9ddb64c34df84f3d636a9bcbdc6e5 *beun-academy-release-debug-key.apk

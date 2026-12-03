@@ -9,14 +9,25 @@
 | V10.3 | PASS | 45/45 route audit, 21/21 browser E2E, visual 28/28, axe 0 (8 route), device NOT_RUN |
 | V10.4 | PASS | SQLite/local authority kaynakları kaldırıldı; hosted tipler tek kaynak; standalone export PASS; güvenlik 42/42 search_path, 0 FK index eksiği |
 | V10.5 | PASS | Jest 327/327, arm64 debug+release APK, AAB, GitHub paketi; cihaz NOT_RUN |
-| V11.0 | BLOCKED | Production signing keystore/şifre kullanıcıda; release artifact debug-key imzalı, yayın yapılmadı |
+| V11.0 | BLOCKED | QA görevleri tamam; production signing + cihaz yok → PASS verilmedi |
 
-## V11.0 — production delivery durumu (2026-12-03)
+## V11.0 — FINAL QA & RELEASE CLOSURE (2026-12-03)
 
-- **BLOCKED (haricî):** production keystore ve şifresi yok. `app-release.apk` (37.56 MB, SHA-256 `17acde7f…bdc6e5`) ve `app-release.aab` (30.02 MB, SHA-256 `51307e34…07abcb0`) Android **debug** sertifikasıyla imzalıdır; Play Store'a yüklenemez.
-- Production imza için gerekli: keystore dosyası + alias + store/key parolaları. Sağlandığında: `./gradlew bundleRelease` ve `assembleRelease`, ardından `apksigner verify --print-certs` + yeni SHA-256.
-- GitHub push, public release, Play Store yayını yapılmadı (yetki yok).
-- Nihai rapor: `docs/FINAL_DELIVERY.md`; artifact hash'leri `artifacts/v10.5/SHA256SUMS.txt`.
+**Durum: BLOCKED (PASS değil).** Uygulanabilir Task 01–04, 06, 07 tamamlandı; production signing ve cihaz doğrulaması haricî engel.
+
+- **T01 Şema:** Hosted güncel 42 tablo + 1 view. "49 tablo" ölçümü eskimişti; web migration'ları 30 + mobil 0015 12 = 42. `hosted.types.ts` MCP ile yeniden üretildi; contract/coverage testleri PASS; eksik tablo/view/enum/RPC yok; tablo silinmedi. Legacy `answer_options` fallback okuyucusu kaldırıldı (web hardening bu tabloyu authenticated'a revoke etmişti).
+- **T02 Gaps:** 0017 `api_save_video_position` eklendi (auth+enrollment+published+monotonic; anon revoke) ve mobil repo'ya bağlandı. Push/`user_devices` credential+paket yok → BLOCKED, sahte kayıt yok. Kullanılmayan study-minutes API'si kaldırıldı. `learning_notes` mobil not özelliğinde kalıyor; web tablosu değişmedi.
+- **T03 Regresyon:** tsc 0, ESLint 0 error, Jest **46 suite / 332 test PASS**. Bucket/notifications/video repo testleri eklendi; silinen testler yalnız SQLite/local authority harness'ına bağımlıydı. Hosted RLS/RPC/Storage/ownership/grading kanıtları önceki hosted matris + yeni SQL denetimleriyle korunuyor.
+- **T04 APK:** `beun-academy-release-debug-key.apk` 37,556,929 B, SHA-256 `17acde7f…bdc6e5`; package dev.beun.academy 1.0.0 (1), minSdk 24/targetSdk 36, arm64-v8a, 25 native lib (sqlite yok), gömülü bundle 5.87 MB, hosted URL var, secret/JWT yok, imza Android Debug. Cihaz/emülatör yok → kurulum NOT_RUN.
+- **T05 Signing:** `plugins/with-release-signing.js` release signing'i env keystore'a bağladı; eksikken `assembleRelease` **BUILD FAILED — "Release signing is not configured"**, debug fallback yok. Debug `assembleDebug --dry-run` BUILD SUCCESSFUL. Keystore oluşturulmadı.
+- **T06 Güvenlik:** 0018 ile `questions.payload_json` ve `final_questions.explanation` client kolon erişimi kaldırıldı; 0019 ile öğrenci `final_questions` SELECT policy'si kaldırıldı. 42 SECURITY DEFINER explicit search_path; admin API'leri is_admin, kullanıcı API'leri auth.uid/ownership; `api_final_result` yalnız completed+kendi attempt. OAuth google/apple=false, email=true. Leaked-password protection Dashboard'da kapalı (kullanıcı adımı).
+- **T07 Paket:** `artifacts/v10.5/` yalnız test APK + SHA-256; debug APK/AAB/log'lar temizlendi. README/CI güncel; ekstra doküman yok.
+- Migration history: 0017/0018/0019 MCP `apply_migration` ile kaydedildi; web migration geçmişine dokunulmadı.
+
+### V11.0 PASS için kalan haricî işler
+1. Production keystore + `BEUN_RELEASE_STORE_FILE/PASSWORD/KEY_ALIAS/KEY_PASSWORD` sağlanıp `assembleRelease` + `bundleRelease` production imza ile üretilmesi; apksigner/SHA-256 doğrulaması.
+2. Gerçek cihaz/emülatörde kurulum + smoke (şu an NOT_RUN).
+3. Dashboard: leaked password protection, Google/Apple OAuth.
 
 ## V10.5 PASS — regression, Android & GitHub (2026-12-03)
 

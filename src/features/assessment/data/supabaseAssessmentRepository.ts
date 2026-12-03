@@ -73,32 +73,6 @@ function asStringArray(value: unknown): readonly string[] {
   return value.filter((item): item is string => typeof item === 'string');
 }
 
-function mapQuizSummary(row: Tables<'quizzes'>): QuizSummaryDto {
-  return {
-    id: row.id,
-    lessonId: row.lesson_id ?? null,
-    courseId: row.course_id,
-    title: row.title,
-    description: row.description ?? null,
-    version: row.quiz_version,
-    questionCount: row.question_count,
-    timeLimitSeconds: row.time_limit_seconds ?? null,
-    passPercent: row.pass_percent,
-    xpReward: row.xp_reward,
-    position: row.position,
-  };
-}
-
-/** Whitelisted public option mapper — strips `is_correct` and `match_key` unconditionally. */
-function mapPublicOption(row: { id: string; question_id: string; label: string; position: number }): PublicOptionDto {
-  return {
-    id: row.id,
-    questionId: row.question_id,
-    label: row.label,
-    position: row.position,
-  };
-}
-
 function mapImageRegions(rawRegions: unknown): readonly ImageRegionPrompt[] {
   if (!Array.isArray(rawRegions)) return [];
   const regions: ImageRegionPrompt[] = [];
@@ -505,106 +479,21 @@ export class SupabaseAssessmentRepository implements AssessmentRepository {
       // Shared contract reader: meta + questions + public options in one SECURITY DEFINER call.
       const bridge = await bridgeRpc(client).rpc('api_quiz_detail', { p_quiz: quizId });
       if (this.isStale(epoch, signal)) return this.abortedResult();
-      if (!bridge.error) {
-        const detail = mapSharedQuizDetail(bridge.data);
-        if (detail) return ok(detail);
-      }
-
-      const { data: quizRow, error: quizErr } = await client
-        .from('quizzes')
-        .select('*')
-        .eq('id', quizId)
-        .maybeSingle();
-
-      if (this.isStale(epoch, signal)) return this.abortedResult();
-      if (quizErr) {
-        const mapped = mapSupabaseError(quizErr);
+      if (bridge.error) {
+        const mapped = mapSharedQuizError(bridge.error);
         logSafeError(mapped);
         return err(mapped);
       }
-      if (!quizRow) {
-        return err(
-          new AppError({
-            code: 'NOT_FOUND',
-            messageKey: 'quiz.notFound',
-            safeMessage: 'Sınav bulunamadı.',
-            causeCode: 'quiz_not_found',
-          }),
-        );
+      const detail = mapSharedQuizDetail(bridge.data);
+      if (!detail) {
+        return err(new AppError({
+          code: 'UNKNOWN', messageKey: 'quiz.invalidDetail',
+          safeMessage: 'Sınav içeriği doğrulanamadı.', causeCode: 'INVALID_QUIZ_DETAIL',
+        }));
       }
-
-      const [courseRes, questionsRes] = await Promise.all([
-        client.from('courses').select('id, published').eq('id', quizRow.course_id).maybeSingle(),
-        client
-          .from('questions')
-          .select('id, quiz_id, type, prompt, payload_json, points, position')
-          .eq('quiz_id', quizRow.id)
-          .order('position', { ascending: true }),
-      ]);
-
-      if (this.isStale(epoch, signal)) return this.abortedResult();
-      if (courseRes.error) {
-        const mapped = mapSupabaseError(courseRes.error);
-        logSafeError(mapped);
-        return err(mapped);
-      }
-      if (!courseRes.data || !courseRes.data.published) {
-        return err(
-          new AppError({
-            code: 'NOT_FOUND',
-            messageKey: 'quiz.notFound',
-            safeMessage: 'Sınav bulunamadı veya yayında değil.',
-            causeCode: 'quiz_not_found',
-          }),
-        );
-      }
-      if (questionsRes.error) {
-        const mapped = mapSupabaseError(questionsRes.error);
-        logSafeError(mapped);
-        return err(mapped);
-      }
-
-      const questionRows = questionsRes.data ?? [];
-      const optionQuestionIds = questionRows
-        .filter((q) => q.type !== 'fill' && q.type !== 'image')
-        .map((q) => q.id);
-
-      const optionsByQuestion = new Map<string, PublicOptionDto[]>();
-      if (optionQuestionIds.length > 0) {
-        // Only whitelisted public columns are selected; is_correct/match_key never leave the server.
-        const { data: optRows, error: optErr } = await client
-          .from('answer_options')
-          .select('id, question_id, label, position')
-          .in('question_id', optionQuestionIds)
-          .order('position', { ascending: true });
-
-        if (this.isStale(epoch, signal)) return this.abortedResult();
-        if (optErr) {
-          const mapped = mapSupabaseError(optErr);
-          logSafeError(mapped);
-          return err(mapped);
-        }
-
-        for (const optRow of optRows ?? []) {
-          const list = optionsByQuestion.get(optRow.question_id) ?? [];
-          list.push(mapPublicOption(optRow));
-          optionsByQuestion.set(optRow.question_id, list);
-        }
-      }
-
-      const questions = questionRows.map((qRow) =>
-        mapPublicQuestion(
-          qRow,
-          quizRow.quiz_version,
-          optionsByQuestion.get(qRow.id) ?? [],
-        ),
-      );
-
-      return ok({
-        quiz: mapQuizSummary(quizRow),
-        questions,
-      });
+      return ok(detail);
     } catch (caught) {
+      if (this.isStale(epoch, signal)) return this.abortedResult();
       const mapped = mapSupabaseError(caught);
       logSafeError(mapped);
       return err(mapped);

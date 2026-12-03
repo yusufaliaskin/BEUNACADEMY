@@ -10,7 +10,6 @@ import type {
   LessonProgress,
   OperationId,
   OutboxEnqueueInput,
-  StudyMinutesOutcome,
   VideoCheckpoint,
 } from '@/contracts/models';
 import type { LearningRepository } from '@/contracts/repositories';
@@ -320,12 +319,39 @@ export class SupabaseLearningRepository implements LearningRepository {
         }),
       );
     }
-    return ok({
-      lessonId: input.lessonId,
-      positionSeconds: Math.floor(input.positionSeconds),
-      revision: Number.isInteger(input.revision) ? input.revision : 0,
-      updatedAt: this.now() as never,
-    });
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+    const client = clientRes.data;
+    const epoch = this.accountScope.getEpoch();
+    const signal = this.accountScope.getAbortSignal();
+    const userRes = await this.requireUserId(client);
+    if (!userRes.ok) return userRes;
+    if (this.isStale(epoch, signal)) return this.abortedResult();
+    try {
+      const { data, error } = await client.rpc('api_save_video_position', {
+        p_lesson: input.lessonId,
+        p_position_seconds: Math.floor(input.positionSeconds),
+        p_revision: Number.isInteger(input.revision) ? input.revision : 0,
+      });
+      if (this.isStale(epoch, signal)) return this.abortedResult();
+      if (error || !data || typeof data !== 'object' || Array.isArray(data)) {
+        const mapped = mapSupabaseError(error ?? { code: 'UNKNOWN' });
+        logSafeError(mapped);
+        return err(mapped);
+      }
+      const row = data as Record<string, unknown>;
+      return ok({
+        lessonId: input.lessonId,
+        positionSeconds: typeof row.positionSeconds === 'number' ? row.positionSeconds : Math.floor(input.positionSeconds),
+        revision: typeof row.revision === 'number' ? row.revision : 0,
+        updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt as never : this.now() as never,
+      });
+    } catch (caught) {
+      if (this.isStale(epoch, signal)) return this.abortedResult();
+      const mapped = mapSupabaseError(caught);
+      logSafeError(mapped);
+      return err(mapped);
+    }
   }
 
   async listNotes(lessonId: LessonId): Promise<Result<readonly LearningNote[]>> {
@@ -524,16 +550,4 @@ export class SupabaseLearningRepository implements LearningRepository {
     }
   }
 
-  async recordStudyMinutes(input: {
-    readonly minutes: number;
-    readonly operationId: OperationId;
-  }): Promise<Result<StudyMinutesOutcome>> {
-    if (!Number.isFinite(input.minutes) || input.minutes < 0 || !input.operationId.trim()) {
-      return err(new AppError({
-        code: 'VALIDATION', messageKey: 'learning.studyInvalid',
-        safeMessage: 'Çalışma süresi geçersiz.', causeCode: 'STUDY_VALIDATION',
-      }));
-    }
-    return ok({ todayMinutes: Math.floor(input.minutes), goalMinutes: 30, goalMet: input.minutes >= 30, currentStreak: 0 });
-  }
 }

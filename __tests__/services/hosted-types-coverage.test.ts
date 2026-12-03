@@ -26,7 +26,7 @@ const REQUIRED_RPCS = [
   'api_course_completion', 'api_final_detail', 'api_final_intro', 'api_final_receipt_by_client',
   'api_final_result', 'api_final_start', 'api_final_submit', 'api_practice_start',
   'api_practice_submit', 'api_project_progress', 'api_quiz_detail', 'api_quiz_receipt_by_client',
-  'api_quiz_start', 'api_quiz_submit', 'enroll_course_self', 'complete_lesson_self',
+  'api_quiz_start', 'api_quiz_submit', 'api_save_video_position', 'enroll_course_self', 'complete_lesson_self',
 ] as const;
 
 describe('hosted.types.ts coverage', () => {

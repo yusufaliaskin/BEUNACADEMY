@@ -238,3 +238,11 @@ Uygulanana kadar mobil bu ekranlarda `BACKEND_NOT_SUPPORTED` / BLOCKED gösterir
   - Video konum kaydı için RPC yok (`lesson_progress` yalnız okunabilir) → oynatıcı konumu istemci oturumunda tutulur, kalıcı değildir.
   - Çalışma dakikası RPC'si yok; istatistik yazımı devre dışı.
   - Google/Apple OAuth ve leaked-password protection Dashboard ayarları kullanıcıda (`SUPABASE_SETUP_TR.md` §9).
+
+## 2026-12-03 — V11.0 kapanış güncellemesi
+
+- **Video konum: RESOLVED.** Migration 0017 `api_save_video_position(text, integer, integer)` eklendi; auth + enrollment + published kontrolü, sadece kendi satırı, monotonik revision; anon execute revoke, authenticated grant. Mobil repo RPC'yi kullanıyor.
+- **Study duration: KAPSAM DIŞI.** Aktif ekran yok; kullanılmayan `recordStudyMinutes` sözleşmesi kaldırıldı. Sunucu RPC'si gerekmiyor.
+- **Push / user_devices: BLOCKED.** Provider credential, Expo projectId ve `expo-notifications` paketi yok. `registerDeviceToken` push kapalıyken FORBIDDEN döner; tablo eklenmedi, sahte kayıt yok.
+- **learning_notes: KEEP.** Mobil ders notları hosted `learning_notes` + RLS self üzerinde çalışıyor; web tablosu değiştirilmedi.
+- **Quiz/final anahtar güvenliği: HARDENED.** `questions.payload_json` ve `final_questions.explanation` client kolon erişimleri kaldırıldı (0018); öğrenci final_questions SELECT policy'si kaldırıldı (0019). Final review yalnız `api_final_result` (ownership + completed attempt) ile.

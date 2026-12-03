@@ -417,7 +417,6 @@ function createMockLearningRepo(overrides?: Partial<LearningRepository>): Learni
       }),
     ),
     deleteNote: jest.fn().mockResolvedValue(ok(undefined)),
-    recordStudyMinutes: jest.fn(),
     ...overrides,
   };
 }

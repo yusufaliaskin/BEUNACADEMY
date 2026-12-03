@@ -56,7 +56,17 @@ cd android
 ./gradlew assembleDebug -PreactNativeArchitectures=arm64-v8a
 ```
 
-Windows'ta uzun CMake nesne yolları için `android/gradle.properties` içinde `expo.android.cmakeObjectPathMax=250` ve `android.cmakeVersion=3.31.6` ayarlıdır. Üretilen APK: `android/app/build/outputs/apk/debug/app-debug.apk`.
+Windows'ta uzun CMake nesne yolları için `android/gradle.properties` içinde `expo.android.cmakeObjectPathMax=250` ve `android.cmakeVersion=3.31.6` ayarlıdır.
+
+Production APK/AAB üretimi için `plugins/with-release-signing.js` keystore zorunluluğu getirir; eksikse release build **hata verir**, debug keystore'a sessiz fallback yapmaz:
+
+```bash
+export BEUN_RELEASE_STORE_FILE=/secure/beun-release.keystore
+export BEUN_RELEASE_STORE_PASSWORD=*** BEUN_RELEASE_KEY_ALIAS=beun BEUN_RELEASE_KEY_PASSWORD=***
+./gradlew bundleRelease -PreactNativeArchitectures=arm64-v8a
+```
+
+Keystore ve parolalar repoya girmez. Test APK'sı (debug sertifikalı, standalone): `artifacts/v10.5/beun-academy-release-debug-key.apk`.
 
 ## Belgeler
 

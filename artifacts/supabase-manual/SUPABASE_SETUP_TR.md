@@ -119,3 +119,16 @@ Bunlarla TASK 06 hosted doğrulaması yapılır. SQL uygulanmadan V10.2 PASS say
 2. **Authentication → Providers**: Google/Apple kapalı kalır; açmadan OAuth akışı BLOCKED.
 3. **Database → Advisors**: Security advisor'da kalan `SECURITY DEFINER executable` uyarıları API katmanı için bilinçli; `auth_rls_initplan` ve `multiple_permissive_policies` WARN'ları davranış değiştirmeden planlanacak.
 4. `write_rate_events` (app_private): RLS açık, policy yok = varsayılan DENY; dışarıya kapalı.
+
+## 10. Dashboard işlemleri — tek liste (2026-12-03 durumu)
+
+Bunlar SQL ile yapılamaz; Supabase Dashboard'da kullanıcı tarafından yapılmalıdır:
+
+1. **Authentication → Password**: *Leaked password protection* **AÇ** (şu an KAPALI; advisor WARN).
+2. **Authentication → Providers → Google**: Google Cloud OAuth client + Supabase provider enable (şu an KAPALI).
+3. **Authentication → Providers → Apple**: Services ID + .p8 key + Supabase provider enable (şu an KAPALI).
+4. **Authentication → Providers → Email**: mevcut (açık) — SMTP/rate limit ayarları kullanıcıda.
+5. **Database → Advisors**: kalan `rls_enabled_no_policy` (app_private.write_rate_events, bilinçli deny), anon `is_admin`/`course_enrollment_count` (policy/view için bilinçli) ve authenticated `api_*` SECURITY DEFINER uyarıları kabul edilir; `auth_rls_initplan` / `multiple_permissive_policies` WARN'ları davranış değiştirmeden izlenecek.
+6. **Project Settings → API**: service-role anahtarı mobil pakete girmez; yalnız publishable key `.env.local`'de.
+
+Doğrulama: `/auth/v1/settings` yanıtında `google`, `apple` false; email true.

@@ -30,6 +30,7 @@ const EXPECTED_RPCS = [
   'api_quiz_start',
   'api_quiz_submit',
   'api_restore_course',
+  'api_save_video_position',
   'api_save_quiz_questions',
   'api_studio_quiz_detail',
   'api_studio_students',
@@ -40,7 +41,6 @@ const EXPECTED_RPCS = [
 /** Tables the Supabase-only client may touch (storage bucket 'avatars' shares the name). */
 const EXPECTED_TABLES = [
   'announcements',
-  'answer_options',
   'audit_logs',
   'avatars',
   'categories',

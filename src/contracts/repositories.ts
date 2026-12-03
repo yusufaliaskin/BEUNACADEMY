@@ -58,7 +58,6 @@ import type {
   StorageBreakdown,
   StreakSummary,
   StudioCourseDraft,
-  StudyMinutesOutcome,
   StudyPlanEvent,
   SubmitQuizOutcome,
   SyncStatusSnapshot,
@@ -140,10 +139,6 @@ export interface LearningRepository {
     readonly expectedRevision: number;
     readonly operationId: OperationId;
   }): Promise<Result<void>>;
-  recordStudyMinutes(input: {
-    readonly minutes: number;
-    readonly operationId: OperationId;
-  }): Promise<Result<StudyMinutesOutcome>>;
 }
 
 export interface AssessmentRepository {

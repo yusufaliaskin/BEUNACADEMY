@@ -359,12 +359,6 @@ export interface LearningNote {
   readonly updatedAt: IsoUtcTimestamp;
 }
 
-export interface StudyMinutesOutcome {
-  readonly todayMinutes: number;
-  readonly goalMinutes: number;
-  readonly goalMet: boolean;
-  readonly currentStreak: number;
-}
 
 /* -------------------------------------------------------------------------- */
 /* Assessment: 7-Type Discriminated Union, Drafts & Verified Receipts         */
