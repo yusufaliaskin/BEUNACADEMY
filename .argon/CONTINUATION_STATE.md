@@ -8,13 +8,20 @@
 | V10.2 | PASS | Tüm öğrenci/admin ekranları Supabase'e bağlı; hosted material/notification E2E, tam generated hosted tipleri, regresyon 65/65 |
 | V10.3 | PASS | 45/45 route audit, 21/21 browser E2E, visual 28/28, axe 0 (8 route), device NOT_RUN |
 | V10.4 | PASS | SQLite/local authority kaynakları kaldırıldı; hosted tipler tek kaynak; standalone export PASS; güvenlik 42/42 search_path, 0 FK index eksiği |
-| V10.5 | IN_PROGRESS | arm64 debug APK 94 MB BUILD SUCCESSFUL; release APK derleniyor; GitHub paketi hazırlanıyor |
-| V11.0 | PENDING | Signing/onay |
+| V10.5 | PASS | Jest 327/327, arm64 debug+release APK, AAB, GitHub paketi; cihaz NOT_RUN |
+| V11.0 | BLOCKED | Production signing keystore/şifre kullanıcıda; release artifact debug-key imzalı, yayın yapılmadı |
 
-## V10.5 — regression, Android & GitHub (2026-12-03)
+## V11.0 — production delivery durumu (2026-12-03)
+
+- **BLOCKED (haricî):** production keystore ve şifresi yok. `app-release.apk` (37.56 MB, SHA-256 `17acde7f…bdc6e5`) ve `app-release.aab` (30.02 MB, SHA-256 `51307e34…07abcb0`) Android **debug** sertifikasıyla imzalıdır; Play Store'a yüklenemez.
+- Production imza için gerekli: keystore dosyası + alias + store/key parolaları. Sağlandığında: `./gradlew bundleRelease` ve `assembleRelease`, ardından `apksigner verify --print-certs` + yeni SHA-256.
+- GitHub push, public release, Play Store yayını yapılmadı (yetki yok).
+- Nihai rapor: `docs/FINAL_DELIVERY.md`; artifact hash'leri `artifacts/v10.5/SHA256SUMS.txt`.
+
+## V10.5 PASS — regression, Android & GitHub (2026-12-03)
 
 - Final regresyon: tsc 0, ESLint 0 error, Jest 43 suite / 327 test PASS.
-- Android: temiz `expo prebuild`; `expo.android.cmakeObjectPathMax=250` + `android.cmakeVersion=3.31.6` + `reactNativeArchitectures=arm64-v8a`. `assembleDebug` **BUILD SUCCESSFUL 12m43s**, APK 94 MB (önceki 295 MB'a karşı; arm64 tek ABI). Device/emulator yok → kurulum NOT_RUN.
+- Android: temiz `expo prebuild`; `expo.android.cmakeObjectPathMax=250` + `android.cmakeVersion=3.31.6` + `reactNativeArchitectures=arm64-v8a`. `assembleDebug` **BUILD SUCCESSFUL 12m43s**, debug APK 98,109,653 B; `assembleRelease` **BUILD SUCCESSFUL 18m30s**, R8+shrink release APK 37,556,929 B; `bundleRelease` 2m40s AAB 30,019,303 B. Device/emulator yok → kurulum NOT_RUN.
 - Supabase bağlantısı: auth health 200, published courses REST 200.
 - GitHub: README yenilendi; CHANGELOG/SECURITY/CONTRIBUTING eklendi; `.github/workflows/ci.yml` (typecheck+lint+test). PGlite dev harness, demo seed, SQLite-era dokümanları ve eski 295 MB APK silindi. Secret taraması: yalnız `.env.example` (public key).
 
