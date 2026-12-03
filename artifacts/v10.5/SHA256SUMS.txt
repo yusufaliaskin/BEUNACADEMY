@@ -1,1 +1,1 @@
-17acde7ffbc4cacb09725fdad6c97cb2add9ddb64c34df84f3d636a9bcbdc6e5 *beun-academy-release-debug-key.apk
+a13fe55e9d72cbea711abf719b533c37036cc3787a87fe0e988de220f0cb115a *beun-academy-release-debug-key.apk
