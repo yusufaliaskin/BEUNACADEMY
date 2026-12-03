@@ -13,9 +13,9 @@ import type {
   StudyMinutesOutcome,
   VideoCheckpoint,
 } from '@/contracts/models';
-import type { LearningRepository, SyncOutboxPort } from '@/contracts/repositories';
+import type { LearningRepository } from '@/contracts/repositories';
 import type { Database, Tables } from '@/data/supabase/database.types';
-import { sha256Hex, toCanonicalJson } from '@/features/assessment/domain/canonicalHash';
+import { sha256Hex } from '@/features/assessment/domain/canonicalHash';
 import { AccountScopeManager, defaultAccountScopeManager } from '@/services/auth/accountScope';
 import { getSupabaseClient } from '@/services/supabase/client';
 import { logSafeError, mapSupabaseError } from '@/services/supabase/errorMapper';
@@ -23,10 +23,7 @@ import { completeSharedLesson, enrollSharedCourse, type SharedEnrollmentRow } fr
 
 export interface SupabaseLearningRepositoryOptions {
   readonly client?: SupabaseClient<Database>;
-  readonly sharedContract?: boolean;
   readonly accountScope?: AccountScopeManager;
-  readonly outbox?: SyncOutboxPort;
-  readonly queueNoteMutation?: (operation: OutboxEnqueueInput<unknown>) => Promise<Result<void>>;
   readonly now?: () => string;
 }
 
@@ -48,30 +45,6 @@ function mapEnrollmentRow(row: SharedEnrollmentRow): Enrollment {
   };
 }
 
-function mapVideoCheckpointRow(row: Tables<'lesson_progress'>): VideoCheckpoint {
-  return {
-    lessonId: row.lesson_id,
-    positionSeconds: row.position_seconds,
-    revision: row.revision,
-    updatedAt: row.updated_at,
-  };
-}
-
-function mapLessonProgressRow(row: Tables<'lesson_progress'>): LessonProgress {
-  return {
-    id: row.id,
-    profileId: row.profile_id,
-    lessonId: row.lesson_id,
-    courseId: row.course_id,
-    status: row.status as never,
-    progressPercent: row.progress_percent,
-    positionSeconds: row.position_seconds,
-    revision: row.revision,
-    startedAt: row.started_at ?? null,
-    completedAt: row.completed_at ?? null,
-  };
-}
-
 function mapLearningNoteRow(row: Tables<'learning_notes'>): LearningNote {
   return {
     id: row.id,
@@ -85,47 +58,9 @@ function mapLearningNoteRow(row: Tables<'learning_notes'>): LearningNote {
   };
 }
 
-function parseCompleteLessonOutcome(raw: unknown): CompleteLessonOutcome | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const obj = raw as Record<string, unknown>;
-  const cpRaw = obj.courseProgress;
-  if (!cpRaw || typeof cpRaw !== 'object' || Array.isArray(cpRaw)) return null;
-  const cp = cpRaw as Record<string, unknown>;
-
-  const courseProgress: CourseProgress = {
-    id: typeof cp.id === 'string' ? cp.id : '',
-    profileId: typeof cp.profileId === 'string' ? cp.profileId : '',
-    courseId: typeof cp.courseId === 'string' ? cp.courseId : '',
-    percent: typeof cp.percent === 'number' ? cp.percent : 0,
-    completedLessons: typeof cp.completedLessons === 'number' ? cp.completedLessons : 0,
-    totalLessons: typeof cp.totalLessons === 'number' ? cp.totalLessons : 0,
-    completedModules: typeof cp.completedModules === 'number' ? cp.completedModules : 0,
-    totalModules: typeof cp.totalModules === 'number' ? cp.totalModules : 0,
-    lastLessonId: typeof cp.lastLessonId === 'string' ? cp.lastLessonId : null,
-    lastActivityAt: typeof cp.lastActivityAt === 'string' ? cp.lastActivityAt : null,
-    completedAt: typeof cp.completedAt === 'string' ? cp.completedAt : null,
-  };
-
-  return {
-    courseProgress,
-    xpAwarded: typeof obj.xpAwarded === 'number' ? obj.xpAwarded : 0,
-    courseXpAwarded: typeof obj.courseXpAwarded === 'number' ? obj.courseXpAwarded : 0,
-    alreadyCompleted: Boolean(obj.alreadyCompleted),
-    currentStreak: typeof obj.currentStreak === 'number' ? obj.currentStreak : 0,
-  };
-}
-
-/**
- * Supabase-backed LearningRepository implementing idempotent enrollment/completion,
- * monotonic video checkpoints (strictly separate from completion), optimistic-concurrency
- * notes with tombstones and optional offline outbox, and study-minute aggregation.
- */
 export class SupabaseLearningRepository implements LearningRepository {
   private readonly injectedClient?: SupabaseClient<Database>;
-  private readonly sharedContract: boolean;
   private readonly accountScope: AccountScopeManager;
-  private readonly outbox?: SyncOutboxPort;
-  private readonly queueNoteMutation?: SupabaseLearningRepositoryOptions['queueNoteMutation'];
   private readonly now: () => string;
 
   private readonly inFlightOps = new Map<
@@ -141,10 +76,7 @@ export class SupabaseLearningRepository implements LearningRepository {
 
   constructor(options: SupabaseLearningRepositoryOptions = {}) {
     this.injectedClient = options.client;
-    this.sharedContract = options.sharedContract ?? !options.client;
     this.accountScope = options.accountScope ?? defaultAccountScopeManager;
-    this.outbox = options.outbox;
-    this.queueNoteMutation = options.queueNoteMutation;
     this.now = options.now ?? (() => new Date().toISOString());
   }
 
