@@ -41,10 +41,6 @@ function finalRepoOf(
   courseId: string,
   accountId: string | null,
 ): FinalAssessmentPort | null {
-  const candidate = services?.localAssessment as (FinalAssessmentPort & { readonly __final?: unknown }) | null | undefined;
-  if (candidate && typeof (candidate as FinalAssessmentPort).getCourseFinal === 'function') {
-    return candidate as FinalAssessmentPort;
-  }
   if (services?.assessmentExtras && accountId) {
     return createSupabaseFinalPort({
       extras: services.assessmentExtras,
@@ -60,13 +56,13 @@ function isAnswered(question: PublicQuestionDto, answer: QuizAnswerPayload | und
 }
 
 /** Course final assessment: start, resume, seven-type questions, submit, result and history. */
-export function FinalAssessmentScreen({ courseId }: { courseId: CourseId }) {
+export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: CourseId; finalPort?: FinalAssessmentPort | null }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const services = useOptionalAppServices();
   const { session } = useAuthGate();
   const accountId: UserId | null = session?.user.id ?? null;
-  const repo = finalRepoOf(services, courseId, accountId);
+  const repo = finalPort ?? finalRepoOf(services, courseId, accountId);
 
   const [phase, setPhase] = useState<Phase>('start');
   const [answers, setAnswers] = useState<Record<string, QuizAnswerPayload>>({});

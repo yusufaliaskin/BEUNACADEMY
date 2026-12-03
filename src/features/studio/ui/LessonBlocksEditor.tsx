@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppError } from '@/contracts/errors';
-import type { LocalStudioLessonBlock } from '@/features/studio/data/localStudioHttpRepository';
+import type { StudioLessonBlock } from '@/features/studio/data/studioTypes';
 import type { StudioAdminRepository } from '@/features/studio/data/studioAdminRepository';
 import { sanitizeLessonBlocks } from '@/features/learning/domain/lessonContent';
 import { LessonBlockRenderer } from '@/features/learning/ui/LessonBlockRenderer';
@@ -43,7 +43,7 @@ const BLOCK_TYPES: readonly { type: BlockType; label: string }[] = [
   { type: 'practice', label: 'Uygulama görevi' },
 ];
 
-const EMPTY_BLOCKS: LocalStudioLessonBlock[] = [];
+const EMPTY_BLOCKS: StudioLessonBlock[] = [];
 
 const DEFAULT_PAYLOADS: Record<string, Record<string, unknown>> = {
   heading: { level: 2, text: '' },
@@ -130,7 +130,7 @@ export function LessonBlocksEditor({ repo, lessonId }: { repo: StudioAdminReposi
       return result.data;
     },
   });
-  const [draft, setDraft] = useState<LocalStudioLessonBlock[] | null>(null);
+  const [draft, setDraft] = useState<StudioLessonBlock[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(false);

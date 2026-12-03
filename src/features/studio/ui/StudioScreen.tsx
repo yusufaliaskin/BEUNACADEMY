@@ -4,11 +4,10 @@ import { useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppError } from '@/contracts/errors';
 import type { CourseSummary, UserId, UserRole } from '@/contracts/models';
-import {
-  LocalStudioHttpRepository,
-  type LocalStudioAnalytics,
-  type LocalStudioCategory,
-} from '@/features/studio/data/localStudioHttpRepository';
+import type {
+  StudioAnalytics,
+  StudioCategory,
+} from '@/features/studio/data/studioTypes';
 import type { StudioAdminRepository } from '@/features/studio/data/studioAdminRepository';
 import { SupabaseStudioRepository } from '@/features/studio/data/supabaseStudioRepository';
 import {
@@ -70,22 +69,20 @@ export function StudioScreen({
   const publishLock = useRef(false);
 
   const queryClient = useQueryClient();
-  const localRepo = repo instanceof LocalStudioHttpRepository ? repo : null;
-  const isLocalMode = Boolean(localRepo);
-  const analyticsQuery = useQuery<LocalStudioAnalytics, AppError>({
+  const analyticsQuery = useQuery<StudioAnalytics, AppError>({
     queryKey: ['studio', 'analytics'],
-    enabled: Boolean(localRepo && isAuthorized),
+    enabled: Boolean(repo && isAuthorized),
     queryFn: async () => {
-      const result = await localRepo!.getAnalytics();
+      const result = await repo.getAnalytics();
       if (!result.ok) throw result.error;
       return result.data;
     },
   });
-  const categoriesQuery = useQuery<readonly LocalStudioCategory[], AppError>({
+  const categoriesQuery = useQuery<readonly StudioCategory[], AppError>({
     queryKey: ['studio', 'categories'],
-    enabled: Boolean(localRepo && isAuthorized),
+    enabled: Boolean(repo && isAuthorized),
     queryFn: async () => {
-      const result = await localRepo!.listCategories();
+      const result = await repo.listCategories();
       if (!result.ok) throw result.error;
       return result.data;
     },
@@ -100,7 +97,7 @@ export function StudioScreen({
   const [confirmUnpublish, setConfirmUnpublish] = useState<CourseSummary | null>(null);
 
   const handleCreateCategory = async () => {
-    if (!localRepo || categoryBusy || categoryLock.current) return;
+    if (!repo || categoryBusy || categoryLock.current) return;
     if (!categoryName.trim() || !/^[a-z0-9-]{2,80}$/.test(categorySlug.trim().toLowerCase())) {
       setCategoryMessage('Kategori adı ve geçerli bir kısa ad girin.');
       return;
@@ -109,7 +106,7 @@ export function StudioScreen({
     setCategoryBusy(true);
     setCategoryMessage(null);
     try {
-      const result = await localRepo.createCategory({
+      const result = await repo.createCategory({
         name: categoryName.trim(),
         slug: categorySlug.trim().toLowerCase(),
       });
@@ -209,7 +206,7 @@ export function StudioScreen({
         testID="studio-new-draft"
       />
 
-      {localRepo ? (
+      {repo ? (
         <Card style={styles.card} testID="studio-analytics-card">
           <Text variant="cardTitle">Analitik</Text>
           {analyticsQuery.isLoading ? <Skeleton height={64} /> : analyticsQuery.isError ? (
@@ -238,7 +235,7 @@ export function StudioScreen({
         </Card>
       ) : null}
 
-      {localRepo ? (
+      {repo ? (
         <Card style={styles.card} testID="studio-governance-card">
           <Text variant="cardTitle">Yönetim</Text>
           <Text variant="caption" tone="secondary">
@@ -255,7 +252,7 @@ export function StudioScreen({
         </Card>
       ) : null}
 
-      {localRepo ? (
+      {repo ? (
         <Card style={styles.card} testID="studio-categories-card">
           <Text variant="cardTitle">Kategoriler</Text>
           {categoriesQuery.isError ? (
@@ -307,6 +304,7 @@ export function StudioScreen({
         <Card style={styles.card}>
           {publishMutation.isError ? (
             <ErrorState
+              testID="studio-publish-error"
               title="Yayın durumu değişmedi"
               message={publishMutation.error.safeMessage}
               retryLabel="Tekrar dene"
@@ -323,7 +321,7 @@ export function StudioScreen({
                   <ListRow
                     title={course.title}
                     subtitle={`/${course.slug} · v${course.contentVersion}`}
-                    onPress={isLocalMode ? () => router.push(`/studio/${course.id}` as never) : undefined}
+                    onPress={() => router.push(`/studio/${course.id}` as never)}
                     trailing={
                       <Badge
                         label={course.published ? 'Yayında' : 'Taslak'}
@@ -368,6 +366,7 @@ export function StudioScreen({
         <View style={styles.sheetForm}>
           {saveDraftMutation.isError ? (
             <ErrorState
+              testID="studio-draft-error"
               title="Taslak kaydedilemedi"
               message={saveDraftMutation.error.safeMessage}
               retryLabel="Tekrar dene"

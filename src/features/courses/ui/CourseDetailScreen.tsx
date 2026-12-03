@@ -1,20 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { Image, Pressable, Share, StyleSheet, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import type { LessonSummary, UserId } from '@/contracts/models';
 import type { SupabaseBookmarkRepository } from '@/features/bookmarks/data/supabaseBookmarkRepository';
 import { useBookmarks, useSetBookmark } from '@/features/bookmarks/hooks/useBookmarks';
 import type { SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
 import type { PublicCatalogCourseDetail, PublicCatalogRepository } from '@/features/courses/data/publicCatalogRepository';
-import { AppError } from '@/contracts/errors';
-import type { Result } from '@/contracts/errors';
 import { usePublicCourse } from '@/features/courses/hooks/useCatalogBrowse';
 import { useCourseDetail, useEnrollCourse } from '@/features/courses/hooks/useCatalog';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
-import { rememberPendingProtectedPath } from '@/providers/AuthSceneBoundary';
 import { TR_STRINGS } from '@/localization';
 import {
   Badge,
@@ -46,8 +43,8 @@ import {
 import { ModuleAccordion } from './ModuleAccordion';
 import { sanitizeLessonBlocks } from '@/features/learning/domain/lessonContent';
 import { LessonBlockRenderer } from '@/features/learning/ui/LessonBlockRenderer';
-import type { LocalLearningHttpPort } from '@/features/learning/data/localLearningHttpRepository';
 import { GuestAuthSheet } from '@/components/GuestAuthSheet';
+import { createSupabaseFinalPort } from '@/features/assessment/data/supabaseFinalPort';
 
 export interface CourseDetailScreenProps {
   courseId: string;
@@ -59,7 +56,6 @@ export interface CourseDetailScreenProps {
   accountIdOverride?: UserId | null;
   isOffline?: boolean;
   pendingSyncCount?: number;
-  localLearning?: LocalLearningHttpPort | null;
 }
 
 type DetailTab = 'about' | 'curriculum';
@@ -90,7 +86,9 @@ function AuthenticatedCourseDetailScreen({
   const enrollMutation = useEnrollCourse(resolvedCatalogRepo, accountId);
   const bookmarksQuery = useBookmarks(resolvedBookmarkRepo, accountId);
   const setBookmarkMutation = useSetBookmark(resolvedBookmarkRepo, accountId);
-  const finalPort = appServices?.localAssessment ?? null;
+  const finalPort = appServices?.assessmentExtras && accountId
+    ? createSupabaseFinalPort({ extras: appServices.assessmentExtras, courseId, accountId })
+    : null;
   const courseFinalQuery = useQuery({
     queryKey: ['account', accountId, 'course-final', courseId],
     enabled: Boolean(accountId && finalPort && courseId && detailQuery.data?.enrollment),
@@ -500,9 +498,6 @@ function PublicCourseDetailScreen({
 }) {
   const router = useRouter();
   const { session } = useAuthGate();
-  const services = useOptionalAppServices();
-  const localLearning = detailProps.localLearning ?? services?.localLearning ?? null;
-  const queryClient = useQueryClient();
   const detailQuery = usePublicCourse(repo, slug);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [gateVisible, setGateVisible] = useState(false);
@@ -519,28 +514,8 @@ function PublicCourseDetailScreen({
   const detail = detailQuery.data;
   const accountId = detailProps.accountIdOverride !== undefined
     ? detailProps.accountIdOverride : (session?.user.id ?? null);
-  const enrollmentQuery = useQuery({
-    queryKey: ['account', accountId, 'local', 'enrollments'],
-    enabled: Boolean(localLearning && accountId),
-    queryFn: async () => {
-      const result = await localLearning!.listEnrollments();
-      if (!result.ok) throw result.error;
-      return result.data.items;
-    },
-  });
-  const enrollment = enrollmentQuery.data?.find((item) => item.enrollment.courseId === detail?.id);
-  const [localError, setLocalError] = useState<string | null>(null);
-  const enrollMutation = useMutation({
-    mutationFn: async () => {
-      const result = await localLearning!.enroll({ courseId: detail!.id, operationId: createUiOperationId('enroll') });
-      if (!result.ok) throw result.error;
-      return result.data;
-    },
-    onSuccess: async () => { setLocalError(null); await queryClient.invalidateQueries({ queryKey: ['account', accountId, 'local', 'enrollments'] }); },
-    onError: (error) => setLocalError(error instanceof AppError ? error.safeMessage : TR_STRINGS.common.errorFallback),
-  });
 
-  if (accountId && detail && !localLearning) {
+  if (accountId && detail) {
     return <AuthenticatedCourseDetailScreen {...detailProps} courseId={detail.id} />;
   }
 
@@ -591,27 +566,8 @@ function PublicCourseDetailScreen({
           onPreview={repo?.getPreview ? () => setPreviewOpen(true) : undefined}
           
           onOpenCurriculum={() => router.push(`/course/${detail.id}/curriculum`)}
-          primaryLabel={!accountId ? 'Giriş Yap' : enrollment ? (enrollment.progress.lastLessonId ? 'Devam et' : 'Başla') : 'Kursa Kaydol'}
-          primaryLoading={Boolean(accountId && localLearning && (enrollmentQuery.isLoading || enrollMutation.isPending))}
-          primaryDisabled={Boolean(accountId && localLearning && enrollmentQuery.isError)}
-          localError={enrollmentQuery.isError ? 'Kayıt durumu yüklenemedi. Yeniden deneyin.' : localError}
-          onRetry={enrollmentQuery.isError ? () => void enrollmentQuery.refetch() : undefined}
-          onLessonOpen={enrollment ? (lessonId) => router.push({ pathname: '/lesson/[id]', params: { id: lessonId, courseId: detail.id } }) : undefined}
-          onSignIn={() => {
-            if (accountId && localLearning) {
-              if (!enrollment) { enrollMutation.mutate(); return; }
-              const lessonId = enrollment.progress.lastLessonId ?? detail.modules.flatMap((module) => module.lessons)[0]?.id;
-              if (lessonId) router.push({ pathname: '/lesson/[id]', params: { id: lessonId, courseId: detail.id } });
-              else setLocalError('Bu kursta açılabilecek ders bulunmuyor.');
-              return;
-            }
-            if (!accountId) {
-              setGateVisible(true);
-              return;
-            }
-            rememberPendingProtectedPath(`/course/${encodeURIComponent(slug)}`);
-            router.push('/(auth)/login');
-          }}
+          primaryLabel="Giriş Yap"
+          onSignIn={() => setGateVisible(true)}
           onExplore={() => router.push('/(tabs)/explore')}
         />
       )}
@@ -637,9 +593,6 @@ function PublicCourseMetadata({
   primaryLabel = 'Giriş Yap',
   primaryLoading = false,
   primaryDisabled = false,
-  localError,
-  onRetry,
-  onLessonOpen,
 }: {
   detail: PublicCatalogCourseDetail;
   onSignIn: () => void;
@@ -649,12 +602,10 @@ function PublicCourseMetadata({
   primaryLabel?: string;
   primaryLoading?: boolean;
   primaryDisabled?: boolean;
-  localError?: string | null;
-  onRetry?: () => void;
-  onLessonOpen?: (lessonId: string) => void;
 }) {
   const [activeTab, setActiveTab] = useState<DetailTab>('about');
   const { colors } = useTheme();
+  const onLessonOpen = undefined as ((lessonId: string) => void) | undefined;
   return (
     <>
       <View style={styles.coverWrap}>
@@ -679,7 +630,6 @@ function PublicCourseMetadata({
         ) : null}
       </View>
       <Button label={primaryLabel} onPress={onSignIn} loading={primaryLoading} disabled={primaryDisabled} fullWidth size="lg" testID="course-primary-cta" />
-      {localError ? <ErrorState message={localError} onRetry={onRetry} /> : null}
       {onPreview ? <Button label="Dersi önizle" variant="secondary" onPress={onPreview} fullWidth /> : null}
       
       {primaryLabel === 'Giriş Yap' ? <Text variant="caption" tone="secondary">Kursun açıklaması ve müfredat başlıkları herkese açıktır. Ders içeriğine erişmek için hesabınızla giriş yapın.</Text> : null}
@@ -773,9 +723,7 @@ function PublicCourseMetadata({
 /** Routes public slugs through the header-only catalog; legacy IDs retain their authenticated screen. */
 export function CourseDetailScreen(props: CourseDetailScreenProps) {
   const appServices = useOptionalAppServices();
-  // Local authority has no Supabase catalog: both id and slug links resolve through the local catalog.
-  const localMode = Boolean(appServices?.localLearning);
-  const isPublicSlug = props.publicSlug ?? (localMode || !/^course-[a-z0-9-]+$/i.test(props.courseId));
+  const isPublicSlug = props.publicSlug ?? !/^course-[a-z0-9-]+$/i.test(props.courseId);
   if (isPublicSlug) {
     return <PublicCourseDetailScreen slug={props.courseId} repo={props.publicCatalogRepo ?? appServices?.publicCatalog ?? null} detailProps={props} />;
   }

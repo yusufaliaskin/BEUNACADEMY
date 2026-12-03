@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
@@ -8,9 +8,6 @@ import { SPACING } from '@/design-system/tokens';
 
 function resolveDataMode(appServices: ReturnType<typeof useOptionalAppServices>): string {
   if (!appServices) return 'Yapılandırılmamış';
-  if (appServices.localLearning) {
-    return Platform.OS === 'web' ? 'Yerel SQLite (geliştirme web)' : 'Yerel SQLite (cihaz)';
-  }
   return appServices.publicCatalog ? 'Bulut Supabase' : 'Yapılandırılmamış';
 }
 

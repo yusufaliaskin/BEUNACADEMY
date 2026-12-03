@@ -13,7 +13,6 @@ import type {
   VideoCheckpoint,
 } from '@/contracts/models';
 import type { LearningRepository } from '@/contracts/repositories';
-import { gamificationQueryKeys } from '@/features/gamification/hooks/useGamification';
 import { accountQueryKeys } from '@/services/auth/accountScope';
 
 function unwrapResult<T>(result: Result<T>): T {
@@ -58,16 +57,12 @@ export function useCompleteLesson(
     mutationFn: async (input) => unwrapResult(await repo.completeLesson(input)),
     onSuccess: (_outcome, variables) => {
       const accountKeys = accountQueryKeys(accountId);
-      const gamKeys = gamificationQueryKeys(accountId);
       if (courseId) {
         void queryClient.invalidateQueries({ queryKey: accountKeys.courseDetail(courseId) });
         void queryClient.invalidateQueries({
           queryKey: accountKeys.lessonDetail(courseId, variables.lessonId),
         });
       }
-      void queryClient.invalidateQueries({ queryKey: gamKeys.progressSummary });
-      void queryClient.invalidateQueries({ queryKey: gamKeys.streakSummary });
-      void queryClient.invalidateQueries({ queryKey: gamKeys.xpLedger() });
     },
   });
 }

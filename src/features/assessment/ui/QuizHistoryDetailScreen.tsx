@@ -19,7 +19,7 @@ export function QuizHistoryDetailScreen({ attemptId, quizId, courseId, lessonId,
   const router = useRouter();
   const services = useOptionalAppServices();
   const { session } = useAuthGate();
-  const repo = services?.localAssessment ?? services?.assessment ?? getDefaultAssessmentRepo();
+  const repo = services?.assessment ?? getDefaultAssessmentRepo();
   const accountId = session?.user.id ?? null;
 
   const query = useQuery<VerifiedQuizReceipt | null, Error>({

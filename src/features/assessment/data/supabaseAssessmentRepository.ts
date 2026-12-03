@@ -18,7 +18,7 @@ import type {
   VerifiedQuizReceipt,
 } from '@/contracts/models';
 import type { AssessmentRepository, SyncOutboxPort } from '@/contracts/repositories';
-import type { Database, Json, Tables, Views } from '@/data/supabase/database.types';
+import type { Database, Json, Tables } from '@/data/supabase/database.types';
 import {
   canonicalizeAnswersMap,
   computeQuizRequestHash,
@@ -90,7 +90,7 @@ function mapQuizSummary(row: Tables<'quizzes'>): QuizSummaryDto {
 }
 
 /** Whitelisted public option mapper — strips `is_correct` and `match_key` unconditionally. */
-function mapPublicOption(row: Views<'answer_options_view'>): PublicOptionDto {
+function mapPublicOption(row: { id: string; question_id: string; label: string; position: number }): PublicOptionDto {
   return {
     id: row.id,
     questionId: row.question_id,
@@ -127,12 +127,50 @@ function mapImageRegions(rawRegions: unknown): readonly ImageRegionPrompt[] {
   return regions;
 }
 
+export function mapSharedQuizError(error: unknown): AppError {
+  const message = error && typeof error === 'object' && 'message' in error
+    ? String((error as { message?: unknown }).message ?? '')
+    : '';
+  if (message.includes('ENROLLMENT_REQUIRED')) {
+    return new AppError({
+      code: 'FORBIDDEN', messageKey: 'quiz.enrollmentRequired',
+      safeMessage: 'Bu sınava girmek için kursa kayıtlı olmanız gerekiyor.', causeCode: 'ENROLLMENT_REQUIRED',
+    });
+  }
+  if (message.includes('AUTH_REQUIRED')) {
+    return new AppError({
+      code: 'AUTH_REQUIRED', messageKey: 'error.authRequired',
+      safeMessage: 'Sınav için oturum açmanız gerekiyor.', causeCode: '28000',
+    });
+  }
+  if (message.includes('QUIZ_NOT_AVAILABLE') || message.includes('QUIZ_NOT_FOUND')) {
+    return new AppError({
+      code: 'NOT_FOUND', messageKey: 'quiz.notFound',
+      safeMessage: 'Sınav bulunamadı veya yayında değil.', causeCode: 'quiz_not_found',
+    });
+  }
+  if (message.includes('TIME_EXPIRED')) {
+    return new AppError({
+      code: 'CONFLICT', messageKey: 'quiz.timeExpired',
+      safeMessage: 'Sınav süresi doldu.', retryable: false, causeCode: 'TIME_EXPIRED',
+    });
+  }
+  if (message.includes('ATTEMPT_COMPLETED')) {
+    return new AppError({
+      code: 'CONFLICT', messageKey: 'quiz.attemptLocked',
+      safeMessage: 'Gönderilmiş bir denemenin yanıtları değiştirilemez.', retryable: false,
+      causeCode: 'attempt_payload_locked',
+    });
+  }
+  return mapSupabaseError(error);
+}
+
 function normalizeQuestionType(
   rawType: Tables<'questions'>['type'],
 ): PublicQuestionDto['type'] {
   if (rawType === 'multi') return 'multiple';
   if (rawType === 'truefalse') return 'boolean';
-  return rawType;
+  return rawType as never;
 }
 
 type PublicQuestionRow = Pick<
@@ -238,60 +276,6 @@ function bridgeRpc(client: SupabaseClient<Database>): SupabaseClient<QuizBridgeR
 }
 
 /** Legacy RPCs exist only for the local PGlite/SQLite harnesses. Production never falls back. */
-function legacyFallbackAllowed(): boolean {
-  if (typeof __DEV__ === 'boolean' && __DEV__) return true;
-  const env = typeof process !== 'undefined' ? process.env?.NODE_ENV : undefined;
-  return env === 'test' || env === 'development';
-}
-
-export function mapSharedQuizError(error: unknown): AppError {
-  const message = error && typeof error === 'object' && 'message' in error
-    ? String((error as { message?: unknown }).message ?? '')
-    : '';
-  if (message.includes('ENROLLMENT_REQUIRED')) {
-    return new AppError({
-      code: 'FORBIDDEN', messageKey: 'quiz.enrollmentRequired',
-      safeMessage: 'Bu sınava girmek için kursa kayıtlı olmanız gerekiyor.', causeCode: 'ENROLLMENT_REQUIRED',
-    });
-  }
-  if (message.includes('AUTH_REQUIRED')) {
-    return new AppError({
-      code: 'AUTH_REQUIRED', messageKey: 'error.authRequired',
-      safeMessage: 'Sınav için oturum açmanız gerekiyor.', causeCode: '28000',
-    });
-  }
-  if (message.includes('QUIZ_NOT_AVAILABLE') || message.includes('QUIZ_NOT_FOUND')) {
-    return new AppError({
-      code: 'NOT_FOUND', messageKey: 'quiz.notFound',
-      safeMessage: 'Sınav bulunamadı veya yayında değil.', causeCode: 'quiz_not_found',
-    });
-  }
-  if (message.includes('TIME_EXPIRED')) {
-    return new AppError({
-      code: 'CONFLICT', messageKey: 'quiz.timeExpired',
-      safeMessage: 'Sınav süresi doldu.', retryable: false, causeCode: 'TIME_EXPIRED',
-    });
-  }
-  if (message.includes('ATTEMPT_COMPLETED')) {
-    return new AppError({
-      code: 'CONFLICT', messageKey: 'quiz.attemptLocked',
-      safeMessage: 'Gönderilmiş bir denemenin yanıtları değiştirilemez.', retryable: false,
-      causeCode: 'attempt_payload_locked',
-    });
-  }
-  return mapSupabaseError(error);
-}
-
-export function isMissingBridgeFunction(error: unknown): boolean {
-  const code = error && typeof error === 'object' && 'code' in error
-    ? String((error as { code?: unknown }).code ?? '')
-    : '';
-  const message = error && typeof error === 'object' && 'message' in error
-    ? String((error as { message?: unknown }).message ?? '')
-    : '';
-  return code === 'PGRST202' || code === '42883'
-    || /does not exist|function .* not found|could not find the function|not implemented|unknown rpc/i.test(message);
-}
 
 /** Maps the mobile canonical answer payload to the shared api_quiz_* response shape. */
 export function toSharedQuizResponses(
@@ -587,9 +571,9 @@ export class SupabaseAssessmentRepository implements AssessmentRepository {
 
       const optionsByQuestion = new Map<string, PublicOptionDto[]>();
       if (optionQuestionIds.length > 0) {
-        // Strictly read from answer_options_view (never answer_options)
+        // Only whitelisted public columns are selected; is_correct/match_key never leave the server.
         const { data: optRows, error: optErr } = await client
-          .from('answer_options_view')
+          .from('answer_options')
           .select('id, question_id, label, position')
           .in('question_id', optionQuestionIds)
           .order('position', { ascending: true });
@@ -776,32 +760,6 @@ export class SupabaseAssessmentRepository implements AssessmentRepository {
         });
         if (this.isStale(epoch, signal)) return this.abortedResult();
         if (startRes.error) {
-          if (isMissingBridgeFunction(startRes.error) && legacyFallbackAllowed()) {
-            // Pre-bridge environments (local PGlite harness / staged hosted) keep the legacy RPC.
-            const legacy = await client.rpc('submit_quiz_verified', {
-              p_quiz_id: submission.quizId,
-              p_quiz_version: submission.quizVersion,
-              p_client_attempt_id: submission.clientAttemptId,
-              p_request_hash: submission.requestHash,
-              p_answers: canonicalAnswers as unknown as Json,
-            } as never);
-            if (this.isStale(epoch, signal)) return this.abortedResult();
-            if (legacy.error) throw legacy.error;
-            const legacyObj = asRecord(legacy.data);
-            const legacyReceipt = asRecord(legacyObj.receipt);
-            if (legacyObj.status === 'VERIFIED' && legacyReceipt.accountId === accountId) {
-              const outcome: SubmitQuizOutcome = {
-                status: 'VERIFIED',
-                receipt: legacyReceipt as unknown as VerifiedQuizReceipt,
-              };
-              this.verifiedSubmissions.set(attemptKey, { requestHash: submission.requestHash, outcome });
-              return ok(outcome);
-            }
-            return err(new AppError({
-              code: 'UNKNOWN', messageKey: 'quiz.invalidReceipt',
-              safeMessage: 'Sunucu doğrulama belgesi geçersiz.', causeCode: 'INVALID_RECEIPT_SHAPE',
-            }));
-          }
           throw mapSharedQuizError(startRes.error);
         }
         const started = asRecord(startRes.data);
@@ -907,15 +865,6 @@ export class SupabaseAssessmentRepository implements AssessmentRepository {
 
       if (this.isStale(epoch, signal)) return this.abortedResult();
       if (error) {
-        if (isMissingBridgeFunction(error) && legacyFallbackAllowed()) {
-          const legacy = await client.rpc('read_verified_receipt', {
-            p_client_attempt_id: clientAttemptId,
-          } as never);
-          if (legacy.error) return ok(null);
-          const legacyReceipt = legacy.data as unknown as VerifiedQuizReceipt | null;
-          if (!legacyReceipt || legacyReceipt.accountId !== userRes.data) return ok(null);
-          return ok(legacyReceipt);
-        }
         const mapped = mapSharedQuizError(error);
         logSafeError(mapped);
         return err(mapped);

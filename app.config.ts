@@ -74,7 +74,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     }],
     'expo-font',
-    'expo-sqlite',
     'expo-secure-store',
     'expo-localization',
     'expo-video',

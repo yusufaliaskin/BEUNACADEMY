@@ -12,25 +12,25 @@ import {
 import { getSupabaseClient } from '@/services/supabase/client';
 import { logSafeError, mapSupabaseError } from '@/services/supabase/errorMapper';
 import type {
-  LocalStudioAnalytics,
-  LocalStudioAnnouncement,
-  LocalStudioAuditEntry,
-  LocalStudioCategory,
-  LocalStudioContentReport,
-  LocalStudioCourseDetail,
-  LocalStudioFinalDetail,
-  LocalStudioFinalSummary,
-  LocalStudioLearningPath,
-  LocalStudioLessonBlock,
-  LocalStudioLessonEditor,
-  LocalStudioMaterial,
-  LocalStudioMiniProject,
-  LocalStudioQuizDetail,
-  LocalStudioQuizQuestionDetail,
-  LocalStudioQuizQuestionInput,
-  LocalStudioStudent,
-  LocalStudioVersion,
-} from './localStudioHttpRepository';
+  StudioAnalytics,
+  StudioAnnouncement,
+  StudioAuditEntry,
+  StudioCategory,
+  StudioContentReport,
+  StudioCourseDetail,
+  StudioFinalDetail,
+  StudioFinalSummary,
+  StudioLearningPath,
+  StudioLessonBlock,
+  StudioLessonEditor,
+  StudioMaterial,
+  StudioMiniProject,
+  StudioQuizDetail,
+  StudioQuizQuestionDetail,
+  StudioQuizQuestionInput,
+  StudioStudent,
+  StudioVersion,
+} from './studioTypes';
 import type { StudioAdminRepository } from './studioAdminRepository';
 
 type StudioRpcDatabase = { public: {
@@ -100,7 +100,7 @@ function mapCourseRow(row: Tables<'courses'>): CourseSummary {
     description: row.description ?? null,
     coverKey: row.cover_key ?? null,
     coverUrl: null,
-    difficulty: row.difficulty,
+    difficulty: row.difficulty as never,
     language: row.language,
     estimatedMinutes: row.estimated_minutes ?? null,
     skills,
@@ -137,7 +137,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     });
   }
 
-  async listProjects(courseId?: string): Promise<Result<readonly LocalStudioMiniProject[]>> {
+  async listProjects(courseId?: string): Promise<Result<readonly StudioMiniProject[]>> {
     return this.withAdmin(async (client, signal) => {
       let query = looseRows(client, 'mini_projects').select('*')
         .order('updated_at', { ascending: false }).limit(100);
@@ -219,7 +219,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     });
   }
 
-  async listPaths(): Promise<Result<readonly LocalStudioLearningPath[]>> {
+  async listPaths(): Promise<Result<readonly StudioLearningPath[]>> {
     return this.withAdmin(async (client, signal) => {
       const { data, error } = await looseRows(client, 'learning_paths').select('*')
         .order('position', { ascending: true }).limit(100).abortSignal(signal);
@@ -287,7 +287,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     });
   }
 
-  async listReports(status?: string): Promise<Result<readonly LocalStudioContentReport[]>> {
+  async listReports(status?: string): Promise<Result<readonly StudioContentReport[]>> {
     return this.withAdmin(async (client, signal) => {
       let query = looseRows(client, 'content_reports').select('*')
         .order('created_at', { ascending: false }).limit(100);
@@ -319,7 +319,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     });
   }
 
-  async listCourseFinals(): Promise<Result<readonly LocalStudioFinalSummary[]>> {
+  async listCourseFinals(): Promise<Result<readonly StudioFinalSummary[]>> {
     return this.withAdmin(async (client, signal) => {
       const { data, error } = await looseRows(client, 'course_finals').select('*')
         .order('updated_at', { ascending: false }).limit(100).abortSignal(signal);
@@ -344,7 +344,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     });
   }
 
-  async getFinalEditor(finalId: string): Promise<Result<LocalStudioFinalDetail>> {
+  async getFinalEditor(finalId: string): Promise<Result<StudioFinalDetail>> {
     return this.withAdmin(async (client, signal) => {
       const { data: finalRow, error } = await looseRows(client, 'course_finals')
         .select('*').eq('id', finalId).abortSignal(signal).maybeSingle();
@@ -390,7 +390,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     readonly description: string | null;
     readonly passPercent: number;
     readonly timeLimitSeconds: number | null;
-    readonly questions: readonly LocalStudioQuizQuestionInput[];
+    readonly questions: readonly StudioQuizQuestionInput[];
   }): Promise<Result<{ readonly finalId: string; readonly questionCount: number }>> {
     if (input.questions.length === 0) {
       return err(new AppError({
@@ -657,7 +657,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     }
   }
 
-  async getCourse(courseId: string): Promise<Result<LocalStudioCourseDetail>> {
+  async getCourse(courseId: string): Promise<Result<StudioCourseDetail>> {
     return this.withAdmin(async (client, signal) => {
       const { data: course, error: courseError } = await client
         .from('courses').select('*').eq('id', courseId).abortSignal(signal).maybeSingle();
@@ -808,7 +808,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     });
   }
 
-  async getAnalytics(): Promise<Result<LocalStudioAnalytics>> {
+  async getAnalytics(): Promise<Result<StudioAnalytics>> {
     return this.withAdmin(async (client) => {
       const courses = await countRows(client, 'courses');
       const publishedCourses = await countRows(client, 'courses', (query) => query.eq('published', true));
@@ -837,7 +837,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     });
   }
 
-  async listCategories(): Promise<Result<readonly LocalStudioCategory[]>> {
+  async listCategories(): Promise<Result<readonly StudioCategory[]>> {
     return this.withAdmin(async (client, signal) => {
       const { data, error } = await client.from('categories').select('*')
         .order('position', { ascending: true }).abortSignal(signal);
@@ -846,7 +846,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     });
   }
 
-  async createCategory(input: { readonly name: string; readonly slug: string; readonly accent?: string }): Promise<Result<LocalStudioCategory>> {
+  async createCategory(input: { readonly name: string; readonly slug: string; readonly accent?: string }): Promise<Result<StudioCategory>> {
     return this.withAdmin(async (client, signal) => {
       const { data: last } = await client.from('categories').select('position')
         .order('position', { ascending: false }).limit(1).abortSignal(signal).maybeSingle();
@@ -877,7 +877,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     });
   }
 
-  async listStudents(): Promise<Result<readonly LocalStudioStudent[]>> {
+  async listStudents(): Promise<Result<readonly StudioStudent[]>> {
     const clientRes = this.resolveClient();
     if (!clientRes.ok) return clientRes;
     const client = clientRes.data;
@@ -905,7 +905,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     });
   }
 
-  async createAnnouncement(input: { readonly title: string; readonly body: string }): Promise<Result<LocalStudioAnnouncement>> {
+  async createAnnouncement(input: { readonly title: string; readonly body: string }): Promise<Result<StudioAnnouncement>> {
     return this.withAdmin(async (client, signal, userId) => {
       const { data, error } = await looseRows(client, 'announcements')
         .insert({ title: input.title, body: input.body, created_by: userId })
@@ -917,7 +917,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     });
   }
 
-  async listAnnouncements(): Promise<Result<readonly LocalStudioAnnouncement[]>> {
+  async listAnnouncements(): Promise<Result<readonly StudioAnnouncement[]>> {
     return this.withAdmin(async (client, signal) => {
       const { data, error } = await looseRows(client, 'announcements').select('*')
         .order('created_at', { ascending: false }).limit(50).abortSignal(signal);
@@ -927,7 +927,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     });
   }
 
-  async listAudit(): Promise<Result<readonly LocalStudioAuditEntry[]>> {
+  async listAudit(): Promise<Result<readonly StudioAuditEntry[]>> {
     return this.withAdmin(async (client, signal) => {
       const { data, error } = await looseRows(client, 'audit_logs').select('*')
         .order('created_at', { ascending: false }).limit(100).abortSignal(signal);
@@ -948,7 +948,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     });
   }
 
-  async listVersions(courseId: string): Promise<Result<readonly LocalStudioVersion[]>> {
+  async listVersions(courseId: string): Promise<Result<readonly StudioVersion[]>> {
     return this.withAdmin(async (client, signal) => {
       const { data, error } = await looseRows(client, 'course_revisions')
         .select('id, revision, created_by, created_at').eq('course_id', courseId)
@@ -984,7 +984,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
 
   async addMaterial(input: {
     readonly lessonId: string; readonly title: string; readonly url: string; readonly description?: string;
-  }): Promise<Result<LocalStudioMaterial>> {
+  }): Promise<Result<StudioMaterial>> {
     return this.withAdmin(async (client, signal) => {
       const position = await nextBlockPosition(client, input.lessonId, signal);
       const id = `blk-${randomUUID()}`;
@@ -1006,7 +1006,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     });
   }
 
-  async getLessonEditor(lessonId: string): Promise<Result<LocalStudioLessonEditor>> {
+  async getLessonEditor(lessonId: string): Promise<Result<StudioLessonEditor>> {
     return this.withAdmin(async (client, signal) => {
       const { data: lesson, error } = await client.from('lessons')
         .select('id, title').eq('id', lessonId).abortSignal(signal).maybeSingle();
@@ -1027,7 +1027,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     });
   }
 
-  async saveLessonBlocks(lessonId: string, blocks: readonly LocalStudioLessonBlock[]): Promise<Result<{ readonly blocks: number }>> {
+  async saveLessonBlocks(lessonId: string, blocks: readonly StudioLessonBlock[]): Promise<Result<{ readonly blocks: number }>> {
     return this.withAdmin(async (client, signal) => {
       const { error: deleteError } = await client.from('lesson_blocks')
         .delete().eq('lesson_id', lessonId).abortSignal(signal);
@@ -1043,13 +1043,13 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     });
   }
 
-  async getQuizQuestions(lessonId: string): Promise<Result<LocalStudioQuizDetail>> {
+  async getQuizQuestions(lessonId: string): Promise<Result<StudioQuizDetail>> {
     return this.withAdmin(async (client, signal) => {
       const { data: quiz, error } = await client.from('quizzes')
         .select('id, title, pass_percent').eq('lesson_id', lessonId)
         .abortSignal(signal).maybeSingle();
       if (error) throw error;
-      if (!quiz) return ok<LocalStudioQuizDetail>({ quiz: null, questions: [] });
+      if (!quiz) return ok<StudioQuizDetail>({ quiz: null, questions: [] });
       const studio = client as unknown as SupabaseClient<StudioRpcDatabase>;
       const { data, error: rpcError } = await studio.rpc('api_studio_quiz_detail', { p_quiz_id: quiz.id })
         .abortSignal(signal);
@@ -1061,9 +1061,9 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
           options: readonly { id: string; label: string; isCorrect: boolean; matchKey: string | null; position: number }[];
         }[];
       } | null;
-      return ok<LocalStudioQuizDetail>({
+      return ok<StudioQuizDetail>({
         quiz: { id: quiz.id, title: quiz.title, passPercent: quiz.pass_percent },
-        questions: (payload?.questions ?? []).map((question): LocalStudioQuizQuestionDetail => ({
+        questions: (payload?.questions ?? []).map((question): StudioQuizQuestionDetail => ({
           id: question.id,
           type: question.type,
           prompt: question.prompt,
@@ -1082,7 +1082,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     readonly lessonId: string;
     readonly title: string;
     readonly passPercent: number;
-    readonly questions: readonly LocalStudioQuizQuestionInput[];
+    readonly questions: readonly StudioQuizQuestionInput[];
   }): Promise<Result<{ readonly questionCount: number }>> {
     if (input.questions.length === 0) {
       return err(new AppError({
@@ -1160,7 +1160,7 @@ function mapStudioError(caught: unknown): AppError {
   return mapSupabaseError(caught);
 }
 
-function mapCategoryRow(row: Tables<'categories'>): LocalStudioCategory {
+function mapCategoryRow(row: Tables<'categories'>): StudioCategory {
   return {
     id: row.id,
     slug: row.slug,
@@ -1202,7 +1202,7 @@ async function replaceMarkdownBlock(
 }
 
 /** Mirrors the local authority question parser so both providers store identical payloads. */
-export function mapQuizQuestion(question: LocalStudioQuizQuestionInput, index: number) {
+export function mapQuizQuestion(question: StudioQuizQuestionInput, index: number) {
   const prompt = question.prompt.trim();
   if (!prompt) {
     throw new AppError({ code: 'VALIDATION', messageKey: 'studio.quizPrompt', safeMessage: `Soru ${index + 1} için başlık gerekli.` });

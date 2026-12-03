@@ -9,7 +9,7 @@ jest.mock('@/providers/AuthGateContext', () => ({ useAuthGate: () => ({ session:
 
 const mockLearning = { getCourseCompletion: jest.fn() };
 jest.mock('@/providers/AppServicesProvider', () => ({
-  useOptionalAppServices: () => ({ localLearning: mockLearning }),
+  useOptionalAppServices: () => ({}),
 }));
 
 const pendingSummary = {
@@ -41,7 +41,7 @@ function show() {
   const query = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(
     <QueryClientProvider client={query}>
-      <CourseCompletionScreen courseId="course-1" />
+      <CourseCompletionScreen courseId="course-1" completionRepo={mockLearning as never} />
     </QueryClientProvider>,
   );
 }

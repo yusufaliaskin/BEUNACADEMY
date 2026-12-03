@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppError } from '@/contracts/errors';
-import type { LearningPathDetail } from '@/features/learning/data/localLearningPathHttpRepository';
+import type { LearningPathDetail } from '@/features/learning/domain/studentExtrasTypes';
 import { GuestAuthSheet } from '@/components/GuestAuthSheet';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';

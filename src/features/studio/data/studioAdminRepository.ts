@@ -1,24 +1,24 @@
 import type { Result } from '@/contracts/errors';
 import type { CourseId, CourseSummary, StudioCourseDraft } from '@/contracts/models';
 import type {
-  LocalStudioAnalytics,
-  LocalStudioAnnouncement,
-  LocalStudioAuditEntry,
-  LocalStudioCategory,
-  LocalStudioContentReport,
-  LocalStudioCourseDetail,
-  LocalStudioFinalDetail,
-  LocalStudioFinalSummary,
-  LocalStudioLearningPath,
-  LocalStudioLessonBlock,
-  LocalStudioLessonEditor,
-  LocalStudioMaterial,
-  LocalStudioMiniProject,
-  LocalStudioQuizDetail,
-  LocalStudioQuizQuestionInput,
-  LocalStudioStudent,
-  LocalStudioVersion,
-} from './localStudioHttpRepository';
+  StudioAnalytics,
+  StudioAnnouncement,
+  StudioAuditEntry,
+  StudioCategory,
+  StudioContentReport,
+  StudioCourseDetail,
+  StudioFinalDetail,
+  StudioFinalSummary,
+  StudioLearningPath,
+  StudioLessonBlock,
+  StudioLessonEditor,
+  StudioMaterial,
+  StudioMiniProject,
+  StudioQuizDetail,
+  StudioQuizQuestionInput,
+  StudioStudent,
+  StudioVersion,
+} from './studioTypes';
 
 /**
  * Admin Studio surface shared by the local authority and the Supabase provider.
@@ -29,7 +29,7 @@ export interface StudioAdminRepository {
   saveCourseDraft(draft: StudioCourseDraft): Promise<Result<CourseSummary>>;
   setCoursePublished(courseId: CourseId, published: boolean): Promise<Result<CourseSummary>>;
 
-  getCourse(courseId: string): Promise<Result<LocalStudioCourseDetail>>;
+  getCourse(courseId: string): Promise<Result<StudioCourseDetail>>;
   updateCourse(input: {
     readonly courseId: string;
     readonly title: string;
@@ -49,9 +49,9 @@ export interface StudioAdminRepository {
   setLessonPreview(lessonId: string, preview: boolean): Promise<Result<void>>;
   addYoutube(lessonId: string, url: string): Promise<Result<void>>;
 
-  getAnalytics(): Promise<Result<LocalStudioAnalytics>>;
-  listCategories(): Promise<Result<readonly LocalStudioCategory[]>>;
-  createCategory(input: { readonly name: string; readonly slug: string; readonly accent?: string }): Promise<Result<LocalStudioCategory>>;
+  getAnalytics(): Promise<Result<StudioAnalytics>>;
+  listCategories(): Promise<Result<readonly StudioCategory[]>>;
+  createCategory(input: { readonly name: string; readonly slug: string; readonly accent?: string }): Promise<Result<StudioCategory>>;
   updateCategory(input: {
     readonly categoryId: string;
     readonly name?: string;
@@ -59,12 +59,12 @@ export interface StudioAdminRepository {
     readonly accent?: string;
   }): Promise<Result<void>>;
 
-  listStudents(): Promise<Result<readonly LocalStudioStudent[]>>;
-  createAnnouncement(input: { readonly title: string; readonly body: string }): Promise<Result<LocalStudioAnnouncement>>;
-  listAnnouncements(): Promise<Result<readonly LocalStudioAnnouncement[]>>;
-  listAudit(): Promise<Result<readonly LocalStudioAuditEntry[]>>;
+  listStudents(): Promise<Result<readonly StudioStudent[]>>;
+  createAnnouncement(input: { readonly title: string; readonly body: string }): Promise<Result<StudioAnnouncement>>;
+  listAnnouncements(): Promise<Result<readonly StudioAnnouncement[]>>;
+  listAudit(): Promise<Result<readonly StudioAuditEntry[]>>;
 
-  listVersions(courseId: string): Promise<Result<readonly LocalStudioVersion[]>>;
+  listVersions(courseId: string): Promise<Result<readonly StudioVersion[]>>;
   restoreVersion(courseId: string, versionId: string): Promise<Result<CourseSummary>>;
 
   addMaterial(input: {
@@ -72,12 +72,12 @@ export interface StudioAdminRepository {
     readonly title: string;
     readonly url: string;
     readonly description?: string;
-  }): Promise<Result<LocalStudioMaterial>>;
+  }): Promise<Result<StudioMaterial>>;
   deleteMaterial(lessonId: string, blockId: string): Promise<Result<void>>;
-  getLessonEditor(lessonId: string): Promise<Result<LocalStudioLessonEditor>>;
-  saveLessonBlocks(lessonId: string, blocks: readonly LocalStudioLessonBlock[]): Promise<Result<{ readonly blocks: number }>>;
+  getLessonEditor(lessonId: string): Promise<Result<StudioLessonEditor>>;
+  saveLessonBlocks(lessonId: string, blocks: readonly StudioLessonBlock[]): Promise<Result<{ readonly blocks: number }>>;
 
-  listProjects(courseId?: string): Promise<Result<readonly LocalStudioMiniProject[]>>;
+  listProjects(courseId?: string): Promise<Result<readonly StudioMiniProject[]>>;
   saveProject(input: {
     readonly projectId?: string;
     readonly courseId: string;
@@ -100,14 +100,14 @@ export interface StudioAdminRepository {
   }): Promise<Result<{ readonly id: string }>>;
   setProjectPublished(projectId: string, published: boolean): Promise<Result<void>>;
 
-  listReports(status?: string): Promise<Result<readonly LocalStudioContentReport[]>>;
+  listReports(status?: string): Promise<Result<readonly StudioContentReport[]>>;
   updateReport(
     reportId: string,
     status: 'open' | 'reviewing' | 'resolved' | 'dismissed',
     resolutionNote?: string,
   ): Promise<Result<void>>;
 
-  listPaths(): Promise<Result<readonly LocalStudioLearningPath[]>>;
+  listPaths(): Promise<Result<readonly StudioLearningPath[]>>;
   savePath(input: {
     readonly pathId?: string;
     readonly title: string;
@@ -124,23 +124,23 @@ export interface StudioAdminRepository {
     readonly nextSteps?: string;
   }): Promise<Result<{ readonly id: string }>>;
 
-  getQuizQuestions(lessonId: string): Promise<Result<LocalStudioQuizDetail>>;
+  getQuizQuestions(lessonId: string): Promise<Result<StudioQuizDetail>>;
   saveQuizQuestions(input: {
     readonly lessonId: string;
     readonly title: string;
     readonly passPercent: number;
-    readonly questions: readonly LocalStudioQuizQuestionInput[];
+    readonly questions: readonly StudioQuizQuestionInput[];
   }): Promise<Result<{ readonly questionCount: number }>>;
 
-  listCourseFinals(): Promise<Result<readonly LocalStudioFinalSummary[]>>;
-  getFinalEditor(finalId: string): Promise<Result<LocalStudioFinalDetail>>;
+  listCourseFinals(): Promise<Result<readonly StudioFinalSummary[]>>;
+  getFinalEditor(finalId: string): Promise<Result<StudioFinalDetail>>;
   saveFinal(input: {
     readonly courseId: string;
     readonly title: string;
     readonly description: string | null;
     readonly passPercent: number;
     readonly timeLimitSeconds: number | null;
-    readonly questions: readonly LocalStudioQuizQuestionInput[];
+    readonly questions: readonly StudioQuizQuestionInput[];
   }): Promise<Result<{ readonly finalId: string; readonly questionCount: number }>>;
   setFinalPublished(finalId: string, published: boolean): Promise<Result<void>>;
 }

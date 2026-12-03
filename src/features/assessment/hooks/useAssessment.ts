@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import type { AppError, Result } from '@/contracts/errors';
 import type {
   ClientAttemptId,
@@ -24,7 +24,6 @@ import {
   startNewAttempt,
   type AttemptSnapshot,
 } from '@/features/assessment/domain/attemptStateMachine';
-import { gamificationQueryKeys } from '@/features/gamification/hooks/useGamification';
 
 function unwrapResult<T>(result: Result<T>): T {
   if (!result.ok) {
@@ -73,7 +72,6 @@ export function useQuizAttempt(
   quiz: QuizDetailDto | null | undefined,
   options: UseQuizAttemptOptions = {},
 ) {
-  const queryClient = useQueryClient();
   const pollIntervalMs = options.pollIntervalMs ?? 2_000;
   const maxPollAttempts = options.maxPollAttempts ?? 5;
 
@@ -127,13 +125,6 @@ export function useQuizAttempt(
     };
   }, [accountId, currentKey, quiz, repo, stopPolling, updateSnapshot]);
 
-  const invalidateGamification = useCallback(() => {
-    const keys = gamificationQueryKeys(accountId);
-    void queryClient.invalidateQueries({ queryKey: keys.progressSummary });
-    void queryClient.invalidateQueries({ queryKey: keys.streakSummary });
-    void queryClient.invalidateQueries({ queryKey: keys.xpLedger() });
-  }, [accountId, queryClient]);
-
   const setAnswer = useCallback(
     async (questionId: QuestionId, answer: QuizAnswerPayload): Promise<Result<AttemptSnapshot> | null> => {
       const current = snapshotRef.current;
@@ -170,7 +161,6 @@ export function useQuizAttempt(
       if (verifiedRes.ok) {
         updateSnapshot(verifiedRes.data);
         await repo.clearDraft(current.quizId, current.quizVersion);
-        invalidateGamification();
         options.onVerified?.(receiptRes.data);
         return verifiedRes.data;
       }
@@ -180,7 +170,7 @@ export function useQuizAttempt(
       return rejected;
     }
     return null;
-  }, [invalidateGamification, options, repo, updateSnapshot]);
+  }, [options, repo, updateSnapshot]);
 
   const schedulePoll = useCallback(
     (attemptNumber: number) => {
@@ -202,8 +192,7 @@ export function useQuizAttempt(
               if (vRes.ok) {
                 updateSnapshot(vRes.data);
                 await repo.clearDraft(latest.quizId, latest.quizVersion);
-                invalidateGamification();
-                options.onVerified?.(replayRes.data.receipt);
+                        options.onVerified?.(replayRes.data.receipt);
                 return;
               }
             }
@@ -218,7 +207,6 @@ export function useQuizAttempt(
     },
     [
       checkReceiptOnce,
-      invalidateGamification,
       maxPollAttempts,
       options,
       pollIntervalMs,
@@ -262,8 +250,7 @@ export function useQuizAttempt(
           if (verifiedRes.ok) {
             updateSnapshot(verifiedRes.data);
             await repo.clearDraft(quiz.quiz.id, quiz.quiz.version);
-            invalidateGamification();
-            options.onVerified?.(submitRes.data.receipt);
+                options.onVerified?.(submitRes.data.receipt);
             return verifiedRes;
           }
           const rej = applySubmitFailure(lockRes.data.snapshot, verifiedRes.error);
@@ -289,7 +276,7 @@ export function useQuizAttempt(
     } finally {
       submittingGuardRef.current = false;
     }
-  }, [invalidateGamification, options, quiz, repo, schedulePoll, updateSnapshot]);
+  }, [options, quiz, repo, schedulePoll, updateSnapshot]);
 
   const resetForNewAttempt = useCallback(
     async (newClientAttemptId?: ClientAttemptId): Promise<Result<AttemptSnapshot> | null> => {

@@ -459,26 +459,27 @@ describe('B1 — Auth, PKCE, SecureStore, Account Isolation, Catalog & Enrollmen
   /* 6. Idempotent Enrollment                                                 */
   /* ------------------------------------------------------------------------ */
   describe('Idempotent enrollment', () => {
-    it('coalesces concurrent and sequential retries with same operationId via enroll_in_course_v2 and rejects conflicting courseId', async () => {
-      const rpcMock = jest.fn(async (_fn: string, args: Record<string, unknown>) => {
-        if (args.p_operation_id === 'op-server-conflict') {
-          return {
-            data: null,
-            error: { code: '23505', message: 'operation_payload_conflict' },
-          };
-        }
-        return {
-          data: {
-            id: 'enr-1',
-            profile_id: 'user-a',
-            course_id: args.p_course_id,
-            enrolled_at: '2026-02-01T10:00:00Z',
-            completed_at: null,
-          },
-          error: null,
-        };
-      });
-
+    it('coalesces concurrent and sequential retries with same operationId via enroll_course_self and rejects conflicting courseId', async () => {
+      const rpcResult = { data: { courseId: 'c-1', enrolled: true }, error: null } as {
+        data: unknown; error: unknown; abortSignal?: () => typeof rpcResult;
+      };
+      rpcResult.abortSignal = () => rpcResult;
+      const rpcMock = jest.fn((_fn: string, _args: Record<string, unknown>) => rpcResult);
+      const single = jest.fn(async () => ({
+        data: {
+          id: 'enr-1',
+          profile_id: 'user-a',
+          course_id: 'c-1',
+          enrolled_at: '2026-02-01T10:00:00Z',
+          completed_at: null,
+        },
+        error: null,
+      }));
+      const selectChain = {
+        eq: () => selectChain,
+        abortSignal: () => selectChain,
+        single,
+      };
       const mockClient = {
         auth: {
           getSession: jest.fn(async () => ({
@@ -492,6 +493,7 @@ describe('B1 — Auth, PKCE, SecureStore, Account Isolation, Catalog & Enrollmen
           })),
         },
         rpc: rpcMock,
+        from: jest.fn(() => ({ select: () => selectChain })),
       } as unknown as SupabaseClient<Database>;
 
       const scope = new AccountScopeManager();
@@ -511,30 +513,16 @@ describe('B1 — Auth, PKCE, SecureStore, Account Isolation, Catalog & Enrollmen
       expect(r2.ok).toBe(true);
       expect(r3.ok).toBe(true);
       expect(rpcMock).toHaveBeenCalledTimes(1);
-      expect(rpcMock).toHaveBeenCalledWith('enroll_in_course_v2', {
-        p_course_id: 'c-1',
-        p_operation_id: 'op-uuid-1',
-      });
+      expect(rpcMock).toHaveBeenCalledWith('enroll_course_self', { p_course: 'c-1' });
       if (r1.ok && r2.ok && r3.ok) {
         expect(r1.data.id).toBe(r2.data.id);
         expect(r3.data.id).toBe(r1.data.id);
       }
 
-      // Same operationId with different courseId must return CONFLICT (in-memory guard)
       const conflictInMem = await repo.enroll({ courseId: 'c-2', operationId: 'op-uuid-1' });
       expect(conflictInMem.ok).toBe(false);
       if (!conflictInMem.ok) {
         expect(conflictInMem.error.code).toBe('CONFLICT');
-      }
-
-      // Server-side 23505 operation_payload_conflict maps to CONFLICT
-      const conflictServer = await repo.enroll({
-        courseId: 'c-2',
-        operationId: 'op-server-conflict',
-      });
-      expect(conflictServer.ok).toBe(false);
-      if (!conflictServer.ok) {
-        expect(conflictServer.error.code).toBe('CONFLICT');
       }
     });
   });

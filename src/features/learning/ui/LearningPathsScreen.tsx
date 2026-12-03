@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import type { AppError } from '@/contracts/errors';
-import type { LearningPathSummary, MyLearningPath } from '@/features/learning/data/localLearningPathHttpRepository';
+import type { LearningPathSummary, MyLearningPath } from '@/features/learning/domain/studentExtrasTypes';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { Badge, Button, Card, EmptyState, ErrorState, Header, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';

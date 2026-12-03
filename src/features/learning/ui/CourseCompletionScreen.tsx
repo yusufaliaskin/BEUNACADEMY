@@ -4,30 +4,33 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import type { CourseId } from '@/contracts/models';
-import type { LocalCourseCompletionDto } from '@/features/learning/data/localLearningHttpRepository';
+import type { CourseCompletionDto } from '@/features/learning/domain/studentExtrasTypes';
 import { useMotionConfig } from '@/design-system/motion';
 import { Badge, Button, Card, ErrorState, Header, Icon, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { MOTION_DURATION, SPACING } from '@/design-system/tokens';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 
+interface CourseCompletionSource {
+  getCourseCompletion(courseId: CourseId): Promise<{ readonly ok: boolean; readonly data?: CourseCompletionDto; readonly error?: unknown }>;
+}
+
 /**
  * Honest completion surface: shows the real requirement checklist and only celebrates
  * when the enrollment is actually completed. No XP, badges or streaks.
  */
-export function CourseCompletionScreen({ courseId }: { courseId: CourseId }) {
+export function CourseCompletionScreen({ courseId, completionRepo }: { courseId: CourseId; completionRepo?: CourseCompletionSource | null }) {
   const router = useRouter();
   const services = useOptionalAppServices();
   const { session } = useAuthGate();
   const accountId = session?.user.id ?? null;
-  const repo = services?.localLearning ?? (services?.assessmentExtras && accountId
+  const repo = completionRepo ?? (services?.assessmentExtras && accountId
     ? {
       getCourseCompletion: async (targetCourseId: string) => {
         const res = await services.assessmentExtras!.completionSummary(targetCourseId as never);
         return res;
       },
-    }
-    : null);
+    } : null);
   const { reduceMotion } = useMotionConfig();
 
   const completionQuery = useQuery({
@@ -40,7 +43,7 @@ export function CourseCompletionScreen({ courseId }: { courseId: CourseId }) {
     },
   });
 
-  const summary: LocalCourseCompletionDto | null = completionQuery.data ?? null;
+  const summary: CourseCompletionDto | null = completionQuery.data ?? null;
   const remaining = useMemo(
     () => summary?.requirements.filter((requirement) => !requirement.done) ?? [],
     [summary],

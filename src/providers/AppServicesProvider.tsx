@@ -1,7 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
-import { AppState } from 'react-native';
-import * as Network from 'expo-network';
 import type { AuthSession, Result } from '@/contracts';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import {
@@ -51,37 +49,15 @@ export function AppServicesProvider({
   useEffect(() => {
     if (!services.auth?.onAuthStateChange) return undefined;
     let mounted = true;
-    let online = false;
     let accountId: string | null = null;
     let ready = false;
-    let appState = AppState.currentState;
     let generation = 0;
-    let networkRevision = 0;
-    let syncing = false;
-    const sync = () => {
-      if (!mounted || !online || !ready || !accountId || appState !== 'active' || syncing) return;
-      syncing = true;
-      const version = generation;
-      void (async () => {
-        let summary;
-        do {
-          summary = await services.syncNow();
-        } while (mounted && online && appState === 'active' && version === generation &&
-          summary && !summary.cancelled && summary.attemptedCount >= 20);
-      })().catch(() => undefined).finally(() => {
-        syncing = false;
-        if (mounted && version !== generation) sync();
-      });
-    };
     let eventRevision = 0;
     const applySession = (session: AuthSession | null) => {
       if (!mounted) return;
       const nextAccountId = session?.user.id ?? null;
       const sameAccount = nextAccountId === accountId && ready;
       if (!sameAccount) {
-        if (accountId !== null && accountId !== nextAccountId) {
-          services.getSyncCoordinator()?.cancel();
-        }
         ready = false;
         if (restoreSessionEnabled) {
           setSessionState({ status: 'loading', session: null });
@@ -98,7 +74,6 @@ export function AppServicesProvider({
             session,
           });
         }
-        sync();
       }).catch((error: unknown) => {
         if (!mounted || version !== generation) return;
         ready = false;
@@ -140,32 +115,10 @@ export function AppServicesProvider({
         );
       }
     })();
-    const updateNetwork = (state: Network.NetworkState) => {
-      networkRevision += 1;
-      const wasOnline = online;
-      online = state.isConnected === true && state.isInternetReachable !== false;
-      const downloadNetwork = !online ? 'none' : state.type === 'WIFI' ? 'wifi' :
-        state.type === 'CELLULAR' ? 'cellular' :
-        state.type === 'ETHERNET' ? 'ethernet' : 'unknown';
-      services.downloadManager?.setNetworkType(downloadNetwork);
-      if (online && !wasOnline) sync();
-    };
-    const networkSubscription = Network.addNetworkStateListener(updateNetwork);
-    const initialNetworkRevision = networkRevision;
-    void Network.getNetworkStateAsync().then((state) => {
-      if (mounted && networkRevision === initialNetworkRevision) updateNetwork(state);
-    }).catch(() => undefined);
-    const appSubscription = AppState.addEventListener('change', (state) => {
-      appState = state;
-      if (state === 'active') sync();
-      else services.getSyncCoordinator()?.cancel();
-    });
     return () => {
       mounted = false;
       generation += 1;
       unsubscribe();
-      networkSubscription?.remove?.();
-      appSubscription.remove();
     };
   }, [services, sessionResolver, restoreSessionEnabled, setSessionState, setRestoreError, restoreAttempt]);
 

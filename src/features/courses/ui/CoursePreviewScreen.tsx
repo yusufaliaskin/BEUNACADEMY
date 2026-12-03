@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import { AppError } from '@/contracts/errors';
 import type { PublicCatalogRepository } from '@/features/courses/data/publicCatalogRepository';
 import { usePublicCourse } from '@/features/courses/hooks/useCatalogBrowse';
@@ -26,7 +26,7 @@ import {
 } from '@/design-system/primitives';
 import { CourseCover, getSubjectVisual } from '@/design-system/learning';
 import { RADIUS, SPACING } from '@/design-system/tokens';
-import { createUiOperationId, DIFFICULTY_LABELS } from '@/features/discovery/ui/catalogUiHelpers';
+import { DIFFICULTY_LABELS } from '@/features/discovery/ui/catalogUiHelpers';
 
 function errorSafeMessage(error: Error | null): string | undefined {
   return error instanceof AppError ? error.safeMessage : undefined;
@@ -50,8 +50,6 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
   const { session } = useAuthGate();
   const services = useOptionalAppServices();
   const repo = previewRepo ?? services?.publicCatalog ?? null;
-  const localLearning = services?.localLearning ?? null;
-  const queryClient = useQueryClient();
   const accountId = session?.user.id ?? null;
 
   const [gateVisible, setGateVisible] = useState(false);
@@ -68,41 +66,7 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
     },
     retry: false,
   });
-  const enrollmentsQuery = useQuery({
-    queryKey: ['account', accountId, 'local', 'enrollments'],
-    enabled: Boolean(localLearning && accountId),
-    queryFn: async () => {
-      const result = await localLearning!.listEnrollments();
-      if (!result.ok) throw result.error;
-      return result.data.items;
-    },
-  });
   const course = courseQuery.data;
-  const enrolled = Boolean(course && enrollmentsQuery.data?.some((item) => item.enrollment.courseId === course.id));
-
-  const enrollMutation = useMutation({
-    mutationFn: async () => {
-      if (!localLearning || !course) throw new Error('Enrollment is unavailable');
-      const result = await localLearning.enroll({
-        courseId: course.id,
-        operationId: createUiOperationId('preview-enroll'),
-      });
-      if (!result.ok) throw result.error;
-      return result.data;
-    },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['account', accountId, 'local', 'enrollments'] });
-      const sampleLessonId = previewQuery.data?.lesson?.id;
-      if (sampleLessonId && course) {
-        router.replace({ pathname: '/lesson/[id]', params: { id: sampleLessonId, courseId: course.id } });
-      } else {
-        router.replace(`/course/${slug}`);
-      }
-    },
-    onError: (error) => {
-      setSnackbarMessage(error instanceof AppError ? error.safeMessage : TR_STRINGS.common.errorFallback);
-    },
-  });
 
   const blocks = useMemo(() => {
     const data = previewQuery.data;
@@ -117,20 +81,7 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
       setGateVisible(true);
       return;
     }
-    if (!localLearning) {
-      router.push(`/course/${slug}`);
-      return;
-    }
-    if (enrolled) {
-      const sampleLessonId = previewQuery.data?.lesson?.id;
-      if (sampleLessonId && course) {
-        router.push({ pathname: '/lesson/[id]', params: { id: sampleLessonId, courseId: course.id } });
-      } else {
-        router.push(`/course/${slug}`);
-      }
-      return;
-    }
-    enrollMutation.mutate();
+    router.push(`/course/${slug}`);
   };
 
   const showOfflineBanner = isNetworkFailure(courseQuery.error) || isNetworkFailure(previewQuery.error);
@@ -183,23 +134,15 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
             {course.estimatedMinutes ? (
               <Badge label={TR_STRINGS.learning.durationMinutes(course.estimatedMinutes)} tone="neutral" />
             ) : null}
-            {enrolled ? <Badge label="Kayıtlı" tone="success" icon="checkmark-circle" /> : null}
           </View>
 
           <Button
             testID="course-preview-cta"
-            label={enrolled ? 'Kursa Devam Et' : 'Kursa Katıl'}
+            label="Kursa Katıl"
             size="lg"
             fullWidth
-            loading={enrollMutation.isPending}
             onPress={openEnrollFlow}
           />
-          {accountId && localLearning && enrollmentsQuery.isError ? (
-            <ErrorState
-              message={errorSafeMessage(enrollmentsQuery.error) ?? 'Kayıt durumu yüklenemedi.'}
-              onRetry={() => void enrollmentsQuery.refetch()}
-            />
-          ) : null}
           {!accountId ? (
             <Text variant="caption" tone="secondary">
               Önizleme herkese açıktır. Kursa katılmak ve ilerlemenizi kaydetmek için giriş yapın.
@@ -236,10 +179,9 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
           ) : null}
 
           <Button
-            label={enrolled ? 'Kursa Devam Et' : 'Kursa Katıl'}
+            label="Kursa Katıl"
             size="lg"
             fullWidth
-            loading={enrollMutation.isPending}
             onPress={openEnrollFlow}
           />
         </>

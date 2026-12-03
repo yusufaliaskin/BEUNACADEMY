@@ -63,7 +63,6 @@ export function SettingsScreen({
   const { scale: readingScale, setScale: setReadingScale } = useReadingScale(accountId);
 
   const appServices = useOptionalAppServices();
-  const isLocalMode = Boolean(appServices?.localLearning);
   const aRepo = useMemo(
     () => authRepo ?? appServices?.auth ?? new SupabaseAuthRepository(),
     [authRepo, appServices],
@@ -220,22 +219,6 @@ export function SettingsScreen({
               updatePrefsMutation.mutate({ notifyCourseUpdates: next })
             }
           />
-          {isLocalMode ? <Switch
-            label="Haftalık Özet"
-            disabled={updatePrefsMutation.isPending}
-            value={prefs.notifyWeeklySummary}
-            onValueChange={(next) =>
-              updatePrefsMutation.mutate({ notifyWeeklySummary: next })
-            }
-          /> : null}
-          {isLocalMode ? <Switch
-            label="Sınav Bildirimleri"
-            disabled={updatePrefsMutation.isPending}
-            value={prefs.notifyAchievements}
-            onValueChange={(next) =>
-              updatePrefsMutation.mutate({ notifyAchievements: next })
-            }
-          /> : null}
           {prefs.notifyAnnouncements !== undefined ? <Switch
             label="Duyurular"
             disabled={updatePrefsMutation.isPending}
@@ -298,18 +281,16 @@ export function SettingsScreen({
           loading={signOutMutation.isPending}
           onPress={handleSignOutPress}
         />
-        {!isLocalMode ? (
-          <Button
-            label="Hesabı Sil"
-            variant="danger"
-            size="lg"
-            fullWidth
-            onPress={() => {
-              setDeleteError(null);
-              setDeleteDialogVisible(true);
-            }}
-          />
-        ) : null}
+        <Button
+          label="Hesabı Sil"
+          variant="danger"
+          size="lg"
+          fullWidth
+          onPress={() => {
+            setDeleteError(null);
+            setDeleteDialogVisible(true);
+          }}
+        />
       </View>
 
       <Dialog

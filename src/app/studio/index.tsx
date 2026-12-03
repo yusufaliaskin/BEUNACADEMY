@@ -12,13 +12,12 @@ export default function StudioRoute() {
     () => appServices?.profile ?? new SupabaseProfileRepository(),
     [appServices],
   );
-  const isLocalMode = Boolean(appServices?.localLearning);
-  const profileQuery = useProfile(profileRepo, isLocalMode ? null : (session?.user.id ?? null));
+  const profileQuery = useProfile(profileRepo, session?.user.id ?? null);
 
   return (
     <StudioScreen
       accountId={session?.user.id ?? null}
-      role={isLocalMode ? (session?.role === 'admin' ? 'admin' : 'user') : (profileQuery.data?.role ?? 'user')}
+      role={profileQuery.data?.role ?? 'user'}
     />
   );
 }

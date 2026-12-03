@@ -1,6 +1,6 @@
 import React from 'react';
 import { Platform } from 'react-native';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
@@ -8,14 +8,10 @@ import type {
   AppNotification,
   AuthSession,
   CourseSummary,
-  DownloadEntitlement,
   LearnerProgressSummary,
   PaginatedResult,
-  StudyPlanEvent,
-  SyncStatusSnapshot,
   UserPreferences,
   UserProfile,
-  XpTransaction,
 } from '@/contracts/models';
 import type { AuthRepository } from '@/contracts/repositories';
 import { ThemeProvider } from '@/providers/ThemeProvider';
@@ -33,10 +29,7 @@ import { AuthCallbackScreen } from '@/features/auth/ui/AuthCallbackScreen';
 import { ProfileScreen } from '@/features/profile/ui/ProfileScreen';
 import { EditProfileScreen } from '@/features/profile/ui/EditProfileScreen';
 import { SettingsScreen } from '@/features/settings/ui/SettingsScreen';
-import { CalendarScreen } from '@/features/calendar/ui/CalendarScreen';
-import { AchievementsScreen } from '@/features/gamification/ui/AchievementsScreen';
 import { NotificationsScreen } from '@/features/notifications/ui/NotificationsScreen';
-import { DownloadsSyncScreen } from '@/features/downloads/ui/DownloadsSyncScreen';
 import { StudioScreen } from '@/features/studio/ui/StudioScreen';
 
 const mockPush = jest.fn();
@@ -589,99 +582,6 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
     expect(confirmDeleteBtn.props.accessibilityState?.disabled).toBe(true);
   });
 
-  test('5. CalendarScreen displays timezone, study plans, and conflict banner on revision conflict', async () => {
-    const plans: StudyPlanEvent[] = [
-      {
-        id: 'plan-1',
-        profileId: 'user-1',
-        title: 'Veri Yapıları Tekrarı',
-        notes: 'Ağaçlar bölümü',
-        courseId: null,
-        lessonId: null,
-        startsAtUtc: '2026-11-26T14:00:00Z',
-        durationMinutes: 45,
-        timezone: 'Europe/Istanbul',
-        status: 'planned',
-        revision: 1,
-        deletedAt: null,
-        createdAt: '2026-11-25T10:00:00Z',
-        updatedAt: '2026-11-25T10:00:00Z',
-      },
-    ];
-    const calendarRepo = {
-      listStudyPlans: jest.fn().mockResolvedValue(ok(plans)),
-      saveStudyPlan: jest.fn().mockResolvedValue(
-        err(
-          new AppError({
-            code: 'CONFLICT',
-            messageKey: 'calendar.revisionConflict',
-            safeMessage: 'Plan başka bir oturumda güncellendi. Lütfen yenileyin.',
-          }),
-        ),
-      ),
-      deleteStudyPlan: jest.fn(),
-    } as never;
-
-    await renderWithProviders(
-      <CalendarScreen
-        calendarRepo={calendarRepo}
-        accountId="user-1"
-        timezone="Europe/Istanbul"
-        pendingOutboxCount={1}
-      />,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('Veri Yapıları Tekrarı')).toBeTruthy();
-    });
-    expect(screen.getByText(/Europe\/Istanbul/)).toBeTruthy();
-    expect(screen.getByText(/Senkronizasyon bekliyor/i)).toBeTruthy();
-
-    await fireEvent.press(screen.getByRole('button', { name: 'Yeni Plan Ekle' }));
-    await fireEvent.changeText(screen.getByLabelText('Plan Başlığı'), 'Algoritma Çalışması');
-    await fireEvent.press(screen.getByRole('button', { name: 'Planı Kaydet' }));
-
-    await waitFor(() => {
-      expect(screen.getByText(/Plan başka bir oturumda güncellendi/i)).toBeTruthy();
-    });
-  });
-
-  test('6. AchievementsScreen displays verified XP/badges and distinguishes unlocked vs locked', async () => {
-    const ledgerPage: PaginatedResult<XpTransaction> = {
-      items: [
-        {
-          id: 'xp-1',
-          profileId: 'user-1',
-          eventKey: 'lesson:1',
-          amount: 50,
-          reason: 'Ders tamamlandı',
-          courseId: 'course-1',
-          createdAt: '2026-11-25T10:00:00Z',
-        },
-      ],
-      nextCursor: null,
-      hasMore: false,
-    };
-    const gamificationRepo = {
-      getProgressSummary: jest.fn().mockResolvedValue(ok(baseProgressSummary)),
-      getXpLedger: jest.fn().mockResolvedValue(ok(ledgerPage)),
-      getStreakSummary: jest.fn().mockResolvedValue(ok(baseProgressSummary.streak)),
-      getMissions: jest.fn().mockResolvedValue(ok([])),
-      getAchievements: jest.fn().mockResolvedValue(ok(baseProgressSummary.achievements)),
-    } as never;
-
-    await renderWithProviders(
-      <AchievementsScreen gamificationRepo={gamificationRepo} accountId="user-1" />,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('420 XP')).toBeTruthy();
-    });
-    expect(screen.getByText('İlk Adım')).toBeTruthy();
-    expect(screen.getByText('7 Gün Serisi')).toBeTruthy();
-    expect(screen.getByText(/Sunucu tarafından doğrulandı/i)).toBeTruthy();
-  });
-
   test('7. NotificationsScreen blocks unsafe routes and shows honest push status', async () => {
     const notifications: PaginatedResult<AppNotification> = {
       items: [
@@ -726,42 +626,6 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
         screen.getByText(/Güvenlik nedeniyle bildirim yönlendirmesi engellendi/i),
       ).toBeTruthy();
     });
-  });
-
-  test('8. DownloadsSyncScreen shows honest outbox queue & offline banner without fake download button', async () => {
-    const entitlements: DownloadEntitlement[] = [];
-    const downloadRepo = {
-      listDownloadEntitlements: jest.fn().mockResolvedValue(ok(entitlements)),
-    } as never;
-    const syncSnapshot: SyncStatusSnapshot = {
-      accountId: 'user-1',
-      pendingCount: 3,
-      inFlightCount: 0,
-      conflictCount: 0,
-      terminalErrorCount: 0,
-      lastSyncedAt: null,
-    };
-    const retrySync = jest.fn();
-
-    await renderWithProviders(
-      <DownloadsSyncScreen
-        downloadRepo={downloadRepo}
-        accountId="user-1"
-        courseId="course-1"
-        syncSnapshot={syncSnapshot}
-        isOffline={true}
-        downloadsEnabled={false}
-        onRetrySync={retrySync}
-      />,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText(/Çevrimdışı mod/i)).toBeTruthy();
-    });
-    expect(screen.getByText(/3 bekleyen işlem/i)).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Tekrar dene' }));
-    expect(retrySync).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('button', { name: 'İndir' })).toBeNull();
   });
 
   test('9. StudioScreen denies student role (FORBIDDEN) and allows admin role', async () => {
@@ -879,7 +743,7 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
     });
     expect(await screen.findByText('Taslak kaydedilemedi')).toBeTruthy();
     expect(screen.getByLabelText('Kurs Başlığı').props.value).toBe('Yeni kurs');
-    await fireEvent.press(screen.getByRole('button', { name: 'Tekrar dene' }));
+    await fireEvent.press(within(screen.getByTestId('studio-draft-error')).getByRole('button', { name: 'Tekrar dene' }));
     await waitFor(() => expect(saveCourseDraft).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByText('Taslak kaydedilemedi')).toBeNull());
 
@@ -888,7 +752,7 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
     await fireEvent.press(screen.getByRole('button', { name: 'Algoritmalar 101 kursunu yayınla' }));
     expect(await screen.findByText('Yayın durumu değişmedi')).toBeTruthy();
     expect(screen.getByText('Taslak')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Tekrar dene' }));
+    await fireEvent.press(within(screen.getByTestId('studio-publish-error')).getByRole('button', { name: 'Tekrar dene' }));
     await waitFor(() => expect(setCoursePublished).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByText('Yayında')).toBeTruthy());
   });

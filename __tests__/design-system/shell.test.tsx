@@ -1,4 +1,9 @@
 import React from 'react';
+import { render, screen } from '@testing-library/react-native';
+import { RootProviders } from '@/providers/RootProviders';
+import IndexScreen from '@/app/index';
+import NotFoundScreen from '@/app/+not-found';
+import DevGalleryScreen from '@/app/dev/gallery';
 
 jest.mock('react-native-reanimated', () => {
   const View = jest.requireActual<typeof import('react-native')>('react-native').View;
@@ -31,11 +36,6 @@ jest.mock('react-native-reanimated', () => {
     },
     Extrapolation: { CLAMP: 'clamp', EXTEND: 'extend', IDENTITY: 'identity' } };
 });
-import { render, screen } from '@testing-library/react-native';
-import { RootProviders } from '@/providers/RootProviders';
-import IndexScreen from '@/app/index';
-import NotFoundScreen from '@/app/+not-found';
-import DevGalleryScreen from '@/app/dev/gallery';
 
 const mockReplace = jest.fn();
 

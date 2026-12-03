@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import type { AppError } from '@/contracts/errors';
-import type { QuizHistoryItem } from '@/features/assessment/data/localQuizHistoryHttpRepository';
+import type { QuizHistoryItem } from '@/features/assessment/data/supabaseQuizHistoryRepository';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { Badge, EmptyState, ErrorState, Header, ListRow, Screen, Skeleton, Text } from '@/design-system/primitives';

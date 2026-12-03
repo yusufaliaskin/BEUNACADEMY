@@ -28,12 +28,6 @@ import { enrollSharedCourse, sharedLearningClient, type SharedEnrollmentRow } fr
 import { AccountScopeManager, defaultAccountScopeManager } from '@/services/auth/accountScope';
 import { getSupabaseClient } from '@/services/supabase/client';
 import { logSafeError, mapSupabaseError } from '@/services/supabase/errorMapper';
-import type { BeunPackageManager } from '@/storage/beun/beunPackageManager';
-import {
-  DEFAULT_CATALOG_TTL_MS,
-  DEFAULT_CURRICULUM_TTL_MS,
-  type BeunCacheEngine,
-} from '@/storage/cache/beunCacheEngine';
 
 const ALLOWED_SORTS: ReadonlySet<CourseSortOption> = new Set(['newest', 'duration', 'title']);
 const DEFAULT_PAGE_LIMIT = 20;
@@ -47,10 +41,7 @@ export interface LearnerCourseEntry {
 
 export interface SupabaseCatalogRepositoryOptions {
   readonly client?: SupabaseClient<Database>;
-  readonly sharedContract?: boolean;
   readonly accountScope?: AccountScopeManager;
-  readonly cacheEngine?: BeunCacheEngine;
-  readonly packageManager?: BeunPackageManager;
 }
 
 function asStringArray(value: Json): readonly string[] {
@@ -99,7 +90,7 @@ function mapCourseSummaryRow(
     description: row.description ?? null,
     coverKey: row.cover_key ?? null,
     coverUrl: null,
-    difficulty: row.difficulty,
+    difficulty: row.difficulty as never,
     language: row.language,
     estimatedMinutes: row.estimated_minutes ?? null,
     skills: asStringArray(row.skills_json),
@@ -144,7 +135,7 @@ function mapLessonProgressRow(row: Tables<'lesson_progress'>): LessonProgress {
     profileId: row.profile_id,
     lessonId: row.lesson_id,
     courseId: row.course_id,
-    status: row.status,
+    status: row.status as never,
     progressPercent: row.progress_percent,
     positionSeconds: row.position_seconds,
     revision: row.revision,
@@ -169,11 +160,11 @@ function mapLessonSummaryRow(row: Tables<'lessons'>): LessonSummary {
     id: row.id,
     moduleId: row.module_id,
     title: row.title,
-    type: row.type,
+    type: row.type as never,
     estimatedMinutes: row.estimated_minutes ?? null,
     objective: row.objective ?? null,
     blocksVersion: row.blocks_version,
-    completionRule: row.completion_rule,
+    completionRule: row.completion_rule as never,
     preview: row.preview,
     position: row.position,
     xpReward: row.xp_reward,
@@ -196,7 +187,7 @@ function mapLessonBlockRow(row: Tables<'lesson_blocks'>): LessonBlock {
     case 'markdown':
       return {
         ...base,
-        type: row.type,
+        type: row.type as never,
         text: typeof payload.text === 'string' ? payload.text : '',
       };
     case 'callout':
@@ -283,10 +274,7 @@ function mapQuizSummaryRow(row: Tables<'quizzes'>): QuizSummaryDto {
  */
 export class SupabaseCatalogRepository implements CatalogRepository {
   private readonly injectedClient?: SupabaseClient<Database>;
-  private readonly sharedContract: boolean;
   private readonly accountScope: AccountScopeManager;
-  private readonly cacheEngine?: BeunCacheEngine;
-  private readonly packageManager?: BeunPackageManager;
   private readonly inFlightEnrollments = new Map<
     string,
     { readonly payloadHash: string; readonly promise: Promise<Result<Enrollment>> }
@@ -298,15 +286,7 @@ export class SupabaseCatalogRepository implements CatalogRepository {
 
   constructor(options: SupabaseCatalogRepositoryOptions = {}) {
     this.injectedClient = options.client;
-    this.sharedContract = options.sharedContract ?? !options.client;
     this.accountScope = options.accountScope ?? defaultAccountScopeManager;
-    this.cacheEngine = options.cacheEngine;
-    this.packageManager = options.packageManager;
-  }
-
-  private getPrivateCacheScope(): string {
-    const accountId = this.accountScope.getAccountId();
-    return accountId ? `user:${accountId}` : 'public';
   }
 
   private resolveClient(): Result<SupabaseClient<Database>> {
@@ -467,20 +447,7 @@ export class SupabaseCatalogRepository implements CatalogRepository {
       }
     };
 
-    if (!this.cacheEngine) {
-      return fetchNetwork();
-    }
-
-    const res = await this.cacheEngine.fetch<readonly Category[]>({
-      cacheKey: 'catalog:categories',
-      userScope: 'public',
-      entityId: 'categories',
-      strategy: 'stale-while-revalidate',
-      ttlMs: DEFAULT_CATALOG_TTL_MS,
-      signal: this.accountScope.getAbortSignal(),
-      fetcher: fetchNetwork,
-    });
-    return res.ok ? ok(res.data.data) : res;
+    return fetchNetwork();
   }
 
   async listCourses(
@@ -541,22 +508,8 @@ export class SupabaseCatalogRepository implements CatalogRepository {
         }
 
         const publishedRows = (coursesResult.data ?? []).filter((row) => row.published === true);
-        const courseIds = publishedRows.map((r) => r.id);
 
         const statsMap = new Map<string, { module_count: number; lesson_count: number }>();
-        if (courseIds.length > 0) {
-          const { data: statsData } = await client
-            .from('course_stats')
-            .select('course_id, module_count, lesson_count')
-            .in('course_id', courseIds);
-          if (this.isStale(epoch, signal)) return this.abortedResult();
-          for (const stat of statsData ?? []) {
-            statsMap.set(stat.course_id, {
-              module_count: stat.module_count,
-              lesson_count: stat.lesson_count,
-            });
-          }
-        }
 
         let resolvedCategoryId: string | null = null;
         if (query.category) {
@@ -625,29 +578,7 @@ export class SupabaseCatalogRepository implements CatalogRepository {
       }
     };
 
-    if (!this.cacheEngine) {
-      return fetchNetwork();
-    }
-
-    const cacheKey = `catalog:courses:${JSON.stringify({
-      q: query.query ?? '',
-      c: query.category ?? '',
-      d: query.difficulty ?? '',
-      s: query.sort ?? 'newest',
-      o: offset,
-      l: limit,
-    })}`;
-
-    const res = await this.cacheEngine.fetch<PaginatedResult<CourseSummary>>({
-      cacheKey,
-      userScope: 'public',
-      entityId: 'courses',
-      strategy: 'stale-while-revalidate',
-      ttlMs: DEFAULT_CATALOG_TTL_MS,
-      signal: this.accountScope.getAbortSignal(),
-      fetcher: fetchNetwork,
-    });
-    return res.ok ? ok(res.data.data) : res;
+    return fetchNetwork();
   }
 
   async getCourse(courseIdOrSlug: string): Promise<Result<CourseDetail>> {
@@ -711,15 +642,10 @@ export class SupabaseCatalogRepository implements CatalogRepository {
           );
         }
 
-        const [categoryRes, statsRes, modulesRes, sessionRes] = await Promise.all([
+        const [categoryRes, modulesRes, sessionRes] = await Promise.all([
           courseRow.category_id
             ? client.from('categories').select('*').eq('id', courseRow.category_id).maybeSingle()
             : Promise.resolve({ data: null, error: null }),
-          this.sharedContract ? Promise.resolve({ data: null, error: null }) : client
-            .from('course_stats')
-            .select('course_id, module_count, lesson_count')
-            .eq('course_id', courseRow.id)
-            .maybeSingle(),
           client
             .from('course_modules')
             .select('*')
@@ -729,7 +655,7 @@ export class SupabaseCatalogRepository implements CatalogRepository {
         ]);
 
         if (this.isStale(epoch, signal)) return this.abortedResult();
-        if (this.sharedContract) {
+        {
           const error = categoryRes.error ?? modulesRes.error ?? ('error' in sessionRes ? sessionRes.error : null);
           if (error) throw error;
         }
@@ -744,7 +670,7 @@ export class SupabaseCatalogRepository implements CatalogRepository {
             .in('module_id', moduleIds)
             .order('position', { ascending: true });
           if (this.isStale(epoch, signal)) return this.abortedResult();
-          if (this.sharedContract && lessonError) throw lessonError;
+          if (lessonError) throw lessonError;
           lessonRows = lData ?? [];
         }
 
@@ -786,36 +712,23 @@ export class SupabaseCatalogRepository implements CatalogRepository {
               .eq('profile_id', userId)
               .eq('course_id', courseRow.id)
               .eq('status', 'completed'),
-            this.sharedContract
-              ? sharedLearningClient(client).from('course_bookmarks').select('course_id')
-                .eq('profile_id', userId).eq('course_id', courseRow.id).abortSignal(signal).maybeSingle()
-              : client
-              .from('saved_items')
-              .select('id, deleted_at')
-              .eq('profile_id', userId)
-              .eq('item_type', 'course')
-              .eq('item_id', courseRow.id)
-              .maybeSingle(),
+            sharedLearningClient(client).from('course_bookmarks').select('course_id')
+              .eq('profile_id', userId).eq('course_id', courseRow.id).abortSignal(signal).maybeSingle(),
           ]);
 
           if (this.isStale(epoch, signal)) return this.abortedResult();
-          if (this.sharedContract) {
+          {
             const error = enrollRes.error ?? progressRes.error ?? completedRes.error ?? savedRes.error;
             if (error) throw error;
           }
           if (enrollRes.data) enrollment = mapEnrollmentRow(enrollRes.data);
           if (progressRes.data) progress = mapCourseProgressRow(progressRes.data);
           completedLessonIds = (completedRes.data ?? []).map((r) => r.lesson_id);
-          bookmarked = Boolean(savedRes.data && (!('deleted_at' in savedRes.data) || savedRes.data.deleted_at === null));
+          bookmarked = Boolean(savedRes.data);
         }
 
         const category = categoryRes.data ? mapCategoryRow(categoryRes.data) : null;
-        const stats = statsRes.data
-          ? {
-              module_count: statsRes.data.module_count,
-              lesson_count: statsRes.data.lesson_count,
-            }
-          : this.sharedContract ? { module_count: modules.length, lesson_count: lessonRows.length } : null;
+        const stats = { module_count: modules.length, lesson_count: lessonRows.length };
 
         return ok({
           course: mapCourseSummaryRow(courseRow, category, stats),
@@ -837,35 +750,7 @@ export class SupabaseCatalogRepository implements CatalogRepository {
       }
     };
 
-    const readL4Fallback = async (): Promise<Result<CourseDetail> | null> => {
-      const activeAccountId = this.accountScope.getAccountId();
-      if (!this.packageManager || !activeAccountId) {
-        return null;
-      }
-      const pkgRes = await this.packageManager.readCourseDetail(activeAccountId, courseIdOrSlug);
-      return pkgRes.ok ? pkgRes : null;
-    };
-
-    if (!this.cacheEngine) {
-      const netRes = await fetchNetwork();
-      if (!netRes.ok && netRes.error.code === 'NETWORK') {
-        const l4 = await readL4Fallback();
-        if (l4) return l4;
-      }
-      return netRes;
-    }
-
-    const res = await this.cacheEngine.fetch<CourseDetail>({
-      cacheKey: `catalog:course:${courseIdOrSlug}`,
-      userScope: this.getPrivateCacheScope(),
-      entityId: courseIdOrSlug,
-      strategy: 'network-first',
-      ttlMs: DEFAULT_CURRICULUM_TTL_MS,
-      signal: this.accountScope.getAbortSignal(),
-      fetcher: fetchNetwork,
-      readOfflineFallback: readL4Fallback,
-    });
-    return res.ok ? ok(res.data.data) : res;
+    return fetchNetwork();
   }
 
   async getLesson(courseId: CourseId, lessonId: LessonId): Promise<Result<LessonDetail>> {
@@ -879,15 +764,6 @@ export class SupabaseCatalogRepository implements CatalogRepository {
         }),
       );
     }
-
-    const readL4Fallback = async (): Promise<Result<LessonDetail> | null> => {
-      const activeAccountId = this.accountScope.getAccountId();
-      if (!this.packageManager || !activeAccountId) {
-        return null;
-      }
-      const pkgRes = await this.packageManager.readLessonDetail(activeAccountId, courseId, lessonId);
-      return pkgRes.ok ? pkgRes : null;
-    };
 
     const fetchNetwork = async (): Promise<Result<LessonDetail>> => {
       const courseDetailRes = await this.getCourse(courseId);
@@ -916,7 +792,7 @@ export class SupabaseCatalogRepository implements CatalogRepository {
       }
 
       const target = orderedLessons[targetIndex]!;
-      if (this.sharedContract && !courseDetail.enrollment) {
+      if (!courseDetail.enrollment) {
         return err(new AppError({
           code: 'FORBIDDEN', messageKey: 'catalog.enrollmentRequired', safeMessage: 'Dersi açmak için kursa kaydolun.',
         }));
@@ -945,7 +821,7 @@ export class SupabaseCatalogRepository implements CatalogRepository {
         ]);
 
         if (this.isStale(epoch, signal)) return this.abortedResult();
-        if (this.sharedContract) {
+        {
           const error = blocksRes.error ?? assetsRes.error ?? quizRes.error ?? ('error' in sessionRes ? sessionRes.error : null);
           if (error) throw error;
           if (sessionRes.data.session?.user.id !== courseDetail.enrollment?.profileId) return this.abortedResult();
@@ -961,7 +837,7 @@ export class SupabaseCatalogRepository implements CatalogRepository {
             .eq('lesson_id', lessonId)
             .maybeSingle();
           if (this.isStale(epoch, signal)) return this.abortedResult();
-          if (this.sharedContract && progressError) throw progressError;
+          if (progressError) throw progressError;
           if (progData) {
             lessonProgress = mapLessonProgressRow(progData);
           }
@@ -990,26 +866,7 @@ export class SupabaseCatalogRepository implements CatalogRepository {
       }
     };
 
-    if (!this.cacheEngine) {
-      const netRes = await fetchNetwork();
-      if (!netRes.ok && netRes.error.code === 'NETWORK') {
-        const l4 = await readL4Fallback();
-        if (l4) return l4;
-      }
-      return netRes;
-    }
-
-    const res = await this.cacheEngine.fetch<LessonDetail>({
-      cacheKey: `catalog:lesson:${courseId}:${lessonId}`,
-      userScope: this.getPrivateCacheScope(),
-      entityId: lessonId,
-      strategy: 'network-first',
-      ttlMs: DEFAULT_CURRICULUM_TTL_MS,
-      signal: this.accountScope.getAbortSignal(),
-      fetcher: fetchNetwork,
-      readOfflineFallback: readL4Fallback,
-    });
-    return res.ok ? ok(res.data.data) : res;
+    return fetchNetwork();
   }
 
   /**
@@ -1089,26 +946,9 @@ export class SupabaseCatalogRepository implements CatalogRepository {
           );
         }
 
-        if (this.sharedContract) {
-          const row = await enrollSharedCourse(client, sessionData.session.user.id, input.courseId, signal);
-          if (this.isStale(epoch, signal)) return this.abortedResult();
-          const enrollment = mapEnrollmentRow(row);
-          this.completedEnrollments.set(dedupKey, { payloadHash, data: enrollment });
-          return ok(enrollment);
-        }
-        const { data, error } = await client.rpc('enroll_in_course_v2', {
-          p_course_id: input.courseId,
-          p_operation_id: input.operationId,
-        });
-
+        const row = await enrollSharedCourse(client, sessionData.session.user.id, input.courseId, signal);
         if (this.isStale(epoch, signal)) return this.abortedResult();
-        if (error || !data) {
-          const mapped = mapSupabaseError(error ?? { code: 'P0002' });
-          logSafeError(mapped);
-          return err(mapped);
-        }
-
-        const enrollment = mapEnrollmentRow(data);
+        const enrollment = mapEnrollmentRow(row);
         this.completedEnrollments.set(dedupKey, { payloadHash, data: enrollment });
         return ok(enrollment);
       } catch (caught) {

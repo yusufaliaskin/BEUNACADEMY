@@ -1,7 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
-import { TR_STRINGS } from '@/localization';
 import { ELEVATION, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
 import { Icon, type IconName } from '@/design-system/primitives/Icon';
 import { Text } from '@/design-system/primitives/Text';

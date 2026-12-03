@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
 import type { UserId, UserRole } from '@/contracts/models';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { useProfile } from '@/features/profile/hooks/useProfile';
@@ -14,7 +13,6 @@ import {
   Badge,
   Card,
   Divider,
-  EmptyState,
   ErrorState,
   Header,
   Icon,
@@ -48,7 +46,6 @@ export function ProfileScreen({
   const [gateVisible, setGateVisible] = useState(false);
 
   const appServices = useOptionalAppServices();
-  const isLocalMode = Boolean(appServices?.localLearning);
   const pRepo = useMemo(
     () => profileRepo ?? appServices?.profile ?? new SupabaseProfileRepository(),
     [profileRepo, appServices],
@@ -56,28 +53,9 @@ export function ProfileScreen({
 
   // The local authority exposes session identity, not the remote profile table.
   const profileQuery = useProfile(pRepo, accountId);
-  const localEnrollments = useQuery({
-    queryKey: ['account', accountId, 'local', 'enrollments'],
-    enabled: Boolean(isLocalMode && accountId && appServices?.localLearning),
-    queryFn: async () => {
-      const result = await appServices!.localLearning!.listEnrollments();
-      if (!result.ok) throw result.error;
-      return result.data.items;
-    },
-  });
-  const stats = useMemo(() => {
-    const items = localEnrollments.data ?? [];
-    const completed = items.reduce((sum, item) => sum + item.progress.completedLessons, 0);
-    const total = items.reduce((sum, item) => sum + item.progress.totalLessons, 0);
-    return { courses: items.length, completed, total };
-  }, [localEnrollments.data]);
-
   const profile = profileQuery.data;
-  const canAccessStudio = isLocalMode
-    ? profileQuery.data?.role === 'admin' || session?.role === 'admin'
-    : profile ? STUDIO_ALLOWED_ROLES.includes(profile.role) : false;
-  const localName = profileQuery.data?.displayName || session?.displayName || session?.user.email?.split('@')[0] || 'Öğrenci';
-  const showMenu = isLocalMode ? Boolean(accountId) : Boolean(profile);
+  const canAccessStudio = profile ? STUDIO_ALLOWED_ROLES.includes(profile.role) : false;
+  const showMenu = Boolean(profile);
 
   const handleSignOut = async () => {
     try {
@@ -94,7 +72,7 @@ export function ProfileScreen({
       <ListRow
         title="Profili Düzenle"
         leading={<Icon name="person-outline" size={20} tone="secondary" />}
-        subtitle={isLocalMode ? 'Görünen adınızı güncelleyin' : 'Ad, kullanıcı adı ve biyografi'}
+        subtitle="Ad, kullanıcı adı ve biyografi"
         onPress={() => router.push('/profile/edit')}
       />
       <Divider />
@@ -105,24 +83,13 @@ export function ProfileScreen({
         onPress={() => router.push('/saved')}
       />
       <Divider />
-      {!isLocalMode ? (
-        <>
-          <ListRow
-            title="Çalışma Takvimi"
-        leading={<Icon name="calendar-outline" size={20} tone="secondary" />}
-            subtitle="Günlük ve haftalık çalışma planları"
-            onPress={() => router.push('/calendar')}
-          />
-          <Divider />
-          <ListRow
-            title="Bildirimler"
+      <ListRow
+        title="Bildirimler"
         leading={<Icon name="notifications-outline" size={20} tone="secondary" />}
-            subtitle="Duyurular ve güncellemeler"
-            onPress={() => router.push('/notifications')}
-          />
-          <Divider />
-        </>
-      ) : null}
+        subtitle="Duyurular ve güncellemeler"
+        onPress={() => router.push('/notifications')}
+      />
+      <Divider />
       <ListRow
         title="Ayarlar & Güvenlik"
         leading={<Icon name="settings-outline" size={20} tone="secondary" />}
@@ -154,38 +121,7 @@ export function ProfileScreen({
     <Screen scroll contentStyle={styles.container} testID="profile-screen">
       <Header title="Profil" showBack onBack={() => router.back()} />
 
-      {isLocalMode ? (
-        !accountId ? (
-          <View style={styles.emptyWrap}>
-            <EmptyState
-              title="Profilinizi görmek için giriş yapın"
-              description="Yerel oturumunuzla ilerlemeniz ve ayarlarınız hesabınıza bağlanır."
-              icon="person-circle-outline"
-              actionLabel="Giriş Yap"
-              onAction={() => setGateVisible(true)}
-              testID="profile-guest-state"
-            />
-          </View>
-        ) : (
-          <Card style={styles.profileCard} testID="profile-local-identity">
-            <View style={styles.identityRow}>
-              <Avatar name={localName} size={64} />
-              <View style={styles.identityText}>
-                <Text variant="sectionTitle">{localName}</Text>
-                <Text variant="caption" tone="secondary">
-                  Yerel öğrenci oturumu
-                </Text>
-                <Badge label={profileQuery.data?.role === 'admin' || session?.role === 'admin' ? ROLE_LABELS.admin : ROLE_LABELS.user} tone="accent" />
-              </View>
-            </View>
-            {session?.user.email ? (
-              <Text variant="body" tone="secondary">
-                {session.user.email}
-              </Text>
-            ) : null}
-          </Card>
-        )
-      ) : profileQuery.isLoading ? (
+      {profileQuery.isLoading ? (
         <Card style={styles.card}>
           <Skeleton height={56} width={56} />
           <Skeleton height={20} width="60%" />
@@ -224,25 +160,7 @@ export function ProfileScreen({
         </Card>
       ) : null}
 
-      {isLocalMode && accountId ? (
-        <Card style={styles.profileCard} testID="profile-learning-stats">
-          <Text variant="cardTitle">Eğitim Özeti</Text>
-          <View style={styles.statsRow}>
-            <View style={styles.statCell}>
-              <Text variant="display" tabular>{stats.courses}</Text>
-              <Text variant="caption" tone="secondary">Kayıtlı kurs</Text>
-            </View>
-            <View style={styles.statCell}>
-              <Text variant="display" tabular>{stats.completed}</Text>
-              <Text variant="caption" tone="secondary">Tamamlanan ders</Text>
-            </View>
-            <View style={styles.statCell}>
-              <Text variant="display" tabular>{stats.total}</Text>
-              <Text variant="caption" tone="secondary">Toplam ders</Text>
-            </View>
-          </View>
-        </Card>
-      ) : null}
+
 
       {showMenu ? menuCard : null}
 

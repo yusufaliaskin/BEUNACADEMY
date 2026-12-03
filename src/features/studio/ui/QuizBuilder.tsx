@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type {
-  LocalStudioQuizQuestionDetail,
-  LocalStudioQuizQuestionInput,
-} from '@/features/studio/data/localStudioHttpRepository';
+  StudioQuizQuestionDetail,
+  StudioQuizQuestionInput,
+} from '@/features/studio/data/studioTypes';
 import type { StudioAdminRepository } from '@/features/studio/data/studioAdminRepository';
 import { Button, Card, Chip, IconButton, Segment, Switch, Text, TextField } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
 
-type AdminType = LocalStudioQuizQuestionInput['type'];
+type AdminType = StudioQuizQuestionInput['type'];
 
 interface RegionDraft {
   readonly key: string;
@@ -88,7 +88,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function draftFromDetail(entry: LocalStudioQuizQuestionDetail): QuestionDraft {
+function draftFromDetail(entry: StudioQuizQuestionDetail): QuestionDraft {
   const type = (TYPE_OPTIONS.some((option) => option.value === entry.type) ? entry.type : 'single') as AdminType;
   const payload = entry.payload;
   const payloadRegions = Array.isArray(payload.regions) ? payload.regions.filter(isRecord) : [];
@@ -221,7 +221,7 @@ export function QuizBuilder({
     patch(question.key, { correctIndexes: [index] });
   };
 
-  const buildPayload = (): LocalStudioQuizQuestionInput[] => questions.map((question) => {
+  const buildPayload = (): StudioQuizQuestionInput[] => questions.map((question) => {
     const base = {
       type: question.type,
       prompt: question.prompt.trim(),
@@ -261,7 +261,7 @@ export function QuizBuilder({
           })),
         };
       default:
-        return base as LocalStudioQuizQuestionInput;
+        return base as StudioQuizQuestionInput;
     }
   });
 

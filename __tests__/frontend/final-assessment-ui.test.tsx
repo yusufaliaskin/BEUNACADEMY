@@ -17,7 +17,7 @@ const mockRepo = {
   readFinalReceipt: jest.fn(),
 };
 jest.mock('@/providers/AppServicesProvider', () => ({
-  useOptionalAppServices: () => ({ localAssessment: mockRepo }),
+  useOptionalAppServices: () => ({}),
 }));
 
 const detail = {
@@ -41,7 +41,7 @@ async function show() {
   const query = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false, gcTime: 0 } } });
   return render(
     <QueryClientProvider client={query}>
-      <FinalAssessmentScreen courseId="course-1" />
+      <FinalAssessmentScreen courseId="course-1" finalPort={mockRepo as never} />
     </QueryClientProvider>,
   );
 }

@@ -1,8 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useQuery } from '@tanstack/react-query';
 import type { CourseId, LessonDetail, LessonId, QuizId, UserId } from '@/contracts/models';
 import type { LearningRepository } from '@/contracts/repositories';
 import type { SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
@@ -46,7 +45,7 @@ import {
 import {
   CONTENT_REPORT_CATEGORIES,
   type ContentReportCategory,
-} from '@/features/learning/data/localContentReportHttpRepository';
+} from '@/features/learning/domain/studentExtrasTypes';
 import { SPACING } from '@/design-system/tokens';
 import { TR_STRINGS } from '@/localization';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
@@ -122,27 +121,6 @@ function LessonScreenContent({
   const detailQuery = useLessonDetail(resolvedCatalogRepo, accountId, courseId, lessonId);
   const markStartedMutation = useMarkLessonStarted(resolvedLearningRepo);
   const completeLessonMutation = useCompleteLesson(resolvedLearningRepo, accountId, courseId);
-  const completionIntentQuery = useQuery({
-    queryKey: ['account', accountId, 'learning', 'completion-intent', lessonId],
-    enabled: Boolean(accountId && appServices?.getLessonCompletionIntent),
-    queryFn: async () => {
-      const result = await appServices!.getLessonCompletionIntent(accountId!, lessonId);
-      if (!result.ok) throw result.error;
-      return result.data;
-    },
-    retry: false,
-    refetchInterval: (query) => query.state.data ? 5000 : false,
-  });
-  const hadCompletionIntent = useRef(false);
-  const refetchLesson = detailQuery.refetch;
-  useEffect(() => {
-    if (completionIntentQuery.data) hadCompletionIntent.current = true;
-    else if (completionIntentQuery.data === null && hadCompletionIntent.current) {
-      hadCompletionIntent.current = false;
-      void refetchLesson();
-    }
-  }, [completionIntentQuery.data, refetchLesson]);
-
   const [startedLocally, setStartedLocally] = useState(false);
   const [completedLocally, setCompletedLocally] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState<string | null>(null);
@@ -222,11 +200,10 @@ function LessonScreenContent({
         },
         onError: (err) => {
           setSnackbarMessage(err.safeMessage || TR_STRINGS.common.errorFallback);
-          if (err.code === 'PENDING') void completionIntentQuery.refetch();
         },
       },
     );
-  }, [completeLessonMutation, completionIntentQuery, detail, navigateToQuiz]);
+  }, [completeLessonMutation, detail, navigateToQuiz]);
 
   if (!lessonDetailOverride && detailQuery.isLoading) {
     return (
@@ -261,9 +238,6 @@ function LessonScreenContent({
     markStartedMutation.data?.revision ?? 0,
   );
   const isCompleted = completedLocally || detail.progress?.status === 'completed';
-  const completionIntent = completionIntentQuery.data;
-  const completionFailed = !isCompleted && (completionIntent?.status === 'CONFLICT' || completionIntent?.status === 'TERMINAL');
-  const completionPending = !isCompleted && Boolean(completionIntent && ['PENDING', 'IN_FLIGHT', 'RETRYABLE'].includes(completionIntent.status));
   const isInProgress = startedLocally || detail.progress?.status === 'in_progress';
   const primaryLabel =
     detail.lesson.completionRule === 'quiz_pass'
@@ -444,8 +418,6 @@ function LessonScreenContent({
           },
         ]}
       >
-        {completionFailed ? <Text testID="lesson-completion-failed" tone="secondary">Ders tamamlanması senkronize edilemedi. Erişiminizi kontrol edin.</Text> : null}
-        {completionIntentQuery.isError ? <Text testID="lesson-completion-status-error" tone="secondary">Senkronizasyon durumu okunamadı.</Text> : null}
         <Button
           testID="lesson-prev-btn"
           label="Önceki"
@@ -458,10 +430,10 @@ function LessonScreenContent({
         />
         <Button
           testID="lesson-complete-or-quiz-btn"
-          label={completionPending ? 'Senkronizasyon bekliyor' : completionFailed ? 'Tekrar dene' : primaryLabel}
+          label={primaryLabel}
           size="md"
           loading={completeLessonMutation.isPending}
-          disabled={detail.lesson.completionRule === 'view' && (isCompleted || completionPending || completionIntentQuery.isError || (Boolean(accountId && appServices?.getLessonCompletionIntent) && completionIntentQuery.isLoading))}
+          disabled={detail.lesson.completionRule === 'view' && isCompleted}
           onPress={handleCompleteOrQuiz}
           style={styles.flex1}
         />

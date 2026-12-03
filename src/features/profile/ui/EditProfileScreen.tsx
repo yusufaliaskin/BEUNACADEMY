@@ -38,7 +38,6 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
   const { colors } = useTheme();
 
   const appServices = useOptionalAppServices();
-  const isLocalMode = Boolean(appServices?.localLearning);
   const repo = useMemo(
     () => profileRepo ?? appServices?.profile ?? new SupabaseProfileRepository(),
     [profileRepo, appServices],
@@ -115,30 +114,22 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
               onChangeText={setDisplayName}
               autoComplete="name"
             />
-            {isLocalMode ? (
-              <Text variant="caption" tone="secondary">
-                Yerel profilde görünen adınız saklanır; kullanıcı adı ve biyografi bu sürümde kullanılmaz.
-              </Text>
-            ) : (
-              <>
-                <TextField
-                  label="Kullanıcı Adı"
-                  accessibilityLabel="Kullanıcı Adı"
-                  value={username}
-                  onChangeText={setUsername}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-                <TextField
-                  label="Biyografi"
-                  accessibilityLabel="Biyografi"
-                  value={bio}
-                  onChangeText={setBio}
-                  multiline
-                  numberOfLines={3}
-                />
-              </>
-            )}
+            <TextField
+              label="Kullanıcı Adı"
+              accessibilityLabel="Kullanıcı Adı"
+              value={username}
+              onChangeText={setUsername}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <TextField
+              label="Biyografi"
+              accessibilityLabel="Biyografi"
+              value={bio}
+              onChangeText={setBio}
+              multiline
+              numberOfLines={3}
+            />
 
             {errorMsg ? (
               <View

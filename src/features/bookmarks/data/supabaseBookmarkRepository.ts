@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type { BookmarkItem, SetBookmarkInput } from '@/contracts/models';
-import type { Database, Tables } from '@/data/supabase/database.types';
+import type { Database } from '@/data/supabase/database.types';
 import {
   accountAbortedResult,
   AccountScopeManager,
@@ -15,15 +15,30 @@ export interface SupabaseBookmarkRepositoryOptions {
   readonly accountScope?: AccountScopeManager;
 }
 
-function mapBookmarkRow(row: Tables<'saved_items'>): BookmarkItem {
+interface LooseQuery extends PromiseLike<{ data: unknown; error: unknown }> {
+  select(columns?: string): LooseQuery;
+  eq(column: string, value: unknown): LooseQuery;
+  order(column: string, options?: { ascending?: boolean }): LooseQuery;
+  maybeSingle(): PromiseLike<{ data: unknown; error: unknown }>;
+  upsert(row: Record<string, unknown>, options?: { onConflict?: string }): PromiseLike<{ data: unknown; error: unknown }>;
+  delete(): LooseQuery;
+}
+
+function loose(client: SupabaseClient<Database>) {
+  return (client as unknown as { from(table: string): LooseQuery }).from.bind(client);
+}
+
+type BookmarkRow = { course_id: string; profile_id: string; created_at: string };
+
+function mapBookmarkRow(row: BookmarkRow): BookmarkItem {
   return {
-    id: row.id,
+    id: row.course_id,
     profileId: row.profile_id,
-    itemType: row.item_type,
-    itemId: row.item_id,
-    bookmarked: row.bookmarked && row.deleted_at === null,
-    revision: row.revision,
-    updatedAt: row.updated_at,
+    itemType: 'course',
+    itemId: row.course_id,
+    bookmarked: true,
+    revision: 0,
+    updatedAt: row.created_at,
   };
 }
 
@@ -68,13 +83,10 @@ export class SupabaseBookmarkRepository {
         );
       }
 
-      const { data, error } = await client
-        .from('saved_items')
-        .select('*')
+      const { data, error } = await loose(client)('course_bookmarks')
+        .select('course_id, profile_id, created_at')
         .eq('profile_id', userId)
-        .eq('bookmarked', true)
-        .is('deleted_at', null)
-        .order('updated_at', { ascending: false });
+        .order('created_at', { ascending: false });
 
       if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
       if (error) {
@@ -83,7 +95,7 @@ export class SupabaseBookmarkRepository {
         return err(mapped);
       }
 
-      return ok((data ?? []).map(mapBookmarkRow));
+      return ok((Array.isArray(data) ? data as BookmarkRow[] : []).map(mapBookmarkRow));
     } catch (caught) {
       if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
       const mapped = mapSupabaseError(caught);
@@ -138,22 +150,30 @@ export class SupabaseBookmarkRepository {
           );
         }
 
-        const { data, error } = await client.rpc('set_bookmark_v2', {
-          p_item_type: input.itemType,
-          p_item_id: input.itemId,
-          p_desired_state: input.desiredState,
-          p_expected_revision: input.expectedRevision,
-          p_operation_id: input.operationId,
-        });
+        const table = loose(client)('course_bookmarks');
+        const { error } = input.desiredState
+          ? await table.upsert(
+              { profile_id: sessionData.session.user.id, course_id: input.itemId },
+              { onConflict: 'profile_id,course_id' },
+            )
+          : await table.delete().eq('profile_id', sessionData.session.user.id).eq('course_id', input.itemId);
 
         if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
-        if (error || !data) {
-          const mapped = mapSupabaseError(error ?? { code: 'UNKNOWN' });
+        if (error) {
+          const mapped = mapSupabaseError(error);
           logSafeError(mapped);
           return err(mapped);
         }
 
-        const item = mapBookmarkRow(data);
+        const item: BookmarkItem = {
+          id: input.itemId,
+          profileId: sessionData.session.user.id,
+          itemType: 'course',
+          itemId: input.itemId,
+          bookmarked: input.desiredState,
+          revision: input.expectedRevision,
+          updatedAt: new Date().toISOString(),
+        };
         this.completedOps.set(dedupKey, item);
         return ok(item);
       } catch (caught) {

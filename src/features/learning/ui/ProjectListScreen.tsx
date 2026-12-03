@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import type { AppError } from '@/contracts/errors';
-import type { MiniProject } from '@/features/learning/data/localMiniProjectHttpRepository';
+import type { MiniProject } from '@/features/learning/domain/studentExtrasTypes';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { Badge, Card, EmptyState, ErrorState, Header, Icon, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';

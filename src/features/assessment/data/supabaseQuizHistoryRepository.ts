@@ -1,10 +1,22 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ok, type Result } from '@/contracts/errors';
 import type { Database } from '@/data/supabase/database.types';
-import type { QuizHistoryItem } from '@/features/assessment/data/localQuizHistoryHttpRepository';
 import { AccountScopeManager, defaultAccountScopeManager } from '@/services/auth/accountScope';
 import { getSupabaseClient } from '@/services/supabase/client';
 import { mapSupabaseError } from '@/services/supabase/errorMapper';
+
+export interface QuizHistoryItem {
+  readonly attemptId: string;
+  readonly quizId: string;
+  readonly quizVersion: number;
+  readonly quizTitle: string;
+  readonly courseId: string;
+  readonly courseTitle: string;
+  readonly lessonId: string;
+  readonly percent: number;
+  readonly passed: boolean;
+  readonly submittedAt: string;
+}
 
 export interface QuizHistoryListPort {
   list(): Promise<Result<readonly QuizHistoryItem[]>>;

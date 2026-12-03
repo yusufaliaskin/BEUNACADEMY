@@ -1,4 +1,15 @@
 import React from 'react';
+import { render, screen, fireEvent } from '@testing-library/react-native';
+import { ThemeProvider } from '@/providers/ThemeProvider';
+import {
+  CourseCard,
+  CategoryCard,
+  ContinueCard,
+  ModuleHeader,
+  LessonRow,
+  QuizOption,
+  MediaPlaceholder,
+} from '@/design-system/learning';
 
 jest.mock('react-native-reanimated', () => {
   const View = jest.requireActual<typeof import('react-native')>('react-native').View;
@@ -13,17 +24,6 @@ jest.mock('react-native-reanimated', () => {
     },
   };
 });
-import { render, screen, fireEvent } from '@testing-library/react-native';
-import { ThemeProvider } from '@/providers/ThemeProvider';
-import {
-  CourseCard,
-  CategoryCard,
-  ContinueCard,
-  ModuleHeader,
-  LessonRow,
-  QuizOption,
-  MediaPlaceholder,
-} from '@/design-system/learning';
 
 function renderWithTheme(ui: React.ReactElement, mode: 'light' | 'dark' = 'light') {
   return render(<ThemeProvider initialPreference={mode}>{ui}</ThemeProvider>);

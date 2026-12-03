@@ -4,13 +4,13 @@ import { useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppError } from '@/contracts/errors';
 import type {
-  LocalStudioAnnouncement,
-  LocalStudioAuditEntry,
-  LocalStudioContentReport,
-  LocalStudioMiniProject,
-  LocalStudioLearningPath,
-  LocalStudioStudent,
-} from '@/features/studio/data/localStudioHttpRepository';
+  StudioAnnouncement,
+  StudioAuditEntry,
+  StudioContentReport,
+  StudioMiniProject,
+  StudioLearningPath,
+  StudioStudent,
+} from '@/features/studio/data/studioTypes';
 import type { StudioAdminRepository } from '@/features/studio/data/studioAdminRepository';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { Badge, Button, Card, Chip, EmptyState, ErrorState, Header, ListRow, Screen, Segment, Skeleton, Switch, Text, TextField } from '@/design-system/primitives';
@@ -44,7 +44,7 @@ export function StudioManageScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const students = useQuery<readonly LocalStudioStudent[], AppError>({
+  const students = useQuery<readonly StudioStudent[], AppError>({
     queryKey: ['studio', 'students'],
     enabled: Boolean(repo) && tab === 'students',
     queryFn: async () => {
@@ -53,7 +53,7 @@ export function StudioManageScreen() {
       return result.data;
     },
   });
-  const announcements = useQuery<readonly LocalStudioAnnouncement[], AppError>({
+  const announcements = useQuery<readonly StudioAnnouncement[], AppError>({
     queryKey: ['studio', 'announcements'],
     enabled: Boolean(repo) && tab === 'announcements',
     queryFn: async () => {
@@ -62,7 +62,7 @@ export function StudioManageScreen() {
       return result.data;
     },
   });
-  const paths = useQuery<readonly LocalStudioLearningPath[], AppError>({
+  const paths = useQuery<readonly StudioLearningPath[], AppError>({
     queryKey: ['studio', 'paths'],
     enabled: Boolean(repo) && tab === 'paths',
     queryFn: async () => {
@@ -132,7 +132,7 @@ export function StudioManageScreen() {
     }
   };
 
-  const projects = useQuery<readonly LocalStudioMiniProject[], AppError>({
+  const projects = useQuery<readonly StudioMiniProject[], AppError>({
     queryKey: ['studio', 'projects'],
     enabled: Boolean(repo) && tab === 'projects',
     queryFn: async () => {
@@ -210,7 +210,7 @@ export function StudioManageScreen() {
     }
   };
 
-  const reports = useQuery<readonly LocalStudioContentReport[], AppError>({
+  const reports = useQuery<readonly StudioContentReport[], AppError>({
     queryKey: ['studio', 'reports'],
     enabled: Boolean(repo) && tab === 'reports',
     queryFn: async () => {
@@ -237,7 +237,7 @@ export function StudioManageScreen() {
       setReportBusyId(null);
     }
   };
-  const audit = useQuery<readonly LocalStudioAuditEntry[], AppError>({
+  const audit = useQuery<readonly StudioAuditEntry[], AppError>({
     queryKey: ['studio', 'audit'],
     enabled: Boolean(repo) && tab === 'audit',
     queryFn: async () => {

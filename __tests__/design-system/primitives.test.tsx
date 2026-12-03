@@ -1,5 +1,43 @@
 import React from 'react';
 
+import { Platform } from 'react-native';
+import * as ReactNative from 'react-native';
+import { render, screen, fireEvent } from '@testing-library/react-native';
+import { ThemeProvider } from '@/providers/ThemeProvider';
+import { CourseCard } from '@/design-system/learning';
+import {
+  Text,
+  Icon,
+  Button,
+  IconButton,
+  BackButton,
+  Header,
+  Screen,
+  SafeKeyboardContainer,
+  TextField,
+  PasswordField,
+  SearchField,
+  Checkbox,
+  Radio,
+  Switch,
+  Chip,
+  Segment,
+  ListRow,
+  Avatar,
+  Card,
+  Progress,
+  Badge,
+  Divider,
+  Skeleton,
+  EmptyState,
+  ErrorState,
+  OfflineBanner,
+  Snackbar,
+  Dialog,
+  BottomSheet,
+  BrandLogo,
+} from '@/design-system/primitives';
+
 jest.mock('react-native-reanimated', () => {
   const View = jest.requireActual<typeof import('react-native')>('react-native').View;
   return { __esModule: true, default: { View, createAnimatedComponent: (component: unknown) => component }, useAnimatedStyle: (fn: () => unknown) => fn(),
@@ -40,44 +78,6 @@ jest.mock('react-native-gesture-handler', () => {
       ReactActual.createElement(Native.View, { style }, children),
   };
 });
-
-import { Platform } from 'react-native';
-import * as ReactNative from 'react-native';
-import { render, screen, fireEvent } from '@testing-library/react-native';
-import { ThemeProvider } from '@/providers/ThemeProvider';
-import { CourseCard } from '@/design-system/learning';
-import {
-  Text,
-  Icon,
-  Button,
-  IconButton,
-  BackButton,
-  Header,
-  Screen,
-  SafeKeyboardContainer,
-  TextField,
-  PasswordField,
-  SearchField,
-  Checkbox,
-  Radio,
-  Switch,
-  Chip,
-  Segment,
-  ListRow,
-  Avatar,
-  Card,
-  Progress,
-  Badge,
-  Divider,
-  Skeleton,
-  EmptyState,
-  ErrorState,
-  OfflineBanner,
-  Snackbar,
-  Dialog,
-  BottomSheet,
-  BrandLogo,
-} from '@/design-system/primitives';
 
 function renderWithTheme(ui: React.ReactElement, mode: 'light' | 'dark' = 'light') {
   return render(<ThemeProvider initialPreference={mode}>{ui}</ThemeProvider>);

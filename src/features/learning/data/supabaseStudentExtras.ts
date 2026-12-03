@@ -2,12 +2,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type { Database } from '@/data/supabase/database.types';
 import type {
+  ContentReportInput,
   LearningPathDetail,
   LearningPathSummary,
+  MiniProject,
+  MiniProjectProgress,
   MyLearningPath,
-} from '@/features/learning/data/localLearningPathHttpRepository';
-import type { MiniProject, MiniProjectProgress } from '@/features/learning/data/localMiniProjectHttpRepository';
-import type { ContentReportInput } from '@/features/learning/data/localContentReportHttpRepository';
+} from '@/features/learning/domain/studentExtrasTypes';
 import { enrollSharedCourse } from '@/features/learning/data/sharedLearning';
 import { AccountScopeManager, defaultAccountScopeManager } from '@/services/auth/accountScope';
 import { getSupabaseClient } from '@/services/supabase/client';

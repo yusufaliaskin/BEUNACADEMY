@@ -1,8 +1,8 @@
 import React from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import { LocalStudioCourseScreen } from '@/features/studio/ui/LocalStudioCourseScreen';
+import { StudioCourseScreen } from '@/features/studio/ui/StudioCourseScreen';
 
 export default function StudioCourseRoute() {
   const { courseId } = useLocalSearchParams<{ courseId?: string }>();
-  return <LocalStudioCourseScreen courseId={courseId ?? ''} />;
+  return <StudioCourseScreen courseId={courseId ?? ''} />;
 }

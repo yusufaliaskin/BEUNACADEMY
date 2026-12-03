@@ -31,7 +31,6 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
   const { colors } = useTheme();
   const { setSessionState, setRestoreError } = useAuthGate();
   const appServices = useOptionalAppServices();
-  const isLocalMode = Boolean(appServices?.localLearning);
   const repo = useMemo(() => authRepo ?? appServices?.auth ?? new SupabaseAuthRepository(), [authRepo, appServices]);
   const signInMutation = useSignIn(repo);
 
@@ -41,7 +40,7 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
   const [providerPending, setProviderPending] = useState<AuthProviderId | null>(null);
   const submitLockRef = useRef(false);
   const isFormIncomplete = !email.trim() || !password;
-  const listProviders = Platform.OS === 'web' && !isLocalMode && repo.signInWithProvider
+  const listProviders = Platform.OS === 'web' && repo.signInWithProvider
     ? repo.listSignInProviders?.bind(repo) : undefined;
   const providerQuery = useQuery({
     queryKey: ['auth', 'sign-in-providers'],
@@ -164,8 +163,7 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
             onSubmitEditing={() => void handleSignIn()}
           />
 
-          {!isLocalMode ? (
-            <View style={styles.recoveryRow}>
+          <View style={styles.recoveryRow}>
               <Button
                 label="Şifremi unuttum"
                 variant="ghost"
@@ -173,8 +171,7 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
                 style={styles.textButton}
                 onPress={() => router.push('/(auth)/reset-password')}
               />
-            </View>
-          ) : null}
+          </View>
 
           {formError ? (
             <View

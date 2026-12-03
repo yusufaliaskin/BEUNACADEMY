@@ -34,7 +34,6 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
   const services = useOptionalAppServices();
   const { session } = useAuthGate();
   const repo = useMemo(() => {
-    if (services?.localAssessment) return services.localAssessment;
     if (services?.assessment && services.assessmentExtras) {
       return createSupabasePracticeRepository({
         assessment: services.assessment,

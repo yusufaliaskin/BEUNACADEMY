@@ -7,9 +7,20 @@
 | V10.1 | PASS | E2E 20/20, Jest 74/495, APK doğrulandı |
 | V10.2 | PASS | Tüm öğrenci/admin ekranları Supabase'e bağlı; hosted material/notification E2E, tam generated hosted tipleri, regresyon 65/65 |
 | V10.3 | PASS | 45/45 route audit, 21/21 browser E2E, visual 28/28, axe 0 (8 route), device NOT_RUN |
-| V10.4 | PARTIAL | 0016 FK index, gating, 7.78GB cleanup; kaynak SQLite retirement V10.5 sonrası |
+| V10.4 | PASS | SQLite/local authority kaynakları kaldırıldı; hosted tipler tek kaynak; standalone export PASS; güvenlik 42/42 search_path, 0 FK index eksiği |
 | V10.5 | PENDING | Android rebuild + regression + GitHub |
 | V11.0 | PENDING | Signing/onay |
+
+## V10.4 PASS — Supabase-only & derin temizlik (2026-12-03)
+
+- Kaynak kaldırma: `features/local-authority`, `storage/{authority,sqlite,beun,cache,filesystem,index}`, `sync/`, `features/{downloads,gamification,calendar}`, `features/assessment/server`, tüm `local*HttpRepository` dosyaları, `scripts/{local-authority-server,run-local-authority-server,local-authority-metro-proxy}`, local harness testleri (31 dosya) silindi. `metro.config.js` proxy'siz.
+- appServices yeniden yazıldı: yalnız Supabase repo'ları (auth, catalog, publicCatalog, learning, paths, miniProjects, contentReports, quizHistory, assessment+extras, bookmarks, notifications, profile, studio). `dbManager`, SQLite, outbox, sync, download/cache/package manager, devSeed, local port'lar yok. AppServicesProvider sync/network bloğu kaldırıldı.
+- `database.types.ts` artık `hosted.types.ts` (MCP generate, 42 tablo + view + 51 fonksiyon + 43 ilişki) re-export'u; tsc 0. Legacy `answer_options_view`, `course_stats`, `saved_items`, `user_devices`, `enroll_in_course_v2`, `mark_lesson_started_v2`, `complete_lesson_v2`, `save_video_position_v2`, `record_study_minutes_v2`, `submit_quiz_verified`, `read_verified_receipt` çağrıları kaldırıldı. Bookmark artık `course_bookmarks`; notlar hosted `learning_notes` şeması; bildirimler `notifications`+`notification_reads`; final/quiz RPC'leri yalnız `api_*`.
+- 3 dependency kaldırıldı: `expo-sqlite`, `expo-file-system`, `expo-network` (package.json + lock). `app.config.ts` plugin'den expo-sqlite çıkarıldı.
+- Standalone smoke: `expo export --platform android` EXIT 0, Hermes bundle 7.07 MB, 12 MB çıktı. Supabase-only, localhost/Metro bağımlılığı yok.
+- Güvenlik: 42 SECURITY DEFINER, 0 missing `search_path`; unindexed FK 0; advisor bulguları önceki kayıtla aynı (RLS initplan/multiple permissive WARN).
+- Test: tsc 0, ESLint 0 error, Jest 43 suite / 327 test PASS. Disk: eski 295 MB debug APK silindi (`3c0152e7…ba8ee2` hash kayıtlı), android build 1.8 GB (V10.5'te temizlenecek).
+- Not: `user_devices` hosted şemada yok → push token yalnız `pushEnabled=false` gating ile; devices tablosu eklenirse BACKEND_GAPS kapanır.
 
 ## V10.3 PASS — frontend/UX kapanış (2026-12-02)
 

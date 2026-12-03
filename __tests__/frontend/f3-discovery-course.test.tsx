@@ -847,26 +847,6 @@ describe('F3 — Discovery, Search, Course & Library UI', () => {
       expect(screen.getByText('İlk ders')).toBeTruthy();
     });
 
-    it('enrols a signed-in local learner and opens the first lesson', async () => {
-      const publicCatalogRepo: PublicCatalogRepository = {
-        listCategories: jest.fn(), listCourses: jest.fn(),
-        getCourse: jest.fn().mockResolvedValue(ok({ id: 'course-1', slug: 'algoritma-temelleri',
-          title: 'Algoritma', subtitle: null, description: null, coverKey: null, difficulty: 'beginner',
-          language: 'tr', estimatedMinutes: null, category: null,
-          modules: [{ id: 'm', courseId: 'course-1', title: 'Giriş', description: null, position: 1,
-            lessons: [{ id: 'lesson-1', moduleId: 'm', title: 'İlk ders', position: 1 }] }] })),
-      };
-      const listEnrollments = jest.fn().mockResolvedValueOnce(ok({ items: [] })).mockResolvedValue(ok({ items: [{ enrollment: { courseId: 'course-1' }, progress: { lastLessonId: null } }] }));
-      const localLearning = { listEnrollments, enroll: jest.fn().mockResolvedValue(ok({ courseId: 'course-1', status: 'active', created: true })) };
-      await renderWithProviders(<CourseDetailScreen courseId="algoritma-temelleri" publicCatalogRepo={publicCatalogRepo}
-        accountIdOverride="user-1" localLearning={localLearning as never} />);
-      await waitFor(() => expect(screen.getByText('Kursa Kaydol')).toBeTruthy());
-      await fireEvent.press(screen.getByText('Kursa Kaydol'));
-      await waitFor(() => expect(screen.getByText('Başla')).toBeTruthy());
-      await fireEvent.press(screen.getByText('Başla'));
-      expect(mockPush).toHaveBeenCalledWith({ pathname: '/lesson/[id]', params: { id: 'lesson-1', courseId: 'course-1' } });
-    });
-
     it('omits null metadata, handles enroll, share, and module locked/completed states', async () => {
       const shareSpy = jest
         .spyOn(Share, 'share')

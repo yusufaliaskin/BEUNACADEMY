@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { AppError } from '@/contracts/errors';
 import type { UserId } from '@/contracts/models';
 import type { SupabaseBookmarkRepository } from '@/features/bookmarks/data/supabaseBookmarkRepository';
 import { useBookmarks, useSetBookmark } from '@/features/bookmarks/hooks/useBookmarks';
@@ -84,8 +83,6 @@ export function HomeScreen({
     [catalogRepo, appServices],
   );
   const activePublicCatalogRepo = publicCatalogRepo ?? appServices?.publicCatalog ?? null;
-  const localLearning = appServices?.localLearning ?? null;
-  const isLocalMode = Boolean(activePublicCatalogRepo && localLearning);
   const browse = useCatalogBrowse(
     activePublicCatalogRepo,
     resolvedCatalogRepo,
@@ -97,32 +94,11 @@ export function HomeScreen({
     () => bookmarkRepo ?? appServices?.bookmarks ?? getDefaultBookmarkRepo(),
     [bookmarkRepo, appServices],
   );
-  const learnerQuery = useLearnerCourses(resolvedCatalogRepo, accountId, false, continueLearningOverride === undefined && !isLocalMode, true);
-  const localEnrollmentsQuery = useQuery({
-    queryKey: ['account', accountId, 'local', 'enrollments'],
-    enabled: Boolean(isLocalMode && accountId),
-    queryFn: async () => {
-      const result = await localLearning!.listEnrollments();
-      if (!result.ok) throw result.error;
-      return result.data;
-    },
-  });
+  const learnerQuery = useLearnerCourses(resolvedCatalogRepo, accountId, false, continueLearningOverride === undefined, true);
   const latest = learnerQuery.data?.pages.flatMap((page) => page.items)[0];
-  const localLatest = localEnrollmentsQuery.data?.items[0];
   const continueLearning = continueLearningOverride !== undefined
     ? continueLearningOverride
-    : isLocalMode
-      ? localLatest
-        ? {
-            courseId: localLatest.course.id,
-            courseTitle: localLatest.course.title,
-            lessonId: localLatest.lastLesson?.id ?? null,
-            lessonTitle: localLatest.lastLesson?.title ?? 'İlk dersle başla',
-            categoryName: localLatest.course.category.name,
-            progressPercent: localLatest.progress.percent ?? 0,
-          }
-        : null
-      : latest
+    : latest
         ? {
             courseId: latest.course.id, courseTitle: latest.course.title,
             lessonId: latest.progress.lastLessonId, lessonTitle: latest.lastLessonTitle!,
@@ -303,14 +279,6 @@ export function HomeScreen({
                 actionLabel={TR_STRINGS.learning.exploreCourses}
                 onAction={() => router.push('/(tabs)/explore')}
                 testID="home-guest-discovery"
-              />
-            ) : isLocalMode && localEnrollmentsQuery.isLoading && accountId && continueLearningOverride === undefined ? (
-              <Skeleton height={100} />
-            ) : isLocalMode && localEnrollmentsQuery.error && continueLearningOverride === undefined ? (
-              <ErrorState
-                message={localEnrollmentsQuery.error instanceof AppError ? localEnrollmentsQuery.error.safeMessage : TR_STRINGS.common.errorFallback}
-                onRetry={() => void localEnrollmentsQuery.refetch()}
-                testID="home-local-enrollments-error"
               />
             ) : learnerQuery.isLoading && accountId && continueLearningOverride === undefined ? (
               <Skeleton height={100} />
