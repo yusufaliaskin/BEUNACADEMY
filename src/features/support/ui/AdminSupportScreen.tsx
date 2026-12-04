@@ -33,6 +33,7 @@ export function AdminSupportScreen() {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | SupportStatus>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | SupportCategory>('all');
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<SupportRequest | null>(null);
   const [responseDraft, setResponseDraft] = useState('');
@@ -77,7 +78,9 @@ export function AdminSupportScreen() {
     return item.subject.toLocaleLowerCase('tr-TR').includes(needle)
       || item.description.toLocaleLowerCase('tr-TR').includes(needle)
       || (studentNames[item.userId] ?? '').toLocaleLowerCase('tr-TR').includes(needle);
-  }), [requests, filter, categoryFilter, search, studentNames]);
+  }).sort((a, b) => sortOrder === 'newest'
+    ? b.createdAt.localeCompare(a.createdAt)
+    : a.createdAt.localeCompare(b.createdAt)), [requests, filter, categoryFilter, search, studentNames, sortOrder]);
 
   const openRequest = (item: SupportRequest) => {
     setSelected(item);
@@ -118,6 +121,10 @@ export function AdminSupportScreen() {
             onPress={() => setFilter(option.value)}
           />
         ))}
+      </View>
+      <View style={styles.chips}>
+        <Button label="En yeni" variant={sortOrder === 'newest' ? 'primary' : 'secondary'} size="md" onPress={() => setSortOrder('newest')} />
+        <Button label="En eski" variant={sortOrder === 'oldest' ? 'primary' : 'secondary'} size="md" onPress={() => setSortOrder('oldest')} />
       </View>
       <View style={styles.chips}>
         {CATEGORY_OPTIONS.map((option) => (
