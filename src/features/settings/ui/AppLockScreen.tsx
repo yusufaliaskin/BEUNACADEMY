@@ -1,0 +1,82 @@
+import React, { useEffect, useState } from 'react';
+import { StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+import { SPACING } from '@/design-system/tokens';
+import { Button, Card, Header, Screen, Segment, Switch, Text } from '@/design-system/primitives';
+import { authenticateWithBiometrics, hasBiometrics } from '@/services/device/deviceCapabilities';
+import { readAppLockSettings, writeAppLockSettings } from '@/services/device/appLockStorage';
+
+const TIMEOUTS = [
+  { value: '30', label: '30 sn' },
+  { value: '60', label: '1 dk' },
+  { value: '120', label: '2 dk' },
+  { value: '300', label: '5 dk' },
+];
+
+export function AppLockScreen() {
+  const router = useRouter();
+  const [enabled, setEnabled] = useState(false);
+  const [timeoutSeconds, setTimeoutSeconds] = useState(60);
+  const [capability] = useState(() => hasBiometrics());
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    void readAppLockSettings().then((settings) => {
+      setEnabled(settings.enabled);
+      setTimeoutSeconds(settings.timeoutSeconds);
+    });
+  }, []);
+
+  const update = (next: { enabled?: boolean; timeoutSeconds?: number }) => {
+    if (next.enabled !== undefined) setEnabled(next.enabled);
+    if (next.timeoutSeconds !== undefined) setTimeoutSeconds(next.timeoutSeconds);
+    void writeAppLockSettings(next);
+  };
+
+  return (
+    <Screen scroll contentStyle={styles.container} testID="app-lock-screen">
+      <Header title="Uygulama Kilidi" showBack onBack={() => router.back()} />
+      <Card style={styles.card}>
+        <Switch
+          label="Biyometrik uygulama kilidi"
+          description="Uygulamaya dönüşte cihaz doğrulaması istenir"
+          value={enabled}
+          onValueChange={(value) => {
+            if (!capability) {
+              setMessage('Bu build cihaz doğrulama modülünü içermiyor; native build sonrası etkinleştirilebilir.');
+              return;
+            }
+            update({ enabled: value });
+          }}
+          disabled={!capability}
+        />
+        <Text variant="caption" tone="secondary">Otomatik kilit süresi</Text>
+        <Segment
+          options={TIMEOUTS}
+          value={String(timeoutSeconds)}
+          onChange={(value) => update({ timeoutSeconds: Number(value) })}
+        />
+        {capability ? (
+          <Button
+            label="Cihaz Doğrulamasını Test Et"
+            variant="secondary"
+            size="md"
+            fullWidth
+            onPress={() => void authenticateWithBiometrics('BEÜN Academy doğrulama testi').then((ok) => setMessage(ok ? 'Doğrulama başarılı.' : 'Doğrulama tamamlanmadı.'))}
+          />
+        ) : (
+          <Text variant="caption" tone="muted">
+            PENDING_NATIVE_BUILD: expo-local-authentication modülü mevcut build'e dahil değil.
+            Ayar kaydedilir ancak kilit yalnız modülün bulunduğu build’de uygulanır.
+          </Text>
+        )}
+        {message ? <Text variant="caption" tone="secondary">{message}</Text> : null}
+      </Card>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { gap: SPACING.lg },
+  card: { gap: SPACING.md },
+});

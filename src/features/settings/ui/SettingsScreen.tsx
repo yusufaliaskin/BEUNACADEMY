@@ -8,6 +8,7 @@ import { useSignOut } from '@/features/auth/hooks/useAuth';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { usePreferences, useProfile, useUpdatePreferences } from '@/features/profile/hooks/useProfile';
 import { UserAvatar } from '@/features/profile/ui/UserAvatar';
+import { hasHaptics } from '@/services/device/deviceCapabilities';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { clearPendingProtectedPath } from '@/providers/AuthSceneBoundary';
@@ -210,6 +211,13 @@ export function SettingsScreen({
       <Card style={styles.card}>
         <Text variant="cardTitle">Güvenlik</Text>
         <ListRow
+          title="Uygulama Kilidi"
+          subtitle="Biyometrik doğrulama ve otomatik kilit süresi"
+          onPress={() => router.push('/settings/app-lock' as never)}
+          testID="settings-app-lock-row"
+        />
+        <Divider />
+        <ListRow
           title="İki Aşamalı Doğrulama"
           subtitle="Kimlik doğrulayıcı uygulamasıyla ek güvenlik"
           onPress={() => router.push('/settings/mfa' as never)}
@@ -258,6 +266,13 @@ export function SettingsScreen({
             setLiquidGlassMode(mode);
             if (accountId) updatePrefsMutation.mutate({ liquidGlassMode: mode });
           }}
+        />
+        <Switch
+          label="Titreşim"
+          description={hasHaptics() ? 'Buton etkileşimlerinde hafif titreşim' : 'PENDING_NATIVE_BUILD: haptics modülü bu buildde yok'}
+          value={prefs?.hapticsEnabled ?? true}
+          onValueChange={(next) => updatePrefsMutation.mutate({ hapticsEnabled: next })}
+          disabled={!hasHaptics() || prefsBusy}
         />
         <Switch
           label="Azaltılmış saydamlık"

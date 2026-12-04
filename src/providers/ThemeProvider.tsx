@@ -12,6 +12,7 @@ export interface ThemeContextValue {
   readonly reduceTransparency: boolean;
   readonly liquidGlassMode: 'full' | 'reduced' | 'flat';
   readonly fontScale: number;
+  readonly hapticsEnabled: boolean;
   readonly isThemeReady: boolean;
   readonly colors: ThemeColors;
   readonly setThemePreference: (preference: ThemePreference) => void;
@@ -20,6 +21,7 @@ export interface ThemeContextValue {
   readonly setReduceTransparency: (enabled: boolean) => void;
   readonly setLiquidGlassMode: (mode: 'full' | 'reduced' | 'flat') => void;
   readonly setFontScale: (scale: number) => void;
+  readonly setHapticsEnabled: (enabled: boolean) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -32,6 +34,7 @@ export interface ThemeProviderProps {
   initialReduceTransparency?: boolean;
   initialLiquidGlassMode?: 'full' | 'reduced' | 'flat';
   initialFontScale?: number;
+  initialHapticsEnabled?: boolean;
   /** Reading-mode color overrides (e.g. sepia) merged over the resolved palette. */
   colorOverrides?: Partial<ThemeColors>;
   /** Keeps the native splash up until the cached theme has been read. */
@@ -46,6 +49,7 @@ export function ThemeProvider({
   initialReduceTransparency = false,
   initialLiquidGlassMode = 'full',
   initialFontScale = 1,
+  initialHapticsEnabled = true,
   colorOverrides,
   initialReady = true,
 }: ThemeProviderProps) {
@@ -58,6 +62,7 @@ export function ThemeProvider({
   const [reduceTransparency, setReduceTransparency] = useState<boolean>(initialReduceTransparency);
   const [liquidGlassMode, setLiquidGlassModeState] = useState<'full' | 'reduced' | 'flat'>(initialLiquidGlassMode);
   const [fontScale, setFontScaleState] = useState<number>(initialFontScale);
+  const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(initialHapticsEnabled);
   const isThemeReady = initialReady;
 
   useEffect(() => {
@@ -135,6 +140,7 @@ export function ThemeProvider({
       reduceTransparency,
       liquidGlassMode,
       fontScale,
+      hapticsEnabled,
       isThemeReady,
       colors,
       setThemePreference: handleSetPreference,
@@ -143,6 +149,7 @@ export function ThemeProvider({
       setReduceTransparency,
       setLiquidGlassMode,
       setFontScale,
+      setHapticsEnabled,
     }),
     [
       themePreference,
@@ -153,11 +160,13 @@ export function ThemeProvider({
       reduceTransparency,
       liquidGlassMode,
       fontScale,
+      hapticsEnabled,
       isThemeReady,
       colors,
       handleSetPreference,
       setLiquidGlassMode,
       setFontScale,
+      setHapticsEnabled,
     ],
   );
 
@@ -179,6 +188,7 @@ export function useTheme(): ThemeContextValue {
     reduceTransparency: false,
     liquidGlassMode: 'full',
     fontScale: 1,
+    hapticsEnabled: true,
     isThemeReady: true,
     colors: getThemeColors('light', false),
     setThemePreference: () => {},
@@ -187,5 +197,6 @@ export function useTheme(): ThemeContextValue {
     setReduceTransparency: () => {},
     setLiquidGlassMode: () => {},
     setFontScale: () => {},
+    setHapticsEnabled: () => {},
   };
 }

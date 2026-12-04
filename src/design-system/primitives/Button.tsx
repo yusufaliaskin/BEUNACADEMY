@@ -46,7 +46,7 @@ export function Button({
   testID,
   style,
 }: ButtonProps) {
-  const { colors } = useTheme();
+  const { colors, hapticsEnabled } = useTheme();
   const [focused, setFocused] = useState(false);
   const isDisabled = disabled || loading;
   const minTarget = getMinTouchTarget();
@@ -71,7 +71,7 @@ export function Button({
       <Pressable
         testID={testID}
         disabled={isDisabled}
-        onPress={onPress}
+        onPress={() => { if (hapticsEnabled) { void import('@/services/device/deviceCapabilities').then((m) => m.triggerLightHaptic()).catch(() => undefined); } onPress?.(); }}
         onPressIn={press.onPressIn}
         onPressOut={press.onPressOut}
         onFocus={() => setFocused(true)}

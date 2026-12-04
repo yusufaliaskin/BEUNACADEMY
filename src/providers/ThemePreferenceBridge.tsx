@@ -17,12 +17,13 @@ export function ThemePreferenceBridge() {
   const { session } = useAuthGate();
   const accountId = session?.user.id ?? null;
   const { profile } = useAppServices();
-  const { setThemePreference, setReduceTransparency, setLiquidGlassMode, setFontScale } = useTheme();
+  const { setThemePreference, setReduceTransparency, setLiquidGlassMode, setFontScale, setHapticsEnabled } = useTheme();
   const preferences = usePreferences(profile, accountId);
   const savedPreference = preferences.data?.themePreference;
   const savedReduceTransparency = preferences.data?.reduceTransparency;
   const savedGlassMode = preferences.data?.liquidGlassMode;
   const savedFontScale = preferences.data?.fontScale;
+  const savedHaptics = preferences.data?.hapticsEnabled;
 
   // `undefined` = account not observed yet, so the first boot keeps provider defaults.
   const previousAccountId = useRef<string | null | undefined>(undefined);
@@ -47,7 +48,8 @@ export function ThemePreferenceBridge() {
     if (savedReduceTransparency !== undefined) setReduceTransparency(savedReduceTransparency);
     if (savedGlassMode) setLiquidGlassMode(savedGlassMode);
     if (savedFontScale !== undefined) setFontScale(Number(savedFontScale));
-  }, [accountId, savedReduceTransparency, savedGlassMode, savedFontScale, setReduceTransparency, setLiquidGlassMode, setFontScale]);
+    if (savedHaptics !== undefined) setHapticsEnabled(savedHaptics);
+  }, [accountId, savedReduceTransparency, savedGlassMode, savedFontScale, savedHaptics, setReduceTransparency, setLiquidGlassMode, setFontScale, setHapticsEnabled]);
 
   useLayoutEffect(() => {
     if (!accountId || !savedPreference) return;

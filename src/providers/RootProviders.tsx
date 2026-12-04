@@ -10,6 +10,7 @@ import { AuthGateProvider, type AuthGateStatus } from '@/providers/AuthGateConte
 import { UpdateProvider } from '@/features/updates/providers/UpdateProvider';
 import { UpdateAvailableModal } from '@/features/updates/ui/UpdateAvailableModal';
 import { LegalConsentGate } from '@/features/legal/ui/LegalConsentGate';
+import { AppLockProvider } from '@/providers/AppLockProvider';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { MotionPreferenceBridge } from '@/providers/MotionPreferenceBridge';
 import { ThemePreferenceBridge } from '@/providers/ThemePreferenceBridge';
@@ -87,6 +88,7 @@ export function RootProviders({
       <SafeAreaProvider initialMetrics={safeAreaInitialMetrics}>
         <ThemeProvider initialPreference={bootPreference} initialReady={bootReady}>
           <ErrorBoundary>
+            <AppLockProvider>
             <UpdateProvider>
             <AuthGateProvider
               initialStatus={initialAuthStatus ?? (restoreSession ? 'loading' : undefined)}
@@ -108,6 +110,7 @@ export function RootProviders({
             <UpdateAvailableModal />
             <LegalConsentGate />
             </UpdateProvider>
+            </AppLockProvider>
           </ErrorBoundary>
         </ThemeProvider>
       </SafeAreaProvider>
