@@ -39,6 +39,32 @@ export function AboutScreen() {
           kaydedilenler. Reklam, ödeme, indirme ve oyunlaştırma yoktur.
         </Text>
       </Card>
+
+      <Card style={styles.card}>
+        <Text variant="cardTitle">Sürüm Notları</Text>
+        <Text variant="label">V11.5 — Dil, erişilebilirlik ve kişiselleştirme</Text>
+        <Text variant="body" tone="secondary">
+          Türkçe/İngilizce arayüz, okuma satır aralığı, gerçek çalışma süresi takibi ve
+          hedef bağlantıları eklendi.
+        </Text>
+        <Text variant="label">V11.4 — Hesap güvenliği</Text>
+        <Text variant="body" tone="secondary">
+          İki aşamalı doğrulama, e-posta/parola değiştirme, diğer oturumları kapatma ve
+          uygulama kilidi tamamlandı.
+        </Text>
+      </Card>
+
+      <Card style={styles.card}>
+        <Text variant="cardTitle">Açık Kaynak Lisansları</Text>
+        <Text variant="body" tone="secondary">
+          Expo — MIT · React Native — MIT · React — MIT · Supabase JS — MIT ·
+          React Native Reanimated — MIT · React Native SVG — MIT · Zod — MIT ·
+          React Query — MIT
+        </Text>
+        <Text variant="caption" tone="muted">
+          Bu uygulama açık kaynak bileşenleri lisans koşullarına uygun olarak kullanır.
+        </Text>
+      </Card>
     </Screen>
   );
 }

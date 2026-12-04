@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SPACING } from '@/design-system/tokens';
-import { Card, Header, Screen, Text } from '@/design-system/primitives';
+import { Card, EmptyState, Header, Screen, SearchField, Text } from '@/design-system/primitives';
 
 const FAQ: { title: string; items: { q: string; a: string }[] }[] = [
   {
@@ -39,10 +39,37 @@ const FAQ: { title: string; items: { q: string; a: string }[] }[] = [
 
 export function HelpCenterScreen() {
   const router = useRouter();
+  const [query, setQuery] = useState('');
+  const normalized = query.trim().toLocaleLowerCase('tr-TR');
+
+  const sections = useMemo(() => {
+    if (!normalized) return FAQ;
+    return FAQ
+      .map((section) => ({
+        ...section,
+        items: section.items.filter((item) =>
+          `${section.title} ${item.q} ${item.a}`.toLocaleLowerCase('tr-TR').includes(normalized),
+        ),
+      }))
+      .filter((section) => section.items.length > 0);
+  }, [normalized]);
+
   return (
     <Screen scroll contentStyle={styles.container} testID="help-center-screen">
       <Header title="Yardım Merkezi" showBack onBack={() => router.back()} />
-      {FAQ.map((section) => (
+      <SearchField
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Yardım merkezinde ara"
+        testID="help-search"
+      />
+      {sections.length === 0 ? (
+        <EmptyState
+          title="Sonuç bulunamadı"
+          description="Farklı bir anahtar kelime deneyin veya destek talebi oluşturun."
+          icon="search-outline"
+        />
+      ) : sections.map((section) => (
         <Card key={section.title} style={styles.card}>
           <Text variant="cardTitle">{section.title}</Text>
           {section.items.map((item) => (
