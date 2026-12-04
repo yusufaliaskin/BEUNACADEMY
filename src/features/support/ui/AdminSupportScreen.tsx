@@ -7,7 +7,7 @@ import {
 } from '@/design-system/primitives';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import {
-  listAllSupportRequests, updateSupportRequest, type SupportRequest, type SupportStatus,
+  listAllSupportRequests, listSupportStudentNames, updateSupportRequest, type SupportRequest, type SupportStatus,
 } from '@/features/support/data/supportRepository';
 
 const STATUS_OPTIONS: { value: SupportStatus; label: string }[] = [
@@ -28,11 +28,14 @@ export function AdminSupportScreen() {
   const [selected, setSelected] = useState<SupportRequest | null>(null);
   const [responseDraft, setResponseDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const [studentNames, setStudentNames] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setRequests(await listAllSupportRequests());
+      const items = await listAllSupportRequests();
+      setRequests(items);
+      setStudentNames(await listSupportStudentNames(items.map((item) => item.userId)));
       setError(null);
     } catch {
       setError('Talepler yüklenemedi. Yönetici yetkinizi doğrulayın.');
@@ -47,6 +50,7 @@ export function AdminSupportScreen() {
       try {
         const items = await listAllSupportRequests();
         if (active) setRequests(items);
+        if (active) setStudentNames(await listSupportStudentNames(items.map((item) => item.userId)));
       } catch {
         if (active) setError('Talepler yüklenemedi. Yönetici yetkinizi doğrulayın.');
       } finally {
@@ -113,7 +117,9 @@ export function AdminSupportScreen() {
             <Text variant="label" style={styles.flex1}>{item.subject}</Text>
             <Badge label={STATUS_OPTIONS.find((s) => s.value === item.status)?.label ?? item.status} tone={item.status === 'resolved' ? 'success' : 'neutral'} />
           </View>
-          <Text variant="caption" tone="secondary">{item.category} · {item.createdAt.slice(0, 16).replace('T', ' ')}</Text>
+          <Text variant="caption" tone="secondary">
+            Öğrenci: {studentNames[item.userId] ?? item.userId.slice(0, 8)} · {item.category} · {item.createdAt.slice(0, 16).replace('T', ' ')}
+          </Text>
           {selected?.id === item.id ? (
             <>
               <Text variant="body" tone="secondary">{item.description}</Text>

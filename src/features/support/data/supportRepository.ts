@@ -6,6 +6,7 @@ export type SupportStatus = 'open' | 'in_review' | 'resolved' | 'closed';
 
 export interface SupportRequest {
   readonly id: string;
+  readonly userId: string;
   readonly category: SupportCategory;
   readonly subject: string;
   readonly description: string;
@@ -32,9 +33,19 @@ function client(): SupabaseClient<SupportDb> | null {
   return result.ok ? (result.data as unknown as SupabaseClient<SupportDb>) : null;
 }
 
+export async function listSupportStudentNames(userIds: readonly string[]): Promise<Record<string, string>> {
+  const c = client() as unknown as SupabaseClient | null;
+  if (!c || userIds.length === 0) return {};
+  const ids = [...new Set(userIds)];
+  const { data, error } = await c.from('profiles').select('id,display_name,username').in('id', ids);
+  if (error) return {};
+  const rows = (data ?? []) as Array<{ id: string; display_name: string | null; username: string | null }>;
+  return Object.fromEntries(rows.map((row) => [row.id, row.display_name ?? row.username ?? row.id.slice(0, 8)]));
+}
+
 function mapRow(row: SupportRow): SupportRequest {
   return {
-    id: row.id, category: row.category as SupportCategory, subject: row.subject,
+    id: row.id, userId: row.user_id, category: row.category as SupportCategory, subject: row.subject,
     description: row.description, status: row.status as SupportStatus,
     adminResponse: row.admin_response, createdAt: row.created_at, updatedAt: row.updated_at,
   };
