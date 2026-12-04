@@ -1,10 +1,13 @@
-import React, { useEffect, useState } from 'react';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 import { getLanguage, translateText } from '@/localization/languageStore';
 import { useRouter } from 'expo-router';
 import { SPACING } from '@/design-system/tokens';
 import { Badge, Button, Card, ErrorState, Header, Screen, Skeleton, Switch, Text } from '@/design-system/primitives';
 import { useAuthGate } from '@/providers/AuthGateContext';
+import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
+import { DeleteAccountDialog } from '@/features/settings/ui/DeleteAccountDialog';
 import {
   createPrivacyRequest, exportAccountData, getPrivacyPreferences, listPrivacyRequests,
   updatePrivacyPreferences, type PrivacyRequest,
@@ -16,6 +19,11 @@ const STATUS_LABELS: Record<string, string> = { pending: 'Bekliyor', in_review: 
 export function PrivacyScreen() {
   const router = useRouter();
   const { session } = useAuthGate();
+  const appServices = useOptionalAppServices();
+  const authRepo = useMemo(
+    () => appServices?.auth ?? new SupabaseAuthRepository(),
+    [appServices],
+  );
   const userId = session?.user.id ?? null;
   const [preferences, setPreferences] = useState({ analyticsOptIn: false, marketingOptIn: false });
   const [requests, setRequests] = useState<PrivacyRequest[]>([]);
@@ -23,6 +31,9 @@ export function PrivacyScreen() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!userId) return;
@@ -70,15 +81,22 @@ export function PrivacyScreen() {
     }
   };
 
-  const confirmDeletion = () => {
-    Alert.alert(
-      translateText('Hesap silme talebi', getLanguage()),
-      translateText('Bu talep hesabınızı hemen silmez. Yetkili ekip kimlik doğrulaması sonrası talebi işler.', getLanguage()),
-      [
-        { text: 'Vazgeç', style: 'cancel' },
-        { text: translateText('Talep Gönder', getLanguage()), style: 'destructive', onPress: () => void runRequest('deletion') },
-      ],
-    );
+  const confirmDeletion = async (input: { reauthTokenOrPassword: string; confirmationPhrase: string }) => {
+    if (!userId) return;
+    setDeleteLoading(true);
+    setDeleteError(null);
+    try {
+      const result = await authRepo.deleteAccount(input);
+      if (!result.ok) {
+        setDeleteError(result.error.safeMessage);
+        return;
+      }
+      setDeleteOpen(false);
+      setMessage('Hesap silme talebiniz alındı. Yetkili ekip kimlik doğrulaması sonrası talebi işleyecek.');
+      setRequests(await listPrivacyRequests(userId));
+    } finally {
+      setDeleteLoading(false);
+    }
   };
 
   if (!userId) {
@@ -109,7 +127,7 @@ export function PrivacyScreen() {
             <Text variant="cardTitle">Veri talepleri</Text>
             <Button label="Verilerimi Dışa Aktar" variant="secondary" size="lg" fullWidth loading={busy} onPress={() => void runRequest('export')} />
             <Button label="Kişisel Veri Erişim Talebi" variant="secondary" size="lg" fullWidth loading={busy} onPress={() => void runRequest('access')} />
-            <Button label="Hesap Silme Talebi" variant="danger" size="lg" fullWidth loading={busy} onPress={confirmDeletion} />
+            <Button label="Hesap Silme Talebi" variant="danger" size="lg" fullWidth loading={busy} onPress={() => { setDeleteError(null); setDeleteOpen(true); }} />
             {Platform.OS === 'web' ? <Text variant="caption" tone="muted">Dışa aktarma tarayıcıda indirilir.</Text> : null}
             {error ? <Text variant="caption" tone="danger">{error}</Text> : null}
             {message ? <Text variant="caption" tone="success">{message}</Text> : null}
@@ -128,6 +146,13 @@ export function PrivacyScreen() {
           </Text>
         </>
       )}
+      <DeleteAccountDialog
+        visible={deleteOpen}
+        loading={deleteLoading}
+        errorMessage={deleteError}
+        onConfirm={(input) => void confirmDeletion(input)}
+        onCancel={() => setDeleteOpen(false)}
+      />
     </Screen>
   );
 }
