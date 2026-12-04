@@ -51,6 +51,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: DEV_BUNDLE_IDENTIFIER,
+    permissions: ['REQUEST_INSTALL_PACKAGES'],
     adaptiveIcon: {
       backgroundColor: '#FFFFFF',
       foregroundImage: './assets/brand/kurumsallogo-tr.png',

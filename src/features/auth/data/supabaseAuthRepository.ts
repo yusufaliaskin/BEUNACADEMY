@@ -626,6 +626,18 @@ export class SupabaseAuthRepository implements AuthRepository {
     }
   }
 
+  async signOutOthers(): Promise<Result<void>> {
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+    try {
+      const { error } = await clientRes.data.auth.signOut({ scope: 'others' });
+      if (error) return err(mapSupabaseError(error));
+      return ok(undefined);
+    } catch (caught) {
+      return err(mapSupabaseError(caught));
+    }
+  }
+
   async updateEmail(newEmail: string): Promise<Result<void>> {
     const email = newEmail.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {

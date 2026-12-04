@@ -1,0 +1,232 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Platform } from 'react-native';
+import * as Application from 'expo-application';
+import { File, Paths } from 'expo-file-system';
+import type { UpdateCandidate } from '../data/githubReleaseRepository';
+import { fetchLatestStableRelease } from '../data/githubReleaseRepository';
+import { isNewerVersionCode } from '../domain/version';
+import { openApkInstaller, startApkDownload } from '../services/apkUpdateService';
+import { readUpdatePreferences, writeUpdatePreferences } from '../services/updateStorage';
+
+export type UpdatePhase =
+  | 'IDLE'
+  | 'CHECKING'
+  | 'UP_TO_DATE'
+  | 'UPDATE_AVAILABLE'
+  | 'DEFERRED'
+  | 'DOWNLOADING'
+  | 'VERIFYING'
+  | 'READY_TO_INSTALL'
+  | 'INSTALL_PERMISSION_REQUIRED'
+  | 'INSTALLING'
+  | 'CANCELLED'
+  | 'ERROR';
+
+export interface UpdateProgress {
+  readonly received: number;
+  readonly total: number;
+  readonly percent: number;
+}
+
+interface UpdateContextValue {
+  readonly phase: UpdatePhase;
+  readonly candidate: UpdateCandidate | null;
+  readonly error: string | null;
+  readonly progress: UpdateProgress | null;
+  readonly currentVersionName: string;
+  readonly currentVersionCode: number;
+  readonly lastCheckedAt: number | null;
+  readonly modalVisible: boolean;
+  readonly hasPendingUpdate: boolean;
+  checkForUpdates: (manual?: boolean) => Promise<void>;
+  dismissUpdate: () => void;
+  openModal: () => void;
+  closeModal: () => void;
+  downloadUpdate: () => Promise<void>;
+  cancelDownload: () => Promise<void>;
+  installUpdate: () => Promise<void>;
+}
+
+const UpdateContext = createContext<UpdateContextValue | null>(null);
+
+const PRODUCTION_PACKAGE = 'dev.beun.academy';
+const AUTO_CHECK_DELAY_MS = 1800;
+const CHECK_CACHE_MS = 6 * 60 * 60 * 1000;
+
+export function UpdateProvider({ children }: { children: React.ReactNode }) {
+  const applicationId = Application.applicationId ?? '';
+  const currentVersionName = Application.nativeApplicationVersion ?? '1.0.0';
+  const currentVersionCode = Number(Application.nativeBuildVersion ?? '1') || 1;
+  const isSupported = Platform.OS === 'android' && applicationId === PRODUCTION_PACKAGE;
+
+  const [phase, setPhase] = useState<UpdatePhase>('IDLE');
+  const [candidate, setCandidate] = useState<UpdateCandidate | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<UpdateProgress | null>(null);
+  const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(null);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [deferredVersionCode, setDeferredVersionCode] = useState<number | null>(null);
+  const controllerRef = useRef<{ cancel(): Promise<void> } | null>(null);
+  const busyRef = useRef(false);
+
+  useEffect(() => {
+    void readUpdatePreferences().then((prefs) => {
+      setLastCheckedAt(prefs.lastCheckedAt);
+      setDeferredVersionCode(prefs.deferredVersionCode);
+    });
+  }, []);
+
+  const checkForUpdates = useCallback(async (manual = false) => {
+    if (busyRef.current) return;
+    if (!isSupported) {
+      if (manual) {
+        setError('Güncelleme kontrolü yalnızca üretim (imzalı) uygulamada kullanılabilir.');
+        setPhase('ERROR');
+      }
+      return;
+    }
+    busyRef.current = true;
+    setError(null);
+    setPhase('CHECKING');
+    try {
+      const result = await fetchLatestStableRelease();
+      const checkedAt = Date.now();
+      setLastCheckedAt(checkedAt);
+      void writeUpdatePreferences({ lastCheckedAt: checkedAt });
+      if (result.kind === 'no-release') {
+        setCandidate(null);
+        setPhase('UP_TO_DATE');
+        return;
+      }
+      if (result.kind === 'error') {
+        setError(result.message);
+        setPhase('ERROR');
+        return;
+      }
+      const next = result.candidate;
+      const compatible = next.manifest.packageName === applicationId && next.manifest.channel === 'stable';
+      if (!compatible || !isNewerVersionCode(next.manifest.versionCode, currentVersionCode)) {
+        setCandidate(null);
+        setPhase('UP_TO_DATE');
+        return;
+      }
+      setCandidate(next);
+      const deferred = deferredVersionCode === next.manifest.versionCode;
+      setPhase(deferred && !manual ? 'DEFERRED' : 'UPDATE_AVAILABLE');
+      setModalVisible(!deferred || manual);
+    } finally {
+      busyRef.current = false;
+    }
+  }, [applicationId, currentVersionCode, deferredVersionCode, isSupported]);
+
+  useEffect(() => {
+    if (!isSupported) return;
+    if (lastCheckedAt && Date.now() - lastCheckedAt < CHECK_CACHE_MS) return;
+    const timer = setTimeout(() => void checkForUpdates(false), AUTO_CHECK_DELAY_MS);
+    return () => clearTimeout(timer);
+    // lastCheckedAt only gates the first scheduling decision.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSupported]);
+
+  const dismissUpdate = useCallback(() => {
+    setModalVisible(false);
+    if (candidate) {
+      setDeferredVersionCode(candidate.manifest.versionCode);
+      void writeUpdatePreferences({ deferredVersionCode: candidate.manifest.versionCode });
+      setPhase('DEFERRED');
+    }
+  }, [candidate]);
+
+  const downloadUpdate = useCallback(async () => {
+    if (!candidate || phase === 'DOWNLOADING' || phase === 'VERIFYING') return;
+    setError(null);
+    setProgress({ received: 0, total: candidate.manifest.sizeBytes, percent: 0 });
+    setPhase('DOWNLOADING');
+    const controller = startApkDownload(candidate, (received, total) => {
+      const safeTotal = total > 0 ? total : candidate.manifest.sizeBytes;
+      setProgress({ received, total: safeTotal, percent: Math.min(100, Math.round((received / safeTotal) * 100)) });
+      if (safeTotal > 0 && received >= safeTotal) setPhase('VERIFYING');
+    });
+    controllerRef.current = controller;
+    try {
+      await controller.promise;
+      setPhase('READY_TO_INSTALL');
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : 'UNKNOWN';
+      if (message === 'DOWNLOAD_CANCELLED') {
+        setPhase('CANCELLED');
+        return;
+      }
+      if (message === 'CHECKSUM_MISMATCH') {
+        setError('İndirilen dosyanın SHA-256 özeti doğrulanamadı. Kurulum engellendi.');
+      } else if (message === 'SIZE_MISMATCH') {
+        setError('İndirilen dosya boyutu doğrulanamadı. Kurulum engellendi.');
+      } else {
+        setError('Güncelleme indirilemedi. Bağlantınızı kontrol edip tekrar deneyin.');
+      }
+      setPhase('ERROR');
+    } finally {
+      controllerRef.current = null;
+    }
+  }, [candidate, phase]);
+
+  const cancelDownload = useCallback(async () => {
+    await controllerRef.current?.cancel();
+    controllerRef.current = null;
+    setProgress(null);
+    setPhase('CANCELLED');
+  }, []);
+
+  const installUpdate = useCallback(async () => {
+    if (!candidate) return;
+    setPhase('INSTALLING');
+    setError(null);
+    try {
+      const file = new File(Paths.cache, 'updates', candidate.manifest.apkFileName);
+      await openApkInstaller(file.uri);
+      setPhase('READY_TO_INSTALL');
+    } catch {
+      setPhase('INSTALL_PERMISSION_REQUIRED');
+      setError('Kurulum için Android ayarlarından bu kaynağa "bilinmeyen uygulama yükleme" izni vermeniz gerekir.');
+    }
+  }, [candidate]);
+
+  const openModal = useCallback(() => setModalVisible(true), []);
+  const closeModal = useCallback(() => setModalVisible(false), []);
+
+  const hasPendingUpdate = Boolean(
+    candidate && ['UPDATE_AVAILABLE', 'DEFERRED', 'DOWNLOADING', 'VERIFYING', 'READY_TO_INSTALL', 'INSTALL_PERMISSION_REQUIRED', 'INSTALLING', 'CANCELLED', 'ERROR'].includes(phase),
+  );
+
+  const value = useMemo<UpdateContextValue>(() => ({
+    phase,
+    candidate,
+    error,
+    progress,
+    currentVersionName,
+    currentVersionCode,
+    lastCheckedAt,
+    modalVisible,
+    hasPendingUpdate,
+    checkForUpdates,
+    dismissUpdate,
+    openModal,
+    closeModal,
+    downloadUpdate,
+    cancelDownload,
+    installUpdate,
+  }), [phase, candidate, error, progress, currentVersionName, currentVersionCode, lastCheckedAt, modalVisible, hasPendingUpdate, checkForUpdates, dismissUpdate, openModal, closeModal, downloadUpdate, cancelDownload, installUpdate]);
+
+  return <UpdateContext.Provider value={value}>{children}</UpdateContext.Provider>;
+}
+
+export function useAppUpdate(): UpdateContextValue {
+  const ctx = useContext(UpdateContext);
+  if (!ctx) throw new Error('useAppUpdate must be used inside UpdateProvider');
+  return ctx;
+}
+
+/** For screens rendered in isolation (tests, previews) where the provider may be absent. */
+export function useOptionalAppUpdate(): UpdateContextValue | null {
+  return useContext(UpdateContext);
+}

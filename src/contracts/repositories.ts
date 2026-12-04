@@ -98,6 +98,8 @@ export interface AuthRepository {
   updatePassword(newPassword: string): Promise<Result<void>>;
   /** Sends a Supabase email-change confirmation to the new address. */
   updateEmail?(newEmail: string): Promise<Result<void>>;
+  /** Revokes every other refresh token/session for the current account. */
+  signOutOthers?(): Promise<Result<void>>;
   /** Re-authenticated password change; port implementations must verify the current password. */
   changePassword?(currentPassword: string, newPassword: string): Promise<Result<void>>;
   exchangeAuthCode(callbackUrl: string): Promise<Result<AuthCallbackSession>>;

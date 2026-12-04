@@ -10,6 +10,7 @@ import type { PublicCatalogCourseSummary, PublicCatalogRepository } from '@/feat
 import { useCatalogBrowse } from '@/features/courses/hooks/useCatalogBrowse';
 import { useLearnerCourses } from '@/features/courses/hooks/useCatalog';
 import { UserAvatar } from '@/features/profile/ui/UserAvatar';
+import { useOptionalAppUpdate } from '@/features/updates/providers/UpdateProvider';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
@@ -75,6 +76,7 @@ export function HomeScreen({
   const router = useRouter();
   const { session } = useAuthGate();
   const { colors } = useTheme();
+  const appUpdate = useOptionalAppUpdate();
   const accountId = accountIdOverride !== undefined ? accountIdOverride : (session?.user.id ?? null);
   const { tabBarHeight, safeBottomInset } = useTabBarInset();
   const { width: viewportWidth } = useWindowDimensions();
@@ -189,6 +191,21 @@ export function HomeScreen({
           {viewportWidth < 768 ? <BrandLogo size={44} /> : null}
         </View>
         <View style={styles.headerActions}>
+          {appUpdate?.hasPendingUpdate ? (
+            <View>
+              <IconButton
+                name="cloud-download-outline"
+                accessibilityLabel="Yazılım güncellemesi mevcut"
+                onPress={() => appUpdate?.openModal()}
+                testID="home-update-button"
+              />
+              <View
+                pointerEvents="none"
+                style={[styles.notificationDot, { backgroundColor: colors.danger }]}
+                testID="home-update-dot"
+              />
+            </View>
+          ) : null}
           {accountId ? (
             <View>
               <IconButton

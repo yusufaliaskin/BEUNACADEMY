@@ -21,6 +21,7 @@ import {
   Dialog,
   Divider,
   Header,
+  Icon,
   ListRow,
   Screen,
   Segment,
@@ -82,6 +83,9 @@ export function SettingsScreen({
   const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [othersDialogVisible, setOthersDialogVisible] = useState(false);
+  const [othersBusy, setOthersBusy] = useState(false);
+  const [othersMessage, setOthersMessage] = useState<string | null>(null);
   const [motionError, setMotionError] = useState<{ accountId: string; message: string } | null>(null);
 
   const prefs = preferencesQuery.data;
@@ -196,6 +200,18 @@ export function SettingsScreen({
       </Card>
 
       <Card style={styles.card}>
+        <Text variant="cardTitle">Güvenlik</Text>
+        <ListRow
+          title="Diğer Oturumlardan Çıkış"
+          subtitle="Bu hesaba açık diğer tüm cihaz oturumlarını sonlandırır"
+          leading={<Icon name="shield-checkmark-outline" size={20} tone="secondary" />}
+          onPress={() => setOthersDialogVisible(true)}
+          testID="settings-sign-out-others-row"
+        />
+        {othersMessage ? <Text variant="caption" tone={othersMessage.startsWith('Diğer') ? 'success' : 'danger'}>{othersMessage}</Text> : null}
+      </Card>
+
+      <Card style={styles.card}>
         <Text variant="cardTitle">Görünüm</Text>
         <Segment
           options={THEME_OPTIONS}
@@ -268,6 +284,13 @@ export function SettingsScreen({
         />
         <Divider />
         <ListRow
+          title="Yazılım Güncelleme"
+          subtitle="Sürüm kontrolü ve uygulama güncellemesi"
+          onPress={() => router.push('/settings/update' as never)}
+          testID="settings-update-row"
+        />
+        <Divider />
+        <ListRow
           title="Uygulama Hakkında"
           subtitle="Sürüm, kapsam ve veri kaynağı"
           onPress={() => router.push('/settings/about' as never)}
@@ -284,6 +307,13 @@ export function SettingsScreen({
 
       <Card style={styles.card}>
         <Text variant="cardTitle">Destek</Text>
+        <ListRow
+          title="Yardım Merkezi"
+          subtitle="Hesap, kurslar, dersler ve teknik sorunlar"
+          onPress={() => router.push('/settings/help' as never)}
+          testID="settings-help-row"
+        />
+        <Divider />
         <Text variant="caption" tone="secondary">
           Kurumsal destek için üniversite bilgi işlem biriminizle iletişime geçebilirsiniz.
           Uygulama içinde onaysız bir destek adresi yayımlanmaz.
@@ -310,6 +340,24 @@ export function SettingsScreen({
           }}
         />
       </View>
+
+      <Dialog
+        visible={othersDialogVisible}
+        title="Diğer Oturumlardan Çıkış"
+        message="Bu hesaba bağlı diğer tüm cihazlardaki oturumlar kapatılacak. Bu cihazdaki oturumunuz açık kalır."
+        confirmLabel={othersBusy ? 'İşleniyor…' : 'Çıkış Yap'}
+        onConfirm={() => {
+          if (othersBusy) return;
+          setOthersBusy(true);
+          void (async () => {
+            const result = aRepo.signOutOthers ? await aRepo.signOutOthers() : { ok: false as const, error: { safeMessage: 'Bu sürümde desteklenmiyor.' } };
+            setOthersBusy(false);
+            setOthersDialogVisible(false);
+            setOthersMessage(result.ok ? 'Diğer oturumlar kapatıldı.' : result.error.safeMessage);
+          })();
+        }}
+        onCancel={() => setOthersDialogVisible(false)}
+      />
 
       <Dialog
         visible={logoutWarningVisible}

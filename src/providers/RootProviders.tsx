@@ -7,6 +7,8 @@ import type { AuthSession, ThemePreference } from '@/contracts';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { AppServicesProvider } from '@/providers/AppServicesProvider';
 import { AuthGateProvider, type AuthGateStatus } from '@/providers/AuthGateContext';
+import { UpdateProvider } from '@/features/updates/providers/UpdateProvider';
+import { UpdateAvailableModal } from '@/features/updates/ui/UpdateAvailableModal';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { MotionPreferenceBridge } from '@/providers/MotionPreferenceBridge';
 import { ThemePreferenceBridge } from '@/providers/ThemePreferenceBridge';
@@ -84,6 +86,7 @@ export function RootProviders({
       <SafeAreaProvider initialMetrics={safeAreaInitialMetrics}>
         <ThemeProvider initialPreference={bootPreference} initialReady={bootReady}>
           <ErrorBoundary>
+            <UpdateProvider>
             <AuthGateProvider
               initialStatus={initialAuthStatus ?? (restoreSession ? 'loading' : undefined)}
               resolveSession={restoreSession ? undefined : resolveSession}
@@ -101,6 +104,8 @@ export function RootProviders({
                 </AppServicesProvider>
               </QueryClientProvider>
             </AuthGateProvider>
+            <UpdateAvailableModal />
+            </UpdateProvider>
           </ErrorBoundary>
         </ThemeProvider>
       </SafeAreaProvider>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import Constants from 'expo-constants';
+import * as Application from 'expo-application';
 import { useRouter } from 'expo-router';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { BrandLogo, Card, Header, Screen, Text } from '@/design-system/primitives';
@@ -14,8 +15,8 @@ function resolveDataMode(appServices: ReturnType<typeof useOptionalAppServices>)
 export function AboutScreen() {
   const router = useRouter();
   const appServices = useOptionalAppServices();
-  const version = Constants.expoConfig?.version ?? '1.0.0';
-  const build = Constants.expoConfig?.android?.versionCode ?? null;
+  const version = Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '1.0.0';
+  const build = Application.nativeBuildVersion ?? Constants.expoConfig?.android?.versionCode ?? null;
 
   return (
     <Screen scroll contentStyle={styles.container} testID="about-screen">
