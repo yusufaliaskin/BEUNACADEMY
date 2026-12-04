@@ -283,16 +283,20 @@ function AuthenticatedCourseDetailScreen({
       ) : (
         <>
           <View style={styles.coverWrap}>
+            <CourseCover
+              aspectRatio={16 / 9}
+              radius={RADIUS.card}
+              icon={getSubjectVisual(detail.course.category?.name ?? detail.course.title).icon}
+              tone={getSubjectVisual(detail.course.category?.name ?? detail.course.title).tone}
+            />
             {detail.course.coverUrl ? (
               <Image
                 source={{ uri: detail.course.coverUrl }}
-                style={styles.coverImage}
+                style={styles.coverOverlay}
                 resizeMode="cover"
                 accessibilityLabel={detail.course.title}
               />
-            ) : (
-              <CourseCover aspectRatio={16 / 9} radius={RADIUS.card} icon={getSubjectVisual(detail.course.category?.name ?? detail.course.title).icon} tone={getSubjectVisual(detail.course.category?.name ?? detail.course.title).tone} />
-            )}
+            ) : null}
           </View>
 
           <View style={styles.titleBlock}>
@@ -627,11 +631,15 @@ function PublicCourseMetadata({
   return (
     <>
       <View style={styles.coverWrap}>
+        <CourseCover
+          aspectRatio={16 / 9}
+          radius={RADIUS.card}
+          icon={getSubjectVisual(detail.category?.name ?? detail.title).icon}
+          tone={getSubjectVisual(detail.category?.name ?? detail.title).tone}
+        />
         {detail.coverUrl ? (
-          <Image source={{ uri: detail.coverUrl }} style={styles.coverImage} resizeMode="cover" accessibilityLabel={detail.title} />
-        ) : (
-          <CourseCover aspectRatio={16 / 9} radius={RADIUS.card} icon={getSubjectVisual(detail.category?.name ?? detail.title).icon} tone={getSubjectVisual(detail.category?.name ?? detail.title).tone} />
-        )}
+          <Image source={{ uri: detail.coverUrl }} style={styles.coverOverlay} resizeMode="cover" accessibilityLabel={detail.title} />
+        ) : null}
       </View>
       <View style={styles.titleBlock}>
         {detail.category ? <Badge label={detail.category.name} tone="info" /> : null}
@@ -759,6 +767,14 @@ const styles = StyleSheet.create({
   coverImage: {
     width: '100%',
     aspectRatio: 16 / 9,
+    borderRadius: RADIUS.card,
+  },
+  coverOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     borderRadius: RADIUS.card,
   },
   titleBlock: {
