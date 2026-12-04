@@ -128,3 +128,29 @@ export async function getStudyProgress(userId: string): Promise<StudyProgress> {
     weeklyGoalMet: weeklyGoalMinutes > 0 && weekMinutes >= weeklyGoalMinutes,
   };
 }
+
+/** Aggregates real study minutes per local calendar day for the account's timezone. */
+export async function getStudyMinutesByDay(userId: string): Promise<Record<string, number>> {
+  const c = client();
+  if (!c) return {};
+  const settings = await c
+    .from('user_settings')
+    .select('timezone')
+    .eq('profile_id', userId)
+    .maybeSingle();
+  if (settings.error) throw settings.error;
+  const timeZone = (settings.data as { timezone: string | null } | null)?.timezone || 'Europe/Istanbul';
+  const since = new Date(Date.now() - 400 * 24 * 60 * 60 * 1000).toISOString();
+  const sessions = await c
+    .from('study_sessions')
+    .select('minutes,occurred_at')
+    .eq('profile_id', userId)
+    .gte('occurred_at', since);
+  if (sessions.error) throw sessions.error;
+  const byDay: Record<string, number> = {};
+  for (const session of (sessions.data ?? []) as Array<{ minutes: number; occurred_at: string }>) {
+    const day = localDay(timeZone, new Date(session.occurred_at));
+    byDay[day] = (byDay[day] ?? 0) + session.minutes;
+  }
+  return byDay;
+}

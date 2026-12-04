@@ -372,6 +372,7 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   'Etkin': 'Active',
   'Dil tercihi kaydedildi.': 'Language preference saved.',
   'Tamamlanma:': 'Completed:',
+  'Gösterilen dakikalar gerçek çalışma oturumlarından; çalışma yoksa haftalık plandan alınır. Ders sayıları gerçek tamamlamalardan gelir.': 'Displayed minutes come from real study sessions; when none exist, the weekly plan is shown. Lesson counts come from real completions.',
   'Yanıtlandı': 'Answered',
   'İnceleniyor': 'In review',
   'En yeni': 'Newest',

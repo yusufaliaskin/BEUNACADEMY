@@ -7,6 +7,7 @@ import { Button, Card, ErrorState, Header, Screen, Skeleton, Text } from '@/desi
 import { useTheme } from '@/providers/ThemeProvider';
 import { getLearningHistory, type HistoryItem } from '../data/learningInsightsRepository';
 import { getStudyPlan, type StudyPlanDay } from '../data/studyPlanRepository';
+import { getStudyMinutesByDay } from '../data/studySessionRepository';
 
 const WEEKDAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
@@ -22,6 +23,7 @@ export function StudyCalendarScreen() {
   const userId = session?.user.id ?? null;
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [plan, setPlan] = useState<StudyPlanDay[]>([]);
+  const [minutesByDate, setMinutesByDate] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(Boolean(userId));
   const [error, setError] = useState<string | null>(null);
   const [monthOffset, setMonthOffset] = useState(0);
@@ -29,11 +31,12 @@ export function StudyCalendarScreen() {
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    Promise.all([getLearningHistory(userId), getStudyPlan(userId)])
-      .then(([items, planItems]) => {
+    Promise.all([getLearningHistory(userId), getStudyPlan(userId), getStudyMinutesByDay(userId)])
+      .then(([items, planItems, minutes]) => {
         if (!active) return;
         setHistory(items);
         setPlan(planItems);
+        setMinutesByDate(minutes);
       })
       .catch(() => { if (active) setError('Takvim verileri yüklenemedi.'); })
       .finally(() => { if (active) setLoading(false); });
@@ -89,6 +92,7 @@ export function StudyCalendarScreen() {
                 const dateKey = `${monthKey}-${String(cell.day).padStart(2, '0')}`;
                 const planned = planByWeekday.get(cell.weekday) ?? 0;
                 const completed = completedByDate.get(dateKey) ?? 0;
+                const studied = minutesByDate[dateKey] ?? 0;
                 return (
                   <View
                     key={dateKey}
@@ -100,16 +104,20 @@ export function StudyCalendarScreen() {
                     ]}
                   >
                     <Text variant="caption">{cell.day}</Text>
-                    {planned > 0 ? <Text variant="caption" tone="muted" style={styles.mini}>{planned}dk</Text> : null}
+                    {studied > 0 ? (
+                      <Text variant="caption" tone="accent" style={styles.mini}>{`${studied} dk`}</Text>
+                    ) : planned > 0 ? (
+                      <Text variant="caption" tone="muted" style={styles.mini}>{`${planned} dk`}</Text>
+                    ) : null}
                     {completed > 0 ? (
-                      <Text variant="caption" tone="accent" style={styles.mini}>{completed} ders</Text>
+                      <Text variant="caption" tone="accent" style={styles.mini}>{`${completed} ders`}</Text>
                     ) : null}
                   </View>
                 );
               })}
             </View>
             <Text variant="caption" tone="muted">
-              Planlanan dakikalar haftalık çalışma planından, ders sayıları gerçek tamamlama kayıtlarından gelir.
+              Gösterilen dakikalar gerçek çalışma oturumlarından; çalışma yoksa haftalık plandan alınır. Ders sayıları gerçek tamamlamalardan gelir.
             </Text>
           </Card>
         </>
