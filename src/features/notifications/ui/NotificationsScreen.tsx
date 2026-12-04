@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import type { AppNotification, UserId } from '@/contracts/models';
 import { SupabaseNotificationRepository } from '@/features/notifications/data/supabaseNotificationRepository';
+import { listAnnouncements } from '@/features/notifications/data/announcementsRepository';
 import { validateNotificationRoute } from '@/features/notifications/domain/routeAllowlist';
 import {
   useMarkAllNotificationsRead,
@@ -53,6 +55,12 @@ export function NotificationsScreen({
   const markAllMutation = useMarkAllNotificationsRead(repo, accountId);
 
   const [routeNotice, setRouteNotice] = useState<string | null>(null);
+  const announcementsQuery = useQuery({
+    queryKey: ['announcements', 'feed', accountId],
+    queryFn: listAnnouncements,
+    enabled: Boolean(accountId),
+  });
+  const announcements = announcementsQuery.data ?? [];
 
   const items = notificationsQuery.data?.items ?? [];
 
@@ -110,6 +118,19 @@ export function NotificationsScreen({
         </View>
       ) : null}
 
+      {announcements.length > 0 ? (
+        <Card style={styles.card} testID="announcements-feed">
+          <Text variant="sectionTitle">Duyurular</Text>
+          {announcements.map((item) => (
+            <View key={item.id} style={styles.announcement}>
+              <Text variant="label">{item.title}</Text>
+              <Text variant="body" tone="secondary">{item.body}</Text>
+              <Text variant="caption" tone="muted">{item.createdAt.slice(0, 10)}</Text>
+            </View>
+          ))}
+        </Card>
+      ) : null}
+
       {notificationsQuery.isLoading ? (
         <Card style={styles.card}>
           <Skeleton height={24} width="70%" />
@@ -160,5 +181,9 @@ const styles = StyleSheet.create({
   },
   card: {
     gap: SPACING.xs,
+  },
+  announcement: {
+    gap: SPACING.xs,
+    paddingVertical: SPACING.sm,
   },
 });
