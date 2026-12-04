@@ -1,0 +1,38 @@
+import React, { useMemo } from 'react';
+import { Slot, useRouter } from 'expo-router';
+import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
+import { useProfile } from '@/features/profile/hooks/useProfile';
+import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { useAuthGate } from '@/providers/AuthGateContext';
+import { ErrorState, Header, Screen, Skeleton } from '@/design-system/primitives';
+import { SPACING } from '@/design-system/tokens';
+import { StyleSheet } from 'react-native';
+
+/** Admin-only route group. Data RPCs also enforce is_admin server-side. */
+export default function StudioLayout() {
+  const router = useRouter();
+  const { session } = useAuthGate();
+  const appServices = useOptionalAppServices();
+  const repo = useMemo(
+    () => appServices?.profile ?? new SupabaseProfileRepository(),
+    [appServices],
+  );
+  const profile = useProfile(repo, session?.user.id ?? null);
+
+  if (profile.isLoading) {
+    return <Screen contentStyle={styles.center}><Skeleton height={120} /></Screen>;
+  }
+  if (profile.error || profile.data?.role !== 'admin') {
+    return (
+      <Screen contentStyle={styles.center}>
+        <Header title="Yönetim" showBack onBack={() => router.back()} />
+        <ErrorState message="Bu alan yalnızca yetkili yöneticilere açıktır." />
+      </Screen>
+    );
+  }
+  return <Slot />;
+}
+
+const styles = StyleSheet.create({
+  center: { gap: SPACING.lg },
+});

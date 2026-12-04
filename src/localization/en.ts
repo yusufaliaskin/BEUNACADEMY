@@ -372,6 +372,7 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   'Etkin': 'Active',
   'Dil tercihi kaydedildi.': 'Language preference saved.',
   'Tamamlanma:': 'Completed:',
+  'Bu alan yalnızca yetkili yöneticilere açıktır.': 'This area is open only to authorized administrators.',
   'Bağlı Hesaplar': 'Linked Accounts',
   'Bu hesapla ilişkili oturum açma sağlayıcıları': 'Sign-in providers linked to this account',
   'Kabul edilen cevaplar (her satır bir cevap)': 'Accepted answers (one per line)',
