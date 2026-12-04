@@ -33,6 +33,7 @@ import {
 import { useReadingScale } from '@/features/learning/hooks/useReadingScale';
 import { ReadingScaleControl } from '@/features/learning/ui/ReadingScaleControl';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
+import { syncReminderSchedule } from '@/services/device/reminderScheduler';
 
 const THEME_OPTIONS = [
   { value: 'system', label: 'Sistem' },
@@ -420,7 +421,23 @@ export function SettingsScreen({
             disabled={updatePrefsMutation.isPending}
             value={prefs.remindersEnabled}
             onValueChange={(next) =>
-              updatePrefsMutation.mutate({ remindersEnabled: next })
+              updatePrefsMutation.mutate(
+                { remindersEnabled: next },
+                {
+                  onSuccess: () => {
+                    if (!accountId) return;
+                    const days = prefs.reminderDays
+                      ? prefs.reminderDays.split(',').map(Number).filter((day) => day >= 1 && day <= 7)
+                      : [];
+                    void syncReminderSchedule({
+                      accountId,
+                      enabled: next,
+                      time: prefs.reminderTime ?? '20:00',
+                      days,
+                    });
+                  },
+                },
+              )
             }
           />
           {updatePrefsMutation.error && updatePrefsMutation.variables &&
@@ -433,8 +450,8 @@ export function SettingsScreen({
         <Text variant="cardTitle">Tercihler & Bilgi</Text>
         <ListRow
           title="Dil"
-          subtitle={prefs?.language === 'tr' || !prefs ? 'Türkçe' : prefs.language}
-          trailing={<Badge label="Türkçe" tone="success" />}
+          subtitle={prefs?.language === 'en' ? 'English' : 'Türkçe'}
+          trailing={<Badge label={prefs?.language === 'en' ? 'English' : 'Türkçe'} tone="success" />}
           onPress={() => router.push('/settings/language' as never)}
           testID="settings-language-row"
         />

@@ -62,7 +62,12 @@ export function LearningStatsScreen() {
             <Text variant="cardTitle">Çalışma süresi</Text>
             <View style={styles.grid}>
               <StatCell label="Bugün" value={`${study?.todayMinutes ?? 0} / ${study?.dailyGoalMinutes ?? 15} dk`} />
-              <StatCell label="Bu hafta" value={`${study?.weekMinutes ?? 0} / ${study?.weeklyGoalMinutes ?? 0} dk`} />
+              <StatCell
+                label="Bu hafta"
+                value={study && study.weeklyGoalMinutes > 0
+                  ? `${study.weekMinutes} / ${study.weeklyGoalMinutes} dk`
+                  : `${study?.weekMinutes ?? 0} dk`}
+              />
             </View>
             <Text variant="caption" tone={study?.dailyGoalMet ? 'success' : 'secondary'}>
               {study?.dailyGoalMet ? 'Günlük hedef tamamlandı' : 'Günlük hedef henüz tamamlanmadı'}
