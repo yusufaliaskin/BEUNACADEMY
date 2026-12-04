@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import { env, resolveSupabasePublicConfig } from '@/config/env';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type {
@@ -384,16 +385,19 @@ export class SupabaseAuthRepository implements AuthRepository {
       });
       if (!response.ok) return err(mapSupabaseError({ status: response.status }));
       const settings = await response.json() as { external?: Partial<Record<AuthProviderId, unknown>> };
-      const providers: readonly AuthProviderId[] = ['google', 'apple'];
+      const providers: readonly AuthProviderId[] = ['google', 'apple', 'github'];
       return ok(providers.filter((provider) => settings?.external?.[provider] === true));
     } catch (error) {
       return err(mapSupabaseError(error));
     }
   }
 
-  /** Starts the configured OAuth/PKCE redirect in the web browser. */
-  async signInWithProvider(provider: AuthProviderId): Promise<Result<void>> {
-    if (provider !== 'google' && provider !== 'apple') {
+  /**
+   * Starts OAuth through Supabase PKCE. Web navigates the current tab; native opens
+   * the system browser, captures the deep-link callback and exchanges the code.
+   */
+  async signInWithProvider(provider: AuthProviderId): Promise<Result<AuthSession | null>> {
+    if (provider !== 'google' && provider !== 'apple' && provider !== 'github') {
       return err(new AppError({
         code: 'VALIDATION',
         messageKey: 'auth.providerUnsupported',
@@ -401,31 +405,60 @@ export class SupabaseAuthRepository implements AuthRepository {
         retryable: false,
       }));
     }
-    const webOrigin = getBrowserOrigin();
-    if (!webOrigin) {
-      return err(new AppError({
-        code: 'FORBIDDEN',
-        messageKey: 'auth.providerBrowserOnly',
-        safeMessage: 'Sosyal giriş şu anda yalnızca web tarayıcısında kullanılabilir.',
-        retryable: false,
-      }));
-    }
 
     const clientRes = this.resolveClient();
     if (!clientRes.ok) return clientRes;
-
+    const client = clientRes.data;
     const correlationId = generateCorrelationId();
+    const webOrigin = getBrowserOrigin();
+
     try {
-      const { error } = await clientRes.data.auth.signInWithOAuth({
+      if (webOrigin) {
+        const { error } = await client.auth.signInWithOAuth({
+          provider,
+          options: { redirectTo: authCallbackUrl(webOrigin) },
+        });
+        if (error) {
+          const normalized = normalizeAuthError(error, 'signIn', correlationId);
+          logSafeError(normalized);
+          return err(normalized);
+        }
+        return ok(null);
+      }
+
+      const redirectTo = authCallbackUrl();
+      const { data, error } = await client.auth.signInWithOAuth({
         provider,
-        options: { redirectTo: authCallbackUrl(webOrigin) },
+        options: { redirectTo, skipBrowserRedirect: true },
       });
       if (error) {
         const normalized = normalizeAuthError(error, 'signIn', correlationId);
         logSafeError(normalized);
         return err(normalized);
       }
-      return ok(undefined);
+      if (!data?.url) {
+        return err(new AppError({
+          code: 'UNKNOWN',
+          messageKey: 'auth.providerStartFailed',
+          safeMessage: 'Sosyal giriş başlatılamadı. Lütfen tekrar deneyin.',
+          retryable: true,
+        }));
+      }
+
+      const browserResult = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+      if (browserResult.type !== 'success' || !browserResult.url) {
+        return err(new AppError({
+          code: 'AUTH_REQUIRED',
+          messageKey: 'auth.providerCancelled',
+          safeMessage: 'Sosyal giriş iptal edildi.',
+          retryable: true,
+          causeCode: `OAUTH_${browserResult.type.toUpperCase()}`,
+        }));
+      }
+
+      const exchanged = await this.exchangeAuthCode(browserResult.url);
+      if (!exchanged.ok) return exchanged;
+      return ok(exchanged.data);
     } catch (caught) {
       const normalized = normalizeAuthError(caught, 'signIn', correlationId);
       logSafeError(normalized);

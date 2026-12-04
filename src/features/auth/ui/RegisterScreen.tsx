@@ -1,8 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { env } from '@/config/env';
-import type { AuthSession } from '@/contracts/models';
+import type { AuthProviderId, AuthSession } from '@/contracts/models';
 import type { AuthRepository } from '@/contracts/repositories';
 import {
   SupabaseAuthRepository,
@@ -14,6 +15,7 @@ import { publishAuthenticatedSession, useAuthGate } from '@/providers/AuthGateCo
 import { consumePendingProtectedPath } from '@/providers/AuthSceneBoundary';
 import { useTheme } from '@/providers/ThemeProvider';
 import { RADIUS, SPACING } from '@/design-system/tokens';
+import { SocialAuthButtons } from './SocialAuthButtons';
 import {
   BrandLogo,
   Button,
@@ -64,7 +66,54 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [pendingSession, setPendingSession] = useState<AuthSession | null>(null);
+  const [providerPending, setProviderPending] = useState<AuthProviderId | null>(null);
   const submitLockRef = useRef(false);
+
+  const listProviders = repo.signInWithProvider
+    ? repo.listSignInProviders?.bind(repo) : undefined;
+  const providerQuery = useQuery({
+    queryKey: ['auth', 'sign-in-providers'],
+    queryFn: listProviders ? async ({ signal }) => {
+      const result = await listProviders(signal);
+      if (!result.ok) throw result.error;
+      return result.data;
+    } : skipToken,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const providers = listProviders ? providerQuery.data : undefined;
+
+  const handleProviderSignIn = async (provider: AuthProviderId) => {
+    if (providerPending || !repo.signInWithProvider) return;
+    setFormError(null);
+    setProviderPending(provider);
+    try {
+      const result = await repo.signInWithProvider(provider);
+      if (!result.ok) {
+        setFormError(result.error.safeMessage);
+        setProviderPending(null);
+        return;
+      }
+      if (result.data) {
+        await publishAuthenticatedSession(
+          result.data,
+          setSessionState,
+          setRestoreError,
+          appServices ? (accountId) => appServices.transitionAccount(accountId) : undefined,
+        );
+        router.replace((consumePendingProtectedPath() ?? '/(tabs)/home') as Href);
+        return;
+      }
+      // Web: the browser navigates to the provider; pending stays until unmount.
+    } catch (error) {
+      const safeMessage =
+        error && typeof error === 'object' && 'safeMessage' in error
+          ? String((error as { safeMessage: string }).safeMessage)
+          : 'Sosyal giriş başlatılamadı.';
+      setFormError(safeMessage);
+      setProviderPending(null);
+    }
+  };
   const passwordMismatch = confirmPassword.length > 0 && password !== confirmPassword;
   const passwordConfirmationError =
     confirmPasswordError ?? (passwordMismatch ? 'Parolalar eşleşmiyor.' : null);
@@ -289,6 +338,14 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
               loading={signUpMutation.isPending}
               disabled={isFormIncomplete || signUpMutation.isPending}
               onPress={() => void handleSignUp()}
+            />
+
+            <SocialAuthButtons
+              enabledProviders={providers}
+              pendingProvider={providerPending}
+              disabled={signUpMutation.isPending}
+              onProviderPress={(provider) => void handleProviderSignIn(provider)}
+              testIDPrefix="register-provider"
             />
           </View>
         )}

@@ -35,7 +35,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: 'Beün Academy',
   slug: 'beun-academy',
   version: '1.0.0',
-  scheme: 'beunacademy',
+  // Separate deep-link schemes prevent OAuth callbacks from crossing between the
+  // development client and the standalone app. Standalone builds set APP_ENV=production.
+  scheme: APP_ENV === 'production' ? 'beunacademy' : 'beunacademy-dev',
   icon: './assets/brand/kurumsallogo-tr.png',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
@@ -77,6 +79,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     }],
     'expo-font',
     'expo-secure-store',
+    'expo-web-browser',
     'expo-localization',
     'expo-video',
   ],

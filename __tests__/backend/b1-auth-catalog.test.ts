@@ -1,4 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
+import { Platform } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/data/supabase/database.types';
 import { AppError } from '@/contracts/errors';
@@ -9,6 +11,7 @@ import {
 } from '@/services/supabase/client';
 import { mapSupabaseError, normalizeAuthError } from '@/services/supabase/errorMapper';
 import {
+  ALLOWED_AUTH_CALLBACK_URL,
   PkceReplayTracker,
   validateAuthRedirectUrl,
   validatePkceCallback,
@@ -21,6 +24,8 @@ import {
   matchesTurkishSearch,
   normalizeTurkishSearch,
 } from '@/features/discovery/domain/searchUtils';
+
+jest.mock('expo-web-browser', () => ({ openAuthSessionAsync: jest.fn() }));
 
 /* -------------------------------------------------------------------------- */
 /* Helpers & In-Memory Fakes                                                  */
@@ -205,11 +210,11 @@ describe('B1 — Auth, PKCE, SecureStore, Account Isolation, Catalog & Enrollmen
       await repo.resendVerificationEmail(email);
       expect(signUp).toHaveBeenCalledWith({
         email, password: 'password123', options: {
-          emailRedirectTo: 'beunacademy://auth/callback', data: { display_name: 'Test User' },
+          emailRedirectTo: ALLOWED_AUTH_CALLBACK_URL, data: { display_name: 'Test User' },
         },
       });
       expect(resend).toHaveBeenCalledWith({
-        type: 'signup', email, options: { emailRedirectTo: 'beunacademy://auth/callback' },
+        type: 'signup', email, options: { emailRedirectTo: ALLOWED_AUTH_CALLBACK_URL },
       });
     });
 
@@ -523,6 +528,52 @@ describe('B1 — Auth, PKCE, SecureStore, Account Isolation, Catalog & Enrollmen
       expect(conflictInMem.ok).toBe(false);
       if (!conflictInMem.ok) {
         expect(conflictInMem.error.code).toBe('CONFLICT');
+      }
+    });
+  });
+
+  describe('Native OAuth', () => {
+    it('exchanges a GitHub PKCE callback captured from the system browser', async () => {
+      const platform = jest.replaceProperty(Platform, 'OS', 'android');
+      try {
+        const signInWithOAuth = jest.fn().mockResolvedValue({ data: { url: 'https://provider.example/authorize' }, error: null });
+        const exchangeCodeForSession = jest.fn().mockResolvedValue({
+          data: { session: { user: { id: 'u-social', email: 's@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' }, expires_at: Math.floor(Date.now() / 1000) + 3600 } },
+          error: null,
+        });
+        (WebBrowser.openAuthSessionAsync as jest.Mock).mockResolvedValue({ type: 'success', url: `${ALLOWED_AUTH_CALLBACK_URL}?code=social_code_1` });
+        const repo = new SupabaseAuthRepository({
+          client: { auth: { signInWithOAuth, exchangeCodeForSession } } as unknown as SupabaseClient<Database>,
+          accountScope: new AccountScopeManager(),
+        });
+        const result = await repo.signInWithProvider('github');
+        expect(signInWithOAuth).toHaveBeenCalledWith({ provider: 'github', options: { redirectTo: ALLOWED_AUTH_CALLBACK_URL, skipBrowserRedirect: true } });
+        expect(WebBrowser.openAuthSessionAsync).toHaveBeenCalledWith('https://provider.example/authorize', ALLOWED_AUTH_CALLBACK_URL);
+        expect(result).toMatchObject({ ok: true, data: { user: { id: 'u-social' } } });
+      } finally {
+        platform.restore();
+      }
+    });
+
+    it('maps a dismissed browser session to a retryable cancellation', async () => {
+      const platform = jest.replaceProperty(Platform, 'OS', 'android');
+      try {
+        const signInWithOAuth = jest.fn().mockResolvedValue({ data: { url: 'https://provider.example/authorize' }, error: null });
+        const exchangeCodeForSession = jest.fn();
+        (WebBrowser.openAuthSessionAsync as jest.Mock).mockResolvedValue({ type: 'cancel' });
+        const repo = new SupabaseAuthRepository({
+          client: { auth: { signInWithOAuth, exchangeCodeForSession } } as unknown as SupabaseClient<Database>,
+          accountScope: new AccountScopeManager(),
+        });
+        const result = await repo.signInWithProvider('google');
+        expect(exchangeCodeForSession).not.toHaveBeenCalled();
+        expect(result.ok).toBe(false);
+        if (!result.ok) {
+          expect(result.error.safeMessage).toMatch(/iptal/i);
+          expect(result.error.retryable).toBe(true);
+        }
+      } finally {
+        platform.restore();
       }
     });
   });

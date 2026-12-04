@@ -19,6 +19,7 @@ import { AppServicesProvider } from '@/providers/AppServicesProvider';
 import { AuthGateProvider } from '@/providers/AuthGateContext';
 import type { AppServices } from '@/services/integration';
 import { MIN_TOUCH_TARGET } from '@/design-system/tokens';
+import { ALLOWED_AUTH_CALLBACK_URL } from '@/services/auth/pkce';
 
 import IndexScreen from '@/app/index';
 import { OnboardingScreen } from '@/features/onboarding/ui/OnboardingScreen';
@@ -320,8 +321,9 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
     );
 
     expect(screen.getByRole('button', { name: 'Şifremi unuttum' })).toBeTruthy();
-    expect(screen.queryByTestId('login-provider-google')).toBeNull();
-    expect(screen.queryByTestId('login-provider-apple')).toBeNull();
+    expect(screen.getByTestId('login-provider-google')).toBeDisabled();
+    expect(screen.getByTestId('login-provider-apple')).toBeDisabled();
+    expect(screen.getByTestId('login-provider-github')).toBeDisabled();
   });
 
   test('shows only the hosted OAuth providers reported enabled', async () => {
@@ -332,8 +334,9 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
         listSignInProviders: jest.fn().mockResolvedValue(ok(['google'])),
       });
       await renderWithProviders(<LoginScreen authRepo={auth} />, { authStatus: 'unauthenticated', session: null });
-      expect(await screen.findByTestId('login-provider-google')).toBeTruthy();
-      expect(screen.queryByTestId('login-provider-apple')).toBeNull();
+      expect(await screen.findByTestId('login-provider-google')).not.toBeDisabled();
+      expect(screen.getByTestId('login-provider-apple')).toBeDisabled();
+      expect(screen.getByTestId('login-provider-github')).toBeDisabled();
     } finally {
       platform.restore();
     }
@@ -392,7 +395,7 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
     await waitFor(() => {
       expect(resetMock).toHaveBeenCalledWith({
         email: 'ogrenci@beun.edu.tr',
-        redirectUrl: 'beunacademy://auth/callback',
+        redirectUrl: ALLOWED_AUTH_CALLBACK_URL,
       });
     });
     expect(screen.getByText(/bağlantısı gönderildi/i)).toBeTruthy();

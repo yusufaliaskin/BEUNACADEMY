@@ -1,6 +1,19 @@
 import { AppError, err, ok, type Result } from '@/contracts/errors';
+import { env } from '@/config/env';
 
-export const ALLOWED_AUTH_CALLBACK_URL = 'beunacademy://auth/callback';
+/**
+ * The development client and the standalone app must not share a deep-link scheme,
+ * otherwise OAuth callbacks can be delivered to the wrong installation.
+ */
+export const AUTH_SCHEME =
+  env.EXPO_PUBLIC_APP_ENV === 'production' ? 'beunacademy' : 'beunacademy-dev';
+
+export const ALLOWED_AUTH_CALLBACK_URL = `${AUTH_SCHEME}://auth/callback`;
+
+const ALLOWED_AUTH_CALLBACK_URLS = new Set([
+  ALLOWED_AUTH_CALLBACK_URL,
+  'beunacademy://auth/callback',
+]);
 
 export function authCallbackUrl(webOrigin?: string): string {
   return webOrigin ? `${webOrigin}/callback` : ALLOWED_AUTH_CALLBACK_URL;
@@ -76,7 +89,7 @@ export function validateAuthRedirectUrl(
   }
 
   // React Native's URL implementation only exposes host/path for HTTP(S).
-  if (rawUrl.split(/[?#]/, 1)[0] === ALLOWED_AUTH_CALLBACK_URL) return ok(rawUrl);
+  if (ALLOWED_AUTH_CALLBACK_URLS.has(rawUrl.split(/[?#]/, 1)[0]!)) return ok(rawUrl);
 
   let parsed: URL;
   try {

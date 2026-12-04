@@ -1,0 +1,710 @@
+{
+  "category": {
+    "id": "cat-cybersec",
+    "slug": "siber-guvenlik",
+    "name": "Siber Güvenlik",
+    "description": "Siber güvenlik temelleri, tehditler, kimlik güvenliği, ağ savunması ve olay müdahalesi.",
+    "accent": "#B51224",
+    "artworkKey": "cat-cybersec",
+    "position": 6
+  },
+  "course": {
+    "id": "course-beun-cybersec-101",
+    "slug": "siber-guvenlige-giris",
+    "title": "Siber Güvenliğe Giriş",
+    "subtitle": "Temel kavramlardan olay müdahalesine savunma odaklı siber güvenlik",
+    "description": "Siber güvenliğin temel ilkelerini, yaygın tehditleri ve savunma yöntemlerini uygulamalı bakış açısıyla öğrenin. Bilgi güvenliği üçlüsünden kimlik doğrulamaya, ağ savunmasından olay müdahalesine kadar günlük yaşamda ve kurumlarda kullanılan güvenlik pratiklerini etik ve yasal sınırlar içinde ele alır.",
+    "coverKey": "course-beun-cybersec-101/cover.webp",
+    "difficulty": "beginner",
+    "estimatedMinutes": 330,
+    "outcomes": [
+      "Gizlilik, bütünlük ve erişilebilirlik ilkelerini gerçek senaryolara uygulamak",
+      "Phishing, zararlı yazılım ve sosyal mühendislik tehditlerini tanıyıp savunma adımları uygulamak",
+      "MFA, parola yöneticisi ve en az ayrıcalık ilkeleriyle hesap güvenliğini güçlendirmek",
+      "Temel olay müdahalesi ve güvenli yedekleme planı oluşturmak"
+    ],
+    "prerequisites": [
+      "Temel bilgisayar ve internet kullanımı",
+      "Tarayıcı ve işletim sistemi ayarlarına erişim"
+    ],
+    "skills": ["Tehdit modelleme", "Kimlik güvenliği", "Phishing analizi", "Olay müdahalesi", "Güvenli yedekleme"],
+    "targetAudience": "Siber güvenliğe yeni başlayan öğrenciler, kurum çalışanları ve temel savunma becerisi kazanmak isteyenler"
+  },
+  "modules": [
+    {
+      "id": "mod-beun-cybersec-m1",
+      "name": "Bilgi Güvenliği Temelleri",
+      "description": "Siber güvenliğin tanımı, CIA üçlüsü ve risk kavramları.",
+      "lessons": [
+        {
+          "id": "lesson-beun-cybersec-m1-l1",
+          "title": "Siber Güvenlik Nedir?",
+          "type": "reading",
+          "estimatedMinutes": 11,
+          "objective": "Siber güvenliğin kapsamını ve savunma odaklı yaklaşımını açıklamak.",
+          "completionRule": "view",
+          "preview": true,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Siber Güvenlik Nedir?" } },
+            { "type": "paragraph", "payload": { "text": "Siber güvenlik; bilgisayar sistemlerini, ağları, verileri ve bu sistemleri kullanan insanları dijital tehditlere karşı korumak için uygulanan teknik, idari ve davranışsal önlemlerin bütünüdür. Yalnızca virüs programı kurmak değil; kimlik doğrulama, yetkilendirme, güncelleme, yedekleme ve farkındalık gibi birbirini tamamlayan katmanlardan oluşur." } },
+            { "type": "bullets", "payload": { "points": [
+              "Gizlilik: Verinin yalnızca yetkili kişilerce görülebilmesi.",
+              "Bütünlük: Verinin izinsiz değiştirilmemesi ve doğrulanabilmesi.",
+              "Erişilebilirlik: Sistemlerin ihtiyaç anında çalışır durumda olması.",
+              "Savunma katmanları: Tek bir önleme güvenmek yerine birçok kontrolü birlikte kullanmak."
+            ] } },
+            { "type": "callout", "payload": { "title": "Etik ve Yasal Sınır", "text": "Güvenlik becerileri yalnızca yetkili olduğunuz sistemlerde, izinli testlerde ve savunma amacıyla kullanılmalıdır. İzinsiz erişim denemeleri suç kapsamına girer." } },
+            { "type": "summary", "payload": { "points": [
+              "Siber güvenlik teknik, idari ve insan odaklı önlemlerin bütünüdür.",
+              "Gizlilik, bütünlük ve erişilebilirlik temel hedeflerdir.",
+              "Savunma, katmanlı kontroller ve farkındalıkla güçlenir."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-cybersec-m1-l2",
+          "title": "Gizlilik, Bütünlük ve Erişilebilirlik",
+          "type": "reading",
+          "estimatedMinutes": 10,
+          "objective": "CIA üçlüsünü örnek olaylar üzerinden değerlendirmek.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Gizlilik, Bütünlük ve Erişilebilirlik" } },
+            { "type": "paragraph", "payload": { "text": "Bilgi güvenliğinin üç temel ilkesi İngilizce baş harfleriyle CIA olarak anılır: Confidentiality (gizlilik), Integrity (bütünlük) ve Availability (erişilebilirlik). Bir güvenlik kontrolü genellikle bu üç ilkeden en az birini korumayı amaçlar; bazı kontroller aralarında denge kurmayı gerektirir." } },
+            { "type": "table", "payload": { "headers": ["İlke", "Soru", "Örnek Kontrol"], "rows": [
+              ["Gizlilik", "Bu veriyi kimler görebilir?", "Şifreleme, erişim yetkisi, ekran kilidi"],
+              ["Bütünlük", "Veri değiştiyse bunu nasıl anlarım?", "Hash, imza, değişiklik kaydı"],
+              ["Erişilebilirlik", "Sistem ihtiyaç anında çalışıyor mu?", "Yedekleme, yedekli sunucu, DDoS koruması"]
+            ], "caption": "CIA üçlüsü ve tipik kontroller" } },
+            { "type": "callout", "payload": { "title": "Denge", "text": "Aşırı katı erişim kuralları gizliliği artırırken erişilebilirliği azaltabilir. Güvenlik kararları risk ve kullanılabilirlik dengesiyle alınır." } },
+            { "type": "summary", "payload": { "points": [
+              "CIA üçlüsü güvenlik hedeflerini sınıflandırır.",
+              "Kontroller birden fazla ilkeyi aynı anda etkileyebilir.",
+              "Güvenlikte denge ve risk odaklı düşünme esastır."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-cybersec-m1-l3",
+          "title": "Varlık, Tehdit, Açıklık ve Risk",
+          "type": "practice",
+          "estimatedMinutes": 9,
+          "objective": "Risk bileşenlerini bir senaryo üzerinde ayırt etmek.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "xpReward": 20,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Varlık, Tehdit, Açıklık ve Risk" } },
+            { "type": "paragraph", "payload": { "text": "Risk analizi dört kavram üzerine kurulur. Varlık korunması gereken şeydir (veri, sunucu, itibar). Tehdit zarar verme potansiyelidir (saldırgan, kötü amaçlı yazılım). Açıklık (zafiyet) sistemdeki zayıflıktır (güncellenmemiş yazılım, zayıf parola). Risk ise bir tehdidin bir açıklığı kullanarak varlığa zarar verme olasılığı ve etkisinin birleşimidir." } },
+            { "type": "bullets", "payload": { "points": [
+              "Varlık envanteri olmadan koruma planı yapılamaz.",
+              "Tehditler bağlama göre değişir; her kurum aynı riski taşımaz.",
+              "Açıklıklar güncelleme, yapılandırma ve eğitimle azaltılır.",
+              "Risk = olasılık × etki yaklaşımı önceliklendirmeyi kolaylaştırır."
+            ] } },
+            { "type": "callout", "payload": { "title": "Risk Örneği", "text": "Güncellenmemiş bir e-posta sunucusunda bilinen bir açıklık varsa ve çalışanlar sık phishing e-postası alıyorsa, fidye yazılımı bulaşma riski yükselir; yama, filtreleme ve eğitim birlikte uygulanmalıdır." } },
+            { "type": "summary", "payload": { "points": [
+              "Varlık, tehdit, açıklık ve risk birbirini tamamlayan kavramlardır.",
+              "Risk değerlendirmesi öncelikli savunma adımlarını belirler.",
+              "Katmanlı kontroller tek bir açıklığın felakete dönüşmesini engeller."
+            ] } }
+          ],
+          "quiz": {
+            "id": "quiz-beun-cybersec-m1",
+            "title": "Modül 1 Değerlendirmesi",
+            "description": "Bilgi güvenliği temelleri ve risk kavramları.",
+            "questions": [
+              { "type": "single", "prompt": "Aşağıdakilerden hangisi 'bütünlük' ilkesini doğrudan korur?", "payload": {}, "explanation": "Hash ve dijital imza verinin değiştirilmediğini doğrular; bütünlük ilkesini korur.", "options": [
+                { "label": "Verinin hash değerini saklayıp sonradan karşılaştırmak", "correct": true },
+                { "label": "Sunucuya yedek güç kaynağı eklemek", "correct": false },
+                { "label": "Dosya paylaşımını herkese açmak", "correct": false },
+                { "label": "Parolayı daha kısa yapmak", "correct": false }
+              ] },
+              { "type": "boolean", "prompt": "Tek bir güvenlik kontrolüne güvenmek katmanlı savunmadan daha güvenlidir.", "payload": {}, "explanation": "Katmanlı savunma, bir kontrolün atlatılması durumunda diğer katmanların koruma sağlamasını amaçlar.", "options": [
+                { "label": "Doğru", "correct": false },
+                { "label": "Yanlış", "correct": true }
+              ] },
+              { "type": "multiple", "prompt": "Risk değerlendirmesinde dikkate alınması gereken unsurlar hangileridir?", "payload": { "minSelections": 2, "maxSelections": 3 }, "explanation": "Varlık değeri, tehdit olasılığı ve etki büyüklüğü risk önceliğini belirler.", "options": [
+                { "label": "Varlığın değeri", "correct": true },
+                { "label": "Tehdidin gerçekleşme olasılığı", "correct": true },
+                { "label": "Etkinin büyüklüğü", "correct": true },
+                { "label": "Ofis duvarının rengi", "correct": false }
+              ] },
+              { "type": "fill", "prompt": "Sistemdeki zayıflığı ifade eden kavramın Türkçe adı nedir?", "payload": { "placeholder": "Kavram", "maxLength": 20, "caseSensitive": false, "normalizationPolicyVersion": "tr-nfc-v1" }, "explanation": "Açıklık (zafiyet), bir tehdidin kullanabileceği sistem zayıflığıdır.", "options": [
+                { "label": "Açıklık", "correct": true }
+              ] },
+              { "type": "matching", "prompt": "Kavramları tanımlarıyla eşleştirin.", "payload": { "matchOptions": ["Korunacak değer", "Zarar verme potansiyeli", "Zayıflık"] }, "explanation": "Varlık korunacak değerdir, tehdit zarar potansiyelidir, açıklık ise zayıflıktır.", "options": [
+                { "label": "Varlık", "correct": true, "matchKey": "Korunacak değer" },
+                { "label": "Tehdit", "correct": true, "matchKey": "Zarar verme potansiyeli" },
+                { "label": "Açıklık", "correct": true, "matchKey": "Zayıflık" }
+              ] }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-cybersec-m2",
+      "name": "Siber Tehditler",
+      "description": "Zararlı yazılımlar, sosyal mühendislik ve yaygın saldırı türleri.",
+      "lessons": [
+        {
+          "id": "lesson-beun-cybersec-m2-l1",
+          "title": "Zararlı Yazılım Türleri",
+          "type": "reading",
+          "estimatedMinutes": 11,
+          "objective": "Virüs, solucan, truva atı ve fidye yazılımını ayırt etmek.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Zararlı Yazılım Türleri" } },
+            { "type": "paragraph", "payload": { "text": "Zararlı yazılım (malware), cihazlara zarar vermek, veri çalmak veya izinsiz kontrol sağlamak için tasarlanmış yazılımlardır. Türler yayılma biçimi ve amacına göre ayrılır; gerçek saldırılarda birden fazla özellik bir arada görülebilir." } },
+            { "type": "bullets", "payload": { "points": [
+              "Virüs: Başka dosyalara bulaşarak yayılan ve çalıştırılmayı bekleyen kod.",
+              "Solucan: Kullanıcı etkileşimi olmadan ağ üzerinden yayılan zararlı yazılım.",
+              "Truva atı: Meşru görünen ama gizli zararlı işlev taşıyan yazılım.",
+              "Fidye yazılımı: Dosyaları şifreleyip ödeme talep eden yazılım."
+            ] } },
+            { "type": "warning", "payload": { "title": "Ödeme Yapmak Çözüm Değil", "text": "Fidye ödemek verinin kurtarılacağını garanti etmez ve saldırganı teşvik eder. Doğru yaklaşım yedekten geri dönmek ve olayı bildirmektir." } },
+            { "type": "summary", "payload": { "points": [
+              "Zararlı yazılımlar yayılma ve amaç bakımından farklılaşır.",
+              "Güncelleme, yedekleme ve bilinmeyen dosyaları çalıştırmamak temel savunmadır.",
+              "Fidye olayında ödeme yerine yedek ve bildirim tercih edilir."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-cybersec-m2-l2",
+          "title": "Sosyal Mühendislik ve Phishing",
+          "type": "reading",
+          "estimatedMinutes": 11,
+          "objective": "Phishing mesajlarındaki uyarı işaretlerini tanımak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Sosyal Mühendislik ve Phishing" } },
+            { "type": "paragraph", "payload": { "text": "Sosyal mühendislik, teknik açık yerine insan davranışını hedef alır. Saldırgan güvenilir bir kurum veya kişi gibi davranarak acele ettirir, korku veya ödül vaadiyle kullanıcıyı yanlış işlem yapmaya yönlendirir. Phishing (oltalama) bunun en yaygın biçimidir." } },
+            { "type": "bullets", "payload": { "points": [
+              "Alan adını dikkatle kontrol edin: benzer harfler ve fazladan alt alan adları.",
+              "Acil ödeme, parola değişimi veya hesap kapatma baskısı tipik uyarı işaretidir.",
+              "Beklemediğiniz ek dosyaları ve bağlantıları açmayın.",
+              "Kurumsal işlemleri resmî uygulama veya adres üzerinden doğrulayın."
+            ] } },
+            { "type": "table", "payload": { "headers": ["İşaret", "Örnek", "Güvenli Davranış"], "rows": [
+              ["Taklit alan adı", "beun-hesap-dogrula.com", "Adresi yazıp resmî siteye gidin"],
+              ["Aciliyet baskısı", "Hesabınız 24 saatte kapanacak", "Bağlantıya tıklamadan kurumu arayın"],
+              ["Beklenmeyen ek", "Fatura.zip", "Ek dosyayı açmayın, göndereni doğrulayın"]
+            ], "caption": "Phishing uyarı işaretleri" } },
+            { "type": "summary", "payload": { "points": [
+              "Sosyal mühendislik insan güvenini hedefler.",
+              "Aciliyet, taklit adres ve beklenmeyen ekler uyarı işaretidir.",
+              "Şüpheli durumda tıklamadan bağımsız kanaldan doğrulama yapılır."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-cybersec-m2-l3",
+          "title": "Yaygın Saldırılar ve Korunma",
+          "type": "practice",
+          "estimatedMinutes": 9,
+          "objective": "Brute force, ortadaki adam ve DDoS saldırılarına karşı önlemleri eşleştirmek.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "xpReward": 20,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Yaygın Saldırılar ve Korunma" } },
+            { "type": "paragraph", "payload": { "text": "Saldırılar her zaman karmaşık değildir. Zayıf parolaları denemek (brute force), ağ trafiğini araya girerek dinlemek (ortadaki adam) veya hizmeti doldurarak erişilmez kılmak (DDoS) yaygın yöntemlerdir. Her birinin karşısında farklı ama tamamlayıcı savunmalar bulunur." } },
+            { "type": "bullets", "payload": { "points": [
+              "Brute force: Deneme sınırı, MFA ve güçlü parola cümleleri.",
+              "Ortadaki adam: HTTPS/TLS, sertifika doğrulama ve güvenilmeyen ağlarda VPN.",
+              "DDoS: Trafik filtreleme, oran sınırlama ve sağlayıcı düzeyinde koruma.",
+              "Enjeksiyon: Girdi doğrulama ve parametreli sorgular."
+            ] } },
+            { "type": "callout", "payload": { "title": "Savunma Prensibi", "text": "Her saldırı türü için tek bir ürün yeterli değildir. Kimlik, ağ ve uygulama katmanında birlikte çalışan kontroller gerekir." } },
+            { "type": "summary", "payload": { "points": [
+              "Saldırılar kimlik, ağ ve uygulama katmanlarını hedefleyebilir.",
+              "MFA, TLS ve oran sınırlama temel savunma araçlarıdır.",
+              "Katmanlı ve güncel kontroller koruma etkisini artırır."
+            ] } }
+          ],
+          "quiz": {
+            "id": "quiz-beun-cybersec-m2",
+            "title": "Modül 2 Değerlendirmesi",
+            "description": "Zararlı yazılım, sosyal mühendislik ve saldırı savunması.",
+            "questions": [
+              { "type": "single", "prompt": "Kullanıcı etkileşimi olmadan ağ üzerinden yayılan zararlı yazılım türü hangisidir?", "payload": {}, "explanation": "Solucanlar ağ üzerinden kendiliğinden yayılır; virüsler genellikle bir dosyanın çalıştırılmasını bekler.", "options": [
+                { "label": "Solucan", "correct": true },
+                { "label": "Truva atı", "correct": false },
+                { "label": "Fidye yazılımı", "correct": false },
+                { "label": "Kök sertifika", "correct": false }
+              ] },
+              { "type": "multiple", "prompt": "Phishing mesajında hangi işaretler şüphe uyandırmalıdır?", "payload": { "minSelections": 2, "maxSelections": 3 }, "explanation": "Taklit alan adı, aciliyet baskısı ve beklenmeyen ekler tipik oltalama işaretleridir.", "options": [
+                { "label": "Tanıdık olmayan alan adı", "correct": true },
+                { "label": "Acil işlem baskısı", "correct": true },
+                { "label": "Beklenmeyen ek dosya", "correct": true },
+                { "label": "Resmî siteden yazılan adres", "correct": false }
+              ] },
+              { "type": "boolean", "prompt": "Ortadaki adam saldırılarına karşı HTTPS/TLS sertifika doğrulaması koruma sağlar.", "payload": {}, "explanation": "TLS, trafiği şifreleyerek dinleme ve değiştirmeyi zorlaştırır; sertifika doğrulaması sahte sunucuları tespit eder.", "options": [
+                { "label": "Doğru", "correct": true },
+                { "label": "Yanlış", "correct": false }
+              ] },
+              { "type": "fill", "prompt": "Aynı hesaba sınırsız parola denemesini engelleyen kontrolün genel adı nedir?", "payload": { "placeholder": "Kontrol adı", "maxLength": 20, "caseSensitive": false, "normalizationPolicyVersion": "tr-nfc-v1" }, "explanation": "Oran sınırlama (rate limiting) deneme sayısını kısıtlayarak brute force saldırısını zorlaştırır.", "options": [
+                { "label": "Oran sınırlama", "correct": true }
+              ] },
+              { "type": "ordering", "prompt": "Phishing şüphesinde izlenmesi gereken güvenli adımları sıraya koyun.", "payload": {}, "explanation": "Önce tıklamadan durmak, bağımsız kanaldan doğrulamak ve şüpheli mesajı bildirmek gerekir.", "options": [
+                { "label": "Bağlantıya tıklamayı bırak", "correct": true, "matchKey": "1" },
+                { "label": "Kurumu bağımsız kanaldan doğrula", "correct": true, "matchKey": "2" },
+                { "label": "Şüpheli mesajı güvenlik ekibine bildir", "correct": true, "matchKey": "3" }
+              ] }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-cybersec-m3",
+      "name": "Kimlik ve Erişim Güvenliği",
+      "description": "Parola güvenliği, MFA ve en az ayrıcalık ilkesi.",
+      "lessons": [
+        {
+          "id": "lesson-beun-cybersec-m3-l1",
+          "title": "Güçlü Parola ve Parola Yöneticileri",
+          "type": "reading",
+          "estimatedMinutes": 10,
+          "objective": "Benzersiz parola cümleleri ve parola yöneticisi kullanımını açıklamak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Güçlü Parola ve Parola Yöneticileri" } },
+            { "type": "paragraph", "payload": { "text": "Parola güvenliğinde en büyük risk, aynı parolanın birden fazla hesapta kullanılmasıdır. Bir sitede yaşanan sızıntı, aynı parolayı kullandığınız tüm hesapları riske atar. Uzun ve benzersiz parola cümleleri ile parola yöneticisi birlikte kullanılmalıdır." } },
+            { "type": "bullets", "payload": { "points": [
+              "Her hesap için benzersiz parola üretin.",
+              "Uzun parola cümleleri (4-5 kelime) tahmin edilmesi zor ve hatırlanabilir seçeneklerdir.",
+              "Parola yöneticisi kullanın; ana parolayı ve kurtarma kodlarını çevrimdışı saklayın.",
+              "Parolaları mesaj, e-posta veya not defterine yazmayın."
+            ] } },
+            { "type": "callout", "payload": { "title": "Parola Değiştirme", "text": "Sızıntı şüphesinde önce güvenli bir cihazdan parolayı değiştirin, tüm oturumları kapatın ve MFA ayarlarını kontrol edin." } },
+            { "type": "summary", "payload": { "points": [
+              "Benzersizlik, parola güvenliğinin temelidir.",
+              "Parola yöneticisi ve uzun parola cümleleri birlikte kullanılır.",
+              "Sızıntı şüphesinde parola, oturumlar ve MFA gözden geçirilir."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-cybersec-m3-l2",
+          "title": "Çok Faktörlü Kimlik Doğrulama",
+          "type": "reading",
+          "estimatedMinutes": 10,
+          "objective": "MFA faktör türlerini ve güvenlik seviyelerini karşılaştırmak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Çok Faktörlü Kimlik Doğrulama" } },
+            { "type": "paragraph", "payload": { "text": "Çok faktörlü kimlik doğrulama (MFA), parola tek başına ele geçirilse bile hesaba erişimi zorlaştırır. Faktörler bildiğiniz bir şey (parola), sahip olduğunuz bir şey (cihaz, anahtar) ve siz olan bir özellik (biyometri) olarak gruplanır. Farklı gruplardan iki faktör kullanmak güvenliği artırır." } },
+            { "type": "table", "payload": { "headers": ["Faktör", "Örnek", "Phishing Dayanımı"], "rows": [
+              ["Bilgi", "Parola", "Düşük"],
+              ["Cihaz", "SMS/TOTP kodu", "Orta"],
+              ["Donanım anahtarı", "FIDO2 / passkey", "Yüksek"]
+            ], "caption": "MFA faktörlerinin karşılaştırması" } },
+            { "type": "warning", "payload": { "title": "Kurtarma Kodları", "text": "MFA cihazını kaybettiğinizde hesaba erişebilmek için kurtarma kodlarını güvenli ve çevrimdışı bir yerde saklayın." } },
+            { "type": "summary", "payload": { "points": [
+              "MFA parola sızıntısının etkisini azaltır.",
+              "Farklı faktör gruplarını birleştirmek daha güçlüdür.",
+              "Donanım anahtarları phishing'e karşı en yüksek dayanımı sunar."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-cybersec-m3-l3",
+          "title": "Yetkilendirme ve En Az Ayrıcalık",
+          "type": "practice",
+          "estimatedMinutes": 9,
+          "objective": "Rol tabanlı erişim ve en az ayrıcalık ilkesini uygulamak.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "xpReward": 20,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Yetkilendirme ve En Az Ayrıcalık" } },
+            { "type": "paragraph", "payload": { "text": "Kimlik doğrulama 'kimsiniz' sorusunu yanıtlar; yetkilendirme 'ne yapabilirsiniz' sorusunu yanıtlar. En az ayrıcalık ilkesi, her kullanıcı ve servise yalnızca işini yapmak için gereken minimum izni vermeyi önerir. Bu ilke, hesap ele geçirildiğinde zarar alanını daraltır." } },
+            { "type": "bullets", "payload": { "points": [
+              "Rolleri görev tanımına göre tanımlayın, kişiye özel geniş yetki vermeyin.",
+              "Yönetici hesaplarını günlük işler için kullanmayın.",
+              "Kullanılmayan hesapları ve izinleri düzenli gözden geçirin.",
+              "Kritik işlemleri ikinci bir onayla (dört göz) doğrulayın."
+            ] } },
+            { "type": "callout", "payload": { "title": "Ayrıcalık Yükseltme", "text": "Geçici yükseltme gerekiyorsa süre sınırı koyun ve işlem kaydı tutun; kalıcı geniş yetki bırakmayın." } },
+            { "type": "summary", "payload": { "points": [
+              "Yetkilendirme erişim sınırlarını belirler.",
+              "En az ayrıcalık zarar alanını küçültür.",
+              "Rol ve izinler düzenli denetlenmelidir."
+            ] } }
+          ],
+          "quiz": {
+            "id": "quiz-beun-cybersec-m3",
+            "title": "Modül 3 Değerlendirmesi",
+            "description": "Parola, MFA ve yetkilendirme güvenliği.",
+            "questions": [
+              { "type": "multiple", "prompt": "Hesap güvenliğini artıran uygulamalar hangileridir?", "payload": { "minSelections": 2, "maxSelections": 3 }, "explanation": "Benzersiz parola, MFA ve parola yöneticisi birlikte kullanıldığında koruma güçlenir.", "options": [
+                { "label": "Her hesap için benzersiz parola", "correct": true },
+                { "label": "MFA etkinleştirmek", "correct": true },
+                { "label": "Parola yöneticisi kullanmak", "correct": true },
+                { "label": "Parolayı e-posta ile paylaşmak", "correct": false }
+              ] },
+              { "type": "single", "prompt": "Phishing'e karşı en yüksek dayanımı hangi doğrulama yöntemi sunar?", "payload": {}, "explanation": "FIDO2/passkey tabanlı donanım veya cihaz anahtarları sahte sitelere kimlik bilgisi göndermez.", "options": [
+                { "label": "FIDO2 donanım anahtarı", "correct": true },
+                { "label": "SMS kodu", "correct": false },
+                { "label": "Güvenlik sorusu", "correct": false },
+                { "label": "Parola ipucu", "correct": false }
+              ] },
+              { "type": "boolean", "prompt": "En az ayrıcalık ilkesi, kullanıcıya işini yapmak için gereken minimum izni vermeyi önerir.", "payload": {}, "explanation": "Bu ilke, hesap ele geçirilse bile saldırganın erişebileceği alanı daraltır.", "options": [
+                { "label": "Doğru", "correct": true },
+                { "label": "Yanlış", "correct": false }
+              ] },
+              { "type": "fill", "prompt": "Kimlik doğrulamanın ardından 'ne yapabilirsiniz' sorusunu yanıtlayan süreç nedir?", "payload": { "placeholder": "Süreç adı", "maxLength": 20, "caseSensitive": false, "normalizationPolicyVersion": "tr-nfc-v1" }, "explanation": "Yetkilendirme, kimliği doğrulanan kullanıcının erişebileceği kaynak ve işlemleri belirler.", "options": [
+                { "label": "Yetkilendirme", "correct": true }
+              ] },
+              { "type": "matching", "prompt": "Faktörleri gruplarıyla eşleştirin.", "payload": { "matchOptions": ["Bildiğiniz bir şey", "Sahip olduğunuz bir şey", "Siz olan bir özellik"] }, "explanation": "Parola bilgi, cihaz/anahtar sahiplik, biyometri ise kişisel özellik faktörüdür.", "options": [
+                { "label": "Parola cümlesi", "correct": true, "matchKey": "Bildiğiniz bir şey" },
+                { "label": "Donanım anahtarı", "correct": true, "matchKey": "Sahip olduğunuz bir şey" },
+                { "label": "Parmak izi", "correct": true, "matchKey": "Siz olan bir özellik" }
+              ] }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-cybersec-m4",
+      "name": "Sistem ve Ağ Güvenliği",
+      "description": "Firewall, güncelleme yönetimi ve şifreleme temelleri.",
+      "lessons": [
+        {
+          "id": "lesson-beun-cybersec-m4-l1",
+          "title": "Firewall ve Güvenli Ağ Kullanımı",
+          "type": "reading",
+          "estimatedMinutes": 10,
+          "objective": "Güvenlik duvarı kurallarını ve güvenli ağ alışkanlıklarını açıklamak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Firewall ve Güvenli Ağ Kullanımı" } },
+            { "type": "paragraph", "payload": { "text": "Güvenlik duvarı (firewall), ağ trafiğini tanımlı kurallara göre izin veren veya engelleyen bir kontrol noktasıdır. Varsayılan olarak reddet, yalnızca gerekli trafiğe izin ver yaklaşımı saldırı yüzeyini küçültür. Güvenli ağ kullanımı ise açık Wi-Fi'de hassas işlem yapmamak ve bilinmeyen ağları doğrulamakla başlar." } },
+            { "type": "bullets", "payload": { "points": [
+              "Yalnızca gerekli portlara izin verin; kullanılmayan servisleri kapatın.",
+              "Ortak Wi-Fi'de bankacılık gibi hassas işlemlerden kaçının.",
+              "Kurumsal erişimlerde VPN ve güçlü kimlik doğrulama kullanın.",
+              "Ağ paylaşımlarını yalnızca gerektiğinde ve yetkili kişilerle açın."
+            ] } },
+            { "type": "callout", "payload": { "title": "Varsayılan Reddet", "text": "Yeni bir sistemde önce tüm trafiği kapatıp ihtiyaç duyulan hizmetleri tek tek açmak, fark edilmeyen açık servisleri önler." } },
+            { "type": "summary", "payload": { "points": [
+              "Firewall trafiği kurallara göre denetler.",
+              "Varsayılan reddet yaklaşımı riski azaltır.",
+              "Güvenilmeyen ağlarda hassas işlem yapılmamalıdır."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-cybersec-m4-l2",
+          "title": "İşletim Sistemi Güncellemeleri",
+          "type": "reading",
+          "estimatedMinutes": 9,
+          "objective": "Yama yönetiminin güvenlikteki rolünü açıklamak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "İşletim Sistemi Güncellemeleri" } },
+            { "type": "paragraph", "payload": { "text": "Saldırganlar en çok bilinen ve yaması yayınlanmış açıklıkları kullanır. Güncellemeler yalnızca yeni özellik değil, güvenlik düzeltmeleri de getirir. Otomatik güncellemeyi açmak ve kritik yamaları hızla uygulamak, en etkili ve düşük maliyetli savunmalardan biridir." } },
+            { "type": "bullets", "payload": { "points": [
+              "İşletim sistemi ve uygulamalar için otomatik güncellemeyi açın.",
+              "Destek süresi biten yazılımları kullanmayın.",
+              "Güncellemeden önce kritik verilerin yedeğini alın.",
+              "Kurumsal ortamda yamaları planlı ve kayıtlı biçimde uygulayın."
+            ] } },
+            { "type": "warning", "payload": { "title": "Sahte Güncelleme", "text": "Güncellemeleri yalnızca resmî kanaldan yükleyin; e-posta veya reklamdaki 'güncelleme' bağlantıları zararlı yazılım tuzağı olabilir." } },
+            { "type": "summary", "payload": { "points": [
+              "Yama yönetimi bilinen açıklıkları kapatır.",
+              "Otomatik güncelleme korumayı sürekli kılar.",
+              "Güncellemeler resmî kaynaktan yüklenmelidir."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-cybersec-m4-l3",
+          "title": "HTTPS, TLS ve Temel Şifreleme",
+          "type": "practice",
+          "estimatedMinutes": 10,
+          "objective": "Şifrelemenin veri yolda ve durağan haldeki rolünü ayırt etmek.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "xpReward": 20,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "HTTPS, TLS ve Temel Şifreleme" } },
+            { "type": "paragraph", "payload": { "text": "TLS, iki taraf arasındaki iletişimi şifreleyerek dinleme ve değiştirmeyi engeller. HTTPS, HTTP trafiğinin TLS üzerinden taşınmasıdır. Şifreleme veriyi gizler; ancak tek başına kötü amaçlı erişimi durdurmaz, bu nedenle kimlik doğrulama ve yetkilendirme ile birlikte kullanılmalıdır." } },
+            { "type": "bullets", "payload": { "points": [
+              "Adres çubuğunda HTTPS ve geçerli sertifikayı kontrol edin.",
+              "Sertifika uyarılarını yok saymayın.",
+              "Hassas verileri HTTP üzerinden göndermeyin.",
+              "Yedekleri ve taşınabilir diskleri de şifreleyin."
+            ] } },
+            { "type": "callout", "payload": { "title": "Şifreleme Sınırı", "text": "TLS veriyi yolda korur; sunucuda kötü yapılandırılmış erişim kuralları varsa veri yine açığa çıkabilir." } },
+            { "type": "summary", "payload": { "points": [
+              "TLS iletişimi şifreler, HTTPS bunu web trafiğine uygular.",
+              "Sertifika doğrulaması sahte sunucuları ayırt eder.",
+              "Şifreleme kimlik ve yetkilendirmeyle birlikte anlam kazanır."
+            ] } }
+          ],
+          "quiz": {
+            "id": "quiz-beun-cybersec-m4",
+            "title": "Modül 4 Değerlendirmesi",
+            "description": "Firewall, yama ve şifreleme temelleri.",
+            "questions": [
+              { "type": "single", "prompt": "Firewall yapılandırmasında en güvenli başlangıç yaklaşımı hangisidir?", "payload": {}, "explanation": "Önce tüm trafiği reddedip yalnızca gerekli hizmetlere izin vermek, fark edilmeyen açık portları önler.", "options": [
+                { "label": "Varsayılan reddet, gerekli trafiğe izin ver", "correct": true },
+                { "label": "Tüm trafiğe izin ver", "correct": false },
+                { "label": "Yalnızca giden trafiği kapat", "correct": false },
+                { "label": "Firewall'u devre dışı bırak", "correct": false }
+              ] },
+              { "type": "boolean", "prompt": "Yayınlanmış güvenlik yamalarını hızla uygulamak saldırı riskini azaltır.", "payload": {}, "explanation": "Saldırganlar bilinen açıklıkları hedefler; yama uygulamak bu açıklıkları kapatır.", "options": [
+                { "label": "Doğru", "correct": true },
+                { "label": "Yanlış", "correct": false }
+              ] },
+              { "type": "multiple", "prompt": "HTTPS/TLS hangi korumaları sağlar?", "payload": { "minSelections": 2, "maxSelections": 2 }, "explanation": "TLS trafiği şifreler ve sertifika ile sunucu kimliğinin doğrulanmasına yardımcı olur.", "options": [
+                { "label": "Yoldaki trafiği şifreleme", "correct": true },
+                { "label": "Sunucu kimliğini sertifika ile doğrulama", "correct": true },
+                { "label": "Sunucudaki tüm yetkisiz erişimi engelleme", "correct": false },
+                { "label": "Parolaları otomatik değiştirme", "correct": false }
+              ] },
+              { "type": "fill", "prompt": "HTTP trafiğinin TLS ile taşınmasını sağlayan protokolün kısa adı nedir?", "payload": { "placeholder": "Protokol", "maxLength": 10, "caseSensitive": false, "normalizationPolicyVersion": "tr-nfc-v1" }, "explanation": "HTTPS, HTTP'nin TLS üzerinden güvenli taşınmasıdır.", "options": [
+                { "label": "HTTPS", "correct": true }
+              ] },
+              { "type": "ordering", "prompt": "Güvenli güncelleme uygulama adımlarını sıraya koyun.", "payload": {}, "explanation": "Önce yedek alınır, güncelleme resmî kaynaktan indirilir, uygulanır ve sistem doğrulanır.", "options": [
+                { "label": "Kritik verilerin yedeğini al", "correct": true, "matchKey": "1" },
+                { "label": "Güncellemeyi resmî kaynaktan indir", "correct": true, "matchKey": "2" },
+                { "label": "Güncellemeyi uygula ve sistemi doğrula", "correct": true, "matchKey": "3" }
+              ] }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-cybersec-m5",
+      "name": "Savunma ve Olay Müdahalesi",
+      "description": "Log analizi, olay müdahalesi ve yedekleme.",
+      "lessons": [
+        {
+          "id": "lesson-beun-cybersec-m5-l1",
+          "title": "Güvenlik Logları ve Tehdit Tespiti",
+          "type": "reading",
+          "estimatedMinutes": 10,
+          "objective": "Günlük kayıtlarının olay tespitindeki rolünü açıklamak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Güvenlik Logları ve Tehdit Tespiti" } },
+            { "type": "paragraph", "payload": { "text": "Loglar; oturum açma denemeleri, dosya erişimleri, ağ bağlantıları ve yönetici işlemleri gibi olayların kaydıdır. Doğru toplanan ve saklanan loglar, şüpheli davranışın erken tespitini ve olay sonrası incelemeyi mümkün kılar. Logların kendisi de kişisel veri içerebildiği için erişimi sınırlandırılmalıdır." } },
+            { "type": "bullets", "payload": { "points": [
+              "Başarısız ve başarılı oturum denemelerini izleyin.",
+              "Olağan dışı saat, konum ve cihaz davranışlarına dikkat edin.",
+              "Logları merkezî ve değiştirilemez biçimde saklayın.",
+              "Log erişimini yalnızca yetkili kişilerle sınırlayın."
+            ] } },
+            { "type": "callout", "payload": { "title": "Uyarı Yorgunluğu", "text": "Çok fazla anlamsız alarm, gerçek olayların gözden kaçmasına yol açar. Kuralları risk önceliğine göre ayarlayın." } },
+            { "type": "summary", "payload": { "points": [
+              "Loglar tespit ve incelemenin temel verisidir.",
+              "Anormal davranış kalıpları erken uyarı sağlar.",
+              "Log güvenliği ve gizliliği birlikte yönetilmelidir."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-cybersec-m5-l2",
+          "title": "Temel Olay Müdahalesi",
+          "type": "reading",
+          "estimatedMinutes": 11,
+          "objective": "Olay müdahalesinin aşamalarını sıralamak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Temel Olay Müdahalesi" } },
+            { "type": "paragraph", "payload": { "text": "Olay müdahalesi; hazırlık, tespit, sınırlama, temizleme, kurtarma ve öğrenme aşamalarından oluşur. Amaç suçlu bulmaktan çok zararı sınırlamak, hizmeti güvenli biçimde geri getirmek ve aynı olayın tekrarlanmasını önlemektir." } },
+            { "type": "bullets", "payload": { "points": [
+              "Tespit: Şüpheli davranışı doğrulayın ve kayıt altına alın.",
+              "Sınırlama: Etkilenen sistemleri ağdan ayırın, yayılmayı durdurun.",
+              "Temizleme: Zararlı yazılımı ve açıklığı giderin, kimlik bilgilerini yenileyin.",
+              "Kurtarma ve öğrenme: Hizmeti kontrollü açın, kök nedeni ve dersleri belgeleyin."
+            ] } },
+            { "type": "warning", "payload": { "title": "Kanıtı Koruyun", "text": "Sistemleri silmeden önce gerekli log ve disk görüntülerini alın; inceleme için kanıt zinciri korunmalıdır." } },
+            { "type": "summary", "payload": { "points": [
+              "Olay müdahalesi aşamalı bir süreçtir.",
+              "Öncelik zararı sınırlamak ve güvenli kurtarmadır.",
+              "Her olay sonrası öğrenme ve iyileştirme yapılır."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-cybersec-m5-l3",
+          "title": "Veri Yedekleme ve Kurtarma",
+          "type": "practice",
+          "estimatedMinutes": 9,
+          "objective": "3-2-1 yedekleme kuralını ve kurtarma testini uygulamak.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "xpReward": 20,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Veri Yedekleme ve Kurtarma" } },
+            { "type": "paragraph", "payload": { "text": "Yedek, fidye yazılımı, donanım arızası veya insan hatası sonrası veriyi geri getirmenin en güvenilir yoludur. 3-2-1 kuralı: en az 3 kopya, 2 farklı ortam ve 1 çevrimdışı/uzak kopya. Yedek almak kadar geri yüklemeyi test etmek de zorunludur." } },
+            { "type": "bullets", "payload": { "points": [
+              "Yedekleri düzenli ve otomatik alın.",
+              "En az bir kopyayı çevrimdışı veya değiştirilemez saklayın.",
+              "Yedekleri şifreleyin ve erişimi sınırlandırın.",
+              "Belirli aralıklarla geri yükleme testi yapın."
+            ] } },
+            { "type": "callout", "payload": { "title": "Test Edilmemiş Yedek", "text": "Geri yüklenebilirliği doğrulanmamış yedek, gerçek bir olayda güvenilir kurtarma sağlamayabilir." } },
+            { "type": "summary", "payload": { "points": [
+              "3-2-1 kuralı yedek dayanıklılığını artırır.",
+              "Çevrimdışı kopya fidye yazılımına karşı koruma sağlar.",
+              "Kurtarma testi yedek stratejisinin parçasıdır."
+            ] } }
+          ],
+          "quiz": {
+            "id": "quiz-beun-cybersec-m5",
+            "title": "Modül 5 Değerlendirmesi",
+            "description": "Log, olay müdahalesi ve yedekleme.",
+            "questions": [
+              { "type": "single", "prompt": "Olay müdahalesinde ilk öncelik ne olmalıdır?", "payload": {}, "explanation": "Önce yayılmayı durdurmak ve zararı sınırlamak gerekir; ardından temizleme ve kurtarma gelir.", "options": [
+                { "label": "Zararı sınırlamak ve yayılmayı durdurmak", "correct": true },
+                { "label": "Tüm sistemi hemen silmek", "correct": false },
+                { "label": "Saldırgana mesaj atmak", "correct": false },
+                { "label": "Logları silmek", "correct": false }
+              ] },
+              { "type": "multiple", "prompt": "3-2-1 yedekleme kuralının bileşenleri hangileridir?", "payload": { "minSelections": 3, "maxSelections": 3 }, "explanation": "Kural; 3 kopya, 2 farklı ortam ve 1 çevrimdışı/uzak kopya gerektirir.", "options": [
+                { "label": "En az 3 kopya", "correct": true },
+                { "label": "2 farklı ortam", "correct": true },
+                { "label": "1 çevrimdışı veya uzak kopya", "correct": true },
+                { "label": "1 adet paylaşılan parola", "correct": false }
+              ] },
+              { "type": "boolean", "prompt": "Yedeklerin geri yüklenebilirliğini test etmek gerekli değildir.", "payload": {}, "explanation": "Test edilmemiş yedek, gerçek olayda çalışmayabilir; düzenli geri yükleme testi zorunludur.", "options": [
+                { "label": "Doğru", "correct": false },
+                { "label": "Yanlış", "correct": true }
+              ] },
+              { "type": "fill", "prompt": "Olay sonrası aynı hatanın tekrarlanmaması için yapılan aşamaya ne ad verilir? (Türkçe)", "payload": { "placeholder": "Aşama", "maxLength": 20, "caseSensitive": false, "normalizationPolicyVersion": "tr-nfc-v1" }, "explanation": "Öğrenme/iyileştirme aşamasında kök neden analiz edilir ve kontroller güncellenir.", "options": [
+                { "label": "Öğrenme", "correct": true }
+              ] },
+              { "type": "matching", "prompt": "Olay müdahalesi adımlarını amaçlarıyla eşleştirin.", "payload": { "matchOptions": ["Yayılmayı durdurmak", "Zararlıyı gidermek", "Hizmeti güvenle açmak"] }, "explanation": "Sınırlama yayılmayı durdurur, temizleme zararlıyı giderir, kurtarma hizmeti güvenle geri getirir.", "options": [
+                { "label": "Sınırlama", "correct": true, "matchKey": "Yayılmayı durdurmak" },
+                { "label": "Temizleme", "correct": true, "matchKey": "Zararlıyı gidermek" },
+                { "label": "Kurtarma", "correct": true, "matchKey": "Hizmeti güvenle açmak" }
+              ] }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "final": {
+    "id": "final-beun-cybersec-101",
+    "title": "Siber Güvenliğe Giriş Final Sınavı",
+    "description": "Beş modülün tamamını kapsayan 10 soruluk final sınavı.",
+    "questions": [
+      { "type": "single", "prompt": "Aşağıdakilerden hangisi erişilebilirlik ilkesine örnektir?", "payload": {}, "explanation": "Yedekli sunucu ve yedekleme, hizmetin ihtiyaç anında çalışmasını sağlar.", "options": [
+        { "label": "Yedekli sunucu ve düzenli yedekleme", "correct": true },
+        { "label": "Dosya izinlerini kaldırmak", "correct": false },
+        { "label": "Parola uzunluğunu azaltmak", "correct": false },
+        { "label": "Logları kapatmak", "correct": false }
+      ] },
+      { "type": "multiple", "prompt": "Kimlik güvenliğini güçlendiren yöntemler hangileridir?", "payload": { "minSelections": 2, "maxSelections": 3 }, "explanation": "Benzersiz parola, MFA ve en az ayrıcalık birlikte koruma sağlar.", "options": [
+        { "label": "Benzersiz parola cümleleri", "correct": true },
+        { "label": "MFA kullanımı", "correct": true },
+        { "label": "En az ayrıcalık ilkesi", "correct": true },
+        { "label": "Parolayı herkesle paylaşmak", "correct": false }
+      ] },
+      { "type": "boolean", "prompt": "Fidye yazılımı olayında ödeme yapmak verinin kesin olarak kurtulacağını garanti eder.", "payload": {}, "explanation": "Ödeme kurtarma garantisi vermez; yedekten geri dönme temel stratejidir.", "options": [
+        { "label": "Doğru", "correct": false },
+        { "label": "Yanlış", "correct": true }
+      ] },
+      { "type": "fill", "prompt": "Ağ trafiğini kurallara göre denetleyen güvenlik bileşeninin adı nedir?", "payload": { "placeholder": "Bileşen", "maxLength": 20, "caseSensitive": false, "normalizationPolicyVersion": "tr-nfc-v1" }, "explanation": "Güvenlik duvarı (firewall) trafiği tanımlı kurallara göre izin verir veya engeller.", "options": [
+        { "label": "Firewall", "correct": true }
+      ] },
+      { "type": "single", "prompt": "Phishing saldırısının temel hedefi nedir?", "payload": {}, "explanation": "Phishing, kullanıcıyı kandırarak kimlik bilgisi veya hassas bilgi elde etmeyi hedefler.", "options": [
+        { "label": "Kullanıcıyı kandırarak bilgi veya erişim elde etmek", "correct": true },
+        { "label": "Sunucu donanımını fiziksel olarak çalmak", "correct": false },
+        { "label": "Yalnızca ağ hızını artırmak", "correct": false },
+        { "label": "Yedekleri otomatik silmek", "correct": false }
+      ] },
+      { "type": "ordering", "prompt": "Bir güvenlik olayında müdahale sırasını doğru dizin.", "payload": {}, "explanation": "Tespit, sınırlama, temizleme, kurtarma ve öğrenme sırası izlenir.", "options": [
+        { "label": "Tespit", "correct": true, "matchKey": "1" },
+        { "label": "Sınırlama", "correct": true, "matchKey": "2" },
+        { "label": "Temizleme", "correct": true, "matchKey": "3" },
+        { "label": "Kurtarma ve öğrenme", "correct": true, "matchKey": "4" }
+      ] },
+      { "type": "matching", "prompt": "Kontrolleri koruduğu ilkeyle eşleştirin.", "payload": { "matchOptions": ["Gizlilik", "Bütünlük", "Erişilebilirlik"] }, "explanation": "Şifreleme gizliliği, hash bütünlüğü, yedeklilik erişilebilirliği korur.", "options": [
+        { "label": "Şifreleme", "correct": true, "matchKey": "Gizlilik" },
+        { "label": "Hash doğrulama", "correct": true, "matchKey": "Bütünlük" },
+        { "label": "Yedekli sunucu", "correct": true, "matchKey": "Erişilebilirlik" }
+      ] },
+      { "type": "boolean", "prompt": "En az ayrıcalık ilkesi, hesap ele geçirildiğinde saldırganın erişebileceği alanı daraltır.", "payload": {}, "explanation": "Kullanıcıya yalnızca gereken izin verildiğinde zarar alanı küçülür.", "options": [
+        { "label": "Doğru", "correct": true },
+        { "label": "Yanlış", "correct": false }
+      ] },
+      { "type": "multiple", "prompt": "Güvenli yedekleme için hangileri doğrudur?", "payload": { "minSelections": 2, "maxSelections": 3 }, "explanation": "Düzenli, çevrimdışı ve test edilmiş yedekler güvenilir kurtarma sağlar.", "options": [
+        { "label": "Düzenli otomatik yedek", "correct": true },
+        { "label": "Çevrimdışı kopya", "correct": true },
+        { "label": "Geri yükleme testi", "correct": true },
+        { "label": "Yedeği yalnızca aynı diske almak", "correct": false }
+      ] },
+      { "type": "single", "prompt": "TLS'in sağladığı temel koruma nedir?", "payload": {}, "explanation": "TLS, iletişimi şifreleyerek dinleme ve değiştirmeyi zorlaştırır.", "options": [
+        { "label": "İletişimi şifrelemek ve bütünlüğünü korumak", "correct": true },
+        { "label": "Sunucudaki tüm izinleri kaldırmak", "correct": false },
+        { "label": "Parolaları otomatik oluşturmak", "correct": false },
+        { "label": "Ağ hızını sınırsız artırmak", "correct": false }
+      ] }
+    ]
+  },
+  "projects": [
+    {
+      "slug": "cihaz-guvenlik-kontrol-listesi",
+      "title": "Kişisel Cihaz Güvenlik Kontrol Listesi",
+      "description": "Telefon ve bilgisayarınız için uygulanabilir bir güvenlik kontrol listesi hazırlayın; her maddeyi gerekçesi ve doğrulama adımıyla birlikte belgeleyin.",
+      "estimatedMinutes": 45,
+      "goals": ["Günlük kullanımda uygulanabilir kontrolleri seçmek", "Kontrolleri gerekçelendirmek", "Doğrulama adımlarını tanımlamak"],
+      "requirements": ["En az 10 kontrol maddesi", "Her maddede risk gerekçesi ve doğrulama adımı", "Ekran kilidi, güncelleme, yedek, MFA ve phishing başlıkları"],
+      "steps": ["Cihaz envanterinizi çıkarın", "Tehdit ve riskleri eşleştirin", "Kontrolleri önceliklendirin", "Doğrulama adımlarını yazın"],
+      "starterCode": "# Kontrol Listesi\n1. Ekran kilidi: ...\n   Gerekçe: ...\n   Doğrulama: ...",
+      "starterLanguage": "markdown",
+      "hints": ["Kontrolleri uygulanabilir ve ölçülebilir yazın", "Her madde için tek bir doğrulama komutu veya ekranı belirtin"],
+      "expectedOutput": "En az 10 maddelik, gerekçeli ve doğrulanabilir kontrol listesi",
+      "solutionCode": "1. Otomatik güncelleme açık — Gerekçe: bilinen açıklıklar — Doğrulama: Ayarlar > Güncelleme\n2. MFA etkin — Gerekçe: parola sızıntısı — Doğrulama: Hesap güvenliği ekranı\n3. Yedekleme — Gerekçe: fidye/arıza — Doğrulama: Geri yükleme testi",
+      "solutionLanguage": "markdown",
+      "checklist": ["10+ madde", "Her maddede gerekçe", "Her maddede doğrulama", "Öncelik sırası"]
+    },
+    {
+      "slug": "phishing-savunma-analizi",
+      "title": "Phishing Olayı Savunma Analizi",
+      "description": "Örnek bir phishing e-postasını savunma bakış açısıyla analiz edin: uyarı işaretleri, etki, müdahale adımları ve önleyici kontroller.",
+      "estimatedMinutes": 50,
+      "goals": ["Phishing işaretlerini kanıtla göstermek", "Müdahale adımlarını sıralamak", "Önleyici kontroller önermek"],
+      "requirements": ["Alan adı ve bağlantı analizi", "En az 3 müdahale adımı", "En az 3 önleyici kontrol", "Etik ve yasal sınırlara uyum"],
+      "steps": ["Mesajı ve başlıkları inceleyin", "Bağlantıları tıklamadan değerlendirin", "Müdahale planı yazın", "Önleyici kontrolleri belirleyin"],
+      "starterCode": "# Olay Raporu\nUyarı işaretleri:\n- ...\nMüdahale:\n- ...\nÖnleyici kontroller:\n- ...",
+      "starterLanguage": "markdown",
+      "hints": ["Bağlantıyı açmadan alan adını inceleyin", "Kanıtı silmeden kayıt altına alın"],
+      "expectedOutput": "İşaretler, müdahale ve önleyici kontroller içeren savunma raporu",
+      "solutionCode": "Uyarı işaretleri: taklit alan adı, aciliyet, beklenmeyen ek. Müdahale: tıklamayı durdur, mesajı bildir, oturumları kapat. Önleyici: e-posta filtresi, MFA, farkındalık eğitimi.",
+      "solutionLanguage": "markdown",
+      "checklist": ["Alan adı analizi", "3+ müdahale adımı", "3+ önleyici kontrol", "Etik sınırlara uyum"]
+    }
+  ]
+}

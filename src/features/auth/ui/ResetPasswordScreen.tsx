@@ -9,6 +9,7 @@ import { useAuthGate } from '@/providers/AuthGateContext';
 import { clearPendingProtectedPath } from '@/providers/AuthSceneBoundary';
 import { useTheme } from '@/providers/ThemeProvider';
 import { RADIUS, SPACING } from '@/design-system/tokens';
+import { authCallbackUrl } from '@/services/auth/pkce';
 import {
   Button,
   Card,
@@ -21,15 +22,13 @@ import {
   TextField,
 } from '@/design-system/primitives';
 
-const ALLOWLISTED_RESET_REDIRECT = 'beunacademy://auth/callback';
-
 function resetRedirectUrl(): string {
   // Supabase recovery links land on an allowlisted callback: the current web origin
-  // in a browser, the app scheme on a device.
+  // in a browser, the app-device scheme elsewhere.
   if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin) {
     return `${window.location.origin}/callback`;
   }
-  return ALLOWLISTED_RESET_REDIRECT;
+  return authCallbackUrl();
 }
 
 type RecoveryStep = 'request' | 'complete' | 'done';

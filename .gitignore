@@ -86,3 +86,6 @@ artifacts/v10.4/export/
 
 # Local scratch scripts
 /scripts/tmp-*
+
+# Generated course cover source images (uploaded to Supabase Storage)
+/vibe_images/

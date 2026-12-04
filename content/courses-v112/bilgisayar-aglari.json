@@ -1,0 +1,700 @@
+{
+  "category": {
+    "id": "cat-network",
+    "slug": "bilgisayar-aglari",
+    "name": "Bilgisayar Ağları",
+    "description": "Ağ temelleri, OSI/TCP-IP, IP adresleme, ağ servisleri ve ağ güvenliği.",
+    "accent": "#0032A0",
+    "artworkKey": "cat-network",
+    "position": 8
+  },
+  "course": {
+    "id": "course-beun-network-101",
+    "slug": "bilgisayar-aglari",
+    "title": "Bilgisayar Ağları ve Ağ Yönetimi",
+    "subtitle": "Ağ topolojilerinden subnetting ve sorun gidermeye",
+    "description": "Veri iletişiminin temellerini, OSI ve TCP/IP modellerini, IPv4/IPv6 adreslemeyi, DNS/DHCP/NAT servislerini ve ağ sorun giderme yöntemlerini uygulamalı örneklerle öğrenin. Küçük bir ofis ağı için adres planı hazırlayacak ve bağlantı problemlerini sistematik biçimde analiz edeceksiniz.",
+    "coverKey": "course-beun-network-101/cover.webp",
+    "difficulty": "beginner",
+    "estimatedMinutes": 330,
+    "outcomes": [
+      "LAN/WAN topolojilerini ve ağ cihazlarını ayırt etmek",
+      "OSI ve TCP/IP katmanlarını veri akışı üzerinde açıklamak",
+      "IPv4/IPv6 adresleme ve CIDR subnet hesaplaması yapmak",
+      "DNS, DHCP, NAT ve temel ağ sorunlarını analiz etmek"
+    ],
+    "prerequisites": ["Temel bilgisayar kullanımı", "IP adresi ve internet kavramlarına aşinalık"],
+    "skills": ["Subnetting", "TCP/IP", "DNS", "DHCP", "Ağ sorun giderme", "VLAN temelleri"],
+    "targetAudience": "Ağ yöneticiliğine başlayanlar, sistem/helpdesk ekipleri ve ağ temellerini öğrenmek isteyen öğrenciler"
+  },
+  "modules": [
+    {
+      "id": "mod-beun-network-m1",
+      "name": "Ağ Temelleri",
+      "description": "Ağ kavramları, topolojiler ve ağ cihazları.",
+      "lessons": [
+        {
+          "id": "lesson-beun-network-m1-l1",
+          "title": "Bilgisayar Ağları Nedir?",
+          "type": "reading",
+          "estimatedMinutes": 10,
+          "objective": "Ağların amacını ve temel bileşenlerini açıklamak.",
+          "completionRule": "view",
+          "preview": true,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Bilgisayar Ağları Nedir?" } },
+            { "type": "paragraph", "payload": { "text": "Bilgisayar ağı, cihazların veri paylaşmak ve iletişim kurmak için birbirine bağlandığı yapıdır. Ağlar; dosya, yazıcı ve internet erişimini paylaşmayı, merkezî yönetimi ve ölçeklenmeyi sağlar. Her ağın temel bileşenleri istemciler, sunucular, ağ cihazları ve iletişim kurallarıdır (protokoller)." } },
+            { "type": "bullets", "payload": { "points": [
+              "İstemci: Hizmeti talep eden cihaz.",
+              "Sunucu: Hizmeti sağlayan sistem.",
+              "Ağ cihazı: Trafiği yönlendiren donanım (router, switch, access point).",
+              "Protokol: İletişim kurallarını tanımlayan standart (TCP/IP)."
+            ] } },
+            { "type": "callout", "payload": { "title": "Ölçek", "text": "Ev ağı birkaç cihazdan oluşurken kurumsal ağ binlerce cihazı kapsar; temel kavramlar aynıdır, yönetim karmaşıklığı artar." } },
+            { "type": "summary", "payload": { "points": [
+              "Ağlar veri ve kaynak paylaşımını sağlar.",
+              "İstemci, sunucu, cihaz ve protokoller temel bileşenlerdir.",
+              "Ağ ölçeği büyüdükçe yönetim ve güvenlik önem kazanır."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-network-m1-l2",
+          "title": "LAN, WAN ve Topolojiler",
+          "type": "reading",
+          "estimatedMinutes": 10,
+          "objective": "LAN/WAN ayrımını ve yaygın topolojileri tanımak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "LAN, WAN ve Topolojiler" } },
+            { "type": "paragraph", "payload": { "text": "LAN (yerel alan ağı) bir bina veya kampüs içindeki cihazları bağlar; yüksek hız ve düşük gecikme sunar. WAN (geniş alan ağı) coğrafi olarak uzak ağları birleştirir; internet en büyük WAN'dır. Topoloji, cihazların ve bağlantıların düzenidir." } },
+            { "type": "table", "payload": { "headers": ["Topoloji", "Avantaj", "Dezavantaj"], "rows": [
+              ["Yıldız", "Merkezî yönetim, kolay sorun giderme", "Merkez cihaz tek hata noktası"],
+              ["Halka", "Öngörülebilir akış", "Tek kopma tüm halkayı etkileyebilir"],
+              ["Mesh", "Yedekli yollar, yüksek dayanıklılık", "Maliyet ve yönetim karmaşıklığı"]
+            ], "caption": "Yaygın ağ topolojileri" } },
+            { "type": "callout", "payload": { "title": "Modern LAN", "text": "Günümüz LAN'ları çoğunlukla yıldız topolojisinde switch ve access point'lerle kurulur." } },
+            { "type": "summary", "payload": { "points": [
+              "LAN yerel, WAN coğrafi olarak geniş ağdır.",
+              "Topoloji performans ve dayanıklılığı etkiler.",
+              "Yıldız topolojisi yaygın ve yönetimi kolaydır."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-network-m1-l3",
+          "title": "Router, Switch ve Access Point",
+          "type": "practice",
+          "estimatedMinutes": 9,
+          "objective": "Ağ cihazlarının görevlerini ve çalışma katmanlarını eşleştirmek.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "xpReward": 20,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Router, Switch ve Access Point" } },
+            { "type": "paragraph", "payload": { "text": "Switch aynı ağ içindeki cihazları Mac adresine göre yönlendirir (katman 2). Router farklı ağlar arasında IP adresine göre yönlendirme yapar (katman 3). Access point kablosuz cihazları kablolu ağa bağlar. Bu cihazlar birlikte çalışarak LAN ve internet erişimini sağlar." } },
+            { "type": "bullets", "payload": { "points": [
+              "Switch: Yerel trafik, MAC tablosu, VLAN desteği.",
+              "Router: Ağlar arası yönlendirme, NAT, firewall rolleri.",
+              "Access point: Wi-Fi erişimi, SSID ve güvenlik ayarları.",
+              "Modem: Servis sağlayıcı hattını ağa bağlar."
+            ] } },
+            { "type": "callout", "payload": { "title": "Tek Hata Noktası", "text": "Kritik ağlarda router ve switch'ler için yedeklilik planlanmalıdır." } },
+            { "type": "summary", "payload": { "points": [
+              "Switch katman 2, router katman 3 yönlendirme yapar.",
+              "Access point kablosuz erişimi kablolu ağa bağlar.",
+              "Kritik cihazlarda yedeklilik gerekir."
+            ] } }
+          ],
+          "quiz": {
+            "id": "quiz-beun-network-m1",
+            "title": "Modül 1 Değerlendirmesi",
+            "description": "Ağ temelleri, topolojiler ve cihazlar.",
+            "questions": [
+              { "type": "single", "prompt": "Farklı ağlar arasında IP tabanlı yönlendirme yapan cihaz hangisidir?", "payload": {}, "explanation": "Router katman 3'te çalışarak ağlar arası yönlendirme yapar.", "options": [
+                { "label": "Router", "correct": true },
+                { "label": "Switch", "correct": false },
+                { "label": "Access point", "correct": false },
+                { "label": "Hub", "correct": false }
+              ] },
+              { "type": "boolean", "prompt": "LAN genellikle WAN'a göre daha düşük gecikme ve daha yüksek hız sunar.", "payload": {}, "explanation": "Yerel ağlar kısa mesafede çalıştığı için daha yüksek hız ve düşük gecikme sağlar.", "options": [
+                { "label": "Doğru", "correct": true },
+                { "label": "Yanlış", "correct": false }
+              ] },
+              { "type": "multiple", "prompt": "Ağ cihazlarıyla ilgili doğru ifadeler hangileridir?", "payload": { "minSelections": 2, "maxSelections": 3 }, "explanation": "Switch MAC tablosu kullanır, router yönlendirme yapar, AP kablosuz erişim sağlar.", "options": [
+                { "label": "Switch MAC tablosu kullanır", "correct": true },
+                { "label": "Router ağlar arası yönlendirme yapar", "correct": true },
+                { "label": "Access point kablosuz erişim sağlar", "correct": true },
+                { "label": "Hub IP yönlendirmesi yapar", "correct": false }
+              ] },
+              { "type": "fill", "prompt": "Wi-Fi cihazlarını kablolu ağa bağlayan cihazın kısaltması nedir?", "payload": { "placeholder": "Kısaltma", "maxLength": 5, "caseSensitive": false, "normalizationPolicyVersion": "tr-nfc-v1" }, "explanation": "Access point (AP) kablosuz istemcileri kablolu ağa bağlar.", "options": [
+                { "label": "AP", "correct": true }
+              ] },
+              { "type": "matching", "prompt": "Topolojileri özellikleriyle eşleştirin.", "payload": { "matchOptions": ["Merkezî cihaz", "Yedekli yollar", "Halka akışı"] }, "explanation": "Yıldız merkezî cihaz, mesh yedekli yollar, halka döngüsel akış kullanır.", "options": [
+                { "label": "Yıldız", "correct": true, "matchKey": "Merkezî cihaz" },
+                { "label": "Mesh", "correct": true, "matchKey": "Yedekli yollar" },
+                { "label": "Halka", "correct": true, "matchKey": "Halka akışı" }
+              ] }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-network-m2",
+      "name": "Ağ Modelleri",
+      "description": "OSI, TCP/IP, TCP/UDP ve portlar.",
+      "lessons": [
+        {
+          "id": "lesson-beun-network-m2-l1",
+          "title": "OSI Modeli",
+          "type": "reading",
+          "estimatedMinutes": 10,
+          "objective": "OSI katmanlarını ve görevlerini sıralamak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "OSI Modeli" } },
+            { "type": "paragraph", "payload": { "text": "OSI modeli ağ iletişimini yedi katmana böler: fiziksel, veri bağlantısı, ağ, taşıma, oturum, sunum ve uygulama. Katmanlara ayırmak sorun gidermeyi ve standart geliştirmeyi kolaylaştırır. Gerçek protokoller çoğunlukla TCP/IP modeline eşlenir." } },
+            { "type": "table", "payload": { "headers": ["Katman", "Görev", "Örnek"], "rows": [
+              ["7 Uygulama", "Kullanıcı hizmetleri", "HTTP, DNS"],
+              ["4 Taşıma", "Uçtan uca iletim", "TCP, UDP"],
+              ["3 Ağ", "Adresleme ve yönlendirme", "IP"],
+              ["2 Veri bağlantısı", "Yerel çerçeveleme", "Ethernet, MAC"]
+            ], "caption": "OSI katmanlarından örnekler" } },
+            { "type": "callout", "payload": { "title": "Sorun Giderme", "text": "Katmanlı düşünmek, sorunun kabloda mı, IP'de mi, yoksa uygulamada mı olduğunu ayırmayı sağlar." } },
+            { "type": "summary", "payload": { "points": [
+              "OSI yedi katmanlı bir referans modelidir.",
+              "Her katman farklı bir iletişim görevini üstlenir.",
+              "Katmanlı yaklaşım sorun gidermeyi kolaylaştırır."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-network-m2-l2",
+          "title": "TCP/IP Modeli",
+          "type": "reading",
+          "estimatedMinutes": 10,
+          "objective": "TCP/IP katmanlarını OSI ile eşleştirmek.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "TCP/IP Modeli" } },
+            { "type": "paragraph", "payload": { "text": "TCP/IP modeli dört katmandan oluşur: ağ erişimi, internet, taşıma ve uygulama. İnternetin fiilî standardıdır. IP adresleme ve yönlendirme internet katmanında, güvenilir iletim taşıma katmanında (TCP) gerçekleşir." } },
+            { "type": "bullets", "payload": { "points": [
+              "Ağ erişimi: Ethernet, Wi-Fi gibi fiziksel/veri bağlantısı.",
+              "İnternet: IP adresleme ve yönlendirme.",
+              "Taşıma: TCP (güvenilir) ve UDP (hızlı, güvenilmez).",
+              "Uygulama: HTTP, DNS, SSH gibi protokoller."
+            ] } },
+            { "type": "callout", "payload": { "title": "Eşleme", "text": "OSI uygulama/oturum/sunum katmanları TCP/IP uygulama katmanına eşlenir." } },
+            { "type": "summary", "payload": { "points": [
+              "TCP/IP dört katmanlı fiilî internet modelidir.",
+              "IP yönlendirme, TCP/UDP iletim sağlar.",
+              "OSI katmanları TCP/IP ile eşlenebilir."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-network-m2-l3",
+          "title": "TCP, UDP ve Portlar",
+          "type": "practice",
+          "estimatedMinutes": 10,
+          "objective": "TCP ve UDP davranışını ve portları ayırt etmek.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "xpReward": 20,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "TCP, UDP ve Portlar" } },
+            { "type": "paragraph", "payload": { "text": "TCP bağlantı kurar, sıralama ve yeniden gönderimle güvenilir iletim sağlar. UDP bağlantı kurmadan hızlı gönderir; ses/video gibi gecikmeye duyarlı trafikte tercih edilir. Portlar aynı IP üzerindeki uygulamaları ayırır: HTTP 80, HTTPS 443, SSH 22, DNS 53." } },
+            { "type": "table", "payload": { "headers": ["Protokol", "Özellik", "Kullanım"], "rows": [
+              ["TCP", "Güvenilir, sıralı", "Web, SSH, e-posta"],
+              ["UDP", "Hızlı, bağlantısız", "DNS sorgusu, video, oyun"]
+            ], "caption": "TCP ve UDP karşılaştırması" } },
+            { "type": "callout", "payload": { "title": "Port Güvenliği", "text": "Açık portlar saldırı yüzeyidir; yalnızca gerekli servisler açık tutulmalıdır." } },
+            { "type": "summary", "payload": { "points": [
+              "TCP güvenilir, UDP hızlı iletim sunar.",
+              "Portlar uygulamaları aynı IP üzerinde ayırır.",
+              "Gereksiz açık portlar kapatılmalıdır."
+            ] } }
+          ],
+          "quiz": {
+            "id": "quiz-beun-network-m2",
+            "title": "Modül 2 Değerlendirmesi",
+            "description": "OSI, TCP/IP, TCP/UDP ve portlar.",
+            "questions": [
+              { "type": "single", "prompt": "HTTPS varsayılan portu hangisidir?", "payload": {}, "explanation": "HTTPS 443 numaralı TCP portunu kullanır.", "options": [
+                { "label": "443", "correct": true },
+                { "label": "22", "correct": false },
+                { "label": "53", "correct": false },
+                { "label": "21", "correct": false }
+              ] },
+              { "type": "boolean", "prompt": "UDP gecikmeye duyarlı ses ve video trafiğinde sık tercih edilir.", "payload": {}, "explanation": "UDP bağlantı kurma ve yeniden gönderim yükü olmadan hızlı iletim sağlar.", "options": [
+                { "label": "Doğru", "correct": true },
+                { "label": "Yanlış", "correct": false }
+              ] },
+              { "type": "multiple", "prompt": "TCP'nin sağladığı özellikler hangileridir?", "payload": { "minSelections": 2, "maxSelections": 3 }, "explanation": "TCP bağlantı kurar, sıralama ve yeniden gönderimle güvenilirlik sağlar.", "options": [
+                { "label": "Bağlantı kurulumu", "correct": true },
+                { "label": "Sıralı iletim", "correct": true },
+                { "label": "Kayıp veri yeniden gönderimi", "correct": true },
+                { "label": "Şifreleme zorunluluğu", "correct": false }
+              ] },
+              { "type": "fill", "prompt": "DNS varsayılan port numarası nedir?", "payload": { "placeholder": "Port", "maxLength": 5, "caseSensitive": false, "normalizationPolicyVersion": "tr-nfc-v1" }, "explanation": "DNS çoğunlukla 53 numaralı portu kullanır.", "options": [
+                { "label": "53", "correct": true }
+              ] },
+              { "type": "matching", "prompt": "Katmanları görevleriyle eşleştirin.", "payload": { "matchOptions": ["Adresleme ve yönlendirme", "Uçtan uca iletim", "Kullanıcı hizmetleri"] }, "explanation": "Ağ katmanı IP yönlendirir, taşıma TCP/UDP iletir, uygulama HTTP/DNS sunar.", "options": [
+                { "label": "Ağ", "correct": true, "matchKey": "Adresleme ve yönlendirme" },
+                { "label": "Taşıma", "correct": true, "matchKey": "Uçtan uca iletim" },
+                { "label": "Uygulama", "correct": true, "matchKey": "Kullanıcı hizmetleri" }
+              ] }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-network-m3",
+      "name": "IP Adresleme",
+      "description": "IPv4/IPv6, subnet mask, CIDR ve subnetting.",
+      "lessons": [
+        {
+          "id": "lesson-beun-network-m3-l1",
+          "title": "IPv4 ve IPv6",
+          "type": "reading",
+          "estimatedMinutes": 10,
+          "objective": "IPv4 ve IPv6 adres yapılarını karşılaştırmak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "IPv4 ve IPv6" } },
+            { "type": "paragraph", "payload": { "text": "IPv4 adresleri 32 bit olup dört oktetle yazılır (192.168.1.10). Adres uzayı tükendiği için 128 bitlik IPv6 geliştirilmiştir (2001:db8::1). IPv6 daha geniş adres uzayı ve otomatik yapılandırma avantajları sunar. Özel IPv4 aralıkları yerel ağlarda kullanılır." } },
+            { "type": "table", "payload": { "headers": ["Sürüm", "Bit", "Örnek", "Özel/Yerel"], "rows": [
+              ["IPv4", "32", "192.168.1.10", "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16"],
+              ["IPv6", "128", "2001:db8::1", "fc00::/7 (ULA)"]
+            ], "caption": "IPv4 ve IPv6 karşılaştırması" } },
+            { "type": "callout", "payload": { "title": "Loopback", "text": "127.0.0.1 ve ::1 cihazın kendisini ifade eder; sorun gidermede yerel yığını test etmek için kullanılır." } },
+            { "type": "summary", "payload": { "points": [
+              "IPv4 32 bit, IPv6 128 bit adres uzayına sahiptir.",
+              "Özel adres aralıkları yerel ağlarda kullanılır.",
+              "Loopback adresleri cihazın kendisini test eder."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-network-m3-l2",
+          "title": "Subnet Mask ve CIDR",
+          "type": "reading",
+          "estimatedMinutes": 11,
+          "objective": "Ağ ve host bölümlerini CIDR ile hesaplamak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Subnet Mask ve CIDR" } },
+            { "type": "paragraph", "payload": { "text": "Subnet mask, IP adresinin hangi bitlerinin ağ, hangilerinin host olduğunu belirler. CIDR gösterimi /n ile ağ bit sayısını ifade eder. /24 ağda 256 adres vardır; bunlardan ağ ve yayın adresleri çıkarılınca 254 kullanılabilir host kalır." } },
+            { "type": "table", "payload": { "headers": ["CIDR", "Mask", "Toplam Adres", "Kullanılabilir Host"], "rows": [
+              ["/24", "255.255.255.0", "256", "254"],
+              ["/25", "255.255.255.128", "128", "126"],
+              ["/26", "255.255.255.192", "64", "62"],
+              ["/30", "255.255.255.252", "4", "2"]
+            ], "caption": "Yaygın CIDR değerleri" } },
+            { "type": "callout", "payload": { "title": "Formül", "text": "Kullanılabilir host = 2^(32-ön ek) - 2. /26 için 2^6-2 = 62." } },
+            { "type": "summary", "payload": { "points": [
+              "CIDR ağ bit sayısını belirtir.",
+              "Ağ ve yayın adresleri host sayısından düşülür.",
+              "Küçük ön ekler daha büyük ağ demektir."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-network-m3-l3",
+          "title": "Subnetting ve Örnek Hesaplama",
+          "type": "practice",
+          "estimatedMinutes": 11,
+          "objective": "Bir ağı alt ağlara bölüp adres planı çıkarmak.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "xpReward": 20,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Subnetting ve Örnek Hesaplama" } },
+            { "type": "paragraph", "payload": { "text": "Subnetting, büyük bir ağı daha küçük mantıksal ağlara bölmektir. 192.168.10.0/24 ağını dört alt ağa bölmek için ön ek 26'ya çıkarılır. Her alt ağ 64 adres içerir: .0, .64, .128, .192 başlangıçlarıyla. İlk adres ağ, son adres yayın adresidir." } },
+            { "type": "code", "payload": { "language": "text", "filename": "subnet-ornegi.txt", "code": "Ağ: 192.168.10.0/24\nAlt ağlar (/26):\n192.168.10.0   - 192.168.10.63   (host .1-.62)\n192.168.10.64  - 192.168.10.127  (host .65-.126)\n192.168.10.128 - 192.168.10.191  (host .129-.190)\n192.168.10.192 - 192.168.10.255  (host .193-.254)" } },
+            { "type": "bullets", "payload": { "points": [
+              "Alt ağ boyutu 2^(32-ön ek) adrestir.",
+              "İlk adres ağ, son adres yayın adresidir.",
+              "Gateway genellikle ilk kullanılabilir adrestir.",
+              "Adres planı büyümeyi hesaba katmalıdır."
+            ] } },
+            { "type": "summary", "payload": { "points": [
+              "Subnetting ağı alt parçalara böler.",
+              "/26 dört alt ağ ve 62'şer host sağlar.",
+              "Ağ planında büyüme payı bırakılmalıdır."
+            ] } }
+          ],
+          "quiz": {
+            "id": "quiz-beun-network-m3",
+            "title": "Modül 3 Değerlendirmesi",
+            "description": "IPv4/IPv6, CIDR ve subnetting.",
+            "questions": [
+              { "type": "single", "prompt": "/26 ağda kaç kullanılabilir host adresi vardır?", "payload": {}, "explanation": "2^(32-26)-2 = 2^6-2 = 62 kullanılabilir host.", "options": [
+                { "label": "62", "correct": true },
+                { "label": "64", "correct": false },
+                { "label": "126", "correct": false },
+                { "label": "254", "correct": false }
+              ] },
+              { "type": "boolean", "prompt": "IPv6 adresleri 128 bit uzunluğundadır.", "payload": {}, "explanation": "IPv6 128 bitlik adres uzayına sahiptir.", "options": [
+                { "label": "Doğru", "correct": true },
+                { "label": "Yanlış", "correct": false }
+              ] },
+              { "type": "multiple", "prompt": "Özel IPv4 adres aralıkları hangileridir?", "payload": { "minSelections": 2, "maxSelections": 3 }, "explanation": "10.0.0.0/8, 172.16.0.0/12 ve 192.168.0.0/16 özel aralıklardır.", "options": [
+                { "label": "10.0.0.0/8", "correct": true },
+                { "label": "172.16.0.0/12", "correct": true },
+                { "label": "192.168.0.0/16", "correct": true },
+                { "label": "8.8.8.0/24", "correct": false }
+              ] },
+              { "type": "fill", "prompt": "Cihazın kendisini ifade eden IPv4 loopback adresi nedir?", "payload": { "placeholder": "Adres", "maxLength": 15, "caseSensitive": false, "normalizationPolicyVersion": "tr-nfc-v1" }, "explanation": "127.0.0.1 loopback adresidir.", "options": [
+                { "label": "127.0.0.1", "correct": true }
+              ] },
+              { "type": "ordering", "prompt": "192.168.10.0/24 ağını /26'ya bölerken alt ağ başlangıçlarını sıraya koyun.", "payload": {}, "explanation": "Dört alt ağ .0, .64, .128 ve .192 adresleriyle başlar.", "options": [
+                { "label": "192.168.10.0", "correct": true, "matchKey": "1" },
+                { "label": "192.168.10.64", "correct": true, "matchKey": "2" },
+                { "label": "192.168.10.128", "correct": true, "matchKey": "3" },
+                { "label": "192.168.10.192", "correct": true, "matchKey": "4" }
+              ] }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-network-m4",
+      "name": "Ağ Servisleri",
+      "description": "DNS, DHCP, NAT ve yönlendirme.",
+      "lessons": [
+        {
+          "id": "lesson-beun-network-m4-l1",
+          "title": "DNS",
+          "type": "reading",
+          "estimatedMinutes": 10,
+          "objective": "Alan adı çözümleme akışını açıklamak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "DNS" } },
+            { "type": "paragraph", "payload": { "text": "DNS (Alan Adı Sistemi), alan adlarını IP adreslerine çevirir. Tarayıcı bir adres istediğinde önce yerel önbellek, sonra yapılandırılmış çözümleyici (resolver) sorgulanır. DNS kayıtları (A, AAAA, CNAME, MX) farklı bilgi türlerini taşır." } },
+            { "type": "bullets", "payload": { "points": [
+              "A kaydı IPv4, AAAA kaydı IPv6 adresi verir.",
+              "CNAME takma ad, MX e-posta sunucusu belirtir.",
+              "DNS önbelleği hız sağlar ama eski kayıt gösterebilir.",
+              "Güvenilir çözümleyiciler kullanmak sahtekârlığı azaltır."
+            ] } },
+            { "type": "callout", "payload": { "title": "DNS Güvenliği", "text": "DoS/DDoS ve DNS sahtekârlığı (spoofing) yaygındır; DNSSEC ve güvenilir resolvers koruma sağlar." } },
+            { "type": "summary", "payload": { "points": [
+              "DNS alan adlarını IP adreslerine çevirir.",
+              "Kayıt türleri farklı hizmetleri tanımlar.",
+              "Önbellek ve güvenilir resolver yönetimi önemlidir."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-network-m4-l2",
+          "title": "DHCP",
+          "type": "reading",
+          "estimatedMinutes": 9,
+          "objective": "DHCP ile otomatik IP yapılandırmasını açıklamak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "DHCP" } },
+            { "type": "paragraph", "payload": { "text": "DHCP, cihazlara IP adresi, alt ağ maskesi, gateway ve DNS sunucusu bilgilerini otomatik verir. DORA adımlarıyla çalışır: Discover, Offer, Request, Acknowledge. Otomatik yapılandırma manuel hataları azaltır; ancak güvenilmeyen DHCP sunucuları yanlış yönlendirme yapabilir." } },
+            { "type": "bullets", "payload": { "points": [
+              "Kapsam (scope) adres havuzunu tanımlar.",
+              "Kiralama süresi adresin ne kadar ayrıldığını belirler.",
+              "Rezervasyon belirli cihaza sabit adres verir.",
+              "Rogue DHCP saldırılarına karşı port güvenliği uygulanır."
+            ] } },
+            { "type": "summary", "payload": { "points": [
+              "DHCP otomatik IP yapılandırması sağlar.",
+              "DORA dört adımlı süreçtir.",
+              "Sahte DHCP sunucularına karşı önlem gerekir."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-network-m4-l3",
+          "title": "NAT ve Temel Yönlendirme",
+          "type": "practice",
+          "estimatedMinutes": 10,
+          "objective": "NAT türlerini ve yönlendirme tablosunu açıklamak.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "xpReward": 20,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "NAT ve Temel Yönlendirme" } },
+            { "type": "paragraph", "payload": { "text": "NAT, özel ağ adreslerini dış dünyaya tek veya birkaç genel adresle çıkarır. Kaynak NAT (SNAT) çoğu ev/ofis ağında kullanılır; port yönlendirme (PAT) ile iç sunuculara erişim açılır. Router'lar paketleri yönlendirme tablosuna göre iletir; varsayılan rota bilinmeyen hedefleri gateway'e gönderir." } },
+            { "type": "table", "payload": { "headers": ["Kavram", "İşlev"], "rows": [
+              ["SNAT", "İç adresleri dış adrese çevirir"],
+              ["DNAT / Port Forward", "Dış erişimi iç sunucuya yönlendirir"],
+              ["Varsayılan rota", "Bilinmeyen hedeflerin çıkış noktası"]
+            ], "caption": "NAT ve rota kavramları" } },
+            { "type": "warning", "payload": { "title": "Port Yönlendirme Riski", "text": "Gereksiz port açmak saldırı yüzeyini büyütür; yalnızca gerekli hizmetleri, kısıtlı kaynaklarla açın." } },
+            { "type": "summary", "payload": { "points": [
+              "NAT özel adresleri dış dünyaya çıkarır.",
+              "Port yönlendirme iç hizmetlere erişim sağlar.",
+              "Varsayılan rota çıkış gateway'ini belirler."
+            ] } }
+          ],
+          "quiz": {
+            "id": "quiz-beun-network-m4",
+            "title": "Modül 4 Değerlendirmesi",
+            "description": "DNS, DHCP, NAT ve yönlendirme.",
+            "questions": [
+              { "type": "single", "prompt": "Alan adını IPv4 adresine çeviren kayıt türü hangisidir?", "payload": {}, "explanation": "A kaydı alan adını IPv4 adresine eşler.", "options": [
+                { "label": "A", "correct": true },
+                { "label": "MX", "correct": false },
+                { "label": "CNAME", "correct": false },
+                { "label": "TXT", "correct": false }
+              ] },
+              { "type": "boolean", "prompt": "DHCP cihazlara IP, maske, gateway ve DNS bilgisi verebilir.", "payload": {}, "explanation": "DHCP tam IP yapılandırmasını otomatik sağlar.", "options": [
+                { "label": "Doğru", "correct": true },
+                { "label": "Yanlış", "correct": false }
+              ] },
+              { "type": "multiple", "prompt": "DHCP DORA adımları hangileridir?", "payload": { "minSelections": 3, "maxSelections": 3 }, "explanation": "DORA: Discover, Offer, Request, Acknowledge.", "options": [
+                { "label": "Discover", "correct": true },
+                { "label": "Offer", "correct": true },
+                { "label": "Request", "correct": true },
+                { "label": "Encrypt", "correct": false }
+              ] },
+              { "type": "fill", "prompt": "Bilinmeyen hedefleri gateway'e gönderen rota türü nedir?", "payload": { "placeholder": "Rota", "maxLength": 20, "caseSensitive": false, "normalizationPolicyVersion": "tr-nfc-v1" }, "explanation": "Varsayılan rota (default route) bilinmeyen hedefler için kullanılır.", "options": [
+                { "label": "Varsayılan rota", "correct": true }
+              ] },
+              { "type": "matching", "prompt": "Servisleri işlevleriyle eşleştirin.", "payload": { "matchOptions": ["Ad çözümleme", "Otomatik IP", "Adres dönüştürme"] }, "explanation": "DNS ad çözer, DHCP IP verir, NAT adres çevirir.", "options": [
+                { "label": "DNS", "correct": true, "matchKey": "Ad çözümleme" },
+                { "label": "DHCP", "correct": true, "matchKey": "Otomatik IP" },
+                { "label": "NAT", "correct": true, "matchKey": "Adres dönüştürme" }
+              ] }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-network-m5",
+      "name": "Ağ Yönetimi ve Güvenliği",
+      "description": "Tanılama araçları, VLAN, firewall ve sorun giderme.",
+      "lessons": [
+        {
+          "id": "lesson-beun-network-m5-l1",
+          "title": "Ping, Traceroute ve Nslookup",
+          "type": "reading",
+          "estimatedMinutes": 10,
+          "objective": "Temel ağ tanılama araçlarını kullanmak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Ping, Traceroute ve Nslookup" } },
+            { "type": "paragraph", "payload": { "text": "Ağ sorunlarında önce bağlantı katmanı test edilir. ping erişilebilirliği ve gecikmeyi, traceroute/tracert yol boyunca atlama noktalarını, nslookup/dig DNS yanıtını gösterir. Bu araçlar sorunun yerel mi, yolda mı yoksa servis tarafında mı olduğunu ayırmaya yardımcı olur." } },
+            { "type": "code", "payload": { "language": "bash", "filename": "tanilama.sh", "code": "ping -c 4 8.8.8.8\ntraceroute 8.8.8.8\nnslookup ornek.com\ndig ornek.com +short" } },
+            { "type": "bullets", "payload": { "points": [
+              "ping yanıtsızsa fiziksel/IP katmanına bakın.",
+              "traceroute belirli atlamada kesiliyorsa yol sorununu inceleyin.",
+              "DNS hatasında resolver ve kayıtları kontrol edin.",
+              "Tanılama sonuçlarını kaydedin."
+            ] } },
+            { "type": "summary", "payload": { "points": [
+              "ping erişilebilirlik, traceroute yol, nslookup DNS gösterir.",
+              "Katmanlı test sorunun yerini daraltır.",
+              "Sonuçlar kayıt altına alınmalıdır."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-network-m5-l2",
+          "title": "Client Isolation ve VLAN",
+          "type": "reading",
+          "estimatedMinutes": 9,
+          "objective": "Ağ segmentasyonunun güvenlik faydasını açıklamak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Client Isolation ve VLAN" } },
+            { "type": "paragraph", "payload": { "text": "VLAN, aynı fiziksel switch üzerinde mantıksal olarak ayrı ağlar oluşturur. Misafir, ofis ve yönetim ağlarını ayırmak saldırı yüzeyini azaltır. Client isolation ise aynı kablosuz ağdaki istemcilerin birbirine erişimini engeller; özellikle konuk ağlarında önemlidir." } },
+            { "type": "bullets", "payload": { "points": [
+              "VLAN'lar trafiği mantıksal olarak böler.",
+              "VLAN'lar arası geçiş router/firewall kurallarıyla denetlenir.",
+              "Misafir ağında client isolation kullanın.",
+              "Yönetim ağı ayrı VLAN'da tutulmalıdır."
+            ] } },
+            { "type": "callout", "payload": { "title": "Segmentasyon", "text": "Bir cihaz ele geçirilse bile VLAN kuralları yatay yayılmayı sınırlar." } },
+            { "type": "summary", "payload": { "points": [
+              "VLAN mantıksal ağ ayrımı sağlar.",
+              "Segmentler arası trafik firewall ile denetlenir.",
+              "Client isolation konuk ağlarında yatay erişimi engeller."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-network-m5-l3",
+          "title": "Firewall ve Ağ Sorunlarını Giderme",
+          "type": "practice",
+          "estimatedMinutes": 10,
+          "objective": "Ağ sorunlarını katmanlı yöntemle analiz etmek.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "xpReward": 20,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Firewall ve Ağ Sorunlarını Giderme" } },
+            { "type": "paragraph", "payload": { "text": "Firewall kuralları hangi trafiğin geçeceğini belirler. Sorun gidermede önce fiziksel bağlantı ve IP yapılandırması, sonra gateway erişimi, DNS ve uygulama katmanı test edilir. Değişiklik yapmadan önce mevcut durum kayıt altına alınmalı; her adımda tek değişken değiştirilmelidir." } },
+            { "type": "code", "payload": { "language": "bash", "filename": "disaridan-iceri.sh", "code": "ipconfig /all          # Windows istemci\nip addr && ip route    # Linux istemci\nping <gateway>\nnslookup ornek.com\ncurl -I https://ornek.com" } },
+            { "type": "bullets", "payload": { "points": [
+              "Önce yerel IP ve gateway'i doğrulayın.",
+              "Gateway ping'i başarısızsa yerel ağa odaklanın.",
+              "DNS yanıtını ayrı test edin.",
+              "Firewall değişikliğini kayıt ve yedekle yapın."
+            ] } },
+            { "type": "summary", "payload": { "points": [
+              "Sorun giderme katman sırasıyla yapılır.",
+              "Tek değişken kuralı hata ayıklamayı kolaylaştırır.",
+              "Firewall değişiklikleri kayıt altına alınmalıdır."
+            ] } }
+          ],
+          "quiz": {
+            "id": "quiz-beun-network-m5",
+            "title": "Modül 5 Değerlendirmesi",
+            "description": "Tanılama, segmentasyon ve sorun giderme.",
+            "questions": [
+              { "type": "single", "prompt": "DNS çözümlemesini test etmek için hangi araç uygundur?", "payload": {}, "explanation": "nslookup/dig DNS kayıtlarını sorgular.", "options": [
+                { "label": "nslookup", "correct": true },
+                { "label": "ping -t", "correct": false },
+                { "label": "traceroute", "correct": false },
+                { "label": "ipconfig /release", "correct": false }
+              ] },
+              { "type": "boolean", "prompt": "VLAN'lar aynı fiziksel switch üzerinde mantıksal ağ ayrımı sağlar.", "payload": {}, "explanation": "VLAN'lar trafiği mantıksal olarak böler ve segmentler arası geçişi denetler.", "options": [
+                { "label": "Doğru", "correct": true },
+                { "label": "Yanlış", "correct": false }
+              ] },
+              { "type": "multiple", "prompt": "Ağ sorun giderme sırasında doğru adımlar hangileridir?", "payload": { "minSelections": 2, "maxSelections": 3 }, "explanation": "Yerel IP/gateway doğrulaması, DNS testi ve kayıtlı tek değişkenli değişiklik doğru yaklaşımdır.", "options": [
+                { "label": "Yerel IP ve gateway'i doğrula", "correct": true },
+                { "label": "DNS'i ayrı test et", "correct": true },
+                { "label": "Değişiklikleri kaydet ve tek değişken kullan", "correct": true },
+                { "label": "Aynı anda tüm ayarları değiştir", "correct": false }
+              ] },
+              { "type": "fill", "prompt": "Yol boyunca atlama noktalarını gösteren komut nedir? (tek kelime)", "payload": { "placeholder": "Komut", "maxLength": 12, "caseSensitive": false, "normalizationPolicyVersion": "tr-nfc-v1" }, "explanation": "traceroute (Windows'ta tracert) yol atlamalarını gösterir.", "options": [
+                { "label": "traceroute", "correct": true }
+              ] },
+              { "type": "ordering", "prompt": "Katmanlı sorun giderme adımlarını sıraya koyun.", "payload": {}, "explanation": "Fiziksel bağlantı, IP yapılandırması, gateway, DNS ve uygulama sırasıyla test edilir.", "options": [
+                { "label": "Fiziksel bağlantıyı kontrol et", "correct": true, "matchKey": "1" },
+                { "label": "IP ve gateway'i doğrula", "correct": true, "matchKey": "2" },
+                { "label": "DNS'i test et", "correct": true, "matchKey": "3" },
+                { "label": "Uygulama katmanını test et", "correct": true, "matchKey": "4" }
+              ] }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "final": {
+    "id": "final-beun-network-101",
+    "title": "Bilgisayar Ağları Final Sınavı",
+    "description": "Beş modülün tamamını kapsayan 10 soruluk final sınavı.",
+    "questions": [
+      { "type": "single", "prompt": "Katman 2'de MAC adresine göre iletim yapan cihaz hangisidir?", "payload": {}, "explanation": "Switch veri bağlantısı katmanında MAC tablosuyla iletim yapar.", "options": [
+        { "label": "Switch", "correct": true },
+        { "label": "Router", "correct": false },
+        { "label": "Modem", "correct": false },
+        { "label": "Firewall uygulaması", "correct": false }
+      ] },
+      { "type": "multiple", "prompt": "TCP'nin özellikleri hangileridir?", "payload": { "minSelections": 2, "maxSelections": 3 }, "explanation": "TCP bağlantı kurar, sıralı ve güvenilir iletim sağlar.", "options": [
+        { "label": "Bağlantı kurulumu", "correct": true },
+        { "label": "Sıralı iletim", "correct": true },
+        { "label": "Yeniden gönderim", "correct": true },
+        { "label": "Şifreleme zorunluluğu", "correct": false }
+      ] },
+      { "type": "boolean", "prompt": "/30 ağda 2 kullanılabilir host adresi bulunur.", "payload": {}, "explanation": "2^(32-30)-2 = 2 kullanılabilir host.", "options": [
+        { "label": "Doğru", "correct": true },
+        { "label": "Yanlış", "correct": false }
+      ] },
+      { "type": "fill", "prompt": "Alan adlarını IP adresine çeviren sistemin kısaltması nedir?", "payload": { "placeholder": "Kısaltma", "maxLength": 5, "caseSensitive": false, "normalizationPolicyVersion": "tr-nfc-v1" }, "explanation": "DNS (Domain Name System) ad çözümlemesi yapar.", "options": [
+        { "label": "DNS", "correct": true }
+      ] },
+      { "type": "single", "prompt": "Özel IP adreslerini dış ağa tek genel adresle çıkaran teknoloji hangisidir?", "payload": {}, "explanation": "NAT adres dönüştürme yapar; PAT port bazlı paylaşım sağlar.", "options": [
+        { "label": "NAT", "correct": true },
+        { "label": "VLAN", "correct": false },
+        { "label": "DHCP", "correct": false },
+        { "label": "DNS", "correct": false }
+      ] },
+      { "type": "matching", "prompt": "Komutları işlevleriyle eşleştirin.", "payload": { "matchOptions": ["Erişilebilirlik testi", "Yol atlamaları", "DNS sorgusu"] }, "explanation": "ping erişilebilirlik, traceroute yol, nslookup DNS test eder.", "options": [
+        { "label": "ping", "correct": true, "matchKey": "Erişilebilirlik testi" },
+        { "label": "traceroute", "correct": true, "matchKey": "Yol atlamaları" },
+        { "label": "nslookup", "correct": true, "matchKey": "DNS sorgusu" }
+      ] },
+      { "type": "ordering", "prompt": "Ağ sorun giderme sırasını düzenleyin.", "payload": {}, "explanation": "Önce fiziksel, sonra IP, gateway, DNS ve uygulama katmanı test edilir.", "options": [
+        { "label": "Fiziksel bağlantı", "correct": true, "matchKey": "1" },
+        { "label": "IP yapılandırması", "correct": true, "matchKey": "2" },
+        { "label": "Gateway erişimi", "correct": true, "matchKey": "3" },
+        { "label": "DNS ve uygulama", "correct": true, "matchKey": "4" }
+      ] },
+      { "type": "boolean", "prompt": "VLAN'lar yatay yayılmayı sınırlayarak segmentasyon sağlar.", "payload": {}, "explanation": "Segmentler arası trafik denetlendiğinde yatay hareket kısıtlanır.", "options": [
+        { "label": "Doğru", "correct": true },
+        { "label": "Yanlış", "correct": false }
+      ] },
+      { "type": "multiple", "prompt": "Özel IPv4 aralıkları hangileridir?", "payload": { "minSelections": 2, "maxSelections": 3 }, "explanation": "10/8, 172.16/12 ve 192.168/16 özel aralıklardır.", "options": [
+        { "label": "10.0.0.0/8", "correct": true },
+        { "label": "172.16.0.0/12", "correct": true },
+        { "label": "192.168.0.0/16", "correct": true },
+        { "label": "1.1.1.0/24", "correct": false }
+      ] },
+      { "type": "single", "prompt": "DHCP sürecinin doğru sırası hangisidir?", "payload": {}, "explanation": "DORA: Discover, Offer, Request, Acknowledge.", "options": [
+        { "label": "Discover-Offer-Request-Acknowledge", "correct": true },
+        { "label": "Offer-Request-Discover-Acknowledge", "correct": false },
+        { "label": "Request-Discover-Offer-Acknowledge", "correct": false },
+        { "label": "Acknowledge-Offer-Discover-Request", "correct": false }
+      ] }
+    ]
+  },
+  "projects": [
+    {
+      "slug": "ofis-ip-plani",
+      "title": "Küçük Ofis Ağı İçin IP Adres Planı",
+      "description": "Ofis, misafir ve yönetim ağları için segmentli bir IPv4 adres planı hazırlayın; VLAN ve gateway önerileriyle birlikte belgeleyin.",
+      "estimatedMinutes": 50,
+      "goals": ["Alt ağları boyutlandırmak", "Segmentleri ayırmak", "Adres planını dokümante etmek"],
+      "requirements": ["Ofis, misafir ve yönetim için ayrı alt ağlar", "En az 3 VLAN önerisi", "Gateway ve DNS planı", "Büyüme payı"],
+      "steps": ["Cihaz sayılarını belirle", "Alt ağları hesapla", "VLAN ve erişim kurallarını planla", "Tabloyu tamamla"],
+      "starterCode": "# IP Planı\n| Ağ | VLAN | CIDR | Gateway | DNS |\n|---|---|---|---|---|\n| Ofis | 10 | 192.168.10.0/26 | ... | ... |",
+      "starterLanguage": "markdown",
+      "hints": ["Host sayısına göre /26 ve /27 gibi ön ekler seçin", "Yönetim ağını ayrı VLAN'da tutun"],
+      "expectedOutput": "Segmentli, büyüme payı olan IP ve VLAN planı",
+      "solutionCode": "Ofis: VLAN 10 192.168.10.0/26 gw .1\nMisafir: VLAN 20 192.168.10.64/26 gw .65\nYönetim: VLAN 30 192.168.10.128/27 gw .129\nDNS: 192.168.10.1, 8.8.8.8",
+      "solutionLanguage": "markdown",
+      "checklist": ["3 ayrı segment", "VLAN planı", "Gateway/DNS", "Büyüme payı"]
+    },
+    {
+      "slug": "ag-problem-analizi",
+      "title": "Örnek Ağ Bağlantı Problemi Analizi",
+      "description": "İnternete çıkamayan bir istemci senaryosunu katmanlı yöntemle inceleyin; her adımın komutunu, beklenen çıktısını ve karar noktasını raporlayın.",
+      "estimatedMinutes": 45,
+      "goals": ["Katmanlı tanılama yapmak", "Bulguları yorumlamak", "Çözüm adımlarını belgelemek"],
+      "requirements": ["Fiziksel, IP, gateway, DNS ve uygulama testleri", "Her adım için komut ve beklenen çıktı", "Kök neden ve çözüm önerisi", "Etik sınırlara uyum"],
+      "steps": ["Senaryoyu oku", "Testleri sırayla uygula", "Bulguları kaydet", "Kök neden ve çözümü yaz"],
+      "starterCode": "# Problem: İstemci internete çıkamıyor\n1. Fiziksel: ...\n2. IP: ...\n3. Gateway: ...\n4. DNS: ...\n5. Uygulama: ...",
+      "starterLanguage": "markdown",
+      "hints": ["Önce ipconfig/ip addr çıktısını inceleyin", "DNS'i ping'ten ayrı test edin"],
+      "expectedOutput": "Katmanlı test tablosu ve gerekçeli çözüm önerisi",
+      "solutionCode": "Fiziksel: kablo/Wi-Fi OK. IP: 169.254.x görüldü -> DHCP yok. Gateway: erişilemiyor. DNS: test edilemedi. Kök neden: DHCP kapsamı tükendi. Çözüm: kapsam genişlet, lease süresini gözden geçir.",
+      "solutionLanguage": "markdown",
+      "checklist": ["5 katman testi", "Komut + beklenen çıktı", "Kök neden", "Çözüm önerisi"]
+    }
+  ]
+}

@@ -78,11 +78,12 @@ export interface AuthRepository {
   signInWithPassword(input: SignInInput): Promise<Result<AuthSession>>;
   listSignInProviders?(signal?: AbortSignal): Promise<Result<readonly AuthProviderId[]>>;
   /**
-   * Starts an external identity-provider sign-in (redirect flow). Resolves once the
-   * browser/runtime is navigating; the session arrives through `exchangeAuthCode`.
+   * Starts an external identity-provider sign-in. On the web the session arrives
+   * through `exchangeAuthCode` after navigation, so `null` is returned. On native the
+   * system browser closes back into the app and the exchanged session is returned.
    * Implementations that cannot run the flow must fail closed, never simulate success.
    */
-  signInWithProvider?(provider: AuthProviderId): Promise<Result<void>>;
+  signInWithProvider?(provider: AuthProviderId): Promise<Result<AuthSession | null>>;
   signUp(input: SignUpInput): Promise<Result<SignUpOutcome>>;
   /** Supabase resends the signup confirmation email; unsupported providers omit it. */
   resendVerificationEmail?(email: string): Promise<Result<void>>;

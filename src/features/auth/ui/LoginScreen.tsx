@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import type { AuthProviderId } from '@/contracts/models';
@@ -12,6 +12,7 @@ import { consumePendingProtectedPath } from '@/providers/AuthSceneBoundary';
 import { markOnboardingCompleted } from '@/features/onboarding/onboardingStorage';
 import { useTheme } from '@/providers/ThemeProvider';
 import { RADIUS, SPACING } from '@/design-system/tokens';
+import { SocialAuthButtons } from './SocialAuthButtons';
 import {
   BrandLogo,
   Button,
@@ -40,7 +41,7 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
   const [providerPending, setProviderPending] = useState<AuthProviderId | null>(null);
   const submitLockRef = useRef(false);
   const isFormIncomplete = !email.trim() || !password;
-  const listProviders = Platform.OS === 'web' && repo.signInWithProvider
+  const listProviders = repo.signInWithProvider
     ? repo.listSignInProviders?.bind(repo) : undefined;
   const providerQuery = useQuery({
     queryKey: ['auth', 'sign-in-providers'],
@@ -63,8 +64,19 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
       if (!result.ok) {
         setFormError(result.error.safeMessage);
         setProviderPending(null);
+        return;
       }
-      // On success the browser navigates to the provider; pending stays until unmount.
+      if (result.data) {
+        await publishAuthenticatedSession(
+          result.data,
+          setSessionState,
+          setRestoreError,
+          appServices ? (accountId) => appServices.transitionAccount(accountId) : undefined,
+        );
+        router.replace((consumePendingProtectedPath() ?? '/(tabs)/home') as Href);
+        return;
+      }
+      // Web: the browser navigates to the provider; pending stays until unmount.
     } catch (error) {
       const safeMessage =
         error && typeof error === 'object' && 'safeMessage' in error
@@ -201,37 +213,13 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
             onPress={() => void handleSignIn()}
           />
 
-          {providers?.length ? (
-            <View style={styles.providerGroup}>
-              <View style={styles.dividerRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <View style={[styles.dividerLine, { backgroundColor: colors.border.subtle }]} />
-                <Text variant="caption" tone="secondary">veya</Text>
-                <View style={[styles.dividerLine, { backgroundColor: colors.border.subtle }]} />
-              </View>
-              {providers.includes('google') ? <Button
-                label="Google ile devam et"
-                variant="secondary"
-                size="lg"
-                fullWidth
-                leadingIcon="logo-google"
-                loading={providerPending === 'google'}
-                disabled={providerPending !== null || signInMutation.isPending}
-                onPress={() => void handleProviderSignIn('google')}
-                testID="login-provider-google"
-              /> : null}
-              {providers.includes('apple') ? <Button
-                label="Apple ile devam et"
-                variant="secondary"
-                size="lg"
-                fullWidth
-                leadingIcon="logo-apple"
-                loading={providerPending === 'apple'}
-                disabled={providerPending !== null || signInMutation.isPending}
-                onPress={() => void handleProviderSignIn('apple')}
-                testID="login-provider-apple"
-              /> : null}
-            </View>
-          ) : null}
+          <SocialAuthButtons
+            enabledProviders={providers}
+            pendingProvider={providerPending}
+            disabled={signInMutation.isPending}
+            onProviderPress={(provider) => void handleProviderSignIn(provider)}
+            testIDPrefix="login-provider"
+          />
         </View>
 
         <View style={styles.flexSpacer} />

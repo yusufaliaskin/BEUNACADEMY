@@ -69,7 +69,7 @@ export interface SignUpOutcome {
   readonly session: AuthSession | null;
 }
 
-export type AuthProviderId = 'google' | 'apple';
+export type AuthProviderId = 'google' | 'apple' | 'github';
 
 export interface PasswordResetInput {
   readonly email: string;

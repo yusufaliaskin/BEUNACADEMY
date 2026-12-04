@@ -1,0 +1,684 @@
+{
+  "category": {
+    "id": "cat-linux",
+    "slug": "linux-sistem-yonetimi",
+    "name": "Linux ve Sistem Yönetimi",
+    "description": "Linux temelleri, dosya sistemi, kullanıcı yetkileri, servisler ve sistem güvenliği.",
+    "accent": "#0B1530",
+    "artworkKey": "cat-linux",
+    "position": 7
+  },
+  "course": {
+    "id": "course-beun-linux-101",
+    "slug": "linux-sistem-yonetimi",
+    "title": "Linux ve Sistem Yönetimi",
+    "subtitle": "Terminalden servis yönetimine uygulamalı Linux becerileri",
+    "description": "Linux işletim sisteminin yapısını, dosya sistemi hiyerarşisini, kullanıcı ve izin yönetimini, süreç ve paket yönetimini güvenli laboratuvar yaklaşımıyla öğrenin. Dersler boyunca gerçek komutları güvenli kullanım kurallarıyla uygular, sistem sağlığını kontrol eder ve temel güvenlik sertleştirmesi yaparsınız.",
+    "coverKey": "course-beun-linux-101/cover.webp",
+    "difficulty": "beginner",
+    "estimatedMinutes": 320,
+    "outcomes": [
+      "Linux dosya sistemi ve temel kabuk komutlarını kullanmak",
+      "Kullanıcı, grup ve dosya izinlerini güvenli biçimde yönetmek",
+      "Süreç, paket ve servis yönetimiyle sistem durumunu izlemek",
+      "SSH, güncelleme ve yedekleme ile temel sistem güvenliği sağlamak"
+    ],
+    "prerequisites": ["Temel bilgisayar kullanımı", "Sanal makine veya izole laboratuvar ortamı"],
+    "skills": ["Bash", "Dosya izinleri", "Süreç yönetimi", "systemd", "Paket yönetimi", "SSH temelleri"],
+    "targetAudience": "Sistem yöneticiliğine başlayanlar, sunucu kullanacak geliştiriciler ve Linux temellerini pekiştirmek isteyenler"
+  },
+  "modules": [
+    {
+      "id": "mod-beun-linux-m1",
+      "name": "Linux Temelleri",
+      "description": "Linux yapısı, dağıtımlar, dosya sistemi ve terminal.",
+      "lessons": [
+        {
+          "id": "lesson-beun-linux-m1-l1",
+          "title": "Linux ve Dağıtımlar",
+          "type": "reading",
+          "estimatedMinutes": 10,
+          "objective": "Linux çekirdeği, dağıtım ve paket yöneticisi kavramlarını açıklamak.",
+          "completionRule": "view",
+          "preview": true,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Linux ve Dağıtımlar" } },
+            { "type": "paragraph", "payload": { "text": "Linux, çekirdek (kernel) adı verilen sistem çekirdeği ile birlikte araçların bir araya geldiği açık kaynak işletim sistemi ailesidir. Çekirdek donanım kaynaklarını yönetir; dağıtım (distro) ise çekirdek, paket yöneticisi, kütüphaneler ve kullanıcı araçlarını bir araya getirir. Ubuntu, Debian, Fedora ve AlmaLinux yaygın dağıtımlardır." } },
+            { "type": "bullets", "payload": { "points": [
+              "Çekirdek: Donanım, bellek, süreç ve dosya sistemi yönetimi.",
+              "Dağıtım: Çekirdek + paket yöneticisi + kullanıcı araçları.",
+              "Debian tabanlılar genellikle apt/dpkg kullanır.",
+              "Red Hat tabanlılar genellikle dnf/rpm kullanır."
+            ] } },
+            { "type": "callout", "payload": { "title": "Laboratuvar Kuralı", "text": "Bu kurstaki komutları kendi bilgisayarınızda değil, sanal makine veya izole bir laboratuvar ortamında deneyin." } },
+            { "type": "summary", "payload": { "points": [
+              "Linux çekirdek ve araçlardan oluşan açık kaynak sistem ailesidir.",
+              "Dağıtımlar paket yöneticisi ve araç setiyle farklılaşır.",
+              "Öğrenme için izole laboratuvar kullanılmalıdır."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-linux-m1-l2",
+          "title": "Linux Dosya Sistemi",
+          "type": "reading",
+          "estimatedMinutes": 10,
+          "objective": "FHS dizin yapısını ve önemli yolları tanımak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Linux Dosya Sistemi" } },
+            { "type": "paragraph", "payload": { "text": "Linux'ta her şey tek bir kök dizin (/) altında birleşir. Diskler ve bölümler bu ağaca bağlanır (mount). Dosya Sistemi Hiyerarşi Standardı (FHS) hangi tür dosyaların nerede tutulacağını tanımlar; bu düzen sistem yönetimini ve yedeklemeyi kolaylaştırır." } },
+            { "type": "table", "payload": { "headers": ["Dizin", "İçerik", "Örnek"], "rows": [
+              ["/etc", "Yapılandırma dosyaları", "/etc/ssh/sshd_config"],
+              ["/var", "Değişen veriler", "/var/log/syslog"],
+              ["/home", "Kullanıcı dosyaları", "/home/ayse"],
+              ["/usr", "Program ve kütüphaneler", "/usr/bin/bash"]
+            ], "caption": "Sık kullanılan dizinler" } },
+            { "type": "callout", "payload": { "title": "Mutlak ve Göreli Yol", "text": "Mutlak yol / ile başlar (/etc/hosts). Göreli yol bulunduğunuz dizine göredir (../logs)." } },
+            { "type": "summary", "payload": { "points": [
+              "Tüm dosyalar tek kök ağacında toplanır.",
+              "FHS dizinlerin amacını standartlaştırır.",
+              "Mutlak yol kökten, göreli yol mevcut dizinden başlar."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-linux-m1-l3",
+          "title": "Terminal ve Shell Kullanımı",
+          "type": "practice",
+          "estimatedMinutes": 9,
+          "objective": "Kabuk istemi, komut ve argüman yapısını kullanmak.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "xpReward": 20,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Terminal ve Shell Kullanımı" } },
+            { "type": "paragraph", "payload": { "text": "Shell (genellikle Bash), komutlarınızı yorumlayıp çekirdeğe ileten programdır. Bir komut; komut adı, seçenekler (-) ve argümanlardan oluşur. İstem (prompt) kullanıcı adı, sunucu ve dizin bilgisini gösterir." } },
+            { "type": "code", "payload": { "language": "bash", "filename": "terminal-ornekleri.sh", "code": "whoami            # aktif kullanıcı\npwd               # bulunulan dizin\necho \"Merhaba\"    # ekrana yaz\ndate              # sistem tarihi\nman ls            # ls komutunun kılavuzu" } },
+            { "type": "bullets", "payload": { "points": [
+              "Tab tuşu dosya ve komut adlarını tamamlar.",
+              "Yukarı/aşağı ok komut geçmişinde gezinir.",
+              "Ctrl+C çalışan komutu iptal eder.",
+              "man ve --help komut kullanımını açıklar."
+            ] } },
+            { "type": "summary", "payload": { "points": [
+              "Shell komutları yorumlar ve çekirdeğe iletir.",
+              "Komut, seçenek ve argüman yapısını ayırt edin.",
+              "Yardım için man ve --help kullanın."
+            ] } }
+          ],
+          "quiz": {
+            "id": "quiz-beun-linux-m1",
+            "title": "Modül 1 Değerlendirmesi",
+            "description": "Linux yapısı, dosya sistemi ve shell.",
+            "questions": [
+              { "type": "single", "prompt": "Yapılandırma dosyaları hangi dizinde tutulur?", "payload": {}, "explanation": "Sistem ve servis yapılandırmaları geleneksel olarak /etc altında bulunur.", "options": [
+                { "label": "/etc", "correct": true },
+                { "label": "/home", "correct": false },
+                { "label": "/var/log", "correct": false },
+                { "label": "/tmp", "correct": false }
+              ] },
+              { "type": "boolean", "prompt": "Linux'ta tüm diskler tek bir kök dizin ağacı altında birleşir.", "payload": {}, "explanation": "Bölümler kök ağacına bağlanır (mount); C: veya D: gibi ayrı sürücü harfleri yoktur.", "options": [
+                { "label": "Doğru", "correct": true },
+                { "label": "Yanlış", "correct": false }
+              ] },
+              { "type": "multiple", "prompt": "Terminal kullanımında doğru olanlar hangileridir?", "payload": { "minSelections": 2, "maxSelections": 3 }, "explanation": "Tab tamamlar, oklar geçmişte gezinir, Ctrl+C iptal eder.", "options": [
+                { "label": "Tab ile tamamlama", "correct": true },
+                { "label": "Ok tuşlarıyla komut geçmişi", "correct": true },
+                { "label": "Ctrl+C ile iptal", "correct": true },
+                { "label": "Enter ile sistem kapanır", "correct": false }
+              ] },
+              { "type": "fill", "prompt": "Bulunulan dizini ekrana yazan komut nedir?", "payload": { "placeholder": "Komut", "maxLength": 10, "caseSensitive": false, "normalizationPolicyVersion": "tr-nfc-v1" }, "explanation": "pwd (print working directory) bulunulan dizini gösterir.", "options": [
+                { "label": "pwd", "correct": true }
+              ] },
+              { "type": "matching", "prompt": "Dizinleri içerikleriyle eşleştirin.", "payload": { "matchOptions": ["Yapılandırma", "Değişen veriler", "Kullanıcı dosyaları"] }, "explanation": "/etc yapılandırma, /var değişen veri, /home kullanıcı dosyaları içindir.", "options": [
+                { "label": "/etc", "correct": true, "matchKey": "Yapılandırma" },
+                { "label": "/var", "correct": true, "matchKey": "Değişen veriler" },
+                { "label": "/home", "correct": true, "matchKey": "Kullanıcı dosyaları" }
+              ] }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-linux-m2",
+      "name": "Dosya ve Dizin Yönetimi",
+      "description": "Gezinme, dosya işlemleri ve metin arama araçları.",
+      "lessons": [
+        {
+          "id": "lesson-beun-linux-m2-l1",
+          "title": "pwd, ls ve cd",
+          "type": "reading",
+          "estimatedMinutes": 9,
+          "objective": "Dizinler arasında gezinmek ve listelemek.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "pwd, ls ve cd" } },
+            { "type": "paragraph", "payload": { "text": "Dizin gezinmesi için üç temel komut yeterlidir: pwd nerede olduğunuzu, ls nelerin bulunduğunu, cd ise dizin değiştirmeyi sağlar. ls -l ayrıntılı liste, ls -a gizli dosyalar dahil listeleme verir." } },
+            { "type": "code", "payload": { "language": "bash", "filename": "gezinme.sh", "code": "pwd\nls -la\ncd /var/log\ncd ~\ncd -" } },
+            { "type": "bullets", "payload": { "points": [
+              "~ kullanıcının ev dizinini temsil eder.",
+              "cd - önceki dizine döner.",
+              "-l ayrıntılı liste, -a gizli dosyaları gösterir.",
+              "Mutlak ve göreli yollar birlikte kullanılabilir."
+            ] } },
+            { "type": "summary", "payload": { "points": [
+              "pwd konumu, ls içeriği, cd geçişi sağlar.",
+              "ls -la gizli dosyalarla ayrıntılı liste verir.",
+              "Ev dizini ve önceki dizin kısayolları iş akışını hızlandırır."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-linux-m2-l2",
+          "title": "mkdir, cp, mv ve rm",
+          "type": "reading",
+          "estimatedMinutes": 10,
+          "objective": "Dosya ve dizin işlemlerini güvenli biçimde yapmak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "mkdir, cp, mv ve rm" } },
+            { "type": "paragraph", "payload": { "text": "Dizin oluşturmak için mkdir, kopyalamak için cp, taşımak veya yeniden adlandırmak için mv, silmek için rm kullanılır. rm geri alınamaz; özellikle -r ve -f seçenekleriyle dikkatli olunmalıdır." } },
+            { "type": "code", "payload": { "language": "bash", "filename": "dosya-islemleri.sh", "code": "mkdir -p laboratuvar/veriler\ncp rapor.txt laboratuvar/veriler/\nmv laboratuvar/veriler/rapor.txt laboratuvar/veriler/rapor-yedek.txt\nrm laboratuvar/veriler/rapor-yedek.txt" } },
+            { "type": "warning", "payload": { "title": "rm -rf Tehlikesi", "text": "rm -rf / veya geniş joker karakterler sisteme kalıcı zarar verebilir. Silmeden önce ls ile hedefi doğrulayın ve izole laboratuvarda çalışın." } },
+            { "type": "summary", "payload": { "points": [
+              "mkdir, cp, mv, rm temel dosya işlemleridir.",
+              "rm kalıcıdır; hedefi önce doğrulayın.",
+              "-r ve -f seçenekleri yüksek risk taşır."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-linux-m2-l3",
+          "title": "cat, grep, find ve Pipe",
+          "type": "practice",
+          "estimatedMinutes": 10,
+          "objective": "Metin arama ve çıktı yönlendirmeyi birleştirmek.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "xpReward": 20,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "cat, grep, find ve Pipe" } },
+            { "type": "paragraph", "payload": { "text": "cat dosya içeriğini gösterir, grep satır arar, find dosya arar. Pipe (|) bir komutun çıktısını diğerine girdi yapar; yönlendirme (>, >>) çıktıyı dosyaya yazar veya ekler. Bu araçları birleştirmek günlük sistem yönetiminin temelidir." } },
+            { "type": "code", "payload": { "language": "bash", "filename": "arama.sh", "code": "grep -i \"error\" /var/log/syslog | tail -20\nfind /etc -name \"*.conf\" -type f\ncat /etc/hosts | head -5\njournalctl -p err -n 20" } },
+            { "type": "bullets", "payload": { "points": [
+              "grep -i büyük/küçük harf duyarsız arar.",
+              "find -name ada göre, -type f dosyaları arar.",
+              "tail -n son satırları gösterir.",
+              "> dosyayı ezer, >> sonuna ekler."
+            ] } },
+            { "type": "summary", "payload": { "points": [
+              "grep ve find hedefli arama sağlar.",
+              "Pipe komutları zincirleyerek filtre uygular.",
+              "Yönlendirme çıktıyı kalıcı dosyaya yazar."
+            ] } }
+          ],
+          "quiz": {
+            "id": "quiz-beun-linux-m2",
+            "title": "Modül 2 Değerlendirmesi",
+            "description": "Dizin gezinme, dosya işlemleri ve arama.",
+            "questions": [
+              { "type": "single", "prompt": "Gizli dosyalar dahil ayrıntılı liste için hangi komut kullanılır?", "payload": {}, "explanation": "ls -la gizli dosyaları (-a) ayrıntılı (-l) listeler.", "options": [
+                { "label": "ls -la", "correct": true },
+                { "label": "pwd -a", "correct": false },
+                { "label": "cd -l", "correct": false },
+                { "label": "cat -la", "correct": false }
+              ] },
+              { "type": "boolean", "prompt": "rm komutuyla silinen dosya varsayılan olarak geri dönüşüm kutusuna taşınır.", "payload": {}, "explanation": "Linux'ta rm dosyayı doğrudan siler; geri dönüşüm kutusu yoktur.", "options": [
+                { "label": "Doğru", "correct": false },
+                { "label": "Yanlış", "correct": true }
+              ] },
+              { "type": "multiple", "prompt": "Metin arama için kullanılabilecek araçlar hangileridir?", "payload": { "minSelections": 2, "maxSelections": 3 }, "explanation": "grep satır arar, find dosya arar, journalctl log filtreler.", "options": [
+                { "label": "grep", "correct": true },
+                { "label": "find", "correct": true },
+                { "label": "journalctl", "correct": true },
+                { "label": "mkdir", "correct": false }
+              ] },
+              { "type": "fill", "prompt": "Bir komutun çıktısını diğerine aktaran kabuk sembolü nedir?", "payload": { "placeholder": "Sembol", "maxLength": 3, "caseSensitive": false, "normalizationPolicyVersion": "tr-nfc-v1" }, "explanation": "Dikey çizgi (|) pipe operatörüdür.", "options": [
+                { "label": "|", "correct": true }
+              ] },
+              { "type": "ordering", "prompt": "Güvenli silme işlemi adımlarını sıraya koyun.", "payload": {}, "explanation": "Önce hedefi listeleyip doğrulayın, sonra silin.", "options": [
+                { "label": "Silinecek hedefi ls ile doğrula", "correct": true, "matchKey": "1" },
+                { "label": "Gerekliyse yedek al", "correct": true, "matchKey": "2" },
+                { "label": "rm komutunu hedefe özel çalıştır", "correct": true, "matchKey": "3" }
+              ] }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-linux-m3",
+      "name": "Kullanıcılar ve Yetkiler",
+      "description": "Kullanıcı/grup yönetimi ve dosya izinleri.",
+      "lessons": [
+        {
+          "id": "lesson-beun-linux-m3-l1",
+          "title": "Kullanıcı ve Grup Yönetimi",
+          "type": "reading",
+          "estimatedMinutes": 10,
+          "objective": "Kullanıcı, grup ve hesap bilgilerini tanımak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Kullanıcı ve Grup Yönetimi" } },
+            { "type": "paragraph", "payload": { "text": "Linux çok kullanıcılı bir sistemdir. Her kullanıcının bir kimliği (UID), bir ev dizini ve birincil grubu vardır. /etc/passwd kullanıcı hesaplarını, /etc/group grupları, /etc/shadow parola özetlerini tutar. Gruplar, izinleri topluca yönetmeyi sağlar." } },
+            { "type": "code", "payload": { "language": "bash", "filename": "kullanici.sh", "code": "whoami\nid\nsudo useradd -m ogrenci\nsudo passwd ogrenci\ngroups ogrenci" } },
+            { "type": "bullets", "payload": { "points": [
+              "UID kullanıcıyı, GID grubu tanımlar.",
+              "sudo geçici yönetici yetkisi verir.",
+              "Kullanıcı ekleme/çıkarma işlemleri yetkili hesapla yapılır.",
+              "Kullanılmayan hesaplar devre dışı bırakılmalıdır."
+            ] } },
+            { "type": "summary", "payload": { "points": [
+              "Kullanıcı ve gruplar UID/GID ile tanımlanır.",
+              "Grup üyeliği izinleri toplu yönetir.",
+              "Hesap yaşam döngüsü düzenli denetlenmelidir."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-linux-m3-l2",
+          "title": "Linux Dosya İzinleri",
+          "type": "reading",
+          "estimatedMinutes": 10,
+          "objective": "rwx izinlerini ve sayısal gösterimi okumak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Linux Dosya İzinleri" } },
+            { "type": "paragraph", "payload": { "text": "Her dosyanın sahibi, grubu ve diğer kullanıcılar için okuma (r=4), yazma (w=2) ve çalıştırma (x=1) izinleri vardır. ls -l çıktısındaki -rwxr-xr-- gibi diziler bu hakları gösterir. Dizinlerde x izni dizine giriş, r izni listeleme anlamına gelir." } },
+            { "type": "table", "payload": { "headers": ["Sembol", "Değer", "Anlam"], "rows": [
+              ["r", "4", "Okuma / listeleme"],
+              ["w", "2", "Yazma / oluşturma"],
+              ["x", "1", "Çalıştırma / dizine girme"]
+            ], "caption": "Temel izin değerleri" } },
+            { "type": "callout", "payload": { "title": "Örnek", "text": "750 izni: sahip rwx (7), grup r-x (5), diğerleri --- (0)." } },
+            { "type": "summary", "payload": { "points": [
+              "İzinler sahip, grup ve diğerleri için ayrıdır.",
+              "r=4, w=2, x=1 olarak toplanır.",
+              "Dizinlerde x izni giriş hakkıdır."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-linux-m3-l3",
+          "title": "chmod, chown ve sudo",
+          "type": "practice",
+          "estimatedMinutes": 9,
+          "objective": "İzinleri güvenli ve en az ayrıcalıkla değiştirmek.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "xpReward": 20,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "chmod, chown ve sudo" } },
+            { "type": "paragraph", "payload": { "text": "chmod izinleri, chown sahiplik ve grubu değiştirir. sudo tek komut için yönetici yetkisi verir. En az ayrıcalık ilkesi gereği 777 gibi geniş izinlerden kaçınılmalı, yalnızca gereken hak verilmelidir." } },
+            { "type": "code", "payload": { "language": "bash", "filename": "izinler.sh", "code": "chmod 640 rapor.txt\nchmod u+x betik.sh\nsudo chown ogrenci:ogrenci rapor.txt\nls -l rapor.txt betik.sh" } },
+            { "type": "warning", "payload": { "title": "777 Kullanmayın", "text": "chmod -R 777 herkese yazma ve çalıştırma hakkı verir; kötüye kullanıma ve güvenlik açığına yol açar." } },
+            { "type": "summary", "payload": { "points": [
+              "chmod ve chown erişim haklarını yönetir.",
+              "sudo geçici ve kayıtlı yükseltme sağlar.",
+              "Geniş izinler yerine en az ayrıcalık uygulanır."
+            ] } }
+          ],
+          "quiz": {
+            "id": "quiz-beun-linux-m3",
+            "title": "Modül 3 Değerlendirmesi",
+            "description": "Kullanıcı, grup ve izin yönetimi.",
+            "questions": [
+              { "type": "single", "prompt": "640 izninde grup ne yapabilir?", "payload": {}, "explanation": "6 = rw (okuma+yazma) sahip için; 4 = yalnız okuma grup için.", "options": [
+                { "label": "Yalnız okuma", "correct": true },
+                { "label": "Okuma ve yazma", "correct": false },
+                { "label": "Yalnız çalıştırma", "correct": false },
+                { "label": "Hiçbir şey", "correct": false }
+              ] },
+              { "type": "boolean", "prompt": "chmod -R 777 güvenli ve önerilen bir izin ayarıdır.", "payload": {}, "explanation": "777 tüm kullanıcılara yazma/çalıştırma verir; güvenlik açığı oluşturur.", "options": [
+                { "label": "Doğru", "correct": false },
+                { "label": "Yanlış", "correct": true }
+              ] },
+              { "type": "multiple", "prompt": "Kullanıcı yönetimiyle ilgili doğru ifadeler hangileridir?", "payload": { "minSelections": 2, "maxSelections": 3 }, "explanation": "UID kimliği, gruplar toplu izinleri, sudo geçici yetkiyi yönetir.", "options": [
+                { "label": "Her kullanıcının UID değeri vardır", "correct": true },
+                { "label": "Gruplar izinleri toplu yönetir", "correct": true },
+                { "label": "sudo geçici yükseltme sağlar", "correct": true },
+                { "label": "root parolası herkese açık olmalıdır", "correct": false }
+              ] },
+              { "type": "fill", "prompt": "Dosya sahibini değiştiren komut nedir?", "payload": { "placeholder": "Komut", "maxLength": 10, "caseSensitive": false, "normalizationPolicyVersion": "tr-nfc-v1" }, "explanation": "chown dosya sahibini ve grubunu değiştirir.", "options": [
+                { "label": "chown", "correct": true }
+              ] },
+              { "type": "ordering", "prompt": "İzin düzeltme adımlarını sıraya koyun.", "payload": {}, "explanation": "Önce mevcut izin ve sahiplik incelenir, sonra gereken minimum izin verilir ve doğrulanır.", "options": [
+                { "label": "Mevcut izin ve sahipliği incele", "correct": true, "matchKey": "1" },
+                { "label": "Gereken minimum izni belirle", "correct": true, "matchKey": "2" },
+                { "label": "chmod/chown uygula ve doğrula", "correct": true, "matchKey": "3" }
+              ] }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-linux-m4",
+      "name": "Sistem Yönetimi",
+      "description": "Süreçler, paketler, servisler ve loglar.",
+      "lessons": [
+        {
+          "id": "lesson-beun-linux-m4-l1",
+          "title": "Süreç Yönetimi",
+          "type": "reading",
+          "estimatedMinutes": 10,
+          "objective": "Süreçleri listelemek, izlemek ve sonlandırmak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Süreç Yönetimi" } },
+            { "type": "paragraph", "payload": { "text": "Çalışan her programa süreç (process) denir ve bir PID ile tanımlanır. ps anlık liste, top/htop canlı izleme, kill sinyal gönderme sağlar. Kaynak tüketen süreçleri tespit etmek sistem sağlığı için önemlidir." } },
+            { "type": "code", "payload": { "language": "bash", "filename": "surec.sh", "code": "ps aux | head\nps -ef | grep nginx\ntop -b -n 1 | head -15\nkill -TERM <PID>" } },
+            { "type": "bullets", "payload": { "points": [
+              "PID süreç kimliğidir.",
+              "TERM nazik sonlandırma, KILL zorunlu sonlandırmadır.",
+              "Önce TERM deneyin, gerekirse KILL kullanın.",
+              "Kaynak kullanımını düzenli izleyin."
+            ] } },
+            { "type": "summary", "payload": { "points": [
+              "Her süreç PID ile izlenir.",
+              "ps ve top süreç durumunu gösterir.",
+              "Sonlandırmada önce TERM tercih edilir."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-linux-m4-l2",
+          "title": "Paket Yönetimi",
+          "type": "reading",
+          "estimatedMinutes": 9,
+          "objective": "Paket arama, kurma ve güncelleme akışını açıklamak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Paket Yönetimi" } },
+            { "type": "paragraph", "payload": { "text": "Paket yöneticisi yazılımların kurulumunu, güncellenmesini ve kaldırılmasını yönetir. Debian/Ubuntu apt, Fedora dnf kullanır. Paketler imzalı depolar üzerinden gelir; depo kaynağını değiştirmek güvenlik riski taşır." } },
+            { "type": "code", "payload": { "language": "bash", "filename": "paket.sh", "code": "sudo apt update\napt search nginx\nsudo apt install -y nginx\nsudo apt upgrade" } },
+            { "type": "callout", "payload": { "title": "Resmî Depo", "text": "Üçüncü taraf depo eklemeden önce kaynağın güvenilirliğini ve imza anahtarını doğrulayın." } },
+            { "type": "summary", "payload": { "points": [
+              "apt/dnf paket kurulum ve güncellemesini yönetir.",
+              "Paketler imzalı resmî depolardan gelmelidir.",
+              "Güncellemeler düzenli uygulanmalıdır."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-linux-m4-l3",
+          "title": "Sistem Servisleri ve Loglar",
+          "type": "practice",
+          "estimatedMinutes": 10,
+          "objective": "systemd servislerini ve journal loglarını yönetmek.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "xpReward": 20,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Sistem Servisleri ve Loglar" } },
+            { "type": "paragraph", "payload": { "text": "Çoğu modern dağıtımda systemd servisleri yönetir. systemctl servis başlatır, durdurur ve durumunu gösterir; journalctl sistem günlüklerini sorgular. Servis durumunu ve hata loglarını okumak sorun gidermenin ilk adımıdır." } },
+            { "type": "code", "payload": { "language": "bash", "filename": "servis.sh", "code": "systemctl status ssh\nsudo systemctl restart ssh\njournalctl -u ssh -n 30 --no-pager\nsystemctl list-units --type=service --state=running | head" } },
+            { "type": "bullets", "payload": { "points": [
+              "systemctl status servisin sağlığını gösterir.",
+              "journalctl -u servis adına göre log filtreler.",
+              "Restart öncesi hata nedenini okuyun.",
+              "Gereksiz servisleri kapatarak saldırı yüzeyini azaltın."
+            ] } },
+            { "type": "summary", "payload": { "points": [
+              "systemd servis yaşam döngüsünü yönetir.",
+              "journalctl merkezî günlük sorgusu sağlar.",
+              "Servis hatalarında önce log okunur."
+            ] } }
+          ],
+          "quiz": {
+            "id": "quiz-beun-linux-m4",
+            "title": "Modül 4 Değerlendirmesi",
+            "description": "Süreç, paket, servis ve log yönetimi.",
+            "questions": [
+              { "type": "single", "prompt": "Bir servisin güncel durumunu hangi komut gösterir?", "payload": {}, "explanation": "systemctl status servisin çalışma durumunu ve son loglarını gösterir.", "options": [
+                { "label": "systemctl status <servis>", "correct": true },
+                { "label": "rm <servis>", "correct": false },
+                { "label": "chmod <servis>", "correct": false },
+                { "label": "find <servis>", "correct": false }
+              ] },
+              { "type": "boolean", "prompt": "Süreci sonlandırırken önce TERM sinyali denenmelidir.", "payload": {}, "explanation": "TERM sürece temiz kapanma fırsatı verir; KILL son çaredir.", "options": [
+                { "label": "Doğru", "correct": true },
+                { "label": "Yanlış", "correct": false }
+              ] },
+              { "type": "multiple", "prompt": "Paket yönetimiyle ilgili doğru ifadeler hangileridir?", "payload": { "minSelections": 2, "maxSelections": 3 }, "explanation": "apt/dnf paketleri yönetir; resmî imzalı depolar tercih edilir; güncellemeler düzenli uygulanır.", "options": [
+                { "label": "apt Debian tabanlı sistemlerde kullanılır", "correct": true },
+                { "label": "Paketler imzalı depolardan gelmelidir", "correct": true },
+                { "label": "Güncellemeler düzenli uygulanmalıdır", "correct": true },
+                { "label": "Rastgele depo eklemek güvenlidir", "correct": false }
+              ] },
+              { "type": "fill", "prompt": "systemd günlüklerini sorgulayan komut nedir?", "payload": { "placeholder": "Komut", "maxLength": 15, "caseSensitive": false, "normalizationPolicyVersion": "tr-nfc-v1" }, "explanation": "journalctl sistem ve servis günlüklerini sorgular.", "options": [
+                { "label": "journalctl", "correct": true }
+              ] },
+              { "type": "matching", "prompt": "Komutları işlevleriyle eşleştirin.", "payload": { "matchOptions": ["Servis yönetimi", "Süreç izleme", "Günlük sorgulama"] }, "explanation": "systemctl servis, top süreç, journalctl log yönetir.", "options": [
+                { "label": "systemctl", "correct": true, "matchKey": "Servis yönetimi" },
+                { "label": "top", "correct": true, "matchKey": "Süreç izleme" },
+                { "label": "journalctl", "correct": true, "matchKey": "Günlük sorgulama" }
+              ] }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mod-beun-linux-m5",
+      "name": "Linux Güvenliği ve Bakım",
+      "description": "Güncelleme, SSH güvenliği ve yedekleme.",
+      "lessons": [
+        {
+          "id": "lesson-beun-linux-m5-l1",
+          "title": "Güncelleme ve Sistem Bakımı",
+          "type": "reading",
+          "estimatedMinutes": 9,
+          "objective": "Düzenli bakım ve güncelleme planı oluşturmak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Güncelleme ve Sistem Bakımı" } },
+            { "type": "paragraph", "payload": { "text": "Sistem bakımı; güvenlik güncellemeleri, disk kullanımı, log boyutu ve gereksiz servislerin kontrolünü içerir. Düzenli bakım, beklenmeyen kesintileri ve güvenlik açıklarını azaltır. Bakım penceresi ve geri alma planı önceden belirlenmelidir." } },
+            { "type": "code", "payload": { "language": "bash", "filename": "bakim.sh", "code": "df -h\ndu -sh /var/log/*\nsudo apt update && sudo apt upgrade\nsudo systemctl --failed" } },
+            { "type": "bullets", "payload": { "points": [
+              "Disk ve inode kullanımını izleyin.",
+              "Başarısız servisleri düzenli kontrol edin.",
+              "Güncelleme öncesi yedek alın.",
+              "Bakım işlemlerini kayıt altına alın."
+            ] } },
+            { "type": "summary", "payload": { "points": [
+              "Bakım güncelleme, disk, log ve servis kontrolünü kapsar.",
+              "Güncelleme öncesi yedek ve geri alma planı gerekir.",
+              "Bakım kayıtları sorun gidermeyi kolaylaştırır."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-linux-m5-l2",
+          "title": "SSH ve Güvenli Bağlantı",
+          "type": "reading",
+          "estimatedMinutes": 10,
+          "objective": "SSH anahtar tabanlı erişimi ve temel sertleştirmeyi açıklamak.",
+          "completionRule": "view",
+          "preview": false,
+          "xpReward": 15,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "SSH ve Güvenli Bağlantı" } },
+            { "type": "paragraph", "payload": { "text": "SSH, uzak sunucuya şifreli erişim sağlar. Parola yerine anahtar tabanlı kimlik doğrulama daha güvenlidir. Root girişini kapatmak, parola girişini devre dışı bırakmak ve erişimi güvenilir ağlarla sınırlamak temel sertleştirme adımlarıdır." } },
+            { "type": "code", "payload": { "language": "bash", "filename": "ssh.sh", "code": "ssh-keygen -t ed25519 -C \"ogrenci@lab\"\nssh-copy-id ogrenci@sunucu\nssh ogrenci@sunucu\n# /etc/ssh/sshd_config: PermitRootLogin no, PasswordAuthentication no" } },
+            { "type": "warning", "payload": { "title": "Kilitlenmeyin", "text": "Parola girişini kapatmadan önce anahtar girişinin çalıştığını ayrı bir oturumda doğrulayın." } },
+            { "type": "summary", "payload": { "points": [
+              "SSH uzak erişimi şifreler.",
+              "Anahtar tabanlı giriş paroladan daha güvenlidir.",
+              "Sertleştirme adımları test edilerek uygulanır."
+            ] } }
+          ]
+        },
+        {
+          "id": "lesson-beun-linux-m5-l3",
+          "title": "Yedekleme ve Temel Güvenlik",
+          "type": "practice",
+          "estimatedMinutes": 9,
+          "objective": "rsync/tar ile yedek almak ve doğrulamak.",
+          "completionRule": "quiz_pass",
+          "preview": false,
+          "xpReward": 20,
+          "blocks": [
+            { "type": "heading", "payload": { "level": 1, "text": "Yedekleme ve Temel Güvenlik" } },
+            { "type": "paragraph", "payload": { "text": "Yedekleme, veri kaybına karşı son savunmadır. tar arşiv oluşturur, rsync artımlı kopyalama yapar. Yedekler ayrı bir ortamda saklanmalı, şifrelenmeli ve geri yükleme testi yapılmalıdır. Ayrıca gereksiz servisleri kapatmak ve güncellemeleri uygulamak saldırı yüzeyini azaltır." } },
+            { "type": "code", "payload": { "language": "bash", "filename": "yedek.sh", "code": "tar -czf /yedek/etc-$(date +%F).tar.gz /etc\nrsync -a --delete /home/ogrenci/ /yedek/home/\ntar -tzf /yedek/etc-$(date +%F).tar.gz | head" } },
+            { "type": "bullets", "payload": { "points": [
+              "Yedekleri ayrı disk veya uzak ortamda tutun.",
+              "Arşivi şifreleyin ve erişimi sınırlandırın.",
+              "Geri yüklemeyi düzenli test edin.",
+              "Gereksiz servisleri kapatın."
+            ] } },
+            { "type": "summary", "payload": { "points": [
+              "tar ve rsync temel yedekleme araçlarıdır.",
+              "Yedek ayrı ortamda, şifreli ve test edilmiş olmalıdır.",
+              "Servis azaltma ve güncelleme güvenliği artırır."
+            ] } }
+          ],
+          "quiz": {
+            "id": "quiz-beun-linux-m5",
+            "title": "Modül 5 Değerlendirmesi",
+            "description": "Güncelleme, SSH, yedekleme ve güvenlik.",
+            "questions": [
+              { "type": "single", "prompt": "SSH erişiminde en güvenli kimlik doğrulama yöntemi hangisidir?", "payload": {}, "explanation": "Anahtar tabanlı kimlik doğrulama parola denemelerine karşı daha dayanıklıdır.", "options": [
+                { "label": "Anahtar tabanlı giriş", "correct": true },
+                { "label": "Kısa ve ortak parola", "correct": false },
+                { "label": "Parolasız root girişi", "correct": false },
+                { "label": "Herkese açık port", "correct": false }
+              ] },
+              { "type": "boolean", "prompt": "Parola girişini kapatmadan önce anahtar girişini test etmek gerekir.", "payload": {}, "explanation": "Test etmeden kapatmak sunucudan kilitlenmeye yol açabilir.", "options": [
+                { "label": "Doğru", "correct": true },
+                { "label": "Yanlış", "correct": false }
+              ] },
+              { "type": "multiple", "prompt": "Güvenli yedekleme için hangileri gereklidir?", "payload": { "minSelections": 2, "maxSelections": 3 }, "explanation": "Ayrı ortam, şifreleme ve geri yükleme testi güvenilir yedek sağlar.", "options": [
+                { "label": "Ayrı ortamda saklama", "correct": true },
+                { "label": "Şifreleme", "correct": true },
+                { "label": "Geri yükleme testi", "correct": true },
+                { "label": "Yalnız aynı diskte tutma", "correct": false }
+              ] },
+              { "type": "fill", "prompt": "Artımlı dosya kopyalama için yaygın kullanılan komut nedir?", "payload": { "placeholder": "Komut", "maxLength": 10, "caseSensitive": false, "normalizationPolicyVersion": "tr-nfc-v1" }, "explanation": "rsync artımlı ve verimli kopyalama yapar.", "options": [
+                { "label": "rsync", "correct": true }
+              ] },
+              { "type": "ordering", "prompt": "SSH sertleştirme adımlarını sıraya koyun.", "payload": {}, "explanation": "Önce anahtar girişini kurup test edin, sonra parola/root girişini kapatın.", "options": [
+                { "label": "Anahtar oluştur ve yükle", "correct": true, "matchKey": "1" },
+                { "label": "Anahtar girişini ayrı oturumda test et", "correct": true, "matchKey": "2" },
+                { "label": "Parola ve root girişini kapat", "correct": true, "matchKey": "3" }
+              ] }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "final": {
+    "id": "final-beun-linux-101",
+    "title": "Linux ve Sistem Yönetimi Final Sınavı",
+    "description": "Beş modülün tamamını kapsayan 10 soruluk final sınavı.",
+    "questions": [
+      { "type": "single", "prompt": "Kullanıcı hesaplarının tanımlı olduğu dosya hangisidir?", "payload": {}, "explanation": "/etc/passwd kullanıcı hesaplarını, /etc/shadow parola özetlerini tutar.", "options": [
+        { "label": "/etc/passwd", "correct": true },
+        { "label": "/var/log", "correct": false },
+        { "label": "/home", "correct": false },
+        { "label": "/usr/bin", "correct": false }
+      ] },
+      { "type": "multiple", "prompt": "Dosya izinleriyle ilgili doğru ifadeler hangileridir?", "payload": { "minSelections": 2, "maxSelections": 3 }, "explanation": "r=4, w=2, x=1; izinler sahip/grup/diğerleri için ayrıdır.", "options": [
+        { "label": "r=4, w=2, x=1", "correct": true },
+        { "label": "İzinler sahip, grup ve diğerleri için ayrıdır", "correct": true },
+        { "label": "Dizinlerde x giriş hakkıdır", "correct": true },
+        { "label": "777 en güvenli ayardır", "correct": false }
+      ] },
+      { "type": "boolean", "prompt": "Süreçleri sonlandırırken önce KILL sinyali gönderilmelidir.", "payload": {}, "explanation": "Önce TERM denenir; KILL temiz kapanma fırsatı vermez.", "options": [
+        { "label": "Doğru", "correct": false },
+        { "label": "Yanlış", "correct": true }
+      ] },
+      { "type": "fill", "prompt": "systemd servislerini yöneten komut nedir?", "payload": { "placeholder": "Komut", "maxLength": 12, "caseSensitive": false, "normalizationPolicyVersion": "tr-nfc-v1" }, "explanation": "systemctl servis başlatır, durdurur ve durumunu gösterir.", "options": [
+        { "label": "systemctl", "correct": true }
+      ] },
+      { "type": "single", "prompt": "SSH anahtar girişini test etmeden parola girişini kapatmanın riski nedir?", "payload": {}, "explanation": "Anahtar çalışmıyorsa sunucuya erişim tamamen kesilebilir.", "options": [
+        { "label": "Sunucudan kilitlenme", "correct": true },
+        { "label": "Disk alanı artışı", "correct": false },
+        { "label": "Ağ hızı düşüşü", "correct": false },
+        { "label": "Log silinmesi", "correct": false }
+      ] },
+      { "type": "matching", "prompt": "Komutları işlevleriyle eşleştirin.", "payload": { "matchOptions": ["Dizin değiştirme", "Dosya arama", "Servis durumu"] }, "explanation": "cd dizin değiştirir, find dosya arar, systemctl durumu gösterir.", "options": [
+        { "label": "cd", "correct": true, "matchKey": "Dizin değiştirme" },
+        { "label": "find", "correct": true, "matchKey": "Dosya arama" },
+        { "label": "systemctl", "correct": true, "matchKey": "Servis durumu" }
+      ] },
+      { "type": "ordering", "prompt": "Güvenli yedekleme akışını sıraya koyun.", "payload": {}, "explanation": "Yedek alınır, ayrı ortama kopyalanır, şifrelenir ve geri yükleme testi yapılır.", "options": [
+        { "label": "Yedeği oluştur", "correct": true, "matchKey": "1" },
+        { "label": "Ayrı ortama kopyala", "correct": true, "matchKey": "2" },
+        { "label": "Şifrele ve erişimi sınırla", "correct": true, "matchKey": "3" },
+        { "label": "Geri yüklemeyi test et", "correct": true, "matchKey": "4" }
+      ] },
+      { "type": "boolean", "prompt": "Gereksiz servisleri kapatmak saldırı yüzeyini azaltır.", "payload": {}, "explanation": "Her açık servis potansiyel bir giriş noktasıdır; kullanılmayanlar kapatılmalıdır.", "options": [
+        { "label": "Doğru", "correct": true },
+        { "label": "Yanlış", "correct": false }
+      ] },
+      { "type": "multiple", "prompt": "Sistem bakımı hangi kontrolleri içerir?", "payload": { "minSelections": 2, "maxSelections": 3 }, "explanation": "Disk, log, servis ve güncelleme kontrolleri bakımın parçasıdır.", "options": [
+        { "label": "Disk kullanımı", "correct": true },
+        { "label": "Log boyutu", "correct": true },
+        { "label": "Servis ve güncelleme durumu", "correct": true },
+        { "label": "Kullanıcı parolası paylaşımı", "correct": false }
+      ] },
+      { "type": "single", "prompt": "Kaynak tüketimini canlı izlemek için hangi araç uygundur?", "payload": {}, "explanation": "top süreçleri ve kaynak kullanımını canlı gösterir.", "options": [
+        { "label": "top", "correct": true },
+        { "label": "chmod", "correct": false },
+        { "label": "tar", "correct": false },
+        { "label": "ssh-keygen", "correct": false }
+      ] }
+    ]
+  },
+  "projects": [
+    {
+      "slug": "izin-laboratuvari",
+      "title": "Linux Kullanıcı ve Klasör İzinleri Laboratuvarı",
+      "description": "İzole laboratuvarda kullanıcı, grup ve klasör izinlerini kurun; en az ayrıcalık ilkesine uygun bir erişim matrisi doğrulayın.",
+      "estimatedMinutes": 45,
+      "goals": ["Kullanıcı ve grup oluşturmak", "İzinleri en az ayrıcalıkla ayarlamak", "Erişimi test ederek doğrulamak"],
+      "requirements": ["En az 2 kullanıcı ve 1 grup", "Paylaşılan klasörde 770 izni", "Erişim testi çıktıları", "İzole laboratuvar notu"],
+      "steps": ["Laboratuvar ortamını doğrula", "Kullanıcı ve grup oluştur", "Klasör ve izinleri ayarla", "Farklı kullanıcılarla erişimi test et"],
+      "starterCode": "sudo groupadd proje\nsudo useradd -m -G proje ayse\nsudo useradd -m -G proje mehmet\nmkdir -p /srv/proje\nchmod 770 /srv/proje",
+      "starterLanguage": "bash",
+      "hints": ["Test için su - <kullanıcı> kullanın", "chmod değerlerini ls -l ile doğrulayın"],
+      "expectedOutput": "Grup üyeleri yazabilir, grup dışı kullanıcılar erişemez",
+      "solutionCode": "sudo groupadd proje\nsudo useradd -m -G proje ayse\nsudo useradd -m -G proje mehmet\nsudo mkdir -p /srv/proje\nsudo chown :proje /srv/proje\nsudo chmod 770 /srv/proje\nsu - ayse -c 'touch /srv/proje/ayse.txt && ls -l /srv/proje'",
+      "solutionLanguage": "bash",
+      "checklist": ["2 kullanıcı + 1 grup", "770 izin", "Erişim testi", "Grup dışı erişim reddi"]
+    },
+    {
+      "slug": "sistem-saglik-kontrolu",
+      "title": "Temel Sistem Sağlık Kontrolü",
+      "description": "Disk, bellek, servis ve log durumunu kontrol eden bir kabuk betiği yazın; çıktıyı okunabilir bir rapora dönüştürün.",
+      "estimatedMinutes": 50,
+      "goals": ["Temel sağlık komutlarını birleştirmek", "Eşik değerlerle uyarı üretmek", "Raporu yorumlamak"],
+      "requirements": ["Disk, bellek, başarısız servis ve son hataları içerir", "Disk kullanımı %80 üzerinde uyarı", "Betik çıktısı okunabilir", "İzole ortamda çalıştırılır"],
+      "steps": ["Gerekli komutları belirle", "Betiği yaz", "Çıktı biçimini düzenle", "Sonuçları yorumla"],
+      "starterCode": "#!/usr/bin/env bash\nset -euo pipefail\necho \"Disk:\"; df -h /\necho \"Bellek:\"; free -h\necho \"Başarısız servisler:\"; systemctl --failed --no-pager\necho \"Son hatalar:\"; journalctl -p err -n 10 --no-pager",
+      "starterLanguage": "bash",
+      "hints": ["df çıktısını awk ile eşik kontrolünde kullanın", "set -euo pipefail hataları erken yakalar"],
+      "expectedOutput": "Disk, bellek, servis ve hata özetini içeren rapor",
+      "solutionCode": "#!/usr/bin/env bash\nset -euo pipefail\nUSAGE=$(df / | awk 'NR==2 {gsub(\"%\",\"\",$5); print $5}')\necho \"Disk kullanımı: ${USAGE}%\"\nif [ \"$USAGE\" -ge 80 ]; then echo \"UYARI: disk kullanımı yüksek\"; fi\nfree -h\nsystemctl --failed --no-pager\njournalctl -p err -n 10 --no-pager",
+      "solutionLanguage": "bash",
+      "checklist": ["4 kontrol alanı", "Eşik uyarısı", "Okunabilir çıktı", "Hata güvenliği (set -euo pipefail)"]
+    }
+  ]
+}
