@@ -73,25 +73,45 @@ async function readTable(table: string, userId: string, column = 'profile_id'): 
 }
 
 export async function exportAccountData(userId: string, email: string | null): Promise<string> {
-  const [profile, enrollments, courseProgress, lessonProgress, notes, quizAttempts, support] = await Promise.all([
+  const [
+    profile, settings, enrollments, courseProgress, lessonProgress, notes, bookmarks,
+    highlights, studyPlans, studySessions, quizAttempts, support, privacyRequests,
+    legalAcceptances, searchHistory,
+  ] = await Promise.all([
     readTable('profiles', userId, 'id'),
+    readTable('user_settings', userId, 'profile_id'),
     readTable('enrollments', userId),
     readTable('course_progress', userId),
     readTable('lesson_progress', userId),
     readTable('learning_notes', userId),
+    readTable('lesson_bookmarks', userId),
+    readTable('lesson_highlights', userId),
+    readTable('study_plans', userId),
+    readTable('study_sessions', userId),
     readTable('quiz_attempts', userId),
     readTable('support_requests', userId, 'user_id'),
+    readTable('privacy_requests', userId, 'user_id'),
+    readTable('user_legal_acceptances', userId, 'user_id'),
+    readTable('search_history', userId),
   ]);
   const payload = {
     exportedAt: new Date().toISOString(),
     account: { id: userId, email },
     profile,
+    settings,
     enrollments,
     courseProgress,
     lessonProgress,
     notes,
+    bookmarks,
+    highlights,
+    studyPlans,
+    studySessions,
     quizAttempts,
     supportRequests: support,
+    privacyRequests,
+    legalAcceptances,
+    searchHistory,
   };
   const json = `${JSON.stringify(payload, null, 2)}\n`;
   const fileName = `beun-account-export-${new Date().toISOString().slice(0, 10)}.json`;
