@@ -3,19 +3,19 @@
 **Contract Version:** `v1.1.0` (V5 5-Course & B4/D2 Integration Update)  
 **Locked By:** `@data-audit` (`P00-DataAudit-V5`)  
 **Consumers:** Phase F (`F1`–`F5`), Phase B (`B1`–`B4`), Phase D (`D1`–`D4`)  
-**Typed Source of Truth:** [`src/contracts/`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/src/contracts/index.ts)  
-**V5 Catalog Contract:** [`five-courses-contract.md`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/docs/contracts/five-courses-contract.md)
+**Typed Source of Truth:** [`src/contracts/`](/src/contracts/index.ts)  
+**V5 Catalog Contract:** [`five-courses-contract.md`](/docs/contracts/five-courses-contract.md)
 
 ---
 
 ## 1. Architectural Boundary & Invariants
 
 1. **Layer Flow:** `UI (src/features/*/ui)` → `Hooks` → `Use Cases` → `Repository Interfaces (src/contracts/repositories.ts)` → `Supabase Adapter / SQLite Outbox Adapter`. UI components MUST NEVER import or call Supabase directly.
-2. **Root Container Injection (`AppServicesProvider`):** [`RootProviders`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/src/providers/RootProviders.tsx) wraps [`AppServicesProvider`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/src/providers/AppServicesProvider.tsx). Runtime screens (`src/features/**/ui/` and `src/app/`) MUST resolve repositories via `useAppServices()` / `useOptionalAppServices()` when optional `*Repo` test props are omitted — direct `new Supabase*Repository()` instantiation or module-level un-scoped singleton helpers (`catalogUiHelpers.ts`, `learningUiHelpers.ts`) are prohibited in production UI paths.
+2. **Root Container Injection (`AppServicesProvider`):** [`RootProviders`](/src/providers/RootProviders.tsx) wraps [`AppServicesProvider`](/src/providers/AppServicesProvider.tsx). Runtime screens (`src/features/**/ui/` and `src/app/`) MUST resolve repositories via `useAppServices()` / `useOptionalAppServices()` when optional `*Repo` test props are omitted — direct `new Supabase*Repository()` instantiation or module-level un-scoped singleton helpers (`catalogUiHelpers.ts`, `learningUiHelpers.ts`) are prohibited in production UI paths.
 3. **Account Scoping:** Every query key, cache entry, SQLite database/partition, outbox record, and repository adapter (`auth`, `catalog`, `learning`, `assessment`, `gamification`, `bookmarks`, `profile`, `calendar`, `notifications`, `downloads`, `studio`) is scoped to `accountId` (`auth.users.id`) via `AccountScopeManager` (epoch + `AbortSignal`). Switching or signing out an account MUST cancel in-flight requests, discard stale `epoch` responses, isolate/clear visible private state, and never replay Account A's outbox queue under Account B.
 4. **Server Authority:** User identity (`auth.uid()`), timestamps (`now()`), quiz grading, XP ledger writes, streak calculation, course completion, and role checks are strictly server-authoritative.
 5. **Idempotency Keys (`operationId` / `clientAttemptId`):** Every mutation intent generates a stable UUID/ULID **once** when the user initiates the action and persists it locally before network transmission. Retries reuse the same key. Timeout yields `UNKNOWN` or `PENDING`, never a new key.
-6. **No Fabricated Defaults or Fake Attribution:** Missing course/lesson metadata (e.g., `subtitle`, `estimatedMinutes`) MUST remain `null` and never be fabricated in UI or adapters. `instructorName` MUST be `null` or `'Beün Academy İçerik Ekibi'` (zero fabricated academic names, ratings, prices, or certificates per [`five-courses-contract.md`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/docs/contracts/five-courses-contract.md)).
+6. **No Fabricated Defaults or Fake Attribution:** Missing course/lesson metadata (e.g., `subtitle`, `estimatedMinutes`) MUST remain `null` and never be fabricated in UI or adapters. `instructorName` MUST be `null` or `'Beün Academy İçerik Ekibi'` (zero fabricated academic names, ratings, prices, or certificates per [`five-courses-contract.md`](/docs/contracts/five-courses-contract.md)).
 
 ---
 

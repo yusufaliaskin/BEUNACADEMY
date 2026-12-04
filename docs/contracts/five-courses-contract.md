@@ -3,7 +3,7 @@
 **Contract Version:** `v1.0.0`  
 **Owner:** `@data-audit` (`P00-DataAudit-V5`)  
 **Binding Spec:** `10_BES_KURS_SUPABASE.md` (V5) & `06_DATABASE.md`  
-**Schema Baseline:** [`0001_core_identity_and_catalog.sql`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/supabase/migrations/0001_core_identity_and_catalog.sql), [`0002_learning_quiz_and_gamification.sql`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/supabase/migrations/0002_learning_quiz_and_gamification.sql), [`0004_rls_grants_views_and_triggers.sql`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/supabase/migrations/0004_rls_grants_views_and_triggers.sql), [`0006_quiz_receipts_and_atomic_rpcs.sql`](file:///c:/Users/yusuf/Desktop/BEUN%20Academy/supabase/migrations/0006_quiz_receipts_and_atomic_rpcs.sql)  
+**Schema Baseline:** [`0001_core_identity_and_catalog.sql`](/supabase/migrations/0001_core_identity_and_catalog.sql), [`0002_learning_quiz_and_gamification.sql`](/supabase/migrations/0002_learning_quiz_and_gamification.sql), [`0004_rls_grants_views_and_triggers.sql`](/supabase/migrations/0004_rls_grants_views_and_triggers.sql), [`0006_quiz_receipts_and_atomic_rpcs.sql`](/supabase/migrations/0006_quiz_receipts_and_atomic_rpcs.sql)  
 **Consumers:** `@content-catalog` (`B1`/`D1`), `@postgres-rls` (`D1`), `@transaction-quiz` (`D2`), `@course-service` (`B1`), `F3`–`F5`, `@independent-verifier`
 
 ---
