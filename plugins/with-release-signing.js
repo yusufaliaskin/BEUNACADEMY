@@ -24,12 +24,20 @@ android {
         release {
             signingConfig System.getenv("${ENV.storeFile}") ? signingConfigs.release : null
         }
+        // Explicit internal-testing variant: release optimizations, debug certificate.
+        // Never production signing; assembleInternal only, so the release guard above stays intact.
+        internal {
+            initWith release
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ['release']
+        }
     }
 }
 
 gradle.taskGraph.whenReady { graph ->
     def releaseRequested = graph.allTasks.any { task ->
-        task.name.toLowerCase().contains("release") &&
+        task.project.path == project.path &&
+            task.name.toLowerCase().contains("release") &&
             (task.name.startsWith("assemble") || task.name.startsWith("bundle") || task.name.startsWith("package"))
     }
     if (releaseRequested && !System.getenv("${ENV.storeFile}")) {
