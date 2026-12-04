@@ -157,7 +157,8 @@ export function AdminSupportScreen() {
                 <Button label="Yanıtla" variant="primary" size="md" loading={busy} onPress={() => void save()} />
                 <Button label="İncelemede" variant="secondary" size="md" loading={busy} onPress={() => void save('in_review')} />
                 <Button label="Çözüldü" variant="secondary" size="md" loading={busy} onPress={() => void save('resolved')} />
-                <Button label="Kapat" variant="ghost" size="md" onPress={() => setSelected(null)} />
+                <Button label="Kapat" variant="secondary" size="md" loading={busy} onPress={() => void save('closed')} />
+                <Button label="Vazgeç" variant="ghost" size="md" disabled={busy} onPress={() => setSelected(null)} />
               </View>
             </>
           ) : (
