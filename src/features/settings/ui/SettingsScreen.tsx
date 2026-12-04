@@ -208,6 +208,20 @@ export function SettingsScreen({
       </Card>
 
       <Card style={styles.card}>
+        <Text variant="cardTitle">Bağlı Hesaplar</Text>
+        <Text variant="caption" tone="secondary">Bu hesapla ilişkili oturum açma sağlayıcıları</Text>
+        <View style={styles.providerRow}>
+          {(session?.user.providers ?? []).map((provider) => (
+            <Badge
+              key={provider}
+              label={provider === 'google' ? 'Google' : provider === 'apple' ? 'Apple' : provider === 'email' ? 'E-posta' : provider}
+              tone="neutral"
+            />
+          ))}
+        </View>
+      </Card>
+
+      <Card style={styles.card}>
         <Text variant="cardTitle">Güvenlik</Text>
         <ListRow
           title="Uygulama Kilidi"
@@ -590,6 +604,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.md,
   },
+  providerRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
   accountHeaderText: {
     flex: 1,
     gap: 2,

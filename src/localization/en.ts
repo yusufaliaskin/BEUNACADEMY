@@ -372,6 +372,8 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   'Etkin': 'Active',
   'Dil tercihi kaydedildi.': 'Language preference saved.',
   'Tamamlanma:': 'Completed:',
+  'Bağlı Hesaplar': 'Linked Accounts',
+  'Bu hesapla ilişkili oturum açma sağlayıcıları': 'Sign-in providers linked to this account',
   'Kabul edilen cevaplar (her satır bir cevap)': 'Accepted answers (one per line)',
   'Kabul ettiğiniz belgeler ve sürümleri': 'Documents you accepted and their versions',
   'Kampanya ve etkinlik iletileri için isteğe bağlı': 'Optional for campaign and event messages',
