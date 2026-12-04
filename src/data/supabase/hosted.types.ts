@@ -1278,6 +1278,49 @@ export type Database = {
           },
         ]
       }
+      lesson_highlights: {
+        Row: {
+          block_id: string
+          created_at: string
+          id: string
+          lesson_id: string
+          profile_id: string
+          snippet: string
+        }
+        ComputedFields: never
+        Insert: {
+          block_id: string
+          created_at?: string
+          id?: string
+          lesson_id: string
+          profile_id: string
+          snippet: string
+        }
+        Update: {
+          block_id?: string
+          created_at?: string
+          id?: string
+          lesson_id?: string
+          profile_id?: string
+          snippet?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_highlights_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lesson_highlights_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lesson_progress: {
         Row: {
           completed_at: string | null

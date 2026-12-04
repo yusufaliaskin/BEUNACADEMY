@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CourseId, LessonDetail, LessonId, QuizId, UserId } from '@/contracts/models';
@@ -9,6 +9,7 @@ import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfi
 import { usePreferences } from '@/features/profile/hooks/useProfile';
 import { deleteLessonNote, getLessonNote, saveLessonNote, type LessonNote } from '@/features/learning/data/learningNotesRepository';
 import { isLessonBookmarked, setLessonBookmark } from '@/features/learning/data/lessonBookmarksRepository';
+import { addLessonHighlight, deleteLessonHighlight, listLessonHighlights, type LessonHighlight } from '@/features/learning/data/lessonHighlightsRepository';
 import { useLessonDetail } from '@/features/courses/hooks/useCatalog';
 import { sanitizeMediaUri } from '@/features/learning/domain/lessonContent';
 import {
@@ -56,6 +57,25 @@ import { TR_STRINGS } from '@/localization';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { ThemeProvider, useTheme } from '@/providers/ThemeProvider';
+
+const HIGHLIGHTABLE_TYPES = new Set([
+  'heading', 'paragraph', 'markdown', 'callout', 'key_concept', 'warning', 'quote',
+  'bullets', 'steps', 'flashcards', 'summary', 'table', 'term', 'expandable', 'comparison', 'references',
+]);
+
+function highlightSnippet(block: ExtendedLessonBlock): string {
+  const value = block as unknown as Record<string, unknown>;
+  for (const key of ['text', 'title', 'prompt']) {
+    if (typeof value[key] === 'string' && (value[key] as string).trim()) return (value[key] as string).slice(0, 400);
+  }
+  if (Array.isArray(value.points)) {
+    return value.points.filter((item): item is string => typeof item === 'string').join(' · ').slice(0, 400);
+  }
+  if (Array.isArray(value.headers) && Array.isArray(value.rows)) {
+    return [...value.headers, ...value.rows.flat()].filter((item): item is string => typeof item === 'string').join(' | ').slice(0, 400);
+  }
+  return 'Ders içeriği';
+}
 
 export interface LessonScreenProps {
   courseId: CourseId;
@@ -107,6 +127,9 @@ function LessonScreenContent({
   const [noteStatus, setNoteStatus] = useState<string | null>(null);
   const [bookmarked, setBookmarked] = useState(false);
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
+  const [highlights, setHighlights] = useState<LessonHighlight[]>([]);
+  const [highlightsOpen, setHighlightsOpen] = useState(false);
+  const [highlightBusy, setHighlightBusy] = useState(false);
   const submitReport = async () => {
     const reportRepo = appServices?.contentReports;
     if (!reportRepo || reportBusy) return;
@@ -130,6 +153,36 @@ function LessonScreenContent({
     [appServices],
   );
   const preferencesQuery = usePreferences(prefsRepo, accountId);
+  useEffect(() => {
+    if (!accountId || !lessonId) return;
+    let active = true;
+    void listLessonHighlights(accountId, lessonId)
+      .then((items) => { if (active) setHighlights(items); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [accountId, lessonId]);
+
+  const saveHighlight = async (block: ExtendedLessonBlock) => {
+    if (!accountId || highlightBusy) return;
+    setHighlightBusy(true);
+    try {
+      const snippet = highlightSnippet(block);
+      await addLessonHighlight({ userId: accountId, lessonId, blockId: block.id, snippet });
+      setHighlights(await listLessonHighlights(accountId, lessonId));
+      setSnackbarMessage('İçerik vurgulandı.');
+    } catch {
+      setSnackbarMessage('Vurgu kaydedilemedi.');
+    } finally {
+      setHighlightBusy(false);
+    }
+  };
+
+  const removeHighlight = async (highlight: LessonHighlight) => {
+    if (!accountId) return;
+    await deleteLessonHighlight(accountId, highlight.id).catch(() => undefined);
+    setHighlights(await listLessonHighlights(accountId, lessonId).catch(() => []));
+  };
+
   useEffect(() => {
     if (!accountId || !lessonId) return;
     let active = true;
@@ -487,9 +540,9 @@ function LessonScreenContent({
             {omitLeadingHeadingRepeatingTitle(
               detail.blocks.map((block) => block as ExtendedLessonBlock),
               detail.lesson.title,
-            ).map((block) => (
+            ).map((block) => {
+              const renderer = (
                 <LessonBlockRenderer
-                  key={block.id}
                   block={block}
                   learningRepo={resolvedLearningRepo}
                   initialVideoPositionSeconds={detail.progress?.positionSeconds ?? 0}
@@ -506,7 +559,20 @@ function LessonScreenContent({
                     })
                   }
                 />
-              ))}
+              );
+              return HIGHLIGHTABLE_TYPES.has(block.type) ? (
+                <Pressable
+                  key={block.id}
+                  onLongPress={() => void saveHighlight(block)}
+                  delayLongPress={450}
+                  accessibilityHint="İçeriği vurgulamak için uzun basın"
+                >
+                  {renderer}
+                </Pressable>
+              ) : (
+                <View key={block.id}>{renderer}</View>
+              );
+            })}
           </View>
         </ReadingScaleProvider>
 
@@ -567,6 +633,14 @@ function LessonScreenContent({
           leadingIcon={bookmarked ? 'bookmark' : 'bookmark-outline'}
           loading={bookmarkBusy}
           onPress={() => void toggleBookmark()}
+        />
+        <Button
+          testID="lesson-highlights-toggle"
+          label={highlights.length > 0 ? `Vurgularım (${highlights.length})` : 'Vurgularım'}
+          variant="ghost"
+          size="md"
+          leadingIcon="color-fill-outline"
+          onPress={() => setHighlightsOpen(true)}
         />
         <Button
           testID="lesson-notes-toggle"
@@ -640,6 +714,20 @@ function LessonScreenContent({
         />
       </View>
 
+
+      <BottomSheet visible={highlightsOpen} title="Vurgularım" onClose={() => setHighlightsOpen(false)}>
+        <View style={{ gap: SPACING.sm }}>
+          <Text variant="caption" tone="secondary">Bir içerik bloğuna uzun basarak vurgu ekleyebilirsiniz.</Text>
+          {highlights.length === 0 ? <Text variant="body" tone="secondary">Bu derste vurgu yok.</Text> : highlights.map((highlight) => (
+            <Card key={highlight.id}>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm }}>
+                <Text variant="body" tone="secondary" style={styles.flex1}>{highlight.snippet}</Text>
+                <Button label="Sil" variant="ghost" size="md" onPress={() => void removeHighlight(highlight)} />
+              </View>
+            </Card>
+          ))}
+        </View>
+      </BottomSheet>
 
       <BottomSheet visible={notesOpen} title="Ders Notlarım" onClose={() => setNotesOpen(false)}>
         <View style={{ gap: SPACING.sm }}>
