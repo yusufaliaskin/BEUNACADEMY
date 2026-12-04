@@ -2228,6 +2228,36 @@ export type Database = {
           },
         ]
       }
+      study_plans: {
+        Row: {
+          day_of_week: number
+          profile_id: string
+          target_minutes: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          day_of_week: number
+          profile_id: string
+          target_minutes?: number
+          updated_at?: string
+        }
+        Update: {
+          day_of_week?: number
+          profile_id?: string
+          target_minutes?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_plans_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       support_requests: {
         Row: {
           admin_response: string | null

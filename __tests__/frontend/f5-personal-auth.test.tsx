@@ -578,10 +578,10 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Koyu')).toBeTruthy();
+      expect(screen.getAllByText('Koyu').length).toBeGreaterThan(0);
     });
 
-    await fireEvent.press(screen.getByText('Koyu'));
+    await fireEvent.press(screen.getAllByText('Koyu')[0]!);
     await waitFor(() => {
       expect(updatePreferencesMock).toHaveBeenCalledWith({ themePreference: 'dark' }, 'user-1');
     });
