@@ -16,7 +16,8 @@ import {
   useCompleteLesson,
   useMarkLessonStarted,
 } from '@/features/learning/hooks/useLearning';
-import { useReadingScale } from '@/features/learning/hooks/useReadingScale';
+import { useReadingLineHeight, useReadingScale } from '@/features/learning/hooks/useReadingScale';
+import { useStudySessionTracker } from '@/features/learning/hooks/useStudySessionTracker';
 import { ReadingScaleControl } from '@/features/learning/ui/ReadingScaleControl';
 import {
   LessonBlockRenderer,
@@ -115,6 +116,7 @@ function LessonScreenContent({
 
   const appServices = useOptionalAppServices();
   const { scale: readingScale, setScale: setReadingScale } = useReadingScale(accountId);
+  const { lineHeightScale: readingLineHeight, setLineHeightScale: setReadingLineHeight } = useReadingLineHeight(accountId);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportCategory, setReportCategory] = useState<ContentReportCategory>('typo');
   const [reportMessage, setReportMessage] = useState('');
@@ -295,6 +297,7 @@ function LessonScreenContent({
   } | null>(null);
 
   const detail = lessonDetailOverride ?? detailQuery.data ?? null;
+  useStudySessionTracker({ lessonId: lessonId ?? null, enabled: Boolean(accountId && detail) });
   const readingPreference = preferencesQuery.data?.readingTheme ?? 'system';
   const readingMode = readingPreference === 'system'
     ? (themePreference === 'dark' ? 'dark' : themePreference === 'light' ? 'light' : 'light')
@@ -532,10 +535,12 @@ function LessonScreenContent({
         <ReadingScaleControl
           scale={readingScale}
           onChange={setReadingScale}
+          lineHeightScale={readingLineHeight}
+          onLineHeightChange={setReadingLineHeight}
           testID="lesson-reading-size"
         />
 
-        <ReadingScaleProvider scale={readingScale}>
+        <ReadingScaleProvider scale={readingScale} lineHeightScale={readingLineHeight}>
           <View style={styles.blocksStack}>
             {omitLeadingHeadingRepeatingTitle(
               detail.blocks.map((block) => block as ExtendedLessonBlock),

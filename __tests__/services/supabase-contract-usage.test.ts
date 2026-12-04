@@ -36,6 +36,7 @@ const EXPECTED_RPCS = [
   'api_studio_students',
   'complete_lesson_self',
   'enroll_course_self',
+  'record_study_session',
 ] as const;
 
 /** Tables the Supabase-only client may touch (storage buckets share these names). */
@@ -74,6 +75,7 @@ const EXPECTED_TABLES = [
   'quizzes',
   'search_history',
   'study_plans',
+  'study_sessions',
   'support_requests',
   'user_legal_acceptances',
   'user_privacy_preferences',

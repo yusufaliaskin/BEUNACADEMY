@@ -5,6 +5,7 @@ import { useAuthGate } from '@/providers/AuthGateContext';
 import { SPACING } from '@/design-system/tokens';
 import { Card, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { getLearningStats, type LearningStats } from '../data/learningInsightsRepository';
+import { getStudyProgress, type StudyProgress } from '../data/studySessionRepository';
 
 function StatCell({ label, value }: { label: string; value: string | number }) {
   return (
@@ -20,14 +21,22 @@ export function LearningStatsScreen() {
   const { session } = useAuthGate();
   const userId = session?.user.id ?? null;
   const [stats, setStats] = useState<LearningStats | null>(null);
+  const [study, setStudy] = useState<StudyProgress | null>(null);
   const [loading, setLoading] = useState(Boolean(userId));
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    getLearningStats(userId)
-      .then((value) => { if (active) setStats(value); })
+    Promise.all([
+      getLearningStats(userId),
+      getStudyProgress(userId).catch(() => null),
+    ])
+      .then(([value, studyValue]) => {
+        if (!active) return;
+        setStats(value);
+        setStudy(studyValue);
+      })
       .catch(() => { if (active) setError('İstatistikler yüklenemedi.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -50,6 +59,21 @@ export function LearningStatsScreen() {
             </View>
           </Card>
           <Card style={styles.card}>
+            <Text variant="cardTitle">Çalışma süresi</Text>
+            <View style={styles.grid}>
+              <StatCell label="Bugün" value={`${study?.todayMinutes ?? 0} / ${study?.dailyGoalMinutes ?? 15} dk`} />
+              <StatCell label="Bu hafta" value={`${study?.weekMinutes ?? 0} / ${study?.weeklyGoalMinutes ?? 0} dk`} />
+            </View>
+            <Text variant="caption" tone={study?.dailyGoalMet ? 'success' : 'secondary'}>
+              {study?.dailyGoalMet ? 'Günlük hedef tamamlandı' : 'Günlük hedef henüz tamamlanmadı'}
+            </Text>
+            {study && study.weeklyGoalMinutes > 0 ? (
+              <Text variant="caption" tone={study.weeklyGoalMet ? 'success' : 'secondary'}>
+                {study.weeklyGoalMet ? 'Haftalık hedef tamamlandı' : 'Haftalık hedef henüz tamamlanmadı'}
+              </Text>
+            ) : null}
+          </Card>
+          <Card style={styles.card}>
             <Text variant="cardTitle">Dersler ve Sınavlar</Text>
             <View style={styles.grid}>
               <StatCell label="Tamamlanan ders" value={stats.completedLessons} />
@@ -59,8 +83,8 @@ export function LearningStatsScreen() {
             </View>
           </Card>
           <Text variant="caption" tone="muted">
-            Bu değerler yalnız gerçek Supabase kayıtlarından hesaplanır. Aktif çalışma süresi ölçümü
-            etkin olmadığından dakika/saat istatistiği gösterilmez.
+            Bu değerler yalnız gerçek Supabase kayıtlarından hesaplanır. Aktif çalışma süresi ders
+            odakta ve uygulama ön plandayken ölçülür; arka planda süre biriktirilmez.
           </Text>
         </>
       )}

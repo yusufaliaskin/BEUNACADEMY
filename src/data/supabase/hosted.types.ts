@@ -2301,6 +2301,49 @@ export type Database = {
           },
         ]
       }
+      study_sessions: {
+        Row: {
+          id: string
+          lesson_id: string | null
+          minutes: number
+          occurred_at: string
+          operation_id: string
+          profile_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          lesson_id?: string | null
+          minutes: number
+          occurred_at?: string
+          operation_id: string
+          profile_id: string
+        }
+        Update: {
+          id?: string
+          lesson_id?: string | null
+          minutes?: number
+          occurred_at?: string
+          operation_id?: string
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_sessions_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "study_sessions_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       support_requests: {
         Row: {
           admin_response: string | null
@@ -2646,6 +2689,14 @@ export type Database = {
       recompute_course_progress: {
         Args: { p_course: string; p_profile: string }
         Returns: undefined
+      }
+      record_study_session: {
+        Args: {
+          p_lesson_id?: string
+          p_minutes: number
+          p_operation_id: string
+        }
+        Returns: Json
       }
       tr_normalize_text: { Args: { p_text: string }; Returns: string }
       tr_sort_key: { Args: { p_text: string }; Returns: string }

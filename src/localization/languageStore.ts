@@ -105,6 +105,7 @@ const DYNAMIC_RULES: readonly (readonly [RegExp, (match: RegExpMatchArray) => st
   [/^(\d+) sa$/, (m) => `${m[1]} hr`],
   [/^(\d+) sa (\d+) dk$/, (m) => `${m[1]} hr ${m[2]} min`],
   [/^(\d+) dk$/, (m) => `${m[1]} min`],
+  [/^(\d+) \/ (\d+) dk$/, (m) => `${m[1]} / ${m[2]} min`],
   [/^(\d+) kurs$/, (m) => `${m[1]} ${Number(m[1]) === 1 ? 'course' : 'courses'}`],
   [/^(\d+)\/(\d+) kurs tamamlandı$/, (m) => `${m[1]}/${m[2]} courses completed`],
   [/^(\d+)\/(\d+) kurs · %(\d+)$/, (m) => `${m[1]}/${m[2]} courses · ${m[3]}%`],

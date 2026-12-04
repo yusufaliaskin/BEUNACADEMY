@@ -2,7 +2,7 @@ import React from 'react';
 import { Text as RNText, type TextProps as RNTextProps, type StyleProp, type TextStyle } from 'react-native';
 import { translateText, useLanguage } from '@/localization/languageStore';
 import { useTheme } from '@/providers/ThemeProvider';
-import { useReadingScale } from './ReadingScale';
+import { useReadingLineHeight, useReadingScale } from './ReadingScale';
 import {
   MAX_FONT_SIZE_MULTIPLIER,
   TABULAR_NUMS_STYLE,
@@ -43,6 +43,7 @@ export function Text({
   const { colors, fontScale } = useTheme();
   const language = useLanguage();
   const readingScale = useReadingScale();
+  const readingLineHeight = useReadingLineHeight();
   const token = TYPOGRAPHY_SCALE[variant];
   const translatedChildren =
     language === 'en'
@@ -74,7 +75,7 @@ export function Text({
       style={[
         {
           fontSize: token.fontSize * readingScale * fontScale,
-          lineHeight: token.lineHeight * readingScale * fontScale,
+          lineHeight: token.lineHeight * readingScale * fontScale * readingLineHeight,
           fontWeight: token.fontWeight,
           letterSpacing: token.letterSpacing,
           color: colorMap[tone],
