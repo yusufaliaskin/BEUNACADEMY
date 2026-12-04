@@ -10,6 +10,13 @@ export interface AppLockSettings {
 
 const DEFAULT: AppLockSettings = { enabled: false, timeoutSeconds: 60, lastActiveAt: null };
 
+const listeners = new Set<(settings: AppLockSettings) => void>();
+
+export function subscribeAppLockSettings(listener: (settings: AppLockSettings) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 export async function readAppLockSettings(): Promise<AppLockSettings> {
   try {
     if (Platform.OS === 'web') {
@@ -38,5 +45,6 @@ export async function writeAppLockSettings(update: Partial<AppLockSettings>): Pr
   } catch {
     // Local-only preference; in-memory state still applies.
   }
+  listeners.forEach((listener) => listener(next));
   return next;
 }

@@ -4,7 +4,7 @@ import { useTheme } from '@/providers/ThemeProvider';
 import { SPACING, RADIUS } from '@/design-system/tokens';
 import { Button, Card, Text } from '@/design-system/primitives';
 import { authenticateWithBiometrics, hasBiometrics } from '@/services/device/deviceCapabilities';
-import { readAppLockSettings, writeAppLockSettings, type AppLockSettings } from '@/services/device/appLockStorage';
+import { readAppLockSettings, subscribeAppLockSettings, writeAppLockSettings, type AppLockSettings } from '@/services/device/appLockStorage';
 
 export function AppLockProvider({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
@@ -13,11 +13,22 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
   const settingsRef = useRef<AppLockSettings | null>(null);
 
   useEffect(() => {
+    let active = true;
     void readAppLockSettings().then((value) => {
+      if (!active) return;
       settingsRef.current = value;
       setSettings(value);
       if (value.enabled && hasBiometrics()) setLocked(true);
     });
+    const unsubscribe = subscribeAppLockSettings((value) => {
+      if (!active) return;
+      settingsRef.current = value;
+      setSettings(value);
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
