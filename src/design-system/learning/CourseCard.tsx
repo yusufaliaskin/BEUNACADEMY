@@ -109,7 +109,7 @@ export function CourseCard({
               <Image
                 testID={coverTestID}
                 source={{ uri: coverUrl }}
-                style={styles.coverImg}
+                style={[styles.coverImg, { backgroundColor: colors.surfaceMuted }]}
                 resizeMode="cover"
                 onError={() => setFailedCoverUrl(coverUrl)}
               />
@@ -188,7 +188,7 @@ export function CourseCard({
             <Image
               testID={coverTestID}
               source={{ uri: coverUrl }}
-              style={styles.coverImg}
+              style={[styles.coverImg, { backgroundColor: colors.surfaceMuted }]}
               resizeMode="cover"
               onError={() => setFailedCoverUrl(coverUrl)}
             />
