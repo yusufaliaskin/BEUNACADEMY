@@ -253,7 +253,7 @@ export function StudioManageScreen() {
     return (
       <Screen contentStyle={styles.container}>
         {header}
-        <ErrorState title="Yönetim kullanılamıyor" message="Bu ekran yerel SQLite stüdyo modunda çalışır." />
+        <ErrorState title="Yönetim kullanılamıyor" message="Stüdyo bağlantısı hazır değil. Sayfayı yenileyip tekrar deneyin." />
       </Screen>
     );
   }

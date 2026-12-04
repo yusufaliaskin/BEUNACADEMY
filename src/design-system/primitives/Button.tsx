@@ -54,7 +54,7 @@ export function Button({
   const press = usePressMotion({ disabled: isDisabled });
 
   const bgByVariant: Record<ButtonVariant, string> = {
-    primary: colors.accent.primary,
+    primary: colors.accent.fill,
     secondary: colors.surface,
     ghost: 'transparent',
     danger: colors.danger,
@@ -62,7 +62,7 @@ export function Button({
 
   const textTone = variant === 'primary' || variant === 'danger' ? 'onPrimary' : 'primary';
   const spinnerColor =
-    variant === 'primary' || variant === 'danger' ? colors.accent.onPrimary : colors.accent.primary;
+    variant === 'primary' ? colors.accent.onFill : variant === 'danger' ? colors.accent.onPrimary : colors.accent.primary;
 
   return (
     <Animated.View
@@ -103,13 +103,23 @@ export function Button({
             <Icon
               name={leadingIcon}
               size={18}
-              color={isDisabled ? colors.disabled.text : variant === 'primary' || variant === 'danger' ? colors.accent.onPrimary : variant === 'secondary' ? colors.accent.secondary : colors.text.primary}
+              color={isDisabled ? colors.disabled.text : variant === 'primary' ? colors.accent.onFill : variant === 'danger' ? colors.accent.onPrimary : variant === 'secondary' ? colors.accent.secondary : colors.text.primary}
             />
           ) : null}
           <Text
             variant="label"
             tone={isDisabled ? 'muted' : textTone}
-            style={isDisabled ? { color: colors.disabled.text } : variant === 'secondary' ? { color: colors.accent.secondary } : undefined}
+            style={
+              isDisabled
+                ? { color: colors.disabled.text }
+                : variant === 'primary'
+                  ? { color: colors.accent.onFill }
+                  : variant === 'danger'
+                    ? { color: colors.accent.onPrimary }
+                    : variant === 'secondary'
+                      ? { color: colors.accent.secondary }
+                      : undefined
+            }
           >
             {label}
           </Text>

@@ -18,12 +18,11 @@ export function LegalScreen() {
       <Card style={styles.card}>
         <Text variant="cardTitle">Verileriniz</Text>
         <Text variant="body" tone="secondary">
-          Hesap, ilerleme, sınav sonucu ve kaydedilen kurs bilgileri uygulamanın bağlı olduğu
-          veri kaynağında saklanır. Bu geliştirme sürümünde veri kaynağı yerel SQLite
-          yetkilisidir; başka cihazlarla otomatik senkronizasyon yapılmaz.
+          Hesap, ilerleme, sınav sonucu ve kaydedilen kurs bilgileri hosted Supabase
+          üzerinde saklanır. Aynı hesapla oturum açtığınız her cihazda bu verilere erişirsiniz.
         </Text>
         <Text variant="body" tone="secondary">
-          Parolalar düz metin olarak saklanmaz; yalnızca PBKDF2 türevli doğrulayıcılar tutulur.
+          Parolalar düz metin olarak saklanmaz; Supabase Auth tarafından güvenli biçimde saklanır (hashlenmiş).
           Sınav cevap anahtarları değerlendirme tamamlanana kadar istemciye gönderilmez.
         </Text>
       </Card>

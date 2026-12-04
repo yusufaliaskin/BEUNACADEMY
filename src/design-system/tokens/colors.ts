@@ -38,6 +38,8 @@ export interface ThemeColors {
   readonly accent: {
     readonly primary: string;
     readonly onPrimary: string;
+    readonly fill: string;
+    readonly onFill: string;
     readonly secondary: string;
     readonly brandHighlight: string;
     readonly subtle: string;
@@ -85,6 +87,8 @@ export const LIGHT_COLORS: ThemeColors = {
   accent: {
     primary: '#B51224',
     onPrimary: '#FFFFFF',
+    fill: '#B51224',
+    onFill: '#FFFFFF',
     secondary: BRAND_COLORS.navy.source,
     brandHighlight: '#E40A16',
     subtle: '#EEF3FF',
@@ -130,8 +134,10 @@ export const DARK_COLORS: ThemeColors = {
     inverse: '#06131A',
   },
   accent: {
-    primary: '#C81E32',
-    onPrimary: '#FFFFFF',
+    primary: '#FF606C',
+    onPrimary: '#1A090B',
+    fill: '#C81E32',
+    onFill: '#FFFFFF',
     secondary: '#93B4FF',
     brandHighlight: '#FF7B86',
     subtle: '#1A2033',
@@ -179,6 +185,8 @@ export const HIGH_CONTRAST_LIGHT_COLORS: ThemeColors = {
   accent: {
     primary: '#8F0F1D',
     onPrimary: '#FFFFFF',
+    fill: '#8F0F1D',
+    onFill: '#FFFFFF',
     secondary: '#0032A0',
     brandHighlight: '#B8000B',
     subtle: '#FDEEF0',
@@ -216,6 +224,8 @@ export const HIGH_CONTRAST_DARK_COLORS: ThemeColors = {
   accent: {
     primary: '#33E1FA',
     onPrimary: '#000000',
+    fill: '#33E1FA',
+    onFill: '#000000',
     secondary: '#93C5FD',
     brandHighlight: '#FF6B74',
     subtle: '#0A3642',

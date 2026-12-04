@@ -71,6 +71,7 @@ export function Screen({
     >
       {scroll ? (
         <ScrollView
+          tabIndex={0}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
             styles.scrollContent,

@@ -97,7 +97,7 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
     return (
       <Screen contentStyle={styles.container}>
         <Header title="İçerik Stüdyosu" showBack onBack={() => router.back()} />
-        <ErrorState title="Yerel editör kullanılamıyor" message="Bu ekran yerel SQLite stüdyo modunda çalışır." />
+        <ErrorState title="Editör kullanılamıyor" message="Stüdyo bağlantısı hazır değil. Sayfayı yenileyip tekrar deneyin." />
       </Screen>
     );
   }

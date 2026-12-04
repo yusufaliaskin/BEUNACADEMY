@@ -199,6 +199,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
 
       <View style={styles.pagerWrap}>
         <Animated.ScrollView
+          tabIndex={0}
           ref={listRef}
           horizontal
           pagingEnabled

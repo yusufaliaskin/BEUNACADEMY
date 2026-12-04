@@ -65,7 +65,7 @@ export function DeleteAccountDialog({
               Kalıcı Hesap Silme
             </Text>
             <Text variant="body" tone="secondary">
-              Bu işlem geri alınamaz. Profiliniz, çalışma planlarınız ve yerel önbelleğiniz kalıcı
+              Bu işlem geri alınamaz. Profiliniz, çalışma planlarınız ve cihaz önbelleğiniz kalıcı
               olarak silinir. Devam etmek için parolanızı girin ve onay kutusuna{' '}
               {DELETE_CONFIRMATION_PHRASE} yazın.
             </Text>

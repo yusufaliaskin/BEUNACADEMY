@@ -59,9 +59,15 @@ const ROUTES = [
   ['38-session-expired', '/session-expired'],
   ['39-dev-gallery', '/dev/gallery'],
   ['40-dev-glass', '/dev/glass-lab'],
+  ['41-quiz-history-detail', '/quiz-history/smoke-attempt'],
+  ['42-studio-course', '/studio/course-beun-python-101'],
+  ['43-not-found', '/bilinmeyen-sayfa'],
+  ['44-callback', '/callback'],
+  ['45-index', '/'],
 ];
 
-const GUEST_ROUTES = new Set(['00-onboarding', '01-login', '02-register', '03-reset-password', '04-verify-email']);
+const GUEST_ROUTES = new Set(['00-onboarding', '01-login', '02-register', '03-reset-password', '04-verify-email', '43-not-found', '44-callback', '45-index']);
+const EXTRA_ROUTES = new Set(['41-quiz-history-detail', '42-studio-course', '43-not-found', '44-callback', '45-index']);
 const THEME_KEY = 'beun.theme.preference.v1';
 
 function ensureDirs() {
@@ -151,6 +157,7 @@ async function capture(page, name, dir, results, theme) {
   const results = [];
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   const statesOnly = process.env.V111_ONLY === 'states';
+  const extraOnly = process.env.V111_ONLY === 'extra';
 
   // Guest routes, light + dark.
   const guest = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -158,7 +165,7 @@ async function capture(page, name, dir, results, theme) {
   const guestErrors = [];
   guestPage.on('console', (m) => m.type() === 'error' && guestErrors.push(m.text()));
   guestPage.on('pageerror', (e) => guestErrors.push(e.message));
-  for (const theme of (statesOnly ? [] : ['light', 'dark'])) {
+  for (const theme of (statesOnly || extraOnly ? [] : ['light', 'dark'])) {
     await guestPage.goto(`${WEB}/onboarding`, { waitUntil: 'domcontentloaded' });
     await guestPage.evaluate(([k, v]) => localStorage.setItem(k, v), [THEME_KEY, theme]);
     for (const [name] of ROUTES.filter((r) => GUEST_ROUTES.has(r[0]))) {
@@ -178,7 +185,16 @@ async function capture(page, name, dir, results, theme) {
   await login(page);
   await setTheme(page, 'light');
 
-  if (!statesOnly) {
+  if (extraOnly) {
+    for (const [name] of ROUTES.filter((r) => EXTRA_ROUTES.has(r[0]))) {
+      await capture(page, name, '02-final-light', results, 'light');
+    }
+    await setTheme(page, 'dark');
+    for (const [name] of ROUTES.filter((r) => EXTRA_ROUTES.has(r[0]))) {
+      await capture(page, name, '03-final-dark', results, 'dark');
+    }
+    await setTheme(page, 'light');
+  } else if (!statesOnly) {
     for (const [name] of ROUTES.filter((r) => !GUEST_ROUTES.has(r[0]))) {
       await capture(page, name, '02-final-light', results, 'light');
     }
@@ -232,23 +248,39 @@ async function capture(page, name, dir, results, theme) {
     const videoPage = await videoCtx.newPage();
     await videoPage.goto(`${WEB}${url}`, { waitUntil: 'domcontentloaded' });
     await bootGate(videoPage);
+    if (url === '/settings') {
+      await login(videoPage);
+      await videoPage.goto(`${WEB}${url}`, { waitUntil: 'domcontentloaded' });
+      await bootGate(videoPage);
+      await videoPage.waitForTimeout(1500);
+      console.log('anim settings path=' + new URL(videoPage.url()).pathname);
+    }
+    const kf = path.join(ROOT, '06-animations', 'keyframes');
+    fs.mkdirSync(kf, { recursive: true });
+    const snap = async (tag) => {
+      await videoPage.screenshot({ path: path.join(kf, `${name}-${tag}.png`) }).catch(() => {});
+    };
+    await snap('start');
     if (name === 'bottom-sheet-explore' || name === 'filter-sheet-explore') {
       const filter = videoPage.getByRole('button', { name: /Filtre/i }).first();
-      if (await filter.count()) { await videoPage.waitForTimeout(500); await filter.click(); await videoPage.waitForTimeout(1200); await videoPage.keyboard.press('Escape').catch(() => {}); }
+      if (await filter.count()) { await videoPage.waitForTimeout(500); await filter.click(); await videoPage.waitForTimeout(250); await snap('mid'); await videoPage.waitForTimeout(950); await snap('end'); await videoPage.keyboard.press('Escape').catch(() => {}); }
     } else if (name === 'delete-dialog-settings') {
-      await videoPage.waitForTimeout(700);
       const del = videoPage.getByText('Hesabı Sil', { exact: true }).first();
-      if (await del.count()) { await del.click(); await videoPage.waitForTimeout(1200); }
+      await del.waitFor({ timeout: 10000 }).catch(() => {});
+      await videoPage.waitForTimeout(400);
+      console.log('anim delete count=' + (await del.count()));
+      if (await del.count()) { await del.scrollIntoViewIfNeeded().catch(() => {}); await del.click({ timeout: 10000 }).catch(() => {}); await videoPage.waitForTimeout(250); await snap('mid'); await videoPage.waitForTimeout(950); await snap('end'); }
     } else if (name === 'theme-toggle-settings') {
-      await videoPage.waitForTimeout(700);
-      const dark = videoPage.getByText('Koyu', { exact: true }).first();
-      if (await dark.count()) { await dark.click(); await videoPage.waitForTimeout(1400); }
+      const dark = videoPage.getByRole('tab', { name: 'Koyu' }).first();
+      await dark.waitFor({ timeout: 10000 }).catch(() => {});
+      await videoPage.waitForTimeout(400);
+      if (await dark.count()) { await dark.click().catch(() => {}); await videoPage.waitForTimeout(350); await snap('mid'); await videoPage.waitForTimeout(1050); await snap('end'); }
     } else if (name === 'tab-switch-home') {
       await videoPage.waitForTimeout(600);
       const explore = videoPage.getByText('Keşfet', { exact: true }).last();
-      if (await explore.count()) { await explore.click(); await videoPage.waitForTimeout(1200); }
+      if (await explore.count()) { await explore.click(); await videoPage.waitForTimeout(200); await snap('mid'); await videoPage.waitForTimeout(1000); await snap('end'); }
     } else {
-      await videoPage.waitForTimeout(3000);
+      await videoPage.waitForTimeout(1200); await snap('mid'); await videoPage.waitForTimeout(1800); await snap('end');
     }
     const video = videoPage.video();
     await videoCtx.close();
@@ -262,9 +294,13 @@ async function capture(page, name, dir, results, theme) {
 
   const rawPath = path.join(ROOT, '00-index', 'raw-results.json');
   let raw = { results: [], guestErrors: [], appErrors: [] };
-  if (statesOnly) {
+  if (statesOnly || extraOnly) {
     try { raw = JSON.parse(fs.readFileSync(rawPath, 'utf8')); } catch {}
-    raw.results = [...raw.results.filter((r) => !String(r.name).startsWith('state-')), ...results];
+    const names = new Set(results.map((r) => r.name));
+    raw.results = [
+      ...raw.results.filter((r) => (statesOnly ? !String(r.name).startsWith('state-') : !names.has(r.name))),
+      ...results,
+    ];
     raw.appErrors = appErrors;
   } else {
     raw = { results, guestErrors, appErrors };
