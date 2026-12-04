@@ -20,7 +20,7 @@ export interface UserAvatarProps {
 
 /**
  * Shared avatar for headers, profile and edit screens. Resolves private
- * `user-avatars` storage paths through a short-lived signed URL; absolute URLs are
+ * `avatars` storage paths through the public bucket URL; absolute URLs are
  * used as-is. Missing or broken images fall back to the standard person glyph.
  */
 export function UserAvatar({

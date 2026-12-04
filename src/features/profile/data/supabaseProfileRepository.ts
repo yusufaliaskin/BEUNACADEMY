@@ -179,13 +179,12 @@ export class SupabaseProfileRepository {
     });
   }
 
-  getSignedAvatarUrl(storagePath: string, expiresInSeconds = 300): Promise<Result<string>> {
+  getSignedAvatarUrl(storagePath: string, _expiresInSeconds = 300): Promise<Result<string>> {
     return this.forAccount(undefined, async (client, id) => {
       const validated = validateAvatarStoragePath(id, storagePath);
       if (!validated.ok) throw validated.error;
-      const { data, error } = await client.storage.from('user-avatars').createSignedUrl(validated.data, expiresInSeconds);
-      if (error) throw error;
-      return data.signedUrl;
+      const { data } = client.storage.from('avatars').getPublicUrl(validated.data);
+      return data.publicUrl;
     });
   }
 
@@ -225,7 +224,7 @@ export class SupabaseProfileRepository {
       }
       const path = `${id}/avatar-${Date.now()}.${extension}`;
       const upload = await client.storage
-        .from('user-avatars')
+        .from('avatars')
         .upload(path, buffer, { contentType: mimeType, upsert: true });
       if (upload.error) throw upload.error;
 
@@ -239,16 +238,16 @@ export class SupabaseProfileRepository {
         .abortSignal(signal)
         .maybeSingle();
       if (error) {
-        await client.storage.from('user-avatars').remove([path]);
+        await client.storage.from('avatars').remove([path]);
         throw error;
       }
       if (!data) {
-        await client.storage.from('user-avatars').remove([path]);
+        await client.storage.from('avatars').remove([path]);
         throw conflict();
       }
       const previous = current.avatar_url;
       if (previous && previous !== path && previous.startsWith(`${id}/`)) {
-        await client.storage.from('user-avatars').remove([previous]);
+        await client.storage.from('avatars').remove([previous]);
       }
       return mapProfile(data);
     });
@@ -270,7 +269,7 @@ export class SupabaseProfileRepository {
       if (error) throw error;
       if (!data) throw conflict();
       if (previous.startsWith(`${id}/`)) {
-        await client.storage.from('user-avatars').remove([previous]);
+        await client.storage.from('avatars').remove([previous]);
       }
       return mapProfile(data);
     });
