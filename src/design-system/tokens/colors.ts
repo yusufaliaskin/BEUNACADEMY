@@ -130,8 +130,8 @@ export const DARK_COLORS: ThemeColors = {
     inverse: '#06131A',
   },
   accent: {
-    primary: '#FF5A66',
-    onPrimary: '#1A090B',
+    primary: '#C81E32',
+    onPrimary: '#FFFFFF',
     secondary: '#93B4FF',
     brandHighlight: '#FF7B86',
     subtle: '#1A2033',

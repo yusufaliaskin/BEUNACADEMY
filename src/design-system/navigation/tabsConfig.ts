@@ -36,7 +36,7 @@ export const BEUN_TABS: readonly BeunTabDefinition[] = [
     label: 'Keşfet',
     compactLabel: 'Keşfet',
     accessibilityLabel: 'Keşfet sekmesi',
-    icon: { default: 'compass-outline', selected: 'compass' },
+    icon: { default: 'compass-outline', selected: 'compass-outline' },
     sfSymbol: { default: 'safari', selected: 'safari.fill' },
   },
   {

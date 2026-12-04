@@ -3,17 +3,14 @@ import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type {
   CompleteLessonOutcome,
   CourseId,
-  CourseProgress,
   Enrollment,
-  LearningNote,
   LessonId,
   LessonProgress,
   OperationId,
-  OutboxEnqueueInput,
   VideoCheckpoint,
 } from '@/contracts/models';
 import type { LearningRepository } from '@/contracts/repositories';
-import type { Database, Tables } from '@/data/supabase/database.types';
+import type { Database } from '@/data/supabase/database.types';
 import { sha256Hex } from '@/features/assessment/domain/canonicalHash';
 import { AccountScopeManager, defaultAccountScopeManager } from '@/services/auth/accountScope';
 import { getSupabaseClient } from '@/services/supabase/client';
@@ -26,14 +23,6 @@ export interface SupabaseLearningRepositoryOptions {
   readonly now?: () => string;
 }
 
-function generateUuid(): string {
-  if (typeof globalThis.crypto?.randomUUID === 'function') {
-    return globalThis.crypto.randomUUID();
-  }
-  const hex = () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, '0');
-  return `${hex()}${hex()}-${hex()}-4${hex().slice(1)}-8${hex().slice(1)}-${hex()}${hex()}${hex()}`;
-}
-
 function mapEnrollmentRow(row: SharedEnrollmentRow): Enrollment {
   return {
     id: row.id,
@@ -41,19 +30,6 @@ function mapEnrollmentRow(row: SharedEnrollmentRow): Enrollment {
     courseId: row.course_id,
     enrolledAt: row.enrolled_at,
     completedAt: row.completed_at ?? null,
-  };
-}
-
-function mapLearningNoteRow(row: Tables<'learning_notes'>): LearningNote {
-  return {
-    id: row.id,
-    profileId: row.profile_id,
-    lessonId: row.lesson_id,
-    body: row.body,
-    revision: row.revision,
-    deletedAt: row.deleted_at ?? null,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
   };
 }
 
@@ -353,201 +329,4 @@ export class SupabaseLearningRepository implements LearningRepository {
       return err(mapped);
     }
   }
-
-  async listNotes(lessonId: LessonId): Promise<Result<readonly LearningNote[]>> {
-    if (!lessonId.trim()) {
-      return err(
-        new AppError({
-          code: 'VALIDATION',
-          messageKey: 'learning.lessonIdRequired',
-          safeMessage: 'Ders kimliği gereklidir.',
-          causeCode: 'LESSON_ID_EMPTY',
-        }),
-      );
-    }
-
-    const clientRes = this.resolveClient();
-    if (!clientRes.ok) return clientRes;
-    const client = clientRes.data;
-
-    const epoch = this.accountScope.getEpoch();
-    const signal = this.accountScope.getAbortSignal();
-    const userRes = await this.requireUserId(client);
-    if (!userRes.ok) return userRes;
-    if (this.isStale(epoch, signal)) return this.abortedResult();
-
-    const accountId = userRes.data;
-
-    try {
-      const { data, error } = await client
-        .from('learning_notes')
-        .select('*')
-        .eq('profile_id', accountId)
-        .eq('lesson_id', lessonId)
-        .is('deleted_at', null)
-        .order('updated_at', { ascending: false });
-
-      if (this.isStale(epoch, signal)) return this.abortedResult();
-      if (error) {
-        const mapped = mapSupabaseError(error);
-        logSafeError(mapped);
-        return err(mapped);
-      }
-
-      let activeNotes = (data ?? [])
-        .filter((row) => row.deleted_at === null)
-        .map(mapLearningNoteRow);
-
-      return ok(activeNotes);
-    } catch (caught) {
-      const mapped = mapSupabaseError(caught);
-      logSafeError(mapped);
-      return err(mapped);
-    }
-  }
-
-  async saveNote(input: {
-    readonly noteId?: string;
-    readonly lessonId: LessonId;
-    readonly body: string;
-    readonly expectedRevision: number;
-    readonly operationId: OperationId;
-  }): Promise<Result<LearningNote>> {
-    if (!input.lessonId.trim() || !input.operationId.trim() || !input.body.trim() ||
-      !Number.isInteger(input.expectedRevision) || input.expectedRevision < 0) {
-      return err(new AppError({
-        code: 'VALIDATION',
-        messageKey: 'learning.invalidNoteInput',
-        safeMessage: 'Not içeriği, ders ve revizyon bilgisi geçerli olmalıdır.',
-        causeCode: 'NOTE_VALIDATION',
-      }));
-    }
-
-    const clientRes = this.resolveClient();
-    if (!clientRes.ok) return clientRes;
-    const client = clientRes.data;
-    const userRes = await this.requireUserId(client);
-    if (!userRes.ok) return userRes;
-    const accountId = userRes.data;
-
-    try {
-      if (input.noteId && input.expectedRevision > 0) {
-        const { data: updated, error } = await client
-          .from('learning_notes')
-          .update({ body: input.body, revision: input.expectedRevision + 1 })
-          .eq('id', input.noteId)
-          .eq('profile_id', accountId)
-          .eq('revision', input.expectedRevision)
-          .is('deleted_at', null)
-          .select('*')
-          .maybeSingle();
-        if (error) return err(mapSupabaseError(error));
-        if (updated) return ok(mapLearningNoteRow(updated));
-
-        const { data: existing } = await client
-          .from('learning_notes')
-          .select('*')
-          .eq('id', input.noteId)
-          .eq('profile_id', accountId)
-          .maybeSingle();
-        if (!existing) {
-          return err(new AppError({
-            code: 'NOT_FOUND', messageKey: 'learning.noteNotFound',
-            safeMessage: 'Güncellenecek not bulunamadı.', causeCode: 'P0002',
-          }));
-        }
-        if (existing.body === input.body && existing.deleted_at === null) {
-          return ok(mapLearningNoteRow(existing));
-        }
-        return err(new AppError({
-          code: 'CONFLICT', messageKey: 'learning.noteConflict',
-          safeMessage: 'Not başka bir oturumda güncellenmiş veya silinmiş.',
-          retryable: false, causeCode: 'revision_conflict',
-        }));
-      }
-
-      const lessonRes = await client.from('lessons').select('module_id').eq('id', input.lessonId).maybeSingle();
-      if (lessonRes.error) return err(mapSupabaseError(lessonRes.error));
-      const moduleId = lessonRes.data?.module_id;
-      const courseRes = moduleId
-        ? await client.from('course_modules').select('course_id').eq('id', moduleId).maybeSingle()
-        : { data: null, error: null };
-      if (courseRes.error) return err(mapSupabaseError(courseRes.error));
-      const courseId = courseRes.data?.course_id;
-      if (!courseId) {
-        return err(new AppError({
-          code: 'NOT_FOUND', messageKey: 'learning.lessonNotFound',
-          safeMessage: 'Not eklenecek ders bulunamadı.', causeCode: 'P0002',
-        }));
-      }
-      const { data: inserted, error } = await client
-        .from('learning_notes')
-        .insert({
-          id: input.noteId ?? generateUuid(),
-          profile_id: accountId,
-          course_id: courseId,
-          lesson_id: input.lessonId,
-          body: input.body,
-          revision: 1,
-        })
-        .select('*')
-        .maybeSingle();
-      if (error || !inserted) return err(mapSupabaseError(error ?? { code: 'UNKNOWN' }));
-      return ok(mapLearningNoteRow(inserted));
-    } catch (caught) {
-      return err(mapSupabaseError(caught));
-    }
-  }
-
-  async deleteNote(input: {
-    readonly noteId: string;
-    readonly expectedRevision: number;
-    readonly operationId: OperationId;
-  }): Promise<Result<void>> {
-    if (!input.noteId.trim() || !input.operationId.trim() || !Number.isInteger(input.expectedRevision)) {
-      return err(new AppError({
-        code: 'VALIDATION', messageKey: 'learning.invalidNoteInput',
-        safeMessage: 'Silinecek not ve revizyon bilgisi geçerli olmalıdır.', causeCode: 'NOTE_VALIDATION',
-      }));
-    }
-    const clientRes = this.resolveClient();
-    if (!clientRes.ok) return clientRes;
-    const client = clientRes.data;
-    const userRes = await this.requireUserId(client);
-    if (!userRes.ok) return userRes;
-    try {
-      const { data: updated, error } = await client
-        .from('learning_notes')
-        .update({ deleted_at: this.now(), revision: input.expectedRevision + 1 })
-        .eq('id', input.noteId)
-        .eq('profile_id', userRes.data)
-        .eq('revision', input.expectedRevision)
-        .is('deleted_at', null)
-        .select('id')
-        .maybeSingle();
-      if (error) return err(mapSupabaseError(error));
-      if (updated) return ok(undefined);
-      const { data: existing, error: existingError } = await client
-        .from('learning_notes')
-        .select('id, deleted_at')
-        .eq('id', input.noteId)
-        .eq('profile_id', userRes.data)
-        .maybeSingle();
-      if (existingError) return err(mapSupabaseError(existingError));
-      if (!existing) {
-        return err(new AppError({
-          code: 'NOT_FOUND', messageKey: 'learning.noteNotFound',
-          safeMessage: 'Silinecek not bulunamadı.', causeCode: 'P0002',
-        }));
-      }
-      if (existing.deleted_at !== null) return ok(undefined);
-      return err(new AppError({
-        code: 'CONFLICT', messageKey: 'learning.noteConflict',
-        safeMessage: 'Not başka bir oturumda güncellenmiş.', retryable: false, causeCode: 'revision_conflict',
-      }));
-    } catch (caught) {
-      return err(mapSupabaseError(caught));
-    }
-  }
-
 }

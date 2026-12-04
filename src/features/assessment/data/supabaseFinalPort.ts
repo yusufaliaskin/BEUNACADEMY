@@ -22,7 +22,8 @@ export function createSupabaseFinalPort(options: {
     async getCourseFinal(_courseId): Promise<Result<FinalAssessmentDetailDto | null>> {
       const res = await options.extras.finalDetail(options.courseId as never);
       if (!res.ok) {
-        if (res.error.code === 'NOT_FOUND') return ok(null);
+        const cause = String((res.error as { causeCode?: string }).causeCode ?? '');
+        if (res.error.code === 'NOT_FOUND' || cause.includes('FINAL_NOT_FOUND')) return ok(null);
         return res;
       }
       return ok(res.data);

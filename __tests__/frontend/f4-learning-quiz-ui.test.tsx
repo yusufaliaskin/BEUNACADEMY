@@ -8,7 +8,6 @@ import type {
   AuthSession,
   CompleteLessonOutcome,
   CourseSummary,
-  LearningNote,
   LessonBlock,
   LessonDetail,
   PublicQuestionDto,
@@ -27,7 +26,6 @@ import { AuthGateProvider } from '@/providers/AuthGateContext';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 
 import { LessonBlockRenderer, type ExtendedLessonBlock } from '@/features/learning/ui/LessonBlockRenderer';
-import { LessonNotesSheet } from '@/features/learning/ui/LessonNotesSheet';
 import { LessonScreen } from '@/features/learning/ui/LessonScreen';
 import { LessonVideoPlayer } from '@/features/media/ui/LessonVideoPlayer';
 import { MiniVideoPlayer } from '@/features/media/ui/MiniVideoPlayer';
@@ -403,20 +401,6 @@ function createMockLearningRepo(overrides?: Partial<LearningRepository>): Learni
         updatedAt: '2026-11-26T10:00:00Z',
       }),
     ),
-    listNotes: jest.fn().mockResolvedValue(ok<readonly LearningNote[]>([])),
-    saveNote: jest.fn().mockImplementation(async (input) =>
-      ok<LearningNote>({
-        id: input.noteId ?? 'note-1',
-        profileId: 'user-1',
-        lessonId: input.lessonId,
-        body: input.body,
-        revision: input.expectedRevision + 1,
-        deletedAt: null,
-        createdAt: '2026-11-26T10:00:00Z',
-        updatedAt: '2026-11-26T10:00:00Z',
-      }),
-    ),
-    deleteNote: jest.fn().mockResolvedValue(ok(undefined)),
     ...overrides,
   };
 }
@@ -802,75 +786,6 @@ describe('F4 — Ders Okuyucu, Video/Notlar ve 7 Quiz Tipi UI', () => {
 
       await waitFor(() => {
         expect(learningRepo.completeLesson).toHaveBeenCalledTimes(1);
-      });
-    });
-  });
-
-  describe('2. Ders Notları Paneli (Unsaved Back Guard & Offline Pending)', () => {
-    it('warns on close with unsaved draft and discards only after confirmation', async () => {
-      const learningRepo = createMockLearningRepo();
-      const onClose = jest.fn();
-
-      await renderWithProviders(
-        <LessonNotesSheet
-          visible
-          lessonId="lesson-1"
-          learningRepo={learningRepo}
-          onClose={onClose}
-        />,
-      );
-
-      await waitFor(() => {
-        expect(screen.getByText('Henüz notunuz yok')).toBeTruthy();
-      });
-
-      const input = screen.getByTestId('notes-editor-input');
-      await fireEvent.changeText(input, 'Kaydedilmemiş önemli ders notu');
-
-      await fireEvent.press(screen.getByTestId('notes-close-guard-trigger'));
-      expect(onClose).not.toHaveBeenCalled();
-      expect(screen.getByTestId('notes-unsaved-dialog')).toBeTruthy();
-
-      await fireEvent.press(screen.getByText('Kaydetmeden Çık'));
-      expect(onClose).toHaveBeenCalledTimes(1);
-    });
-
-    it('shows offline pending badge when saveNote queues offline (PENDING / NETWORK)', async () => {
-      const learningRepo = createMockLearningRepo({
-        saveNote: jest.fn().mockResolvedValue(
-          err(
-            new AppError({
-              code: 'PENDING',
-              messageKey: 'learning.noteQueuedOffline',
-              safeMessage: 'Not cihazda saklandı, bağlantı kurulunca senkronize edilecek.',
-              retryable: true,
-              causeCode: 'OFFLINE_QUEUED',
-            }),
-          ),
-        ),
-      });
-
-      await renderWithProviders(
-        <LessonNotesSheet
-          visible
-          lessonId="lesson-1"
-          learningRepo={learningRepo}
-          onClose={jest.fn()}
-        />,
-      );
-
-      await waitFor(() => {
-        expect(screen.getByText('Henüz notunuz yok')).toBeTruthy();
-      });
-
-      await fireEvent.changeText(
-        screen.getByTestId('notes-editor-input'),
-        'Çevrimdışı Türkçe not: ığüşöç',
-      );
-      await fireEvent.press(screen.getByTestId('notes-save-btn'));
-
-      await waitFor(() => {
-        expect(screen.getByText('Cihazda saklandı · Senkronizasyon bekliyor')).toBeTruthy();
       });
     });
   });

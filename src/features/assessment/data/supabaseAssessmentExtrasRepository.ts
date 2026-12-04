@@ -312,7 +312,16 @@ export class SupabaseAssessmentExtrasRepository {
   finalDetail(courseId: CourseId): Promise<Result<FinalAssessmentDetailDto>> {
     return this.guard(async (client) => {
       const { data, error } = await this.rpc(client).rpc('api_final_detail', { p_course: courseId });
-      if (error) throw error;
+      if (error) {
+        const message = String((error as { message?: unknown }).message ?? '');
+        if (message.includes('FINAL_NOT_FOUND')) {
+          return err(new AppError({
+            code: 'NOT_FOUND', messageKey: 'final.notFound',
+            safeMessage: 'Bu kurs için final değerlendirmesi bulunmuyor.', causeCode: 'FINAL_NOT_FOUND',
+          }));
+        }
+        throw error;
+      }
       const obj = asRecord(data);
       const summary: FinalAssessmentSummaryDto = {
         id: String(obj.id ?? ''),

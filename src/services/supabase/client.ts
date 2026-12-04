@@ -1,4 +1,4 @@
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -32,6 +32,33 @@ export interface SecureStoreLike {
   getItemAsync(key: string): Promise<string | null>;
   setItemAsync(key: string, value: string): Promise<void>;
   deleteItemAsync(key: string): Promise<void>;
+}
+
+function createWebStorageAdapter(): StorageAdapter {
+  const memory = new Map<string, string>();
+  const storage = (): Storage | null => {
+    try {
+      return typeof globalThis.localStorage === 'undefined' ? null : globalThis.localStorage;
+    } catch {
+      return null;
+    }
+  };
+  return {
+    async getItem(key) {
+      const store = storage();
+      return store ? store.getItem(key) : (memory.get(key) ?? null);
+    },
+    async setItem(key, value) {
+      const store = storage();
+      if (store) store.setItem(key, value);
+      else memory.set(key, value);
+    },
+    async removeItem(key) {
+      const store = storage();
+      if (store) store.removeItem(key);
+      else memory.delete(key);
+    },
+  };
 }
 
 export interface StorageAdapter {
@@ -324,7 +351,8 @@ export function getSupabaseClient(
     return ok(cachedClient);
   }
 
-  const storage = config?.storage ?? createChunkedSecureStoreAdapter();
+  const storage = config?.storage ??
+    (Platform.OS === 'web' ? createWebStorageAdapter() : createChunkedSecureStoreAdapter());
   const client = createClient<Database>(url, publicKey, {
     auth: {
       storage,

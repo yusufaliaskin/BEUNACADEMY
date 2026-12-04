@@ -55,7 +55,6 @@ const EXPECTED_TABLES = [
   'final_answer_options',
   'final_attempts',
   'final_questions',
-  'learning_notes',
   'learning_path_courses',
   'learning_paths',
   'lesson_assets',

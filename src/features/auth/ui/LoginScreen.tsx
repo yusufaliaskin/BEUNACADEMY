@@ -121,7 +121,7 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
         <View style={styles.brandHeader}>
           <BrandLogo size={56} testID="login-brand-logo" />
           <Text variant="pageTitle" align="center">
-            Giriş yap
+            Giriş Yap
           </Text>
           <Text variant="body" tone="secondary" align="center">
             Beün Academy hesabınızla devam edin.

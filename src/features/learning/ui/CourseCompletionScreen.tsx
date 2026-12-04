@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { CourseId } from '@/contracts/models';
 import type { CourseCompletionDto } from '@/features/learning/domain/studentExtrasTypes';
 import { useMotionConfig } from '@/design-system/motion';
-import { Badge, Button, Card, ErrorState, Header, Icon, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { Badge, Button, Card, EmptyState, ErrorState, Header, Icon, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { MOTION_DURATION, SPACING } from '@/design-system/tokens';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
@@ -75,6 +75,22 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
     );
   }
   if (!summary) {
+    const errorCode = (completionQuery.error as { code?: string } | null)?.code;
+    if (errorCode === 'NOT_FOUND') {
+      return (
+        <Screen>
+          <Header title="Kurs Tamamlanması" showBack onBack={() => router.back()} />
+          <EmptyState
+            title="Kurs bulunamadı"
+            description="Bu kurs yayından kaldırılmış veya erişiminiz sona ermiş olabilir."
+            icon="trophy-outline"
+            actionLabel="Kursları Keşfet"
+            onAction={() => router.push('/(tabs)/explore')}
+            testID="course-completion-not-found"
+          />
+        </Screen>
+      );
+    }
     return (
       <Screen>
         <Header title="Kurs Tamamlanması" showBack onBack={() => router.back()} />

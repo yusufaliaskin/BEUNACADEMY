@@ -142,9 +142,9 @@ export function ProfileScreen({
             />
             <View style={styles.identityText}>
               <Text variant="sectionTitle">
-                {profile.displayName ?? 'İsimsiz Kullanıcı'}
+                {profile.displayName ?? profile.username ?? 'Öğrenci'}
               </Text>
-              {profile.username ? (
+              {profile.displayName && profile.username ? (
                 <Text variant="caption" tone="secondary">
                   @{profile.username}
                 </Text>

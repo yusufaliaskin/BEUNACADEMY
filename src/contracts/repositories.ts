@@ -36,7 +36,6 @@ import type {
   FinalAttemptSummaryDto,
   IsoUtcTimestamp,
   LearnerProgressSummary,
-  LearningNote,
   LessonDetail,
   LessonId,
   LessonProgress,
@@ -126,19 +125,6 @@ export interface LearningRepository {
     readonly positionSeconds: number;
     readonly revision: number;
   }): Promise<Result<VideoCheckpoint>>;
-  listNotes(lessonId: LessonId): Promise<Result<readonly LearningNote[]>>;
-  saveNote(input: {
-    readonly noteId?: string;
-    readonly lessonId: LessonId;
-    readonly body: string;
-    readonly expectedRevision: number;
-    readonly operationId: OperationId;
-  }): Promise<Result<LearningNote>>;
-  deleteNote(input: {
-    readonly noteId: string;
-    readonly expectedRevision: number;
-    readonly operationId: OperationId;
-  }): Promise<Result<void>>;
 }
 
 export interface AssessmentRepository {

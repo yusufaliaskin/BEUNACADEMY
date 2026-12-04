@@ -10,7 +10,7 @@ import { createSupabasePracticeRepository } from '@/features/assessment/data/sup
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { createUiOperationId } from '@/features/discovery/ui/catalogUiHelpers';
-import { Badge, Button, Card, ErrorState, Header, Icon, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { Badge, Button, Card, EmptyState, ErrorState, Header, Icon, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
 
 /**
@@ -97,6 +97,21 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
   }
   if (receiptQuery.isLoading || quizQuery.isLoading) {
     return <Screen>{header}<Skeleton height={120} /><Skeleton height={200} /></Screen>;
+  }
+  const practiceError = (receiptQuery.error ?? quizQuery.error) as { code?: string } | null;
+  if (practiceError?.code === 'NOT_FOUND') {
+    return (
+      <Screen testID="quiz-practice-not-found">
+        {header}
+        <EmptyState
+          title="Sınav bulunamadı"
+          description="Bu sınavın tekrar çalışması artık kullanılamıyor."
+          icon="help-circle-outline"
+          actionLabel="Sınav Geçmişi"
+          onAction={() => router.push('/quiz-history')}
+        />
+      </Screen>
+    );
   }
   if (receiptQuery.error || quizQuery.error) {
     return (

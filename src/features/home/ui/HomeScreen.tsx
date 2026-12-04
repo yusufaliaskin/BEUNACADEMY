@@ -381,7 +381,7 @@ export function HomeScreen({
               testID="home-courses-error"
             />
           ) : null}
-          {!isLoading && !primaryError && courses.length === 0 ? (
+          {!isLoading && !primaryError && courses.length === 0 && categories.length > 0 ? (
             <EmptyState
               title="Henüz yayınlanmış kurs yok"
               description="Yeni kurslar yayımlandığında burada görünecek."

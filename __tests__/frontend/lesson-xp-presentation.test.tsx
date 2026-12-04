@@ -15,7 +15,6 @@ jest.mock('@/features/learning/ui/LessonBlockRenderer', () => ({
   LessonBlockRenderer: () => null,
   omitLeadingHeadingRepeatingTitle: (blocks: readonly unknown[]) => blocks,
 }));
-jest.mock('@/features/learning/ui/LessonNotesSheet', () => ({ LessonNotesSheet: () => null }));
 jest.mock('@/features/media/ui/MiniVideoPlayer', () => ({ MiniVideoPlayer: () => null }));
 jest.mock('@/design-system/primitives', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -46,7 +45,7 @@ const detail = {
 test('successful completion keeps its status message without presenting XP', async () => {
   mockComplete.mockReset().mockResolvedValue(ok({ xpAwarded: 25 }));
   const catalog = { getLesson: jest.fn().mockResolvedValue(ok(detail)) };
-  const learning = { completeLesson: mockComplete, markLessonStarted: jest.fn(), listNotes: jest.fn().mockResolvedValue(ok([])) };
+  const learning = { completeLesson: mockComplete, markLessonStarted: jest.fn() };
   const query = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false, gcTime: 0 } } });
   const view = await render(
     <QueryClientProvider client={query}>

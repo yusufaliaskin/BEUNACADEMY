@@ -31,6 +31,7 @@ import {
   Button,
   Card,
   Chip,
+  EmptyState,
   ErrorState,
   Header,
   Icon,
@@ -216,6 +217,20 @@ function LessonScreenContent({
     );
   }
 
+  if ((detailQuery.error as { code?: string } | null | undefined)?.code === 'NOT_FOUND') {
+    return (
+      <Screen testID="lesson-not-found-state">
+        <Header title="Ders" showBack onBack={() => router.back()} />
+        <EmptyState
+          title="Ders bulunamadı"
+          description="Bu ders yayından kaldırılmış veya kurs erişiminiz sona ermiş olabilir."
+          icon="document-text-outline"
+          actionLabel="Kursları Keşfet"
+          onAction={() => router.push('/(tabs)/explore')}
+        />
+      </Screen>
+    );
+  }
   if (!detail) {
     return (
       <Screen testID="lesson-error-state">

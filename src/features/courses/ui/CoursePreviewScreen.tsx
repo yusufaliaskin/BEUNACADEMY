@@ -103,7 +103,14 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
           onRetry={() => void courseQuery.refetch()}
         />
       ) : !course ? (
-        <EmptyState title="Kurs bulunamadı" icon="book-outline" />
+        <EmptyState
+          title="Kurs bulunamadı"
+          description="Bu kurs yayından kaldırılmış veya erişime kapalı olabilir."
+          icon="book-outline"
+          actionLabel="Kursları Keşfet"
+          onAction={() => router.push('/(tabs)/explore')}
+          testID="course-preview-not-found"
+        />
       ) : (
         <>
           <View style={styles.coverWrap}>

@@ -528,6 +528,24 @@ function PublicCourseDetailScreen({
           <Skeleton height={32} width="80%" />
           <Skeleton height={52} />
         </View>
+      ) : (detailQuery.error as { code?: string } | null | undefined)?.code === 'NOT_FOUND' ? (
+        <EmptyState
+          title="Kurs bulunamadı"
+          description="Bu kurs yayından kaldırılmış veya erişime kapalı olabilir."
+          icon="book-outline"
+          actionLabel={TR_STRINGS.learning.exploreCourses}
+          onAction={() => router.push('/(tabs)/explore')}
+          testID="course-not-found-state"
+        />
+      ) : (detailQuery.error as { code?: string } | null | undefined)?.code === 'NOT_FOUND' ? (
+        <EmptyState
+          title="Kurs bulunamadı"
+          description="Bu kurs yayından kaldırılmış veya erişime kapalı olabilir."
+          icon="book-outline"
+          actionLabel={TR_STRINGS.learning.exploreCourses}
+          onAction={() => router.push('/(tabs)/explore')}
+          testID="course-not-found-state"
+        />
       ) : detailQuery.error ? (
         <ErrorState
           message={detailQuery.error.safeMessage || TR_STRINGS.common.errorFallback}

@@ -18,6 +18,7 @@ import {
   Button,
   Card,
   Divider,
+  EmptyState,
   ErrorState,
   Header,
   Icon,
@@ -286,7 +287,17 @@ export function QuizResultScreen({
         </View>
       ) : null}
 
-      {effectiveState === 'PENDING_REMOTE' ? (
+      {!clientAttemptId && !effectiveReceipt ? (
+        <Card testID="quiz-result-unavailable">
+          <EmptyState
+            title="Sonuç bulunamadı"
+            description="Bu bağlantıda doğrulanmış bir sınav sonucu yok. Sınav geçmişinizden bir deneme seçin."
+            icon="document-text-outline"
+            actionLabel="Sınav Geçmişi"
+            onAction={() => router.push('/quiz-history')}
+          />
+        </Card>
+      ) : effectiveState === 'PENDING_REMOTE' ? (
         <Card testID="quiz-result-pending" style={{ borderColor: colors.warning }}>
           <Badge
             label={TR_STRINGS.common.syncPending}

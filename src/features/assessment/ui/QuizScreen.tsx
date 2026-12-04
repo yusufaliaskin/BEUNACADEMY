@@ -216,6 +216,21 @@ export function QuizScreen({
     );
   }
 
+  if ((quizQuery.error as { code?: string } | null | undefined)?.code === 'NOT_FOUND') {
+    return (
+      <Screen testID="quiz-not-found-state">
+        <Header title="Sınav" showBack onBack={() => router.back()} />
+        <EmptyState
+          title="Sınav bulunamadı"
+          description="Bu sınav yayından kaldırılmış veya erişime kapalı olabilir."
+          icon="help-circle-outline"
+          actionLabel="Keşfet"
+          onAction={() => router.push('/(tabs)/explore')}
+        />
+      </Screen>
+    );
+  }
+
   if (quizQuery.error || !quizDetail) {
     return (
       <Screen testID="quiz-error-state">

@@ -36,7 +36,7 @@ function FilterSheetContent({
   const [draftDifficulty, setDraftDifficulty] = useState<CourseDifficulty | undefined>(
     value.difficulty,
   );
-  const [draftSort, setDraftSort] = useState<CourseSortOption>(value.sort);
+  const [draftSort] = useState<CourseSortOption>(value.sort);
 
   const handleApply = () => {
     onApply({ category: draftCategory, difficulty: draftDifficulty, sort: draftSort });
@@ -120,7 +120,7 @@ function FilterSheetContent({
 }
 
 /**
- * Filter & sort bottom sheet preserving applied state until user taps Uygula or Temizle.
+ * Filter bottom sheet preserving applied state until user taps Uygula or Temizle.
  */
 export function FilterBottomSheet({
   visible,
@@ -134,7 +134,7 @@ export function FilterBottomSheet({
   return (
     <BottomSheet
       visible={visible}
-      title="Filtrele ve Sırala"
+      title="Filtrele"
       onClose={onClose}
       testID={testID}
     >

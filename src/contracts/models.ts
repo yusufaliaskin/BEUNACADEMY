@@ -348,16 +348,6 @@ export interface VideoCheckpoint {
   readonly updatedAt: IsoUtcTimestamp;
 }
 
-export interface LearningNote {
-  readonly id: string;
-  readonly profileId: UserId;
-  readonly lessonId: LessonId;
-  readonly body: string;
-  readonly revision: number;
-  readonly deletedAt: IsoUtcTimestamp | null;
-  readonly createdAt: IsoUtcTimestamp;
-  readonly updatedAt: IsoUtcTimestamp;
-}
 
 
 /* -------------------------------------------------------------------------- */

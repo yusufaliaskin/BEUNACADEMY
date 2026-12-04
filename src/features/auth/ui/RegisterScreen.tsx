@@ -171,7 +171,7 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
         <View style={styles.header}>
           <BrandLogo size={56} testID="register-brand-logo" />
           <Header
-            title="Hesap oluştur"
+            title="Hesap Oluştur"
             subtitle="Beün Academy'de öğrenmeye başla."
             showBack
             onBack={() => router.back()}

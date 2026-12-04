@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { AppError, Result } from '@/contracts/errors';
 import type {
   CompleteLessonOutcome,
   CourseId,
-  LearningNote,
   LessonId,
   LessonProgress,
   OperationId,
@@ -25,7 +24,6 @@ function unwrapResult<T>(result: Result<T>): T {
 export function learningQueryKeys(accountId: UserId | null) {
   const scope = accountId ?? 'anonymous';
   return {
-    notes: (lessonId: LessonId) => ['account', scope, 'learning', 'notes', lessonId] as const,
     videoPosition: (lessonId: LessonId) =>
       ['account', scope, 'learning', 'video', lessonId] as const,
   };
@@ -199,66 +197,4 @@ export function useVideoCheckpoint(
     syncServerRevision,
     getLatestRevision: () => revisionRef.current,
   };
-}
-
-/** Queries active (non-tombstoned) learner notes for a lesson scoped to the active account. */
-export function useLessonNotes(
-  repo: LearningRepository,
-  accountId: UserId | null,
-  lessonId: LessonId,
-) {
-  return useQuery<readonly LearningNote[], AppError>({
-    queryKey: learningQueryKeys(accountId).notes(lessonId),
-    queryFn: async () => unwrapResult(await repo.listNotes(lessonId)),
-    enabled: Boolean(accountId) && lessonId.trim().length > 0,
-    staleTime: 30_000,
-  });
-}
-
-/** Saves or creates a lesson note with optimistic revision control. */
-export function useSaveNote(repo: LearningRepository, accountId: UserId | null) {
-  const queryClient = useQueryClient();
-  return useMutation<
-    LearningNote,
-    AppError,
-    {
-      readonly noteId?: string;
-      readonly lessonId: LessonId;
-      readonly body: string;
-      readonly expectedRevision: number;
-      readonly operationId: OperationId;
-    }
-  >({
-    mutationFn: async (input) => unwrapResult(await repo.saveNote(input)),
-    onSuccess: (_note, variables) => {
-      void queryClient.invalidateQueries({
-        queryKey: learningQueryKeys(accountId).notes(variables.lessonId),
-      });
-    },
-  });
-}
-
-/** Tombstone-deletes a lesson note with optimistic revision control. */
-export function useDeleteNote(
-  repo: LearningRepository,
-  accountId: UserId | null,
-  lessonId: LessonId,
-) {
-  const queryClient = useQueryClient();
-  return useMutation<
-    void,
-    AppError,
-    {
-      readonly noteId: string;
-      readonly expectedRevision: number;
-      readonly operationId: OperationId;
-    }
-  >({
-    mutationFn: async (input) => unwrapResult(await repo.deleteNote(input)),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: learningQueryKeys(accountId).notes(lessonId),
-      });
-    },
-  });
 }

@@ -218,6 +218,20 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
       </Screen>
     );
   }
+  if ((detailQuery.error as { code?: string } | null | undefined)?.code === 'NOT_FOUND') {
+    return (
+      <Screen testID="final-not-found">
+        <Header title="Final Değerlendirmesi" showBack onBack={() => router.back()} />
+        <EmptyState
+          title="Final bulunamadı"
+          description="Bu kurs için yayınlanmış bir final değerlendirmesi yok."
+          icon="clipboard-outline"
+          actionLabel="Kursa Dön"
+          onAction={() => router.back()}
+        />
+      </Screen>
+    );
+  }
   if (detailQuery.error) {
     return (
       <Screen>
