@@ -3,7 +3,7 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import type { AppError } from '@/contracts/errors';
-import type { CourseSummary, UserId } from '@/contracts/models';
+import type { CourseDifficulty, CourseSummary, UserId } from '@/contracts/models';
 import type { SupabaseBookmarkRepository } from '@/features/bookmarks/data/supabaseBookmarkRepository';
 import { useBookmarks, useSetBookmark } from '@/features/bookmarks/hooks/useBookmarks';
 import type { SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
@@ -94,6 +94,8 @@ export function SearchScreen({
     },
   );
   const [snackbarMessage, setSnackbarMessage] = useState<string | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [difficultyFilter, setDifficultyFilter] = useState<'all' | CourseDifficulty>('all');
 
   const categoriesQuery = useQuery({
     queryKey: ['catalog-browse', 'search', 'categories'],
@@ -116,7 +118,7 @@ export function SearchScreen({
   const recentSearches = recentByAccount[accountScopeKey] ?? [];
 
   const executeSearch = useCallback(
-    async (term: string) => {
+    async (term: string, category: string, difficulty: 'all' | CourseDifficulty) => {
       if (!term) return;
       const handle = guardRef.current.next();
       setDebouncedQuery(term);
@@ -124,7 +126,12 @@ export function SearchScreen({
       setSearchError(null);
 
       try {
-        const res = await (activePublicCatalogRepo ?? resolvedCatalogRepo).listCourses({ query: term, limit: 25 });
+        const res = await (activePublicCatalogRepo ?? resolvedCatalogRepo).listCourses({
+          query: term,
+          limit: 25,
+          ...(category !== 'all' ? { category } : {}),
+          ...(difficulty !== 'all' ? { difficulty } : {}),
+        });
         if (!guardRef.current.isLatest(handle.id) || handle.signal.aborted) {
           return;
         }
@@ -169,11 +176,11 @@ export function SearchScreen({
     if (!trimmed) return;
 
     const timer = setTimeout(() => {
-      void executeSearch(trimmed);
+      void executeSearch(trimmed, categoryFilter, difficultyFilter);
     }, debounceMs);
 
     return () => clearTimeout(timer);
-  }, [queryText, debounceMs, executeSearch]);
+  }, [queryText, debounceMs, executeSearch, categoryFilter, difficultyFilter]);
 
   useEffect(() => {
     const guard = guardRef.current;
@@ -252,6 +259,39 @@ export function SearchScreen({
           placeholder="Kurs veya konu ara..."
           testID="search-input"
         />
+        <View style={styles.filters}>
+          <Text variant="label" tone="secondary">Kategori</Text>
+          <View style={styles.recentChips}>
+            <Chip
+              label="Tümü"
+              selected={categoryFilter === 'all'}
+              onPress={() => setCategoryFilter('all')}
+              testID="search-filter-category-all"
+            />
+            {(categoriesQuery.data ?? []).map((category) => (
+              <Chip
+                key={category.slug}
+                label={category.name}
+                selected={categoryFilter === category.slug}
+                onPress={() => setCategoryFilter(category.slug)}
+                testID={`search-filter-category-${category.slug}`}
+              />
+            ))}
+          </View>
+          <Text variant="label" tone="secondary">Seviye</Text>
+          <View style={styles.recentChips}>
+            <Chip label="Tümü" selected={difficultyFilter === 'all'} onPress={() => setDifficultyFilter('all')} testID="search-filter-level-all" />
+            {(['beginner', 'intermediate', 'advanced'] as const).map((level) => (
+              <Chip
+                key={level}
+                label={DIFFICULTY_LABELS[level]}
+                selected={difficultyFilter === level}
+                onPress={() => setDifficultyFilter(level)}
+                testID={`search-filter-level-${level}`}
+              />
+            ))}
+          </View>
+        </View>
       </View>
 
       {!debouncedQuery ? (
@@ -318,7 +358,7 @@ export function SearchScreen({
         <ErrorState
           message={searchError.safeMessage || TR_STRINGS.common.errorFallback}
           onRetry={() => {
-            void executeSearch(debouncedQuery);
+            void executeSearch(debouncedQuery, categoryFilter, difficultyFilter);
           }}
           testID="search-error-state"
         />
@@ -374,6 +414,9 @@ const styles = StyleSheet.create({
   topBlock: {
     gap: SPACING.md,
     marginBottom: SPACING.md,
+  },
+  filters: {
+    gap: SPACING.sm,
   },
   idleBlock: {
     gap: SPACING.lg,
