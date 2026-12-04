@@ -105,17 +105,16 @@ export function CourseCard({
           style={({ pressed }) => [styles.listMain, { opacity: pressed ? 0.88 : 1 }]}
         >
           <View style={styles.listThumb}>
+            <CourseCover aspectRatio={1} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} compact testID={`${coverTestID}-fallback`} />
             {showCoverImage && coverUrl ? (
               <Image
                 testID={coverTestID}
                 source={{ uri: coverUrl }}
-                style={[styles.coverImg, { backgroundColor: colors.surfaceMuted }]}
+                style={[{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: RADIUS.md }]}
                 resizeMode="cover"
                 onError={() => setFailedCoverUrl(coverUrl)}
               />
-            ) : (
-              <CourseCover aspectRatio={1} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} compact testID={`${coverTestID}-fallback`} />
-            )}
+            ) : null}
           </View>
           <View style={styles.listBody}>
             {categoryName ? (
@@ -184,17 +183,18 @@ export function CourseCard({
         style={({ pressed }) => [styles.cardPressable, { opacity: pressed ? 0.9 : 1 }]}
       >
         <View style={styles.coverWrap}>
-          {showCoverImage && coverUrl ? (
-            <Image
-              testID={coverTestID}
-              source={{ uri: coverUrl }}
-              style={[styles.coverImg, { backgroundColor: colors.surfaceMuted }]}
-              resizeMode="cover"
-              onError={() => setFailedCoverUrl(coverUrl)}
-            />
-          ) : (
+          <View style={styles.coverInner}>
             <CourseCover aspectRatio={16 / 9} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} testID={`${coverTestID}-fallback`} />
-          )}
+            {showCoverImage && coverUrl ? (
+              <Image
+                testID={coverTestID}
+                source={{ uri: coverUrl }}
+                style={[{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: RADIUS.md }]}
+                resizeMode="cover"
+                onError={() => setFailedCoverUrl(coverUrl)}
+              />
+            ) : null}
+          </View>
         </View>
         <View style={styles.cardBody}>
           {categoryName ? (
@@ -241,6 +241,9 @@ const styles = StyleSheet.create({
   coverWrap: {
     padding: SPACING.sm,
     paddingBottom: 0,
+  },
+  coverInner: {
+    width: '100%',
   },
   coverImg: {
     width: '100%',
