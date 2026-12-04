@@ -135,7 +135,7 @@ export function SupportScreen() {
                   <Badge label={STATUS_LABELS[item.status] ?? item.status} tone={item.status === 'resolved' ? 'success' : 'neutral'} />
                 </View>
                 <Text variant="caption" tone="secondary">
-                  {CATEGORIES.find((c) => c.value === item.category)?.label ?? item.category} · {item.createdAt.slice(0, 10)}
+                  Talep No: {item.id.slice(0, 8).toUpperCase()} · {CATEGORIES.find((c) => c.value === item.category)?.label ?? item.category} · {item.createdAt.slice(0, 10)}
                 </Text>
                 <Text variant="body" tone="secondary">{item.description}</Text>
                 {item.adminResponse ? (
