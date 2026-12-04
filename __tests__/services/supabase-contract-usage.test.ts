@@ -60,6 +60,7 @@ const EXPECTED_TABLES = [
   'legal_documents',
   'lesson_assets',
   'lesson_bookmarks',
+  'lesson_highlights',
   'lesson_blocks',
   'lesson_progress',
   'lessons',
