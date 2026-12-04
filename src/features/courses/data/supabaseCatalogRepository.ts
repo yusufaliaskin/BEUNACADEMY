@@ -365,7 +365,7 @@ export class SupabaseCatalogRepository implements CatalogRepository {
         .filter((id): id is string => Boolean(id)))];
       const lastLessonsRes = lastLessonIds.length
         ? await client.from('lessons').select('id,title').in('id', lastLessonIds)
-        : { data: [] as Array<{ id: string; title: string }>, error: null };
+        : { data: [] as { id: string; title: string }[], error: null };
       if (this.isStale(epoch, signal)) return this.abortedResult();
       if (lastLessonsRes.error) return err(mapSupabaseError(lastLessonsRes.error));
       const lastLessonTitleMap = new Map((lastLessonsRes.data ?? []).map((lesson) => [lesson.id, lesson.title]));
@@ -402,7 +402,7 @@ export class SupabaseCatalogRepository implements CatalogRepository {
         }
       }
 
-      const entries: Array<{ entry: LearnerCourseEntry; activity: string }> = [];
+      const entries: { entry: LearnerCourseEntry; activity: string }[] = [];
       for (const enrollment of enrollments) {
         const course = courseMap.get(enrollment.course_id);
         if (!course) continue;

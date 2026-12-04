@@ -126,12 +126,8 @@ function LessonScreenContent({
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [resolveAttempt, setResolveAttempt] = useState(0);
   useEffect(() => {
-    setResolvedCourseId(courseId);
-  }, [courseId]);
-  useEffect(() => {
     if (courseId || !lessonId || !accountId) return;
     let active = true;
-    setResolveError(null);
     void resolvedCatalogRepo.resolveLessonCourse(accountId, lessonId).then((result) => {
       if (!active) return;
       if (result.ok) setResolvedCourseId(result.data);
@@ -141,15 +137,12 @@ function LessonScreenContent({
       active = false;
     };
   }, [accountId, courseId, lessonId, resolvedCatalogRepo, resolveAttempt]);
-  const effectiveCourseId = resolvedCourseId;
+  const effectiveCourseId = courseId || resolvedCourseId;
   const detailQuery = useLessonDetail(resolvedCatalogRepo, accountId, effectiveCourseId, lessonId);
   // Watchdog so a stalled request can never leave the reader on an endless skeleton.
   const [loadTimedOut, setLoadTimedOut] = useState(false);
   useEffect(() => {
-    if (!detailQuery.isLoading) {
-      setLoadTimedOut(false);
-      return;
-    }
+    if (!detailQuery.isLoading) return;
     const timer = setTimeout(() => setLoadTimedOut(true), 12000);
     return () => clearTimeout(timer);
   }, [detailQuery.isLoading, lessonId]);

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
 import { RADIUS } from '@/design-system/tokens';
@@ -18,20 +18,16 @@ export interface AvatarProps {
  */
 export function Avatar({ name, uri, size = 40, testID }: AvatarProps) {
   const { colors } = useTheme();
-  const [failed, setFailed] = useState(false);
+  const [failedUri, setFailedUri] = useState<string | null>(null);
 
-  useEffect(() => {
-    setFailed(false);
-  }, [uri]);
-
-  if (uri && !failed) {
+  if (uri && failedUri !== uri) {
     return (
       <Image
         testID={testID}
         source={{ uri }}
         accessibilityRole="image"
         accessibilityLabel={name}
-        onError={() => setFailed(true)}
+        onError={() => setFailedUri(uri)}
         style={{
           width: size,
           height: size,
