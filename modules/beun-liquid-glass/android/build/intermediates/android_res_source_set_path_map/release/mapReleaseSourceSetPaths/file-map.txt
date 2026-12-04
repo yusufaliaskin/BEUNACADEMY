@@ -1,9 +1,0 @@
-dev.beun.liquidglass.beun-liquid-glass-pngs-0 C:\Users\yusuf\Desktop\BEUN Academy\modules\beun-liquid-glass\android\build\generated\res\pngs\release
-dev.beun.liquidglass.beun-liquid-glass-updated_navigation_xml-1 C:\Users\yusuf\Desktop\BEUN Academy\modules\beun-liquid-glass\android\build\generated\updated_navigation_xml\release
-dev.beun.liquidglass.beun-liquid-glass-mergeReleaseResources-2 C:\Users\yusuf\Desktop\BEUN Academy\modules\beun-liquid-glass\android\build\intermediates\incremental\release\mergeReleaseResources\merged.dir
-dev.beun.liquidglass.beun-liquid-glass-mergeReleaseResources-3 C:\Users\yusuf\Desktop\BEUN Academy\modules\beun-liquid-glass\android\build\intermediates\incremental\release\mergeReleaseResources\stripped.dir
-dev.beun.liquidglass.beun-liquid-glass-release-4 C:\Users\yusuf\Desktop\BEUN Academy\modules\beun-liquid-glass\android\build\intermediates\merged_res\release\mergeReleaseResources
-dev.beun.liquidglass.beun-liquid-glass-release-5 C:\Users\yusuf\Desktop\BEUN Academy\modules\beun-liquid-glass\android\build\intermediates\packaged_res\release\packageReleaseResources
-dev.beun.liquidglass.beun-liquid-glass-main-6 C:\Users\yusuf\Desktop\BEUN Academy\modules\beun-liquid-glass\android\src\main\res
-dev.beun.liquidglass.beun-liquid-glass-release-7 C:\Users\yusuf\Desktop\BEUN Academy\modules\beun-liquid-glass\android\src\release\res
-gradleHome-0 C:\Users\yusuf\.gradle
