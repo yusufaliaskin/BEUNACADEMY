@@ -28,6 +28,7 @@ const ALLOWED_PREFERENCE_KEYS = new Set<string>([
   'level',
   'interests',
   'reminderTime',
+  'reminderDays',
   'remindersEnabled',
   'notifyCourseUpdates',
   'notifyAnnouncements',
@@ -195,6 +196,15 @@ export function sanitizePreferencesUpdate(
       return err(new AppError({
         code: 'VALIDATION', messageKey: 'preferences.invalidReminderTime',
         safeMessage: 'Hatırlatma saati SS:DD biçiminde olmalıdır.', causeCode: 'INVALID_REMINDER_TIME',
+      }));
+    }
+  }
+  if (rawInput.reminderDays !== undefined) {
+    const value = String(rawInput.reminderDays);
+    if (!/^([1-7](,[1-7])*)?$/.test(value)) {
+      return err(new AppError({
+        code: 'VALIDATION', messageKey: 'preferences.invalidReminderDays',
+        safeMessage: 'Hatırlatma günleri 1-7 arasında virgülle ayrılmalıdır.', causeCode: 'INVALID_REMINDER_DAYS',
       }));
     }
   }

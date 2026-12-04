@@ -42,16 +42,17 @@ export function GlassSurface({
   accessibilityLabel,
   children,
 }: GlassSurfaceProps) {
-  const { colors, resolvedMode, reduceTransparency, highContrast } = useTheme();
+  const { colors, resolvedMode, reduceTransparency, highContrast, liquidGlassMode } = useTheme();
   const effectiveReduceTransparency =
-    reduceTransparencyOverride ?? (reduceTransparency || highContrast);
+    reduceTransparencyOverride ?? (reduceTransparency || highContrast || liquidGlassMode === 'flat');
+  const resolvedIntensity = liquidGlassMode === 'full' ? intensity : liquidGlassMode === 'reduced' ? 0.35 : 0;
 
   return (
     <BeunLiquidGlassView
       enabled={enabled}
       lensRect={lensRect}
       cornerRadius={cornerRadius}
-      intensity={intensity}
+      intensity={resolvedIntensity}
       theme={resolvedMode}
       tintColor={tintColor ?? colors.glass.tint}
       edgeColor={edgeColor ?? colors.glass.edge}

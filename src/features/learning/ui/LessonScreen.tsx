@@ -7,6 +7,8 @@ import type { LearningRepository } from '@/contracts/repositories';
 import type { SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { usePreferences } from '@/features/profile/hooks/useProfile';
+import { deleteLessonNote, getLessonNote, saveLessonNote, type LessonNote } from '@/features/learning/data/learningNotesRepository';
+import { isLessonBookmarked, setLessonBookmark } from '@/features/learning/data/lessonBookmarksRepository';
 import { useLessonDetail } from '@/features/courses/hooks/useCatalog';
 import { sanitizeMediaUri } from '@/features/learning/domain/lessonContent';
 import {
@@ -53,7 +55,7 @@ import { SPACING } from '@/design-system/tokens';
 import { TR_STRINGS } from '@/localization';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
-import { useTheme } from '@/providers/ThemeProvider';
+import { ThemeProvider, useTheme } from '@/providers/ThemeProvider';
 
 export interface LessonScreenProps {
   courseId: CourseId;
@@ -86,7 +88,7 @@ function LessonScreenContent({
 }: LessonScreenProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const { colors, themePreference } = useTheme();
   const { session } = useAuthGate();
   const accountId =
     accountIdOverride !== undefined ? accountIdOverride : (session?.user.id ?? null);
@@ -98,6 +100,13 @@ function LessonScreenContent({
   const [reportMessage, setReportMessage] = useState('');
   const [reportBusy, setReportBusy] = useState(false);
   const [reportStatus, setReportStatus] = useState<string | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [note, setNote] = useState<LessonNote | null>(null);
+  const [noteBody, setNoteBody] = useState('');
+  const [noteBusy, setNoteBusy] = useState(false);
+  const [noteStatus, setNoteStatus] = useState<string | null>(null);
+  const [bookmarked, setBookmarked] = useState(false);
+  const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const submitReport = async () => {
     const reportRepo = appServices?.contentReports;
     if (!reportRepo || reportBusy) return;
@@ -121,6 +130,73 @@ function LessonScreenContent({
     [appServices],
   );
   const preferencesQuery = usePreferences(prefsRepo, accountId);
+  useEffect(() => {
+    if (!accountId || !lessonId) return;
+    let active = true;
+    void isLessonBookmarked(accountId, lessonId)
+      .then((saved) => { if (active) setBookmarked(saved); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [accountId, lessonId]);
+
+  const toggleBookmark = async () => {
+    if (!accountId || bookmarkBusy) return;
+    setBookmarkBusy(true);
+    try {
+      const next = !bookmarked;
+      await setLessonBookmark({ userId: accountId, lessonId, courseId: detail?.course.id ?? courseId, saved: next });
+      setBookmarked(next);
+      setSnackbarMessage(next ? 'Ders kaydedildi.' : 'Ders kaydı kaldırıldı.');
+    } catch {
+      setSnackbarMessage('Ders kaydı güncellenemedi.');
+    } finally {
+      setBookmarkBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!notesOpen || !accountId) return;
+    let active = true;
+    void getLessonNote(accountId, lessonId)
+      .then((existing) => {
+        if (!active) return;
+        setNote(existing);
+        setNoteBody(existing?.body ?? '');
+      })
+      .catch(() => { if (active) setNoteStatus('Not yüklenemedi.'); });
+    return () => { active = false; };
+  }, [notesOpen, accountId, lessonId]);
+
+  const saveNote = async () => {
+    if (!accountId || !noteBody.trim()) return;
+    setNoteBusy(true);
+    setNoteStatus(null);
+    try {
+      const saved = await saveLessonNote({ userId: accountId, courseId: detail?.course.id ?? courseId, lessonId, body: noteBody.trim(), existing: note });
+      setNote(saved);
+      setNoteStatus('Not kaydedildi.');
+    } catch {
+      setNoteStatus('Not kaydedilemedi.');
+    } finally {
+      setNoteBusy(false);
+    }
+  };
+
+  const removeNote = async () => {
+    if (!accountId || !note) return;
+    setNoteBusy(true);
+    try {
+      await deleteLessonNote(accountId, note.id);
+      setNote(null);
+      setNoteBody('');
+      setNoteStatus('Not silindi.');
+    } catch {
+      setNoteStatus('Not silinemedi.');
+    } finally {
+      setNoteBusy(false);
+    }
+  };
+
   const resolvedLearningRepo = useMemo(
     () => learningRepo ?? appServices?.learning ?? getDefaultLearningRepo(),
     [learningRepo, appServices],
@@ -166,6 +242,20 @@ function LessonScreenContent({
   } | null>(null);
 
   const detail = lessonDetailOverride ?? detailQuery.data ?? null;
+  const readingPreference = preferencesQuery.data?.readingTheme ?? 'system';
+  const readingMode = readingPreference === 'system'
+    ? (themePreference === 'dark' ? 'dark' : themePreference === 'light' ? 'light' : 'light')
+    : readingPreference;
+  const readingProviderPreference: 'light' | 'dark' = readingPreference === 'sepia' || readingMode !== 'dark' ? 'light' : 'dark';
+  const readingOverrides = readingPreference === 'sepia'
+    ? {
+        canvas: '#F4ECD8',
+        surface: '#FBF3E3',
+        surfaceMuted: '#EFE4CC',
+        text: { primary: '#3E2F1C', secondary: '#6B5744', muted: '#8A7460', inverse: '#FFFFFF' },
+        border: { subtle: '#E0D2B8', strong: '#C9B896' },
+      }
+    : undefined;
   const showOfflineBanner =
     isOffline || Boolean(session?.isOfflineCached) || isNetworkOrPendingError(detailQuery.error);
 
@@ -329,6 +419,7 @@ function LessonScreenContent({
         : 'Tamamla';
 
   return (
+    <ThemeProvider initialPreference={readingProviderPreference} colorOverrides={readingOverrides as never}>
     <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="lesson-screen">
       <Screen
         scroll
@@ -469,6 +560,23 @@ function LessonScreenContent({
           </Card>
         ) : null}
         <Button
+          testID="lesson-bookmark-toggle"
+          label={bookmarked ? 'Kaydedildi' : 'Dersi Kaydet'}
+          variant="ghost"
+          size="md"
+          leadingIcon={bookmarked ? 'bookmark' : 'bookmark-outline'}
+          loading={bookmarkBusy}
+          onPress={() => void toggleBookmark()}
+        />
+        <Button
+          testID="lesson-notes-toggle"
+          label={note ? 'Notlarım (kayıtlı)' : 'Notlarım'}
+          variant="ghost"
+          size="md"
+          leadingIcon="create-outline"
+          onPress={() => { setNoteStatus(null); setNotesOpen(true); }}
+        />
+        <Button
           testID="lesson-report-toggle"
           label="İçerik hatası bildir"
           variant="ghost"
@@ -533,6 +641,24 @@ function LessonScreenContent({
       </View>
 
 
+      <BottomSheet visible={notesOpen} title="Ders Notlarım" onClose={() => setNotesOpen(false)}>
+        <View style={{ gap: SPACING.sm }}>
+          <Text variant="caption" tone="secondary">Bu not yalnızca size görünür ve dersle ilişkilendirilir.</Text>
+          <TextField
+            label="Not"
+            value={noteBody}
+            onChangeText={setNoteBody}
+            multiline
+            numberOfLines={6}
+            maxLength={4000}
+            placeholder="Bu dersle ilgili notunuzu yazın…"
+          />
+          {noteStatus ? <Text variant="caption" tone={noteStatus.includes('kaydedildi') || noteStatus.includes('silindi') ? 'success' : 'danger'}>{noteStatus}</Text> : null}
+          <Button label="Notu Kaydet" variant="primary" size="lg" fullWidth loading={noteBusy} disabled={noteBusy || !noteBody.trim()} onPress={() => void saveNote()} />
+          {note ? <Button label="Notu Sil" variant="danger" size="md" fullWidth loading={noteBusy} onPress={() => void removeNote()} /> : null}
+        </View>
+      </BottomSheet>
+
       <BottomSheet visible={reportOpen} title="İçerik Hatası Bildir" onClose={() => setReportOpen(false)}>
         <View style={{ gap: SPACING.sm }}>
           <Text variant="caption" tone="secondary">Bildiriminiz bu ders ve içerik sürümüyle ilişkilendirilir.</Text>
@@ -577,6 +703,7 @@ function LessonScreenContent({
         onAction={() => setSnackbarMessage(null)}
       />
     </View>
+    </ThemeProvider>
   );
 }
 

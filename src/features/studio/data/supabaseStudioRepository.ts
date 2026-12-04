@@ -87,7 +87,7 @@ export interface SupabaseStudioRepositoryOptions {
 
 function mapCourseRow(row: Tables<'courses'>): CourseSummary {
   const skills = Array.isArray(row.skills_json)
-    ? row.skills_json.filter((s): s is string => typeof s === 'string')
+    ? row.skills_json.filter((s: unknown): s is string => typeof s === 'string')
     : [];
 
   return {

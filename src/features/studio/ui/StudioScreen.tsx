@@ -249,6 +249,14 @@ export function StudioScreen({
             onPress={() => router.push('/studio/manage' as never)}
             testID="studio-open-manage"
           />
+          <Button
+            label="Destek Talepleri"
+            variant="secondary"
+            size="md"
+            leadingIcon="chatbubbles-outline"
+            onPress={() => router.push('/studio/support' as never)}
+            testID="studio-open-support"
+          />
         </Card>
       ) : null}
 

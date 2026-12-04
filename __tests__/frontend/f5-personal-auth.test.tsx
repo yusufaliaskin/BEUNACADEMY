@@ -169,6 +169,7 @@ const basePreferences: UserPreferences = {
   level: 'beginner',
   interests: [],
   reminderTime: null,
+  reminderDays: '',
   remindersEnabled: true,
   notifyCourseUpdates: true,
   notifyAchievements: true,

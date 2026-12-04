@@ -1,6 +1,3 @@
-// Generated from hosted Supabase project uyallpcykygkdcezpgym (public schema) via MCP on 2026-12-03.
-// Regenerate with supabase generate_typescript_types when hosted schema changes.
-
 export type Json =
   | string
   | number
@@ -9,7 +6,7 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
-export type HostedDatabase = {
+export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
@@ -1106,6 +1103,52 @@ export type HostedDatabase = {
         }
         Relationships: []
       }
+      legal_documents: {
+        Row: {
+          content: string
+          content_hash: string
+          created_at: string
+          document_type: string
+          effective_at: string | null
+          id: string
+          locale: string
+          published_at: string | null
+          status: string
+          title: string
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          content_hash: string
+          created_at?: string
+          document_type: string
+          effective_at?: string | null
+          id: string
+          locale?: string
+          published_at?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          version: number
+        }
+        Update: {
+          content?: string
+          content_hash?: string
+          created_at?: string
+          document_type?: string
+          effective_at?: string | null
+          id?: string
+          locale?: string
+          published_at?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: []
+      }
       lesson_assets: {
         Row: {
           bytes: number | null
@@ -1180,6 +1223,57 @@ export type HostedDatabase = {
             columns: ["lesson_id"]
             isOneToOne: false
             referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lesson_bookmarks: {
+        Row: {
+          course_id: string
+          created_at: string
+          lesson_id: string
+          profile_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          course_id: string
+          created_at?: string
+          lesson_id: string
+          profile_id: string
+        }
+        Update: {
+          course_id?: string
+          created_at?: string
+          lesson_id?: string
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_bookmarks_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lesson_bookmarks_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "v_course_catalog"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lesson_bookmarks_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lesson_bookmarks_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1688,6 +1782,37 @@ export type HostedDatabase = {
           },
         ]
       }
+      privacy_requests: {
+        Row: {
+          created_at: string
+          details: string
+          id: string
+          request_type: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          details?: string
+          id?: string
+          request_type: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          details?: string
+          id?: string
+          request_type?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -2103,55 +2228,182 @@ export type HostedDatabase = {
           },
         ]
       }
+      support_requests: {
+        Row: {
+          admin_response: string | null
+          category: string
+          created_at: string
+          description: string
+          id: string
+          status: string
+          subject: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_response?: string | null
+          category: string
+          created_at?: string
+          description: string
+          id?: string
+          status?: string
+          subject: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          admin_response?: string | null
+          category?: string
+          created_at?: string
+          description?: string
+          id?: string
+          status?: string
+          subject?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_legal_acceptances: {
+        Row: {
+          accepted_at: string
+          document_id: string
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string
+          document_id: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          accepted_at?: string
+          document_id?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_legal_acceptances_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "legal_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_privacy_preferences: {
+        Row: {
+          analytics_opt_in: boolean
+          marketing_opt_in: boolean
+          profile_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          analytics_opt_in?: boolean
+          marketing_opt_in?: boolean
+          profile_id: string
+          updated_at?: string
+        }
+        Update: {
+          analytics_opt_in?: boolean
+          marketing_opt_in?: boolean
+          profile_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_privacy_preferences_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_settings: {
         Row: {
+          auto_next_lesson: boolean
           created_at: string
           daily_goal_minutes: number
+          default_video_speed: number
+          font_scale: number
+          haptics_enabled: boolean
           high_contrast: boolean
           language: string
+          liquid_glass_mode: string
           notify_announcements: boolean
           notify_course_updates: boolean
           notify_reminders: boolean
           profile_id: string
           profile_visibility: string
+          reading_theme: string
           reduce_motion: boolean
+          reduce_transparency: boolean
+          reminder_days: string
+          reminder_time: string | null
           revision: number
           theme_preference: string
           timezone: string
           updated_at: string
+          weekly_goal_minutes: number
         }
         ComputedFields: never
         Insert: {
+          auto_next_lesson?: boolean
           created_at?: string
           daily_goal_minutes?: number
+          default_video_speed?: number
+          font_scale?: number
+          haptics_enabled?: boolean
           high_contrast?: boolean
           language?: string
+          liquid_glass_mode?: string
           notify_announcements?: boolean
           notify_course_updates?: boolean
           notify_reminders?: boolean
           profile_id: string
           profile_visibility?: string
+          reading_theme?: string
           reduce_motion?: boolean
+          reduce_transparency?: boolean
+          reminder_days?: string
+          reminder_time?: string | null
           revision?: number
           theme_preference?: string
           timezone?: string
           updated_at?: string
+          weekly_goal_minutes?: number
         }
         Update: {
+          auto_next_lesson?: boolean
           created_at?: string
           daily_goal_minutes?: number
+          default_video_speed?: number
+          font_scale?: number
+          haptics_enabled?: boolean
           high_contrast?: boolean
           language?: string
+          liquid_glass_mode?: string
           notify_announcements?: boolean
           notify_course_updates?: boolean
           notify_reminders?: boolean
           profile_id?: string
           profile_visibility?: string
+          reading_theme?: string
           reduce_motion?: boolean
+          reduce_transparency?: boolean
+          reminder_days?: string
+          reminder_time?: string | null
           revision?: number
           theme_preference?: string
           timezone?: string
           updated_at?: string
+          weekly_goal_minutes?: number
         }
         Relationships: [
           {
@@ -2457,5 +2709,4 @@ export const Constants = {
   },
 } as const
 
-
-export type Database = HostedDatabase;
+export type HostedDatabase = Database;

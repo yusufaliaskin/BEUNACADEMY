@@ -1,0 +1,150 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { SPACING } from '@/design-system/tokens';
+import {
+  Badge, Button, Card, ErrorState, Header, Screen, Skeleton, Text, TextField,
+} from '@/design-system/primitives';
+import { useAuthGate } from '@/providers/AuthGateContext';
+import {
+  listAllSupportRequests, updateSupportRequest, type SupportRequest, type SupportStatus,
+} from '@/features/support/data/supportRepository';
+
+const STATUS_OPTIONS: { value: SupportStatus; label: string }[] = [
+  { value: 'open', label: 'Açık' },
+  { value: 'in_review', label: 'İncelemede' },
+  { value: 'resolved', label: 'Çözüldü' },
+  { value: 'closed', label: 'Kapatıldı' },
+];
+
+export function AdminSupportScreen() {
+  const router = useRouter();
+  const { session } = useAuthGate();
+  const [requests, setRequests] = useState<SupportRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<'all' | SupportStatus>('all');
+  const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState<SupportRequest | null>(null);
+  const [responseDraft, setResponseDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      setRequests(await listAllSupportRequests());
+      setError(null);
+    } catch {
+      setError('Talepler yüklenemedi. Yönetici yetkinizi doğrulayın.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const items = await listAllSupportRequests();
+        if (active) setRequests(items);
+      } catch {
+        if (active) setError('Talepler yüklenemedi. Yönetici yetkinizi doğrulayın.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const filtered = useMemo(() => requests.filter((item) => {
+    if (filter !== 'all' && item.status !== filter) return false;
+    if (!search.trim()) return true;
+    const needle = search.toLocaleLowerCase('tr-TR');
+    return item.subject.toLocaleLowerCase('tr-TR').includes(needle)
+      || item.description.toLocaleLowerCase('tr-TR').includes(needle);
+  }), [requests, filter, search]);
+
+  const openRequest = (item: SupportRequest) => {
+    setSelected(item);
+    setResponseDraft(item.adminResponse ?? '');
+  };
+
+  const save = async (status?: SupportStatus) => {
+    if (!selected) return;
+    setBusy(true);
+    try {
+      await updateSupportRequest(selected.id, {
+        ...(status ? { status } : {}),
+        adminResponse: responseDraft.trim() ? responseDraft.trim() : null,
+      });
+      setSelected(null);
+      await load();
+    } catch {
+      setError('Talep güncellenemedi.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!session) return <Screen><Header title="Destek Yönetimi" showBack onBack={() => router.back()} /><ErrorState message="Yönetici oturumu gerekli." /></Screen>;
+
+  return (
+    <Screen scroll contentStyle={styles.container} testID="admin-support-screen">
+      <Header title="Destek Yönetimi" showBack onBack={() => router.back()} />
+      <TextField label="Ara" value={search} onChangeText={setSearch} placeholder="Konu veya açıklama" />
+      <View style={styles.chips}>
+        <Button label="Tümü" variant={filter === 'all' ? 'primary' : 'secondary'} size="md" onPress={() => setFilter('all')} />
+        {STATUS_OPTIONS.map((option) => (
+          <Button
+            key={option.value}
+            label={option.label}
+            variant={filter === option.value ? 'primary' : 'secondary'}
+            size="md"
+            onPress={() => setFilter(option.value)}
+          />
+        ))}
+      </View>
+      {error ? <Text variant="caption" tone="danger">{error}</Text> : null}
+      {loading ? <Card style={styles.card}><Skeleton height={80} /><Skeleton height={80} /></Card> : filtered.length === 0 ? (
+        <Card style={styles.card}><Text variant="body" tone="secondary">Filtreye uyan talep yok.</Text></Card>
+      ) : filtered.map((item) => (
+        <Card key={item.id} style={styles.card}>
+          <View style={styles.row}>
+            <Text variant="label" style={styles.flex1}>{item.subject}</Text>
+            <Badge label={STATUS_OPTIONS.find((s) => s.value === item.status)?.label ?? item.status} tone={item.status === 'resolved' ? 'success' : 'neutral'} />
+          </View>
+          <Text variant="caption" tone="secondary">{item.category} · {item.createdAt.slice(0, 16).replace('T', ' ')}</Text>
+          {selected?.id === item.id ? (
+            <>
+              <Text variant="body" tone="secondary">{item.description}</Text>
+              <TextField
+                label="Destek yanıtı"
+                value={responseDraft}
+                onChangeText={setResponseDraft}
+                multiline
+                numberOfLines={3}
+              />
+              <View style={styles.actions}>
+                <Button label="Yanıtla" variant="primary" size="md" loading={busy} onPress={() => void save()} />
+                <Button label="İncelemede" variant="secondary" size="md" loading={busy} onPress={() => void save('in_review')} />
+                <Button label="Çözüldü" variant="secondary" size="md" loading={busy} onPress={() => void save('resolved')} />
+                <Button label="Kapat" variant="ghost" size="md" onPress={() => setSelected(null)} />
+              </View>
+            </>
+          ) : (
+            <Button label="Aç" variant="secondary" size="md" onPress={() => openRequest(item)} />
+          )}
+        </Card>
+      ))}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { gap: SPACING.md },
+  card: { gap: SPACING.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  flex1: { flex: 1 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
+});

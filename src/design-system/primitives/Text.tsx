@@ -39,7 +39,7 @@ export function Text({
   children,
   ...rest
 }: TextProps) {
-  const { colors } = useTheme();
+  const { colors, fontScale } = useTheme();
   const readingScale = useReadingScale();
   const token = TYPOGRAPHY_SCALE[variant];
 
@@ -61,8 +61,8 @@ export function Text({
       maxFontSizeMultiplier={maxFontSizeMultiplier}
       style={[
         {
-          fontSize: token.fontSize * readingScale,
-          lineHeight: token.lineHeight * readingScale,
+          fontSize: token.fontSize * readingScale * fontScale,
+          lineHeight: token.lineHeight * readingScale * fontScale,
           fontWeight: token.fontWeight,
           letterSpacing: token.letterSpacing,
           color: colorMap[tone],

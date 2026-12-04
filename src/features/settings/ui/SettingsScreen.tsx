@@ -60,6 +60,9 @@ export function SettingsScreen({
     setThemePreference,
     setHighContrast,
     setReduceMotion,
+    setReduceTransparency,
+    setLiquidGlassMode,
+    setFontScale,
   } = useTheme();
   const { session, signOutLocal } = useAuthGate();
   const accountId = accountIdProp !== undefined ? accountIdProp : (session?.user.id ?? null);
@@ -207,6 +210,13 @@ export function SettingsScreen({
       <Card style={styles.card}>
         <Text variant="cardTitle">Güvenlik</Text>
         <ListRow
+          title="İki Aşamalı Doğrulama"
+          subtitle="Kimlik doğrulayıcı uygulamasıyla ek güvenlik"
+          onPress={() => router.push('/settings/mfa' as never)}
+          testID="settings-mfa-row"
+        />
+        <Divider />
+        <ListRow
           title="Diğer Oturumlardan Çıkış"
           subtitle="Bu hesaba açık diğer tüm cihaz oturumlarını sonlandırır"
           leading={<Icon name="shield-checkmark-outline" size={20} tone="secondary" />}
@@ -239,6 +249,35 @@ export function SettingsScreen({
         />
         {motionError?.accountId === accountId ? <Text tone="danger">{motionError.message}</Text> : null}
         <Divider />
+        <Text variant="caption" tone="secondary">Liquid Glass görünümü</Text>
+        <Segment
+          options={[{ value: 'full', label: 'Tam' }, { value: 'reduced', label: 'Azaltılmış' }, { value: 'flat', label: 'Sade' }]}
+          value={prefs?.liquidGlassMode ?? 'full'}
+          onChange={(value) => {
+            const mode = value as 'full' | 'reduced' | 'flat';
+            setLiquidGlassMode(mode);
+            if (accountId) updatePrefsMutation.mutate({ liquidGlassMode: mode });
+          }}
+        />
+        <Switch
+          label="Azaltılmış saydamlık"
+          description="Glass yüzeylerde opak fallback kullanılır"
+          value={prefs?.reduceTransparency ?? false}
+          onValueChange={(next) => {
+            setReduceTransparency(next);
+            if (accountId) updatePrefsMutation.mutate({ reduceTransparency: next });
+          }}
+        />
+        <Text variant="caption" tone="secondary">Yazı boyutu</Text>
+        <Segment
+          options={[{ value: '0.9', label: 'Küçük' }, { value: '1', label: 'Normal' }, { value: '1.1', label: 'Büyük' }, { value: '1.2', label: 'Çok büyük' }]}
+          value={String(prefs?.fontScale ?? 1)}
+          onChange={(value) => {
+            setFontScale(Number(value));
+            if (accountId) updatePrefsMutation.mutate({ fontScale: Number(value) });
+          }}
+        />
+        <Divider />
         <ReadingScaleControl
           scale={readingScale}
           onChange={setReadingScale}
@@ -261,6 +300,12 @@ export function SettingsScreen({
           value={String(prefs?.weeklyGoalMinutes ?? 0)}
           onChange={(value) => updatePrefsMutation.mutate({ weeklyGoalMinutes: Number(value) })}
         />
+        <Text variant="caption" tone="secondary">Ders okuma teması</Text>
+        <Segment
+          options={[{ value: 'system', label: 'Sistem' }, { value: 'light', label: 'Açık' }, { value: 'dark', label: 'Koyu' }, { value: 'sepia', label: 'Sepya' }]}
+          value={prefs?.readingTheme ?? 'system'}
+          onChange={(value) => updatePrefsMutation.mutate({ readingTheme: value as 'system' | 'light' | 'dark' | 'sepia' })}
+        />
         <Text variant="caption" tone="secondary">Varsayılan video hızı</Text>
         <Segment
           options={[{ value: '0.75', label: '0.75x' }, { value: '1', label: '1x' }, { value: '1.25', label: '1.25x' }, { value: '1.5', label: '1.5x' }]}
@@ -273,6 +318,34 @@ export function SettingsScreen({
           value={prefs?.autoNextLesson ?? false}
           onValueChange={(next) => updatePrefsMutation.mutate({ autoNextLesson: next })}
           disabled={prefsBusy}
+        />
+        <Divider />
+        <ListRow
+          title="Öğrenim Geçmişi"
+          subtitle="Ders etkinlikleri ve son konumlar"
+          onPress={() => router.push('/settings/history' as never)}
+          testID="settings-history-row"
+        />
+        <Divider />
+        <ListRow
+          title="Öğrenim İstatistikleri"
+          subtitle="Gerçek ilerleme ve sınav kayıtlarından özet"
+          onPress={() => router.push('/settings/stats' as never)}
+          testID="settings-stats-row"
+        />
+        <Divider />
+        <ListRow
+          title="Kaydedilen Dersler"
+          subtitle="Ders okuyucuda kaydettiğiniz dersler"
+          onPress={() => router.push('/settings/saved-lessons' as never)}
+          testID="settings-saved-lessons-row"
+        />
+        <Divider />
+        <ListRow
+          title="Hatırlatıcı Ayarları"
+          subtitle="Gün, saat ve etkinleştirme"
+          onPress={() => router.push('/settings/reminders' as never)}
+          testID="settings-reminders-row"
         />
         <TextField
           label="Öğrenim hatırlatma saati"
@@ -351,6 +424,13 @@ export function SettingsScreen({
           subtitle="Sürüm, kapsam ve veri kaynağı"
           onPress={() => router.push('/settings/about' as never)}
           testID="settings-about-row"
+        />
+        <Divider />
+        <ListRow
+          title="Gizlilik ve Verilerim"
+          subtitle="İsteğe bağlı izinler, veri dışa aktarma ve talepler"
+          onPress={() => router.push('/settings/privacy' as never)}
+          testID="settings-privacy-row"
         />
         <Divider />
         <ListRow

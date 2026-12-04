@@ -17,9 +17,12 @@ export function ThemePreferenceBridge() {
   const { session } = useAuthGate();
   const accountId = session?.user.id ?? null;
   const { profile } = useAppServices();
-  const { setThemePreference } = useTheme();
+  const { setThemePreference, setReduceTransparency, setLiquidGlassMode, setFontScale } = useTheme();
   const preferences = usePreferences(profile, accountId);
   const savedPreference = preferences.data?.themePreference;
+  const savedReduceTransparency = preferences.data?.reduceTransparency;
+  const savedGlassMode = preferences.data?.liquidGlassMode;
+  const savedFontScale = preferences.data?.fontScale;
 
   // `undefined` = account not observed yet, so the first boot keeps provider defaults.
   const previousAccountId = useRef<string | null | undefined>(undefined);
@@ -34,7 +37,17 @@ export function ThemePreferenceBridge() {
 
     // 'system' resolves through ThemeProvider's existing system-scheme handling.
     setThemePreference('system');
-  }, [accountId, setThemePreference]);
+    setReduceTransparency(false);
+    setLiquidGlassMode('full');
+    setFontScale(1);
+  }, [accountId, setThemePreference, setReduceTransparency, setLiquidGlassMode, setFontScale]);
+
+  useLayoutEffect(() => {
+    if (!accountId) return;
+    if (savedReduceTransparency !== undefined) setReduceTransparency(savedReduceTransparency);
+    if (savedGlassMode) setLiquidGlassMode(savedGlassMode);
+    if (savedFontScale !== undefined) setFontScale(Number(savedFontScale));
+  }, [accountId, savedReduceTransparency, savedGlassMode, savedFontScale, setReduceTransparency, setLiquidGlassMode, setFontScale]);
 
   useLayoutEffect(() => {
     if (!accountId || !savedPreference) return;

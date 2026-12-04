@@ -53,6 +53,7 @@ const UpdateContext = createContext<UpdateContextValue | null>(null);
 const PRODUCTION_PACKAGE = 'dev.beun.academy';
 const AUTO_CHECK_DELAY_MS = 1800;
 const CHECK_CACHE_MS = 6 * 60 * 60 * 1000;
+const PREVIEW_MODE = process.env.EXPO_PUBLIC_UPDATE_PREVIEW === '1';
 
 export function UpdateProvider({ children }: { children: React.ReactNode }) {
   const applicationId = Application.applicationId ?? '';
@@ -79,6 +80,31 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
 
   const checkForUpdates = useCallback(async (manual = false) => {
     if (busyRef.current) return;
+    if (PREVIEW_MODE) {
+      const checkedAt = Date.now();
+      setLastCheckedAt(checkedAt);
+      setCandidate({
+        manifest: {
+          versionName: `${currentVersionName.split('.')[0]}.${currentVersionName.split('.')[1]}.99`,
+          versionCode: currentVersionCode + 1,
+          packageName: applicationId || 'dev.beun.academy',
+          channel: 'stable',
+          apkFileName: 'BEUN-Academy-v1.1.99.apk',
+          sha256: '0'.repeat(64),
+          sizeBytes: 37_600_000,
+          minSdk: 24,
+          supportedAbis: ['arm64-v8a'],
+          publishedAt: new Date().toISOString(),
+          releaseNotes: ['Geliştirme önizlemesi: güncelleme akışı test verisi', 'Yerel fixture — gerçek sürüm değildir'],
+        },
+        apkUrl: 'https://github.com/yusufaliaskin/BEUNACADEMY/releases/download/preview/BEUN-Academy-v1.1.99.apk',
+        releaseTag: 'preview',
+        releaseUrl: 'https://github.com/yusufaliaskin/BEUNACADEMY/releases',
+      });
+      setPhase('UPDATE_AVAILABLE');
+      setModalVisible(true);
+      return;
+    }
     if (!isSupported) {
       if (manual) {
         setError('Güncelleme kontrolü yalnızca üretim (imzalı) uygulamada kullanılabilir.');
@@ -121,7 +147,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
   }, [applicationId, currentVersionCode, deferredVersionCode, isSupported]);
 
   useEffect(() => {
-    if (!isSupported) return;
+    if (!isSupported && !PREVIEW_MODE) return;
     if (lastCheckedAt && Date.now() - lastCheckedAt < CHECK_CACHE_MS) return;
     const timer = setTimeout(() => void checkForUpdates(false), AUTO_CHECK_DELAY_MS);
     return () => clearTimeout(timer);

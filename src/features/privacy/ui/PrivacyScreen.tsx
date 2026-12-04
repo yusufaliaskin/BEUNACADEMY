@@ -1,0 +1,139 @@
+import React, { useEffect, useState } from 'react';
+import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { SPACING } from '@/design-system/tokens';
+import { Badge, Button, Card, ErrorState, Header, Screen, Skeleton, Switch, Text } from '@/design-system/primitives';
+import { useAuthGate } from '@/providers/AuthGateContext';
+import {
+  createPrivacyRequest, exportAccountData, getPrivacyPreferences, listPrivacyRequests,
+  updatePrivacyPreferences, type PrivacyRequest,
+} from '../data/privacyRepository';
+
+const REQUEST_LABELS: Record<string, string> = { export: 'Veri dışa aktarma', deletion: 'Hesap silme talebi', access: 'Kişisel veri erişim talebi' };
+const STATUS_LABELS: Record<string, string> = { pending: 'Bekliyor', in_review: 'İnceleniyor', completed: 'Tamamlandı', rejected: 'Reddedildi' };
+
+export function PrivacyScreen() {
+  const router = useRouter();
+  const { session } = useAuthGate();
+  const userId = session?.user.id ?? null;
+  const [preferences, setPreferences] = useState({ analyticsOptIn: false, marketingOptIn: false });
+  const [requests, setRequests] = useState<PrivacyRequest[]>([]);
+  const [loading, setLoading] = useState(Boolean(userId));
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    Promise.all([getPrivacyPreferences(userId), listPrivacyRequests(userId)])
+      .then(([prefs, items]) => {
+        if (!active) return;
+        setPreferences(prefs);
+        setRequests(items);
+      })
+      .catch(() => { if (active) setError('Gizlilik verileri yüklenemedi.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [userId]);
+
+  const toggle = async (key: 'analyticsOptIn' | 'marketingOptIn', value: boolean) => {
+    if (!userId) return;
+    const next = { ...preferences, [key]: value };
+    setPreferences(next);
+    try {
+      await updatePrivacyPreferences(userId, next);
+    } catch {
+      setPreferences(preferences);
+      setError('Tercih kaydedilemedi.');
+    }
+  };
+
+  const runRequest = async (type: PrivacyRequest['requestType']) => {
+    if (!userId) return;
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      if (type === 'export') {
+        const target = await exportAccountData(userId, session?.user.email ?? null);
+        setMessage(`Verileriniz oluşturuldu: ${target}`);
+      }
+      await createPrivacyRequest(userId, type);
+      setRequests(await listPrivacyRequests(userId));
+      if (type !== 'export') setMessage('Talebiniz alındı.');
+    } catch {
+      setError('Talep oluşturulamadı.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmDeletion = () => {
+    Alert.alert(
+      'Hesap silme talebi',
+      'Bu talep hesabınızı hemen silmez. Yetkili ekip kimlik doğrulaması sonrası talebi işler.',
+      [
+        { text: 'Vazgeç', style: 'cancel' },
+        { text: 'Talep Gönder', style: 'destructive', onPress: () => void runRequest('deletion') },
+      ],
+    );
+  };
+
+  if (!userId) {
+    return <Screen><Header title="Gizlilik ve Verilerim" showBack onBack={() => router.back()} /><ErrorState message="Bu ekran için oturum açın." /></Screen>;
+  }
+
+  return (
+    <Screen scroll contentStyle={styles.container} testID="privacy-screen">
+      <Header title="Gizlilik ve Verilerim" showBack onBack={() => router.back()} />
+      {loading ? <Card style={styles.card}><Skeleton height={80} /></Card> : (
+        <>
+          <Card style={styles.card}>
+            <Text variant="cardTitle">İsteğe bağlı izinler</Text>
+            <Switch
+              label="Analitik veriler"
+              description="Kullanım iyileştirmesi için isteğe bağlı, varsayılan kapalı"
+              value={preferences.analyticsOptIn}
+              onValueChange={(value) => void toggle('analyticsOptIn', value)}
+            />
+            <Switch
+              label="Tanıtım iletişimi"
+              description="Kampanya ve etkinlik iletileri için isteğe bağlı"
+              value={preferences.marketingOptIn}
+              onValueChange={(value) => void toggle('marketingOptIn', value)}
+            />
+          </Card>
+          <Card style={styles.card}>
+            <Text variant="cardTitle">Veri talepleri</Text>
+            <Button label="Verilerimi Dışa Aktar" variant="secondary" size="lg" fullWidth loading={busy} onPress={() => void runRequest('export')} />
+            <Button label="Kişisel Veri Erişim Talebi" variant="secondary" size="lg" fullWidth loading={busy} onPress={() => void runRequest('access')} />
+            <Button label="Hesap Silme Talebi" variant="danger" size="lg" fullWidth loading={busy} onPress={confirmDeletion} />
+            {Platform.OS === 'web' ? <Text variant="caption" tone="muted">Dışa aktarma tarayıcıda indirilir.</Text> : null}
+            {error ? <Text variant="caption" tone="danger">{error}</Text> : null}
+            {message ? <Text variant="caption" tone="success">{message}</Text> : null}
+          </Card>
+          <Card style={styles.card}>
+            <Text variant="cardTitle">Taleplerim</Text>
+            {requests.length === 0 ? <Text variant="body" tone="secondary">Henüz bir veri talebiniz yok.</Text> : requests.map((item) => (
+              <View key={item.id} style={styles.row}>
+                <Text variant="body" style={styles.flex1}>{REQUEST_LABELS[item.requestType] ?? item.requestType}</Text>
+                <Badge label={STATUS_LABELS[item.status] ?? item.status} tone={item.status === 'completed' ? 'success' : 'neutral'} />
+              </View>
+            ))}
+          </Card>
+          <Text variant="caption" tone="muted">
+            Aydınlatma metni ile açık rıza ayrı yönetilir; isteğe bağlı izinler varsayılan olarak kapalıdır.
+          </Text>
+        </>
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { gap: SPACING.lg },
+  card: { gap: SPACING.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  flex1: { flex: 1 },
+});

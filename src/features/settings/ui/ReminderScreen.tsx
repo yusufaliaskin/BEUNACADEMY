@@ -1,0 +1,103 @@
+import React, { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import type { UserId } from '@/contracts/models';
+import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
+import { usePreferences, useUpdatePreferences } from '@/features/profile/hooks/useProfile';
+import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { useAuthGate } from '@/providers/AuthGateContext';
+import { SPACING } from '@/design-system/tokens';
+import { Button, Card, Chip, ErrorState, Header, Screen, Skeleton, Switch, Text, TextField } from '@/design-system/primitives';
+
+const DAYS = [
+  { value: 1, label: 'Pzt' }, { value: 2, label: 'Sal' }, { value: 3, label: 'Çar' },
+  { value: 4, label: 'Per' }, { value: 5, label: 'Cum' }, { value: 6, label: 'Cmt' }, { value: 7, label: 'Paz' },
+];
+
+export function ReminderScreen({ accountId }: { accountId?: UserId | null }) {
+  const router = useRouter();
+  const { session } = useAuthGate();
+  const userId = accountId !== undefined ? accountId : (session?.user.id ?? null);
+  const appServices = useOptionalAppServices();
+  const repo = appServices?.profile ?? new SupabaseProfileRepository();
+  const preferences = usePreferences(repo, userId);
+  const update = useUpdatePreferences(repo, userId);
+  const [enabledOverride, setEnabledOverride] = useState<boolean | null>(null);
+  const [timeOverride, setTimeOverride] = useState<string | null>(null);
+  const [daysOverride, setDaysOverride] = useState<number[] | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const savedDays = preferences.data?.reminderDays
+    ? preferences.data.reminderDays.split(',').map((value) => Number(value)).filter((value) => value >= 1 && value <= 7)
+    : [];
+  const enabled = enabledOverride ?? preferences.data?.remindersEnabled ?? false;
+  const time = timeOverride ?? preferences.data?.reminderTime ?? '20:00';
+  const days = daysOverride ?? savedDays;
+
+  const toggleDay = (day: number) => {
+    setDaysOverride(days.includes(day) ? days.filter((value) => value !== day) : [...days, day].sort((a, b) => a - b));
+  };
+
+  const save = () => {
+    setMessage(null);
+    if (time.length > 0 && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+      setMessage('Saat SS:DD biçiminde olmalıdır.');
+      return;
+    }
+    update.mutate(
+      { remindersEnabled: enabled, reminderTime: time.trim() || null, reminderDays: days.join(',') },
+      { onSuccess: () => setMessage('Hatırlatıcı tercihleri kaydedildi.') },
+    );
+  };
+
+  return (
+    <Screen scroll contentStyle={styles.container} testID="reminders-screen">
+      <Header title="Öğrenim Hatırlatıcıları" showBack onBack={() => router.back()} />
+      {!userId ? <ErrorState message="Hatırlatıcıları yönetmek için oturum açın." /> : preferences.isLoading ? (
+        <Card style={styles.card}><Skeleton height={100} /></Card>
+      ) : preferences.isError ? (
+        <ErrorState message={preferences.error.safeMessage} onRetry={() => void preferences.refetch()} />
+      ) : (
+        <Card style={styles.card}>
+          <Switch
+            label="Hatırlatıcıları etkinleştir"
+            description="Seçilen gün ve saatte öğrenim hatırlatması planlanır"
+            value={enabled}
+            onValueChange={setEnabledOverride}
+          />
+          <TextField
+            label="Saat"
+            value={time}
+            onChangeText={setTimeOverride}
+            placeholder="SS:DD"
+            keyboardType="numbers-and-punctuation"
+            maxLength={5}
+          />
+          <Text variant="caption" tone="secondary">Günler</Text>
+          <View style={styles.days}>
+            {DAYS.map((day) => (
+              <Chip
+                key={day.value}
+                label={day.label}
+                selected={days.includes(day.value)}
+                onPress={() => toggleDay(day.value)}
+              />
+            ))}
+          </View>
+          {update.error ? <Text variant="caption" tone="danger">{update.error.safeMessage}</Text> : null}
+          {message ? <Text variant="caption" tone={message.includes('kaydedildi') ? 'success' : 'danger'}>{message}</Text> : null}
+          <Button label="Kaydet" variant="primary" size="lg" fullWidth loading={update.isPending} disabled={update.isPending} onPress={save} />
+          <Text variant="caption" tone="muted">
+            Tercih hesabınızda saklanır. Cihazda yerel bildirim zamanlaması için native bildirim modülü gerekir; mevcut build’de zamanlama PENDING_NATIVE_BUILD durumundadır.
+          </Text>
+        </Card>
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { gap: SPACING.lg },
+  card: { gap: SPACING.sm },
+  days: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
+});

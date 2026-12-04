@@ -10,12 +10,16 @@ export interface ThemeContextValue {
   readonly reduceMotion: boolean;
   readonly userReduceMotion: boolean;
   readonly reduceTransparency: boolean;
+  readonly liquidGlassMode: 'full' | 'reduced' | 'flat';
+  readonly fontScale: number;
   readonly isThemeReady: boolean;
   readonly colors: ThemeColors;
   readonly setThemePreference: (preference: ThemePreference) => void;
   readonly setHighContrast: (enabled: boolean) => void;
   readonly setReduceMotion: (enabled: boolean) => void;
   readonly setReduceTransparency: (enabled: boolean) => void;
+  readonly setLiquidGlassMode: (mode: 'full' | 'reduced' | 'flat') => void;
+  readonly setFontScale: (scale: number) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -26,6 +30,10 @@ export interface ThemeProviderProps {
   initialHighContrast?: boolean;
   initialReduceMotion?: boolean;
   initialReduceTransparency?: boolean;
+  initialLiquidGlassMode?: 'full' | 'reduced' | 'flat';
+  initialFontScale?: number;
+  /** Reading-mode color overrides (e.g. sepia) merged over the resolved palette. */
+  colorOverrides?: Partial<ThemeColors>;
   /** Keeps the native splash up until the cached theme has been read. */
   initialReady?: boolean;
 }
@@ -36,6 +44,9 @@ export function ThemeProvider({
   initialHighContrast = false,
   initialReduceMotion = false,
   initialReduceTransparency = false,
+  initialLiquidGlassMode = 'full',
+  initialFontScale = 1,
+  colorOverrides,
   initialReady = true,
 }: ThemeProviderProps) {
   const systemScheme = useColorScheme();
@@ -45,6 +56,8 @@ export function ThemeProvider({
   const [systemReduceMotion, setSystemReduceMotion] = useState(false);
   const reduceMotion = userReduceMotion || systemReduceMotion;
   const [reduceTransparency, setReduceTransparency] = useState<boolean>(initialReduceTransparency);
+  const [liquidGlassMode, setLiquidGlassModeState] = useState<'full' | 'reduced' | 'flat'>(initialLiquidGlassMode);
+  const [fontScale, setFontScaleState] = useState<number>(initialFontScale);
   const isThemeReady = initialReady;
 
   useEffect(() => {
@@ -86,13 +99,30 @@ export function ThemeProvider({
   const resolvedMode: 'light' | 'dark' =
     themePreference === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : themePreference;
 
-  const colors = useMemo(
-    () => getThemeColors(resolvedMode, highContrast),
-    [resolvedMode, highContrast],
-  );
+  const colors = useMemo(() => {
+    const base = getThemeColors(resolvedMode, highContrast);
+    if (!colorOverrides) return base;
+    return {
+      ...base,
+      ...colorOverrides,
+      text: { ...base.text, ...(colorOverrides.text ?? {}) },
+      surface: colorOverrides.surface ?? base.surface,
+      canvas: colorOverrides.canvas ?? base.canvas,
+      border: { ...base.border, ...(colorOverrides.border ?? {}) },
+    } as ThemeColors;
+  }, [resolvedMode, highContrast, colorOverrides]);
 
   const handleSetPreference = useCallback((preference: ThemePreference) => {
     setThemePreference(preference);
+  }, []);
+
+  const setLiquidGlassMode = useCallback((mode: 'full' | 'reduced' | 'flat') => {
+    setLiquidGlassModeState(mode);
+  }, []);
+
+  const setFontScale = useCallback((scale: number) => {
+    const clamped = Math.min(1.3, Math.max(0.9, Number.isFinite(scale) ? scale : 1));
+    setFontScaleState(clamped);
   }, []);
 
   const value = useMemo<ThemeContextValue>(
@@ -103,12 +133,16 @@ export function ThemeProvider({
       reduceMotion,
       userReduceMotion,
       reduceTransparency,
+      liquidGlassMode,
+      fontScale,
       isThemeReady,
       colors,
       setThemePreference: handleSetPreference,
       setHighContrast,
       setReduceMotion,
       setReduceTransparency,
+      setLiquidGlassMode,
+      setFontScale,
     }),
     [
       themePreference,
@@ -117,9 +151,13 @@ export function ThemeProvider({
       reduceMotion,
       userReduceMotion,
       reduceTransparency,
+      liquidGlassMode,
+      fontScale,
       isThemeReady,
       colors,
       handleSetPreference,
+      setLiquidGlassMode,
+      setFontScale,
     ],
   );
 
@@ -139,11 +177,15 @@ export function useTheme(): ThemeContextValue {
     reduceMotion: false,
     userReduceMotion: false,
     reduceTransparency: false,
+    liquidGlassMode: 'full',
+    fontScale: 1,
     isThemeReady: true,
     colors: getThemeColors('light', false),
     setThemePreference: () => {},
     setHighContrast: () => {},
     setReduceMotion: () => {},
     setReduceTransparency: () => {},
+    setLiquidGlassMode: () => {},
+    setFontScale: () => {},
   };
 }

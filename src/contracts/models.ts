@@ -136,6 +136,7 @@ export interface UserPreferences {
   readonly level: string | null;
   readonly interests: readonly string[];
   readonly reminderTime: string | null;
+  readonly reminderDays: string;
   readonly remindersEnabled: boolean;
   readonly notifyCourseUpdates: boolean;
   readonly notifyAnnouncements?: boolean;
@@ -163,6 +164,7 @@ export interface UpdatePreferencesInput {
   readonly level?: string | null;
   readonly interests?: readonly string[];
   readonly reminderTime?: string | null;
+  readonly reminderDays?: string;
   readonly remindersEnabled?: boolean;
   readonly notifyCourseUpdates?: boolean;
   readonly notifyAnnouncements?: boolean;
