@@ -21,6 +21,7 @@ const CATEGORY_OPTIONS: { value: SupportCategory; label: string }[] = [
 const STATUS_OPTIONS: { value: SupportStatus; label: string }[] = [
   { value: 'open', label: 'Açık' },
   { value: 'in_review', label: 'İncelemede' },
+  { value: 'answered', label: 'Yanıtlandı' },
   { value: 'resolved', label: 'Çözüldü' },
   { value: 'closed', label: 'Kapatıldı' },
 ];
@@ -144,7 +145,7 @@ export function AdminSupportScreen() {
         <Card key={item.id} style={styles.card}>
           <View style={styles.row}>
             <Text variant="label" style={styles.flex1}>{item.subject}</Text>
-            <Badge label={STATUS_OPTIONS.find((s) => s.value === item.status)?.label ?? item.status} tone={item.status === 'resolved' ? 'success' : 'neutral'} />
+            <Badge label={STATUS_OPTIONS.find((s) => s.value === item.status)?.label ?? item.status} tone={item.status === 'resolved' ? 'success' : item.status === 'answered' ? 'accent' : 'neutral'} />
           </View>
           <Text variant="caption" tone="secondary">
             Talep No: {item.id.slice(0, 8).toUpperCase()} · Öğrenci: {studentNames[item.userId] ?? item.userId.slice(0, 8)} · {CATEGORY_OPTIONS.find((c) => c.value === item.category)?.label ?? item.category}
@@ -161,7 +162,7 @@ export function AdminSupportScreen() {
                 numberOfLines={3}
               />
               <View style={styles.actions}>
-                <Button label="Yanıtla" variant="primary" size="md" loading={busy} onPress={() => void save()} />
+                <Button label="Yanıtla" variant="primary" size="md" loading={busy} onPress={() => void save('answered')} />
                 <Button label="İncelemede" variant="secondary" size="md" loading={busy} onPress={() => void save('in_review')} />
                 <Button label="Çözüldü" variant="secondary" size="md" loading={busy} onPress={() => void save('resolved')} />
                 <Button label="Kapat" variant="secondary" size="md" loading={busy} onPress={() => void save('closed')} />

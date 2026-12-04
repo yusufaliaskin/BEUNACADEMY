@@ -19,7 +19,7 @@ const CATEGORIES: { value: SupportCategory; label: string }[] = [
 ];
 
 const STATUS_LABELS: Record<string, string> = {
-  open: 'Açık', in_review: 'İnceleniyor', resolved: 'Çözüldü', closed: 'Kapatıldı',
+  open: 'Açık', in_review: 'İnceleniyor', answered: 'Yanıtlandı', resolved: 'Çözüldü', closed: 'Kapatıldı',
 };
 
 export function SupportScreen() {

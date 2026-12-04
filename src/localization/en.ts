@@ -372,6 +372,8 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   'Etkin': 'Active',
   'Dil tercihi kaydedildi.': 'Language preference saved.',
   'Tamamlanma:': 'Completed:',
+  'Yanıtlandı': 'Answered',
+  'İnceleniyor': 'In review',
   'En yeni': 'Newest',
   'En eski': 'Oldest',
   'Talep No:': 'Request No:',

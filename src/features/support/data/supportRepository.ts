@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseClient } from '@/services/supabase/client';
 
 export type SupportCategory = 'technical' | 'feature' | 'account' | 'content' | 'other';
-export type SupportStatus = 'open' | 'in_review' | 'resolved' | 'closed';
+export type SupportStatus = 'open' | 'in_review' | 'answered' | 'resolved' | 'closed';
 
 export interface SupportRequest {
   readonly id: string;
