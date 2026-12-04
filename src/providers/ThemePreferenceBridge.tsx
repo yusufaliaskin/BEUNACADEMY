@@ -17,9 +17,10 @@ export function ThemePreferenceBridge() {
   const { session } = useAuthGate();
   const accountId = session?.user.id ?? null;
   const { profile } = useAppServices();
-  const { setThemePreference, setReduceTransparency, setLiquidGlassMode, setFontScale, setHapticsEnabled } = useTheme();
+  const { setThemePreference, setHighContrast, setReduceTransparency, setLiquidGlassMode, setFontScale, setHapticsEnabled } = useTheme();
   const preferences = usePreferences(profile, accountId);
   const savedPreference = preferences.data?.themePreference;
+  const savedHighContrast = preferences.data?.highContrast;
   const savedReduceTransparency = preferences.data?.reduceTransparency;
   const savedGlassMode = preferences.data?.liquidGlassMode;
   const savedFontScale = preferences.data?.fontScale;
@@ -38,18 +39,20 @@ export function ThemePreferenceBridge() {
 
     // 'system' resolves through ThemeProvider's existing system-scheme handling.
     setThemePreference('system');
+    setHighContrast(false);
     setReduceTransparency(false);
     setLiquidGlassMode('full');
     setFontScale(1);
-  }, [accountId, setThemePreference, setReduceTransparency, setLiquidGlassMode, setFontScale]);
+  }, [accountId, setThemePreference, setHighContrast, setReduceTransparency, setLiquidGlassMode, setFontScale]);
 
   useLayoutEffect(() => {
     if (!accountId) return;
+    if (savedHighContrast !== undefined) setHighContrast(savedHighContrast);
     if (savedReduceTransparency !== undefined) setReduceTransparency(savedReduceTransparency);
     if (savedGlassMode) setLiquidGlassMode(savedGlassMode);
     if (savedFontScale !== undefined) setFontScale(Number(savedFontScale));
     if (savedHaptics !== undefined) setHapticsEnabled(savedHaptics);
-  }, [accountId, savedReduceTransparency, savedGlassMode, savedFontScale, savedHaptics, setReduceTransparency, setLiquidGlassMode, setFontScale, setHapticsEnabled]);
+  }, [accountId, savedHighContrast, savedReduceTransparency, savedGlassMode, savedFontScale, savedHaptics, setHighContrast, setReduceTransparency, setLiquidGlassMode, setFontScale, setHapticsEnabled]);
 
   useLayoutEffect(() => {
     if (!accountId || !savedPreference) return;
