@@ -60,6 +60,9 @@ export interface StudioAnnouncement {
   readonly id: string;
   readonly title: string;
   readonly body: string;
+  readonly audience: 'all' | 'students' | 'admins';
+  readonly published: boolean;
+  readonly publishAt: string;
   readonly createdAt: string;
 }
 

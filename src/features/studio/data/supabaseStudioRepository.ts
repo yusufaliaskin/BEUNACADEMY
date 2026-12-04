@@ -905,15 +905,33 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     });
   }
 
-  async createAnnouncement(input: { readonly title: string; readonly body: string }): Promise<Result<StudioAnnouncement>> {
+  async createAnnouncement(input: {
+    readonly title: string;
+    readonly body: string;
+    readonly audience?: 'all' | 'students' | 'admins';
+    readonly published?: boolean;
+  }): Promise<Result<StudioAnnouncement>> {
     return this.withAdmin(async (client, signal, userId) => {
       const { data, error } = await looseRows(client, 'announcements')
-        .insert({ title: input.title, body: input.body, created_by: userId })
+        .insert({
+          title: input.title,
+          body: input.body,
+          created_by: userId,
+          audience: input.audience ?? 'all',
+          published: input.published ?? true,
+          publish_at: new Date().toISOString(),
+        })
         .select('*').abortSignal(signal).maybeSingle();
       if (error) throw error;
       if (!data) return err(notFound('Duyuru oluşturulamadı.'));
-      const row = data as { id: string; title: string; body: string; created_at: string };
-      return ok({ id: row.id, title: row.title, body: row.body, createdAt: row.created_at });
+      const row = data as {
+        id: string; title: string; body: string; audience: StudioAnnouncement['audience'];
+        published: boolean; publish_at: string; created_at: string;
+      };
+      return ok({
+        id: row.id, title: row.title, body: row.body, audience: row.audience,
+        published: row.published, publishAt: row.publish_at, createdAt: row.created_at,
+      });
     });
   }
 
@@ -922,8 +940,14 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
       const { data, error } = await looseRows(client, 'announcements').select('*')
         .order('created_at', { ascending: false }).limit(50).abortSignal(signal);
       if (error) throw error;
-      const rows = (Array.isArray(data) ? data : []) as { id: string; title: string; body: string; created_at: string }[];
-      return ok(rows.map((row) => ({ id: row.id, title: row.title, body: row.body, createdAt: row.created_at })));
+      const rows = (Array.isArray(data) ? data : []) as {
+        id: string; title: string; body: string; audience: StudioAnnouncement['audience'];
+        published: boolean; publish_at: string; created_at: string;
+      }[];
+      return ok(rows.map((row) => ({
+        id: row.id, title: row.title, body: row.body, audience: row.audience,
+        published: row.published, publishAt: row.publish_at, createdAt: row.created_at,
+      })));
     });
   }
 

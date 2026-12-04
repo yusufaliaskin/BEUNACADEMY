@@ -42,6 +42,8 @@ export function StudioManageScreen() {
   const [tab, setTab] = useState<ManageTab>('students');
   const [announcementTitle, setAnnouncementTitle] = useState('');
   const [announcementBody, setAnnouncementBody] = useState('');
+  const [announcementAudience, setAnnouncementAudience] = useState<'all' | 'students' | 'admins'>('all');
+  const [announcementPublished, setAnnouncementPublished] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -268,14 +270,19 @@ export function StudioManageScreen() {
     setBusy(true);
     setMessage(null);
     try {
-      const result = await repo.createAnnouncement({ title: announcementTitle.trim(), body: announcementBody.trim() });
+      const result = await repo.createAnnouncement({
+        title: announcementTitle.trim(),
+        body: announcementBody.trim(),
+        audience: announcementAudience,
+        published: announcementPublished,
+      });
       if (!result.ok) {
         setMessage(result.error.safeMessage);
         return;
       }
       setAnnouncementTitle('');
       setAnnouncementBody('');
-      setMessage(`Duyuru yayınlandı · ${result.data.title}`);
+      setMessage(`${announcementPublished ? 'Duyuru yayınlandı' : 'Duyuru taslağı kaydedildi'} · ${result.data.title}`);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['studio', 'announcements'] }),
         queryClient.invalidateQueries({ queryKey: ['studio', 'audit'] }),
@@ -321,9 +328,25 @@ export function StudioManageScreen() {
             <View style={styles.form}>
               <TextField label="Başlık" value={announcementTitle} onChangeText={setAnnouncementTitle} maxLength={200} />
               <TextField label="Duyuru metni" value={announcementBody} onChangeText={setAnnouncementBody} multiline maxLength={4000} />
+              <Text variant="caption" tone="secondary">Hedef kitle</Text>
+              <Segment
+                options={[
+                  { value: 'all', label: 'Tümü' },
+                  { value: 'students', label: 'Öğrenciler' },
+                  { value: 'admins', label: 'Yöneticiler' },
+                ]}
+                value={announcementAudience}
+                onChange={(value) => setAnnouncementAudience(value as 'all' | 'students' | 'admins')}
+              />
+              <Switch
+                label="Yayında"
+                description="Kapalıysa duyuru öğrencilere gösterilmez; yönetici listesinde taslak olarak kalır."
+                value={announcementPublished}
+                onValueChange={setAnnouncementPublished}
+              />
               {message ? <Text variant="caption" tone="secondary">{message}</Text> : null}
               <Button
-                label="Duyuru yayınla"
+                label={announcementPublished ? 'Duyuru yayınla' : 'Taslak kaydet'}
                 variant="primary"
                 size="lg"
                 loading={busy}
@@ -341,8 +364,11 @@ export function StudioManageScreen() {
                 <ListRow
                   key={item.id}
                   title={item.title}
-                  subtitle={item.body}
-                  trailing={<Text variant="caption" tone="muted">{formatDate(item.createdAt)}</Text>}
+                  subtitle={`${item.body} · ${item.audience === 'all' ? 'Tümü' : item.audience === 'students' ? 'Öğrenciler' : 'Yöneticiler'}`}
+                  trailing={<View style={styles.announcementTrailing}>
+                    <Badge label={item.published ? 'Yayında' : 'Taslak'} tone={item.published ? 'success' : 'neutral'} />
+                    <Text variant="caption" tone="muted">{formatDate(item.publishAt ?? item.createdAt)}</Text>
+                  </View>}
                 />
               ))}
             </Card>
@@ -568,5 +594,6 @@ const styles = StyleSheet.create({
   reportActions: { gap: SPACING.xs },
   flex1: { flex: 1 },
   form: { gap: SPACING.md },
+  announcementTrailing: { alignItems: 'flex-end', gap: SPACING.xs },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
 });

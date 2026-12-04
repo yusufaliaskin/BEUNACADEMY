@@ -60,7 +60,12 @@ export interface StudioAdminRepository {
   }): Promise<Result<void>>;
 
   listStudents(): Promise<Result<readonly StudioStudent[]>>;
-  createAnnouncement(input: { readonly title: string; readonly body: string }): Promise<Result<StudioAnnouncement>>;
+  createAnnouncement(input: {
+    readonly title: string;
+    readonly body: string;
+    readonly audience?: 'all' | 'students' | 'admins';
+    readonly published?: boolean;
+  }): Promise<Result<StudioAnnouncement>>;
   listAnnouncements(): Promise<Result<readonly StudioAnnouncement[]>>;
   listAudit(): Promise<Result<readonly StudioAuditEntry[]>>;
 
