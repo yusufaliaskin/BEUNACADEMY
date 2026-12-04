@@ -6,7 +6,8 @@ import type { AuthRepository } from '@/contracts/repositories';
 import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
 import { useSignOut } from '@/features/auth/hooks/useAuth';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
-import { usePreferences, useUpdatePreferences } from '@/features/profile/hooks/useProfile';
+import { usePreferences, useProfile, useUpdatePreferences } from '@/features/profile/hooks/useProfile';
+import { UserAvatar } from '@/features/profile/ui/UserAvatar';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { clearPendingProtectedPath } from '@/providers/AuthSceneBoundary';
@@ -74,6 +75,7 @@ export function SettingsScreen({
 
   const signOutMutation = useSignOut(aRepo);
   const preferencesQuery = usePreferences(pRepo, accountId);
+  const profileQuery = useProfile(pRepo, accountId);
   const updatePrefsMutation = useUpdatePreferences(pRepo, accountId);
 
   const [logoutWarningVisible, setLogoutWarningVisible] = useState(false);
@@ -153,7 +155,23 @@ export function SettingsScreen({
       <Header title="Ayarlar & Güvenlik" showBack onBack={() => router.back()} />
 
       <Card style={styles.card}>
-        <Text variant="cardTitle">Hesap & Güvenlik</Text>
+        <View style={styles.accountHeader}>
+          <UserAvatar accountId={accountId} profileRepo={pRepo} size={48} testID="settings-avatar" />
+          <View style={styles.accountHeaderText}>
+            <Text variant="sectionTitle">
+              {profileQuery.data?.displayName ?? profileQuery.data?.username ?? 'Öğrenci'}
+            </Text>
+            <Text variant="caption" tone="secondary">{session?.user.email ?? 'E-posta yok'}</Text>
+          </View>
+        </View>
+        <Divider />
+        <ListRow
+          title="E-posta Değiştir"
+          subtitle="Doğrulama bağlantısı yeni adrese gönderilir"
+          onPress={() => router.push('/settings/email' as never)}
+          testID="settings-change-email-row"
+        />
+        <Divider />
         <ListRow
           title="Parola Değiştir"
           subtitle="Mevcut parolanızı doğrulayarak güncelleyin"
@@ -320,6 +338,15 @@ const styles = StyleSheet.create({
   },
   card: {
     gap: SPACING.md,
+  },
+  accountHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  accountHeaderText: {
+    flex: 1,
+    gap: 2,
   },
   dangerActions: {
     gap: SPACING.md,

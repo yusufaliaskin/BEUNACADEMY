@@ -57,6 +57,8 @@ function mapSupabaseSession(session: Session, isOfflineCached = false): AuthSess
       id: session.user.id,
       email: session.user.email ?? null,
       emailConfirmedAt: session.user.email_confirmed_at ?? null,
+      createdAt: session.user.created_at ?? null,
+      providers: Array.from(new Set((session.user.identities ?? []).map((identity) => identity.provider))),
     },
     expiresAtUnixSeconds: expiresAt,
     isOfflineCached,
@@ -611,6 +613,37 @@ export class SupabaseAuthRepository implements AuthRepository {
         }));
       }
       const { error } = await client.auth.updateUser({ password: newPassword });
+      if (error) {
+        const normalized = normalizeAuthError(error, 'updatePassword', correlationId);
+        logSafeError(normalized);
+        return err(normalized);
+      }
+      return ok(undefined);
+    } catch (caught) {
+      const normalized = normalizeAuthError(caught, 'updatePassword', correlationId);
+      logSafeError(normalized);
+      return err(normalized);
+    }
+  }
+
+  async updateEmail(newEmail: string): Promise<Result<void>> {
+    const email = newEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return err(new AppError({
+        code: 'VALIDATION',
+        messageKey: 'auth.emailInvalid',
+        safeMessage: 'Geçerli bir e-posta adresi girin.',
+        retryable: false,
+      }));
+    }
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+    const correlationId = generateCorrelationId();
+    try {
+      const { error } = await clientRes.data.auth.updateUser(
+        { email },
+        { emailRedirectTo: authCallbackUrl(getBrowserOrigin()) },
+      );
       if (error) {
         const normalized = normalizeAuthError(error, 'updatePassword', correlationId);
         logSafeError(normalized);

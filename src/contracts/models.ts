@@ -37,6 +37,8 @@ export interface AuthUser {
   readonly id: UserId;
   readonly email: string | null;
   readonly emailConfirmedAt: IsoUtcTimestamp | null;
+  readonly createdAt?: IsoUtcTimestamp | null;
+  readonly providers?: readonly string[];
 }
 
 export interface AuthSession {

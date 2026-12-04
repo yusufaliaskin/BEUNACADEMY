@@ -1,0 +1,100 @@
+import React, { useMemo, useState } from 'react';
+import { StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+import type { AuthRepository } from '@/contracts/repositories';
+import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
+import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { useAuthGate } from '@/providers/AuthGateContext';
+import { SPACING } from '@/design-system/tokens';
+import { Button, Card, ErrorState, Header, SafeKeyboardContainer, Screen, Text, TextField } from '@/design-system/primitives';
+
+export interface EmailChangeScreenProps {
+  readonly authRepo?: AuthRepository;
+}
+
+export function EmailChangeScreen({ authRepo }: EmailChangeScreenProps) {
+  const router = useRouter();
+  const { session } = useAuthGate();
+  const appServices = useOptionalAppServices();
+  const repo = useMemo(
+    () => authRepo ?? appServices?.auth ?? new SupabaseAuthRepository(),
+    [authRepo, appServices],
+  );
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+
+  const handleSubmit = async () => {
+    if (busy) return;
+    setError(null);
+    setSent(false);
+    if (!repo.updateEmail) {
+      setError('E-posta değiştirme bu sürümde kullanılamıyor.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await repo.updateEmail(email);
+      if (!result.ok) {
+        setError(result.error.safeMessage);
+        return;
+      }
+      setSent(true);
+      setEmail('');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!session) {
+    return (
+      <Screen contentStyle={styles.container}>
+        <Header title="E-posta Değiştir" showBack onBack={() => router.back()} />
+        <ErrorState message="E-posta değiştirmek için oturum açın." />
+      </Screen>
+    );
+  }
+
+  return (
+    <SafeKeyboardContainer>
+      <Screen scroll contentStyle={styles.container} testID="email-change-screen">
+        <Header title="E-posta Değiştir" showBack onBack={() => router.back()} />
+        <Card style={styles.card}>
+          <Text variant="caption" tone="secondary">Mevcut e-posta</Text>
+          <Text variant="body">{session.user.email ?? '—'}</Text>
+          <TextField
+            label="Yeni e-posta"
+            accessibilityLabel="Yeni e-posta"
+            placeholder="ornek@beun.edu.tr"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+          />
+          <Text variant="caption" tone="secondary">
+            Yeni adrese bir doğrulama bağlantısı gönderilir. Onaylanana kadar mevcut e-posta kullanılmaya devam eder.
+          </Text>
+          {error ? <Text variant="caption" tone="danger">{error}</Text> : null}
+          {sent ? <Text variant="caption" tone="success">Doğrulama bağlantısı gönderildi.</Text> : null}
+          <Button
+            label="Doğrulama Bağlantısı Gönder"
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={busy}
+            disabled={busy || !email.trim()}
+            onPress={() => void handleSubmit()}
+          />
+        </Card>
+      </Screen>
+    </SafeKeyboardContainer>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { gap: SPACING.lg },
+  card: { gap: SPACING.md },
+});

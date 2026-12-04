@@ -9,6 +9,11 @@ import { usePressMotion } from '@/design-system/motion';
 import { Text } from '@/design-system/primitives';
 
 const PROVIDER_LABELS: Record<AuthProviderId, string> = {
+  google: 'Google',
+  apple: 'Apple',
+};
+
+const PROVIDER_ACCESSIBILITY: Record<AuthProviderId, string> = {
   google: 'Google ile devam et',
   apple: 'Apple ile devam et',
 };
@@ -73,7 +78,9 @@ function SocialProviderButton({
   const isDisabled = disabled || !enabled || loading;
   const minTarget = getMinTouchTarget();
   const label = PROVIDER_LABELS[provider];
-  const accessibilityLabel = enabled ? label : `${label}, şu anda kullanılamıyor`;
+  const accessibilityLabel = enabled
+    ? PROVIDER_ACCESSIBILITY[provider]
+    : `${PROVIDER_ACCESSIBILITY[provider]}, şu anda kullanılamıyor`;
 
   return (
     <Animated.View style={[press.animatedStyle, styles.buttonWrap]}>
@@ -88,6 +95,7 @@ function SocialProviderButton({
         testID={testID}
         style={[
           styles.button,
+          styles.buttonCompact,
           {
             minHeight: Math.max(50, minTarget),
             backgroundColor: colors.surface,
@@ -144,18 +152,21 @@ export function SocialAuthButtons({
         <View style={[styles.dividerLine, { backgroundColor: colors.border.subtle }]} />
       </View>
 
-      {PROVIDER_ORDER.map((provider) => (
-        <SocialProviderButton
-          key={provider}
-          provider={provider}
-          enabled={isKnown && enabledProviders.includes(provider)}
-          loading={pendingProvider === provider}
-          disabled={disabled || pendingProvider !== null || !isKnown}
-          onPress={() => onProviderPress(provider)}
-          testID={`${testIDPrefix}-${provider}`}
-          markColor={colors.text.primary}
-        />
-      ))}
+      <View style={styles.providerRow}>
+        {PROVIDER_ORDER.map((provider) => (
+          <View key={provider} style={styles.providerCell}>
+            <SocialProviderButton
+              provider={provider}
+              enabled={isKnown && enabledProviders.includes(provider)}
+              loading={pendingProvider === provider}
+              disabled={disabled || pendingProvider !== null || !isKnown}
+              onPress={() => onProviderPress(provider)}
+              testID={`${testIDPrefix}-${provider}`}
+              markColor={colors.text.primary}
+            />
+          </View>
+        ))}
+      </View>
 
       {allDisabled ? (
         <Text variant="caption" tone="muted" align="center" style={styles.hint}>
@@ -169,6 +180,13 @@ export function SocialAuthButtons({
 const styles = StyleSheet.create({
   group: {
     gap: SPACING.sm,
+  },
+  providerRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  providerCell: {
+    flex: 1,
   },
   dividerRow: {
     flexDirection: 'row',
@@ -191,6 +209,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     gap: SPACING.sm,
   },
+  buttonCompact: {
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.md,
+    gap: SPACING.xs,
+  },
   iconSlot: {
     width: 22,
     height: 22,
@@ -198,7 +221,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   label: {
-    flex: 1,
+    flexShrink: 1,
   },
   hint: {
     marginTop: SPACING.xs,

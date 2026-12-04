@@ -24,6 +24,19 @@ import {
 
 const STUDIO_ALLOWED_ROLES: readonly UserRole[] = ['admin', 'creator', 'moderator'];
 
+function formatMemberSince(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  return `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`;
+}
+
+function providerLabel(provider: string): string {
+  if (provider === 'google') return 'Google';
+  if (provider === 'apple') return 'Apple';
+  if (provider === 'email') return 'E-posta';
+  return provider;
+}
+
 const ROLE_LABELS: Record<UserRole, string> = {
   user: 'Öğrenci',
   creator: 'İçerik Üreticisi',
@@ -91,6 +104,20 @@ export function ProfileScreen({
       />
       <Divider />
       <ListRow
+        title="E-posta Adresini Değiştir"
+        leading={<Icon name="mail-outline" size={20} tone="secondary" />}
+        subtitle={session?.user.email ?? 'Doğrulama bağlantısı gönderilir'}
+        onPress={() => router.push('/settings/email')}
+      />
+      <Divider />
+      <ListRow
+        title="Parola Değiştir"
+        leading={<Icon name="lock-closed-outline" size={20} tone="secondary" />}
+        subtitle="Mevcut parolanızı doğrulayarak güncelleyin"
+        onPress={() => router.push('/settings/password')}
+      />
+      <Divider />
+      <ListRow
         title="Ayarlar & Güvenlik"
         leading={<Icon name="settings-outline" size={20} tone="secondary" />}
         subtitle="Tema, erişilebilirlik ve hesap"
@@ -153,6 +180,21 @@ export function ProfileScreen({
               <Badge label={ROLE_LABELS[profile.role]} tone="accent" />
             </View>
           </View>
+          <View style={styles.accountMeta}>
+            <Text variant="caption" tone="secondary">{session?.user.email ?? 'E-posta yok'}</Text>
+            {session?.user.createdAt ? (
+              <Text variant="caption" tone="muted">
+                Üyelik: {formatMemberSince(session.user.createdAt)}
+              </Text>
+            ) : null}
+            {session?.user.providers && session.user.providers.length > 0 ? (
+              <View style={styles.providerBadges}>
+                {session.user.providers.map((provider) => (
+                  <Badge key={provider} label={providerLabel(provider)} tone="neutral" />
+                ))}
+              </View>
+            ) : null}
+          </View>
           {profile.bio ? (
             <Text variant="body" tone="secondary">
               {profile.bio}
@@ -197,6 +239,14 @@ const styles = StyleSheet.create({
   },
   menuCard: {
     paddingVertical: SPACING.xs,
+  },
+  accountMeta: {
+    gap: SPACING.xs,
+  },
+  providerBadges: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.xs,
   },
   statsRow: {
     flexDirection: 'row',
