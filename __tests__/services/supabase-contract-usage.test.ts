@@ -56,6 +56,7 @@ const EXPECTED_TABLES = [
   'final_questions',
   'learning_path_courses',
   'learning_paths',
+  'legal_documents',
   'lesson_assets',
   'lesson_blocks',
   'lesson_progress',
@@ -67,6 +68,8 @@ const EXPECTED_TABLES = [
   'questions',
   'quiz_attempts',
   'quizzes',
+  'support_requests',
+  'user_legal_acceptances',
   'user_settings',
   'v_course_catalog',
 ] as const;
