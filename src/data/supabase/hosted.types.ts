@@ -16,28 +16,40 @@ export type Database = {
     Tables: {
       announcements: {
         Row: {
+          audience: string
+          audience_user_id: string | null
           body: string
           created_at: string
           created_by: string | null
           href: string | null
           id: string
+          publish_at: string
+          published: boolean
           title: string
         }
         ComputedFields: never
         Insert: {
+          audience?: string
+          audience_user_id?: string | null
           body: string
           created_at?: string
           created_by?: string | null
           href?: string | null
           id?: string
+          publish_at?: string
+          published?: boolean
           title: string
         }
         Update: {
+          audience?: string
+          audience_user_id?: string | null
           body?: string
           created_at?: string
           created_by?: string | null
           href?: string | null
           id?: string
+          publish_at?: string
+          published?: boolean
           title?: string
         }
         Relationships: [

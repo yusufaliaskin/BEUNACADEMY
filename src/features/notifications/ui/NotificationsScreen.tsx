@@ -120,7 +120,10 @@ export function NotificationsScreen({
 
       {announcements.length > 0 ? (
         <Card style={styles.card} testID="announcements-feed">
-          <Text variant="sectionTitle">Duyurular</Text>
+          <View style={styles.sectionHeader}>
+            <Text variant="sectionTitle">Duyurular</Text>
+            <Button label="Tümü" variant="ghost" size="md" onPress={() => router.push('/announcements' as never)} />
+          </View>
           {announcements.map((item) => (
             <View key={item.id} style={styles.announcement}>
               <Text variant="label">{item.title}</Text>
@@ -185,5 +188,10 @@ const styles = StyleSheet.create({
   announcement: {
     gap: SPACING.xs,
     paddingVertical: SPACING.sm,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
 });
