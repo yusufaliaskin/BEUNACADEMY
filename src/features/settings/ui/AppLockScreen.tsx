@@ -66,7 +66,7 @@ export function AppLockScreen() {
           />
         ) : (
           <Text variant="caption" tone="muted">
-            PENDING_NATIVE_BUILD: expo-local-authentication modülü mevcut build'e dahil değil.
+            PENDING_NATIVE_BUILD: expo-local-authentication modülü mevcut build’e dahil değil.
             Ayar kaydedilir ancak kilit yalnız modülün bulunduğu build’de uygulanır.
           </Text>
         )}
