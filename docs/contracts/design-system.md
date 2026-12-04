@@ -3,7 +3,7 @@
 - **Paket ID:** `P00-Reference-V5`
 - **Sahip:** `@reference`
 - **Tarih:** `2026-11-26`
-- **Bağlayıcı Kaynaklar:** `docs/master/02_URUN_MARKA_FIGMA.md`, `09_MOTION_ADAPTIVE_UI.md`, `docs/contracts/brand-source.md`, `docs/contracts/platform-technical-references.md`, `.agents/skills/expo-design-system/SKILL.md`
+- **Bağlayıcı Kaynaklar:** `docs/contracts/brand-source.md`, `docs/contracts/design-system-props.md`, `docs/contracts/motion-inventory.md`
 - **Mevcut Kod Kaynağı ("Adopt Before You Build"):** `src/design-system/` (`tokens/`, `primitives/`, `learning/`, `navigation/`, `motion/`, `layout/`)
 
 ---

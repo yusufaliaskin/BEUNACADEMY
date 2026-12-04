@@ -14,5 +14,5 @@ Güvenlik açığını herkese açık issue olarak açmayın. BEÜN BT ekibine �
 
 - Yazma işlemleri RLS + SECURITY DEFINER RPC'ler üzerinden yürür; anon rolü dahili fonksiyonlardan arındırılmıştır.
 - Tüm SECURITY DEFINER fonksiyonları explicit `search_path` kullanır.
-- Supabase Dashboard'da leaked password protection açılmalıdır (`artifacts/supabase-manual/SUPABASE_SETUP_TR.md` §9).
+- Supabase Dashboard'da leaked password protection açılmalıdır.
 - Google/Apple OAuth yalnız Dashboard'da sağlayıcı açıldıktan sonra kullanılabilir.

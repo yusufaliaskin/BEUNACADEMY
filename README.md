@@ -44,8 +44,8 @@ cp .env.example .env.local   # public Supabase URL + publishable key
 ## Doğrulama
 
 - TypeScript 0 hata, ESLint 0 hata, Jest 43 suite / 327 test.
-- Hosted kabul: kimlik doğrulama, katalog, kayıt, ders tamamlama, quiz/practice/final, proje/yol/rapor, bildirim/materyal E2E kanıtları `artifacts/supabase-manual/verify/` altında.
-- Erişilebilirlik: axe WCAG 2.0/2.1 A+AA taramasında ana rotalarda 0 ihlal (`scripts/e2e/v103-routes.cjs`, görsel kanıtlar `artifacts/v10.3/`).
+- Hosted kabul: kimlik doğrulama, katalog, kayıt, ders tamamlama, quiz/practice/final, proje/yol/rapor, bildirim/materyal E2E doğrulaması yapıldı; kanıt çıktıları yerel QA arşivinde tutulur ve repoya dahil edilmez.
+- Erişilebilirlik: axe WCAG 2.0/2.1 A+AA taramasında ana rotalarda 0 ihlal (`scripts/e2e/v103-routes.cjs`).
 - Standalone smoke: `npx expo export --platform android` çıktısı Metro/localhost gerektirmez.
 
 ## Android build
@@ -66,14 +66,14 @@ export BEUN_RELEASE_STORE_PASSWORD=*** BEUN_RELEASE_KEY_ALIAS=beun BEUN_RELEASE_
 ./gradlew bundleRelease -PreactNativeArchitectures=arm64-v8a
 ```
 
-Keystore ve parolalar repoya girmez. Test APK'sı (debug sertifikalı, standalone): `artifacts/v10.5/beun-academy-release-debug-key.apk`.
+Keystore ve parolalar repoya girmez. Internal test APK'sı (`assembleInternal`, debug sertifikalı, standalone) ayrı teslimat klasöründe dağıtılır; repoya dahil edilmez.
 
 ## Belgeler
 
-- [Bağlayıcı kapsam](BEUN_CODEX_MASTER.md)
+- [API sözleşmesi](docs/contracts/api.md)
+- [Veri sınırı](docs/contracts/data-boundary.md)
+- [Beş kurs sözleşmesi](docs/contracts/five-courses-contract.md)
 - [Backend boşlukları](docs/shared-backend/BACKEND_GAPS.md)
-- [Kurulum ve hosted adımları](artifacts/supabase-manual/SUPABASE_SETUP_TR.md)
-- [Devam kaydı](.argon/CONTINUATION_STATE.md)
 
 ## Lisans
 

@@ -74,3 +74,15 @@ Thumbs.db
 *.pem
 
 artifacts/v10.4/export/
+
+# Local-only agent workspace, planning archive and QA evidence
+/.agents/
+/.argon/
+/artifacts/
+/docs/master/
+/docs/design-audit/
+/AGENTS.md
+/BEUN_CODEX_MASTER.md
+
+# Local scratch scripts
+/scripts/tmp-*
