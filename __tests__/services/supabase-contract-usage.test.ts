@@ -71,6 +71,7 @@ const EXPECTED_TABLES = [
   'questions',
   'quiz_attempts',
   'quizzes',
+  'search_history',
   'study_plans',
   'support_requests',
   'user_legal_acceptances',
