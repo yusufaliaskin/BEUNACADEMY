@@ -22,6 +22,18 @@ type LegalDb = { public: { Tables: {
   user_legal_acceptances: { Row: { id: string; user_id: string; document_id: string; accepted_at: string }; Insert: { user_id: string; document_id: string }; Update: never; Relationships: [] };
 }; Views: Record<never, never>; Functions: Record<never, never> } };
 
+export function latestPublishedRows<
+  T extends { readonly document_type: string; readonly locale: string; readonly version: number },
+>(rows: readonly T[]): T[] {
+  const latest = new Map<string, T>();
+  for (const row of rows) {
+    const key = `${row.document_type}:${row.locale}`;
+    const current = latest.get(key);
+    if (!current || row.version > current.version) latest.set(key, row);
+  }
+  return [...latest.values()];
+}
+
 function client(): SupabaseClient<LegalDb> | null {
   const result = getSupabaseClient();
   return result.ok ? (result.data as unknown as SupabaseClient<LegalDb>) : null;
@@ -32,13 +44,7 @@ export async function listPublishedLegalDocuments(): Promise<LegalDocument[]> {
   if (!c) return [];
   const { data, error } = await c.from('legal_documents').select('*').eq('status', 'published').order('document_type').order('version', { ascending: false });
   if (error) throw error;
-  const latest = new Map<string, (typeof data)[number]>();
-  for (const row of data ?? []) {
-    const key = `${row.document_type}:${row.locale}`;
-    const current = latest.get(key);
-    if (!current || row.version > current.version) latest.set(key, row);
-  }
-  return [...latest.values()].map((row) => ({
+  return latestPublishedRows(data ?? []).map((row) => ({
     id: row.id, documentType: row.document_type as LegalDocument['documentType'],
     version: row.version, title: row.title, content: row.content, locale: row.locale,
     effectiveAt: row.effective_at, publishedAt: row.published_at,
