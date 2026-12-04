@@ -11,6 +11,13 @@
 | V10.5 | PASS | Jest 327/327, arm64 debug+release APK, AAB, GitHub paketi; cihaz NOT_RUN |
 | V11.0 | BLOCKED | QA görevleri tamam; production signing + cihaz yok → PASS verilmedi |
 
+## V11.1 — STANDALONE TEST APK (2026-12-04)
+
+- **Durum: PASS (APK üretildi ve doğrulandı; cihaz testi NOT_RUN).** Ayrı `internal` variant: release R8/shrink/Hermes + debug sertifikası. Production signing guard korunur (debug fallback yok); guard yalnız `:app` release task'larını denetler, `assembleInternal` etkilenmez.
+- **Build:** `android:app:assembleInternal` **BUILD SUCCESSFUL 15m26s**. APK 37,546,377 B, SHA-256 `53b6af27…8ddb0`, `dev.beun.academy` 1.0.0 (1), minSdk 24 / targetSdk 36, arm64-v8a, 25 native lib (sqlite yok), Hermes bundle 5,862,684 B, hosted URL gömülü, secret/JWT yok, V2 **Android Debug** imza.
+- **Teslimat:** `C:\Users\yusuf\Desktop\BEUN Academy APK\` → `BEUN-Academy.apk`, `SHA256SUMS.txt`, `APK-BILGILERI.txt`. Cihaz/emülatör yok → kurulum NOT_RUN.
+- **GitHub:** origin/main `dee840e`; `modules/beun-liquid-glass/android/build/` (165 build çıktısı) takipten çıkarıldı. V11.1 kaynak commit `6b115fc`, build config `d037bda`.
+
 ## V11.0 — FINAL QA & RELEASE CLOSURE (2026-12-03)
 
 **Durum: BLOCKED (PASS değil).** Uygulanabilir Task 01–04, 06, 07 tamamlandı; production signing ve cihaz doğrulaması haricî engel.
