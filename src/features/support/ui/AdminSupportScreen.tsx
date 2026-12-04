@@ -7,8 +7,16 @@ import {
 } from '@/design-system/primitives';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import {
-  listAllSupportRequests, listSupportStudentNames, updateSupportRequest, type SupportRequest, type SupportStatus,
+  listAllSupportRequests, listSupportStudentNames, updateSupportRequest, type SupportCategory, type SupportRequest, type SupportStatus,
 } from '@/features/support/data/supportRepository';
+
+const CATEGORY_OPTIONS: { value: SupportCategory; label: string }[] = [
+  { value: 'technical', label: 'Teknik sorun' },
+  { value: 'feature', label: 'Özellik önerisi' },
+  { value: 'account', label: 'Hesap' },
+  { value: 'content', label: 'İçerik' },
+  { value: 'other', label: 'Diğer' },
+];
 
 const STATUS_OPTIONS: { value: SupportStatus; label: string }[] = [
   { value: 'open', label: 'Açık' },
@@ -24,6 +32,7 @@ export function AdminSupportScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | SupportStatus>('all');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | SupportCategory>('all');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<SupportRequest | null>(null);
   const [responseDraft, setResponseDraft] = useState('');
@@ -62,11 +71,13 @@ export function AdminSupportScreen() {
 
   const filtered = useMemo(() => requests.filter((item) => {
     if (filter !== 'all' && item.status !== filter) return false;
+    if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
     if (!search.trim()) return true;
     const needle = search.toLocaleLowerCase('tr-TR');
     return item.subject.toLocaleLowerCase('tr-TR').includes(needle)
-      || item.description.toLocaleLowerCase('tr-TR').includes(needle);
-  }), [requests, filter, search]);
+      || item.description.toLocaleLowerCase('tr-TR').includes(needle)
+      || (studentNames[item.userId] ?? '').toLocaleLowerCase('tr-TR').includes(needle);
+  }), [requests, filter, categoryFilter, search, studentNames]);
 
   const openRequest = (item: SupportRequest) => {
     setSelected(item);
@@ -97,7 +108,7 @@ export function AdminSupportScreen() {
       <Header title="Destek Yönetimi" showBack onBack={() => router.back()} />
       <TextField label="Ara" value={search} onChangeText={setSearch} placeholder="Konu veya açıklama" />
       <View style={styles.chips}>
-        <Button label="Tümü" variant={filter === 'all' ? 'primary' : 'secondary'} size="md" onPress={() => setFilter('all')} />
+        <Button label="Tümü" variant={filter === 'all' && categoryFilter === 'all' ? 'primary' : 'secondary'} size="md" onPress={() => { setFilter('all'); setCategoryFilter('all'); }} />
         {STATUS_OPTIONS.map((option) => (
           <Button
             key={option.value}
@@ -105,6 +116,17 @@ export function AdminSupportScreen() {
             variant={filter === option.value ? 'primary' : 'secondary'}
             size="md"
             onPress={() => setFilter(option.value)}
+          />
+        ))}
+      </View>
+      <View style={styles.chips}>
+        {CATEGORY_OPTIONS.map((option) => (
+          <Button
+            key={option.value}
+            label={option.label}
+            variant={categoryFilter === option.value ? 'primary' : 'secondary'}
+            size="md"
+            onPress={() => setCategoryFilter(option.value)}
           />
         ))}
       </View>
@@ -118,7 +140,7 @@ export function AdminSupportScreen() {
             <Badge label={STATUS_OPTIONS.find((s) => s.value === item.status)?.label ?? item.status} tone={item.status === 'resolved' ? 'success' : 'neutral'} />
           </View>
           <Text variant="caption" tone="secondary">
-            Talep No: {item.id.slice(0, 8).toUpperCase()} · Öğrenci: {studentNames[item.userId] ?? item.userId.slice(0, 8)} · {item.category}
+            Talep No: {item.id.slice(0, 8).toUpperCase()} · Öğrenci: {studentNames[item.userId] ?? item.userId.slice(0, 8)} · {CATEGORY_OPTIONS.find((c) => c.value === item.category)?.label ?? item.category}
           </Text>
           <Text variant="caption" tone="muted">{item.createdAt.slice(0, 16).replace('T', ' ')}</Text>
           {selected?.id === item.id ? (
