@@ -67,6 +67,7 @@ export interface StudioAdminRepository {
     readonly published?: boolean;
   }): Promise<Result<StudioAnnouncement>>;
   listAnnouncements(): Promise<Result<readonly StudioAnnouncement[]>>;
+  updateAnnouncement(id: string, input: { readonly published?: boolean }): Promise<Result<void>>;
   listAudit(): Promise<Result<readonly StudioAuditEntry[]>>;
 
   listVersions(courseId: string): Promise<Result<readonly StudioVersion[]>>;

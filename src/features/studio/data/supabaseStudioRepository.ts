@@ -54,6 +54,7 @@ interface LooseRowQuery extends PromiseLike<{ data: unknown; error: unknown }> {
   eq(column: string, value: unknown): LooseRowQuery;
   in(column: string, values: readonly unknown[]): LooseRowQuery;
   insert(values: Record<string, unknown> | Record<string, unknown>[]): LooseRowQuery;
+  update(values: Record<string, unknown>): LooseRowQuery;
   upsert(values: Record<string, unknown> | Record<string, unknown>[]): LooseRowQuery;
   delete(): LooseRowQuery;
   order(column: string, options?: { ascending?: boolean }): LooseRowQuery;
@@ -932,6 +933,20 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
         id: row.id, title: row.title, body: row.body, audience: row.audience,
         published: row.published, publishAt: row.publish_at, createdAt: row.created_at,
       });
+    });
+  }
+
+  async updateAnnouncement(id: string, input: { readonly published?: boolean }): Promise<Result<void>> {
+    return this.withAdmin(async (client, signal) => {
+      const { error } = await looseRows(client, 'announcements')
+        .update({
+          ...(input.published !== undefined ? { published: input.published } : {}),
+          ...(input.published !== undefined ? { publish_at: new Date().toISOString() } : {}),
+        })
+        .eq('id', id)
+        .abortSignal(signal);
+      if (error) throw error;
+      return ok(undefined);
     });
   }
 

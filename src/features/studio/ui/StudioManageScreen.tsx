@@ -261,6 +261,26 @@ export function StudioManageScreen() {
     );
   }
 
+  const toggleAnnouncement = async (item: StudioAnnouncement) => {
+    if (busy) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const result = await repo.updateAnnouncement(item.id, { published: !item.published });
+      if (!result.ok) {
+        setMessage(result.error.safeMessage);
+        return;
+      }
+      setMessage(item.published ? 'Duyuru yayından kaldırıldı' : 'Duyuru yayınlandı');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['studio', 'announcements'] }),
+        queryClient.invalidateQueries({ queryKey: ['studio', 'audit'] }),
+      ]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const publishAnnouncement = async () => {
     if (busy) return;
     if (!announcementTitle.trim() || !announcementBody.trim()) {
@@ -368,6 +388,13 @@ export function StudioManageScreen() {
                   trailing={<View style={styles.announcementTrailing}>
                     <Badge label={item.published ? 'Yayında' : 'Taslak'} tone={item.published ? 'success' : 'neutral'} />
                     <Text variant="caption" tone="muted">{formatDate(item.publishAt ?? item.createdAt)}</Text>
+                    <Button
+                      label={item.published ? 'Yayından Kaldır' : 'Yayınla'}
+                      variant={item.published ? 'ghost' : 'secondary'}
+                      size="md"
+                      loading={busy}
+                      onPress={() => void toggleAnnouncement(item)}
+                    />
                   </View>}
                 />
               ))}
