@@ -577,4 +577,44 @@ describe('B1 — Auth, PKCE, SecureStore, Account Isolation, Catalog & Enrollmen
       }
     });
   });
+
+  describe('MFA sign-in challenge', () => {
+    function mfaClient(overrides: Record<string, jest.Mock> = {}) {
+      return {
+        auth: {
+          mfa: {
+            getAuthenticatorAssuranceLevel: overrides.getLevel ?? jest.fn().mockResolvedValue({ data: { currentLevel: 'aal1', nextLevel: 'aal2' }, error: null }),
+            listFactors: overrides.listFactors ?? jest.fn().mockResolvedValue({ data: { totp: [{ id: 'factor-1', status: 'verified' }] }, error: null }),
+            challenge: overrides.challenge ?? jest.fn().mockResolvedValue({ data: { id: 'challenge-1' }, error: null }),
+            verify: overrides.verify ?? jest.fn().mockResolvedValue({ data: {}, error: null }),
+          },
+          getSession: overrides.getSession ?? jest.fn().mockResolvedValue({
+            data: { session: { user: { id: 'mfa-user' }, expires_at: Math.floor(Date.now() / 1000) + 3600 } },
+            error: null,
+          }),
+        },
+      } as never;
+    }
+
+    it('detects and completes the aal2 TOTP challenge', async () => {
+      const client = mfaClient();
+      const repo = new SupabaseAuthRepository({ client, accountScope: new AccountScopeManager() });
+      const pending = await repo.getPendingMfa();
+      expect(pending).toMatchObject({ ok: true, data: { factorId: 'factor-1' } });
+      const result = await repo.verifyMfaCode('123456');
+      expect(result.ok).toBe(true);
+      expect((client as unknown as { auth: { mfa: { verify: jest.Mock } } }).auth.mfa.verify)
+        .toHaveBeenCalledWith({ factorId: 'factor-1', challengeId: 'challenge-1', code: '123456' });
+    });
+
+    it('returns no pending factor for aal1-only sessions and rejects malformed codes', async () => {
+      const repo = new SupabaseAuthRepository({
+        client: mfaClient({ getLevel: jest.fn().mockResolvedValue({ data: { currentLevel: 'aal1', nextLevel: 'aal1' }, error: null }) }),
+        accountScope: new AccountScopeManager(),
+      });
+      expect(await repo.getPendingMfa()).toMatchObject({ ok: true, data: null });
+      const result = await repo.verifyMfaCode('12ab');
+      expect(result.ok).toBe(false);
+    });
+  });
 });
