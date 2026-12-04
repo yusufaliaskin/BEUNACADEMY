@@ -4,12 +4,12 @@ import { useRouter } from 'expo-router';
 import type { UserId, UserRole } from '@/contracts/models';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { useProfile } from '@/features/profile/hooks/useProfile';
+import { UserAvatar } from './UserAvatar';
 import { GuestAuthSheet } from '@/components/GuestAuthSheet';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { SPACING } from '@/design-system/tokens';
 import {
-  Avatar,
   Badge,
   Card,
   Divider,
@@ -135,10 +135,11 @@ export function ProfileScreen({
       ) : profile ? (
         <Card style={styles.profileCard}>
           <View style={styles.identityRow}>
-            <Avatar
-              name={profile.displayName ?? profile.username ?? 'Öğrenci'}
-              uri={profile.avatarUrl}
+            <UserAvatar
+              accountId={accountId}
+              profileRepo={pRepo}
               size={64}
+              testID="profile-avatar"
             />
             <View style={styles.identityText}>
               <Text variant="sectionTitle">

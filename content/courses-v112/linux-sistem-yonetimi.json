@@ -14,7 +14,7 @@
     "title": "Linux ve Sistem Yönetimi",
     "subtitle": "Terminalden servis yönetimine uygulamalı Linux becerileri",
     "description": "Linux işletim sisteminin yapısını, dosya sistemi hiyerarşisini, kullanıcı ve izin yönetimini, süreç ve paket yönetimini güvenli laboratuvar yaklaşımıyla öğrenin. Dersler boyunca gerçek komutları güvenli kullanım kurallarıyla uygular, sistem sağlığını kontrol eder ve temel güvenlik sertleştirmesi yaparsınız.",
-    "coverKey": "course-beun-linux-101/cover.webp",
+    "coverKey": "course-beun-linux-101/cover.png",
     "difficulty": "beginner",
     "estimatedMinutes": 320,
     "outcomes": [

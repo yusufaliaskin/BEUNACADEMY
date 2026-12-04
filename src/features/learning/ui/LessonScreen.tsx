@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -119,7 +119,40 @@ function LessonScreenContent({
     [learningRepo, appServices],
   );
 
-  const detailQuery = useLessonDetail(resolvedCatalogRepo, accountId, courseId, lessonId);
+  // The lesson route may arrive without a courseId (older deep links / quiz
+  // hand-offs). Resolve it from the hosted curriculum instead of leaving the
+  // query disabled forever (which caused an endless loading state).
+  const [resolvedCourseId, setResolvedCourseId] = useState(courseId);
+  const [resolveError, setResolveError] = useState<string | null>(null);
+  const [resolveAttempt, setResolveAttempt] = useState(0);
+  useEffect(() => {
+    setResolvedCourseId(courseId);
+  }, [courseId]);
+  useEffect(() => {
+    if (courseId || !lessonId || !accountId) return;
+    let active = true;
+    setResolveError(null);
+    void resolvedCatalogRepo.resolveLessonCourse(accountId, lessonId).then((result) => {
+      if (!active) return;
+      if (result.ok) setResolvedCourseId(result.data);
+      else setResolveError(result.error.safeMessage);
+    });
+    return () => {
+      active = false;
+    };
+  }, [accountId, courseId, lessonId, resolvedCatalogRepo, resolveAttempt]);
+  const effectiveCourseId = resolvedCourseId;
+  const detailQuery = useLessonDetail(resolvedCatalogRepo, accountId, effectiveCourseId, lessonId);
+  // Watchdog so a stalled request can never leave the reader on an endless skeleton.
+  const [loadTimedOut, setLoadTimedOut] = useState(false);
+  useEffect(() => {
+    if (!detailQuery.isLoading) {
+      setLoadTimedOut(false);
+      return;
+    }
+    const timer = setTimeout(() => setLoadTimedOut(true), 12000);
+    return () => clearTimeout(timer);
+  }, [detailQuery.isLoading, lessonId]);
   const markStartedMutation = useMarkLessonStarted(resolvedLearningRepo);
   const completeLessonMutation = useCompleteLesson(resolvedLearningRepo, accountId, courseId);
   const [startedLocally, setStartedLocally] = useState(false);
@@ -206,7 +239,36 @@ function LessonScreenContent({
     );
   }, [completeLessonMutation, detail, navigateToQuiz]);
 
-  if (!lessonDetailOverride && detailQuery.isLoading) {
+  if (!lessonDetailOverride && !courseId && !effectiveCourseId && resolveError) {
+    return (
+      <Screen testID="lesson-resolve-error">
+        <Header title="Ders" showBack onBack={() => router.back()} />
+        <ErrorState
+          message={resolveError}
+          onRetry={() => {
+            setResolvedCourseId('');
+            setResolveAttempt((attempt) => attempt + 1);
+          }}
+        />
+      </Screen>
+    );
+  }
+
+  if (!lessonDetailOverride && (!courseId && !effectiveCourseId || detailQuery.isLoading)) {
+    if (loadTimedOut) {
+      return (
+        <Screen testID="lesson-load-timeout">
+          <Header title="Ders" showBack onBack={() => router.back()} />
+          <ErrorState
+            message="Ders yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin."
+            onRetry={() => {
+              setLoadTimedOut(false);
+              void detailQuery.refetch();
+            }}
+          />
+        </Screen>
+      );
+    }
     return (
       <Screen testID="lesson-loading-state">
         <Header title="Ders Yükleniyor" showBack onBack={() => router.back()} />

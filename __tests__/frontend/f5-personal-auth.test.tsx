@@ -323,7 +323,6 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
     expect(screen.getByRole('button', { name: 'Şifremi unuttum' })).toBeTruthy();
     expect(screen.getByTestId('login-provider-google')).toBeDisabled();
     expect(screen.getByTestId('login-provider-apple')).toBeDisabled();
-    expect(screen.getByTestId('login-provider-github')).toBeDisabled();
   });
 
   test('shows only the hosted OAuth providers reported enabled', async () => {
@@ -334,10 +333,11 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
         listSignInProviders: jest.fn().mockResolvedValue(ok(['google'])),
       });
       await renderWithProviders(<LoginScreen authRepo={auth} />, { authStatus: 'unauthenticated', session: null });
-      expect(await screen.findByTestId('login-provider-google')).not.toBeDisabled();
+      await waitFor(() => {
+        expect(screen.getByTestId('login-provider-google')).not.toBeDisabled();
+      });
       expect(screen.getByTestId('login-provider-apple')).toBeDisabled();
-      expect(screen.getByTestId('login-provider-github')).toBeDisabled();
-    } finally {
+      } finally {
       platform.restore();
     }
   });

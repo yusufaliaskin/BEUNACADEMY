@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import type { UserId } from '@/contracts/models';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { sanitizeProfileUpdate } from '@/features/profile/domain/profileValidation';
-import { useProfile, useUpdateProfile } from '@/features/profile/hooks/useProfile';
+import { useProfile, useRemoveAvatar, useUpdateProfile, useUploadAvatar } from '@/features/profile/hooks/useProfile';
+import { UserAvatar } from './UserAvatar';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -44,6 +46,10 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
   );
   const profileQuery = useProfile(repo, accountId);
   const updateMutation = useUpdateProfile(repo, accountId);
+  const uploadAvatarMutation = useUploadAvatar(repo, accountId);
+  const removeAvatarMutation = useRemoveAvatar(repo, accountId);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
 
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
@@ -60,6 +66,53 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
       setBio(profileQuery.data.bio ?? '');
     }
   }, [profileQuery.data]);
+
+  const handlePickAvatar = async () => {
+    if (uploadAvatarMutation.isPending) return;
+    setAvatarError(null);
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setAvatarError('Profil fotoğrafı seçmek için galeri erişim izni gerekiyor.');
+      return;
+    }
+    const picked = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (picked.canceled || !picked.assets[0]) return;
+    const asset = picked.assets[0];
+    const mimeType = asset.mimeType ?? 'image/jpeg';
+    setAvatarPreview(asset.uri);
+    try {
+      await uploadAvatarMutation.mutateAsync({ uri: asset.uri, mimeType });
+      setAvatarPreview(null);
+      setSavedVisible(true);
+    } catch (error) {
+      setAvatarPreview(null);
+      setAvatarError(error && typeof error === 'object' && 'safeMessage' in error
+        ? String((error as { safeMessage: string }).safeMessage)
+        : 'Profil fotoğrafı yüklenemedi.');
+    }
+  };
+
+  const handleRemoveAvatar = () => {
+    Alert.alert('Profil fotoğrafını kaldır', 'Varsayılan avatara dönmek istiyor musunuz?', [
+      { text: 'Vazgeç', style: 'cancel' },
+      {
+        text: 'Kaldır',
+        style: 'destructive',
+        onPress: () => {
+          setAvatarError(null);
+          removeAvatarMutation.mutate(undefined, {
+            onSuccess: () => setSavedVisible(true),
+            onError: (error) => setAvatarError(error.safeMessage || 'Fotoğraf kaldırılamadı.'),
+          });
+        },
+      },
+    ]);
+  };
 
   const handleSave = async () => {
     if (updateMutation.isPending) return;
@@ -107,6 +160,45 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
           />
         ) : (
           <Card style={styles.card}>
+            <View style={styles.avatarRow}>
+              <UserAvatar
+                accountId={accountId}
+                profileRepo={repo}
+                size={88}
+                uriOverride={avatarPreview}
+                testID="edit-profile-avatar"
+              />
+              <View style={styles.avatarActions}>
+                <Button
+                  label="Fotoğraf Seç"
+                  variant="secondary"
+                  size="md"
+                  loading={uploadAvatarMutation.isPending}
+                  disabled={uploadAvatarMutation.isPending || removeAvatarMutation.isPending}
+                  onPress={() => void handlePickAvatar()}
+                  testID="edit-profile-pick-avatar"
+                />
+                {profileQuery.data?.avatarUrl || avatarPreview ? (
+                  <Button
+                    label="Kaldır"
+                    variant="ghost"
+                    size="md"
+                    disabled={uploadAvatarMutation.isPending || removeAvatarMutation.isPending}
+                    onPress={handleRemoveAvatar}
+                    testID="edit-profile-remove-avatar"
+                  />
+                ) : null}
+                {uploadAvatarMutation.isPending ? (
+                  <View style={styles.avatarStatus}>
+                    <ActivityIndicator size="small" color={colors.text.secondary} />
+                    <Text variant="caption" tone="secondary">Yükleniyor…</Text>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+            {avatarError ? (
+              <Text variant="caption" tone="danger">{avatarError}</Text>
+            ) : null}
             <TextField
               label="Görünen Ad"
               accessibilityLabel="Görünen Ad"
@@ -173,6 +265,20 @@ const styles = StyleSheet.create({
   },
   card: {
     gap: SPACING.md,
+  },
+  avatarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.lg,
+  },
+  avatarActions: {
+    flex: 1,
+    gap: SPACING.xs,
+  },
+  avatarStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
   },
   errorBox: {
     borderWidth: 1,

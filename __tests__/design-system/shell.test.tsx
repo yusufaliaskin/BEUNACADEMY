@@ -62,8 +62,7 @@ describe('F1 Mobile Shell & Routes', () => {
         <IndexScreen />
       </RootProviders>,
     );
-    expect(screen.getByText('Beün Academy')).toBeTruthy();
-    expect(screen.getByText('Oturum kontrol ediliyor…')).toBeTruthy();
+    expect(screen.getByTestId('splash-brand-logo')).toBeTruthy();
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
@@ -73,7 +72,7 @@ describe('F1 Mobile Shell & Routes', () => {
         <IndexScreen />
       </RootProviders>,
     );
-    expect(screen.getByText('Beün Academy')).toBeTruthy();
+    expect(screen.getByTestId('splash-brand-logo')).toBeTruthy();
     expect(mockReplace).toHaveBeenCalledWith('/(auth)/onboarding');
   });
 

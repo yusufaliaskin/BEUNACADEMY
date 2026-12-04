@@ -14,7 +14,7 @@
     "title": "Bilgisayar Ağları ve Ağ Yönetimi",
     "subtitle": "Ağ topolojilerinden subnetting ve sorun gidermeye",
     "description": "Veri iletişiminin temellerini, OSI ve TCP/IP modellerini, IPv4/IPv6 adreslemeyi, DNS/DHCP/NAT servislerini ve ağ sorun giderme yöntemlerini uygulamalı örneklerle öğrenin. Küçük bir ofis ağı için adres planı hazırlayacak ve bağlantı problemlerini sistematik biçimde analiz edeceksiniz.",
-    "coverKey": "course-beun-network-101/cover.webp",
+    "coverKey": "course-beun-network-101/cover.png",
     "difficulty": "beginner",
     "estimatedMinutes": 330,
     "outcomes": [

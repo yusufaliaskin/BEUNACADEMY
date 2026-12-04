@@ -222,8 +222,6 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
           />
         </View>
 
-        <View style={styles.flexSpacer} />
-
         <View style={styles.footer}>
           <Text variant="body" tone="secondary">
             Henüz hesabınız yok mu?
@@ -262,16 +260,17 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     justifyContent: 'flex-start',
-    paddingVertical: SPACING.xxl,
-    gap: SPACING.lg,
+    paddingTop: SPACING.xl,
+    paddingBottom: SPACING.xxxl,
+    gap: SPACING.xl,
   },
   brandHeader: {
     alignItems: 'center',
     overflow: 'visible',
-    gap: SPACING.sm,
+    gap: SPACING.xs,
   },
   form: {
-    gap: SPACING.lg,
+    gap: SPACING.md,
   },
   flexSpacer: {
     flexGrow: 1,

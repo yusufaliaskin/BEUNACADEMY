@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { env } from '@/config/env';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type { CourseListQuery, PaginatedResult } from '@/contracts/models';
 import { getSupabaseClient } from '@/services/supabase/client';
@@ -31,6 +32,12 @@ type CatalogRow = {
 };
 
 type ReadRelation<Row> = { Row: Row; Relationships: [] };
+
+function publicCoverUrl(coverKey: string | null): string | null {
+  if (!coverKey) return null;
+  const base = env.EXPO_PUBLIC_SUPABASE_URL?.replace(/\/$/, '');
+  return base ? `${base}/storage/v1/object/public/course-covers/${coverKey}` : null;
+}
 
 export type SharedCatalogDatabase = {
   public: {
@@ -75,6 +82,7 @@ function mapCourse(row: Pick<CatalogRow,
     subtitle: row.subtitle,
     description: row.description,
     coverKey: row.cover_key,
+    coverUrl: publicCoverUrl(row.cover_key),
     difficulty: row.difficulty,
     language: row.language,
     estimatedMinutes: row.estimated_minutes,

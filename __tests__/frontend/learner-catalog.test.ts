@@ -1,68 +1,105 @@
 import { SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
 import { AccountScopeManager } from '@/services/auth/accountScope';
 
-function clientWithRows(userId: string, rows: Record<string, unknown>[], tables: Record<string, Record<string, unknown>[]> = {}) {
+type Tables = Record<string, Record<string, unknown>[]>;
+
+function clientWithTables(userId: string | null, tables: Tables) {
   const calls: [string, string, unknown[]][] = [];
   const client = {
-    auth: { getSession: jest.fn().mockResolvedValue({ data: { session: { user: { id: userId } } }, error: null }) },
+    auth: {
+      getSession: jest.fn().mockResolvedValue({
+        data: { session: userId ? { user: { id: userId } } : null },
+        error: null,
+      }),
+    },
     from: jest.fn((table: string) => {
       const query: Record<string, unknown> = {};
       for (const method of ['select', 'eq', 'not', 'is', 'order', 'range', 'in']) {
         query[method] = (...args: unknown[]) => { calls.push([table, method, args]); return query; };
       }
-      query.then = (resolve: (value: unknown) => void) => resolve({ data: tables[table] ?? (table === 'course_progress' ? rows : []), error: null });
+      query.then = (resolve: (value: unknown) => void) => resolve({ data: tables[table] ?? [], error: null });
       return query;
     }),
   };
   return { client, calls };
 }
 
+const courseRow = (id: string, title = `Kurs ${id}`) => ({
+  id, slug: id, title, subtitle: null, description: null, cover_key: null,
+  difficulty: 'beginner', language: 'tr', estimated_minutes: 60,
+  skills_json: [], published: true, content_version: 1,
+  created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z',
+});
+
 it('rejects a requested account that does not match the authenticated user before querying', async () => {
   const scope = new AccountScopeManager();
   scope.transitionAccount('user-a');
-  const { client } = clientWithRows('user-b', []);
+  const { client } = clientWithTables('user-b', {});
   const repo = new SupabaseCatalogRepository({ client: client as never, accountScope: scope });
   const result = await repo.listLearnerCourses('user-a', 0, false);
   expect(result.ok).toBe(false);
   expect(client.from).not.toHaveBeenCalled();
 });
 
-it('only returns resume entries whose lesson module belongs to the same visible course', async () => {
+it('shows a freshly enrolled course at 0% with the first curriculum lesson', async () => {
   const scope = new AccountScopeManager();
   scope.transitionAccount('user-a');
-  const progress = { id: 'p1', profile_id: 'user-a', course_id: 'c1', completed_at: null };
-  const { client } = clientWithRows('user-a', [progress], {
-    lesson_progress: [{ id: 'lp', course_id: 'c1', lesson_id: 'l1' }],
-    courses: [{ id: 'c1', title: 'Gerçek kurs', skills_json: [], published: true }],
-    lessons: [{ id: 'l1', title: 'Ders', module_id: 'm1' }],
-    course_modules: [{ id: 'm1', course_id: 'different-course' }],
+  const { client } = clientWithTables('user-a', {
+    enrollments: [{ id: 'e1', profile_id: 'user-a', course_id: 'c1', enrolled_at: '2026-12-04T10:00:00Z', completed_at: null }],
+    courses: [courseRow('c1')],
+    course_progress: [],
+    course_modules: [{ id: 'm1', course_id: 'c1', position: 1 }],
+    lessons: [{ id: 'l1', module_id: 'm1', title: 'İlk ders', position: 1 }],
   });
   const repo = new SupabaseCatalogRepository({ client: client as never, accountScope: scope });
   const result = await repo.listLearnerCourses('user-a', 0, false, true);
-  expect(result.ok && result.data.items).toEqual([]);
+  expect(result.ok).toBe(true);
+  if (!result.ok) return;
+  expect(result.data.items).toHaveLength(1);
+  const entry = result.data.items[0]!;
+  expect(entry.course.id).toBe('c1');
+  expect(entry.progress.percent).toBe(0);
+  expect(entry.progress.lastLessonId).toBe('l1');
+  expect(entry.lastLessonTitle).toBe('İlk ders');
 });
 
-it('bounds pages, scopes progress by authenticated account and uses a deterministic order', async () => {
+it('filters active and completed segments from enrollment progress', async () => {
   const scope = new AccountScopeManager();
   scope.transitionAccount('user-a');
-  const rows = Array.from({ length: 21 }, (_, index) => ({ id: String(index), profile_id: 'user-a', course_id: `c${index}`, last_lesson_id: null }));
-  const { client, calls } = clientWithRows('user-a', rows);
-  const repo = new SupabaseCatalogRepository({ client: client as never, accountScope: scope });
-  const result = await repo.listLearnerCourses('user-a', 20, false);
-  expect(result.ok && result.data.nextCursor).toBe('40');
-  expect(calls).toContainEqual(['course_progress', 'eq', ['profile_id', 'user-a']]);
-  expect(calls).toContainEqual(['course_progress', 'range', [20, 40]]);
-  expect(calls).toContainEqual(['course_progress', 'order', ['id', { ascending: true }]]);
+  const base = {
+    enrollments: [
+      { id: 'e1', profile_id: 'user-a', course_id: 'c1', enrolled_at: '2026-12-04T10:00:00Z', completed_at: null },
+      { id: 'e2', profile_id: 'user-a', course_id: 'c2', enrolled_at: '2026-12-03T10:00:00Z', completed_at: null },
+    ],
+    courses: [courseRow('c1'), courseRow('c2')],
+    course_progress: [
+      { id: 'p1', profile_id: 'user-a', course_id: 'c1', percent: 40, completed_lessons: 2, total_lessons: 5, completed_modules: 0, total_modules: 1, last_lesson_id: null, last_activity_at: '2026-12-04T11:00:00Z', completed_at: null },
+      { id: 'p2', profile_id: 'user-a', course_id: 'c2', percent: 100, completed_lessons: 5, total_lessons: 5, completed_modules: 1, total_modules: 1, last_lesson_id: null, last_activity_at: '2026-12-03T11:00:00Z', completed_at: '2026-12-03T12:00:00Z' },
+    ],
+    course_modules: [], lessons: [],
+  };
+  const scopeA = new AccountScopeManager(); scopeA.transitionAccount('user-a');
+  const active = await new SupabaseCatalogRepository({ client: clientWithTables('user-a', base).client as never, accountScope: scopeA })
+    .listLearnerCourses('user-a', 0, false);
+  const scopeB = new AccountScopeManager(); scopeB.transitionAccount('user-a');
+  const completed = await new SupabaseCatalogRepository({ client: clientWithTables('user-a', base).client as never, accountScope: scopeB })
+    .listLearnerCourses('user-a', 0, true);
+  expect(active.ok && active.data.items.map((item) => item.course.id)).toEqual(['c1']);
+  expect(completed.ok && completed.data.items.map((item) => item.course.id)).toEqual(['c2']);
 });
 
-it('orders the continue search by actual in-progress lesson updates', async () => {
+it('paginates enrollments deterministically', async () => {
   const scope = new AccountScopeManager();
   scope.transitionAccount('user-a');
-  const { client, calls } = clientWithRows('user-a', []);
+  const enrollments = Array.from({ length: 21 }, (_, index) => ({
+    id: `e${index}`, profile_id: 'user-a', course_id: `c${index}`,
+    enrolled_at: `2026-12-${String(20 - index).padStart(2, '0')}T10:00:00Z`, completed_at: null,
+  }));
+  const courses = Array.from({ length: 21 }, (_, index) => courseRow(`c${index}`));
+  const { client, calls } = clientWithTables('user-a', { enrollments, courses, course_progress: [], course_modules: [], lessons: [] });
   const repo = new SupabaseCatalogRepository({ client: client as never, accountScope: scope });
-  await repo.listLearnerCourses('user-a', 0, false, true);
-  expect(calls).toContainEqual(['lesson_progress', 'eq', ['profile_id', 'user-a']]);
-  expect(calls).toContainEqual(['lesson_progress', 'eq', ['status', 'in_progress']]);
-  expect(calls).toContainEqual(['lesson_progress', 'order', ['updated_at', { ascending: false }]]);
-  expect(calls).toContainEqual(['lesson_progress', 'range', [0, 20]]);
+  const result = await repo.listLearnerCourses('user-a', 0, false);
+  expect(result.ok && result.data.hasMore).toBe(true);
+  expect(result.ok && result.data.nextCursor).toBe('20');
+  expect(calls).toContainEqual(['enrollments', 'eq', ['profile_id', 'user-a']]);
 });

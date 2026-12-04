@@ -79,6 +79,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     }],
     'expo-font',
     'expo-secure-store',
+    ['expo-image-picker', {
+      photosPermission: 'Profil fotoğrafınızı seçmek için galeri erişimi kullanılır.',
+    }],
     'expo-web-browser',
     'expo-localization',
     'expo-video',

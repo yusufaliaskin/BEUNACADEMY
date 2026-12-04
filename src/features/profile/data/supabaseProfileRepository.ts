@@ -167,9 +167,96 @@ export class SupabaseProfileRepository {
     return this.forAccount(undefined, async (client, id) => {
       const validated = validateAvatarStoragePath(id, storagePath);
       if (!validated.ok) throw validated.error;
-      const { data, error } = await client.storage.from('avatars').createSignedUrl(validated.data, expiresInSeconds);
+      const { data, error } = await client.storage.from('user-avatars').createSignedUrl(validated.data, expiresInSeconds);
       if (error) throw error;
       return data.signedUrl;
+    });
+  }
+
+  async uploadAvatar(
+    input: { readonly uri: string; readonly mimeType: string },
+    expectedId?: string | null,
+  ): Promise<Result<UserProfile>> {
+    const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+    const mimeType = allowedTypes.has(input.mimeType) ? input.mimeType : 'image/jpeg';
+    const extension = mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg';
+    return this.forAccount(expectedId, async (client, id, signal) => {
+      const response = await fetch(input.uri);
+      if (!response.ok) {
+        throw new AppError({
+          code: 'VALIDATION',
+          messageKey: 'profile.avatarReadFailed',
+          safeMessage: 'Seçilen fotoğraf okunamadı.',
+          causeCode: 'AVATAR_READ_FAILED',
+        });
+      }
+      const buffer = await response.arrayBuffer();
+      if (buffer.byteLength === 0) {
+        throw new AppError({
+          code: 'VALIDATION',
+          messageKey: 'profile.avatarEmpty',
+          safeMessage: 'Seçilen fotoğraf boş.',
+          causeCode: 'AVATAR_EMPTY',
+        });
+      }
+      if (buffer.byteLength > 2 * 1024 * 1024) {
+        throw new AppError({
+          code: 'VALIDATION',
+          messageKey: 'profile.avatarTooLarge',
+          safeMessage: 'Profil fotoğrafı en fazla 2 MB olabilir.',
+          causeCode: 'AVATAR_TOO_LARGE',
+        });
+      }
+      const path = `${id}/avatar-${Date.now()}.${extension}`;
+      const upload = await client.storage
+        .from('user-avatars')
+        .upload(path, buffer, { contentType: mimeType, upsert: true });
+      if (upload.error) throw upload.error;
+
+      const current = await this.readProfile(client, id, signal);
+      const { data, error } = await client
+        .from('profiles')
+        .update({ avatar_url: path, revision: current.revision + 1 })
+        .eq('id', id)
+        .eq('revision', current.revision)
+        .select(PROFILE_COLUMNS)
+        .abortSignal(signal)
+        .maybeSingle();
+      if (error) {
+        await client.storage.from('user-avatars').remove([path]);
+        throw error;
+      }
+      if (!data) {
+        await client.storage.from('user-avatars').remove([path]);
+        throw conflict();
+      }
+      const previous = current.avatar_url;
+      if (previous && previous !== path && previous.startsWith(`${id}/`)) {
+        await client.storage.from('user-avatars').remove([previous]);
+      }
+      return mapProfile(data);
+    });
+  }
+
+  async removeAvatar(expectedId?: string | null): Promise<Result<UserProfile>> {
+    return this.forAccount(expectedId, async (client, id, signal) => {
+      const current = await this.readProfile(client, id, signal);
+      if (!current.avatar_url) return mapProfile(current);
+      const previous = current.avatar_url;
+      const { data, error } = await client
+        .from('profiles')
+        .update({ avatar_url: null, revision: current.revision + 1 })
+        .eq('id', id)
+        .eq('revision', current.revision)
+        .select(PROFILE_COLUMNS)
+        .abortSignal(signal)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw conflict();
+      if (previous.startsWith(`${id}/`)) {
+        await client.storage.from('user-avatars').remove([previous]);
+      }
+      return mapProfile(data);
     });
   }
 

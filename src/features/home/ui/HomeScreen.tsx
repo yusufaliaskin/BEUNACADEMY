@@ -9,7 +9,8 @@ import type { SupabaseCatalogRepository } from '@/features/courses/data/supabase
 import type { PublicCatalogCourseSummary, PublicCatalogRepository } from '@/features/courses/data/publicCatalogRepository';
 import { useCatalogBrowse } from '@/features/courses/hooks/useCatalogBrowse';
 import { useLearnerCourses } from '@/features/courses/hooks/useCatalog';
-import type { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
+import { UserAvatar } from '@/features/profile/ui/UserAvatar';
+import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -65,6 +66,7 @@ export function HomeScreen({
   catalogRepo,
   publicCatalogRepo,
   bookmarkRepo,
+  profileRepo,
   accountIdOverride,
   continueLearning: continueLearningOverride,
   isOffline = false,
@@ -90,6 +92,10 @@ export function HomeScreen({
     true,
     accountId,
   );
+  const resolvedProfileRepo = useMemo(
+    () => profileRepo ?? appServices?.profile ?? new SupabaseProfileRepository(),
+    [profileRepo, appServices],
+  );
   const resolvedBookmarkRepo = useMemo(
     () => bookmarkRepo ?? appServices?.bookmarks ?? getDefaultBookmarkRepo(),
     [bookmarkRepo, appServices],
@@ -101,7 +107,7 @@ export function HomeScreen({
     : latest
         ? {
             courseId: latest.course.id, courseTitle: latest.course.title,
-            lessonId: latest.progress.lastLessonId, lessonTitle: latest.lastLessonTitle!,
+            lessonId: latest.progress.lastLessonId, lessonTitle: latest.lastLessonTitle ?? 'Derse başla',
             categoryName: latest.course.category?.name, progressPercent: latest.progress.percent,
           }
         : null;
@@ -204,12 +210,22 @@ export function HomeScreen({
               ) : null}
             </View>
           ) : null}
-          <IconButton
-            name="person-circle-outline"
-            accessibilityLabel="Profil"
-            onPress={() => router.push('/profile')}
-            testID="home-profile-button"
-          />
+          {accountId ? (
+            <UserAvatar
+              accountId={accountId}
+              profileRepo={resolvedProfileRepo}
+              size={40}
+              onPress={() => router.push('/profile')}
+              testID="home-profile-button"
+            />
+          ) : (
+            <IconButton
+              name="person-circle-outline"
+              accessibilityLabel="Profil"
+              onPress={() => router.push('/profile')}
+              testID="home-profile-button"
+            />
+          )}
         </View>
       </View>
 

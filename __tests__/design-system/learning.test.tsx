@@ -66,7 +66,7 @@ describe('F1 Learning Shared Components', () => {
 
     const rail = screen.getByTestId('course-rail');
     expect(rail).toBeTruthy();
-    expect(screen.getByText('12 ders · 180 dk')).toBeTruthy();
+    expect(screen.getByText('12 ders · 3 sa')).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText('Kaydet'));
     expect(onBookmarkPress).toHaveBeenCalledTimes(1);

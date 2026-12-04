@@ -533,7 +533,7 @@ describe('B1 — Auth, PKCE, SecureStore, Account Isolation, Catalog & Enrollmen
   });
 
   describe('Native OAuth', () => {
-    it('exchanges a GitHub PKCE callback captured from the system browser', async () => {
+    it('exchanges a Google PKCE callback captured from the system browser', async () => {
       const platform = jest.replaceProperty(Platform, 'OS', 'android');
       try {
         const signInWithOAuth = jest.fn().mockResolvedValue({ data: { url: 'https://provider.example/authorize' }, error: null });
@@ -546,8 +546,8 @@ describe('B1 — Auth, PKCE, SecureStore, Account Isolation, Catalog & Enrollmen
           client: { auth: { signInWithOAuth, exchangeCodeForSession } } as unknown as SupabaseClient<Database>,
           accountScope: new AccountScopeManager(),
         });
-        const result = await repo.signInWithProvider('github');
-        expect(signInWithOAuth).toHaveBeenCalledWith({ provider: 'github', options: { redirectTo: ALLOWED_AUTH_CALLBACK_URL, skipBrowserRedirect: true } });
+        const result = await repo.signInWithProvider('google');
+        expect(signInWithOAuth).toHaveBeenCalledWith({ provider: 'google', options: { redirectTo: ALLOWED_AUTH_CALLBACK_URL, skipBrowserRedirect: true } });
         expect(WebBrowser.openAuthSessionAsync).toHaveBeenCalledWith('https://provider.example/authorize', ALLOWED_AUTH_CALLBACK_URL);
         expect(result).toMatchObject({ ok: true, data: { user: { id: 'u-social' } } });
       } finally {

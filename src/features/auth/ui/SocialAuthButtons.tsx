@@ -11,10 +11,9 @@ import { Text } from '@/design-system/primitives';
 const PROVIDER_LABELS: Record<AuthProviderId, string> = {
   google: 'Google ile devam et',
   apple: 'Apple ile devam et',
-  github: 'GitHub ile devam et',
 };
 
-const PROVIDER_ORDER: readonly AuthProviderId[] = ['google', 'apple', 'github'];
+const PROVIDER_ORDER: readonly AuthProviderId[] = ['google', 'apple'];
 
 function GoogleMark() {
   return (
@@ -45,17 +44,6 @@ function AppleMark({ color }: { color: string }) {
       <Path
         fill={color}
         d="M16.365 1.43c0 1.14-.42 2.2-1.26 3.06-.85.87-1.86 1.37-3.02 1.28-.02-1.13.45-2.2 1.25-3.02.84-.87 1.98-1.44 3.03-1.32zM20.94 17.05c-.53 1.22-.78 1.77-1.46 2.85-.95 1.51-2.29 3.39-3.95 3.4-1.47.01-1.85-.96-3.85-.95-2 .01-2.42.97-3.89.96-1.66-.01-2.93-1.71-3.88-3.22-2.66-4.23-2.94-9.2-1.3-11.84 1.17-1.87 3.01-2.97 4.74-2.97 1.76 0 2.87.97 4.33.97 1.41 0 2.27-.97 4.31-.97 1.54 0 3.17.84 4.33 2.29-3.8 2.08-3.18 7.51.62 8.48z"
-      />
-    </Svg>
-  );
-}
-
-function GitHubMark({ color }: { color: string }) {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" >
-      <Path
-        fill={color}
-        d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.17c-3.2.7-3.87-1.36-3.87-1.36-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.77.11 3.06.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.41-5.25 5.69.41.36.78 1.07.78 2.16v3.2c0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"
       />
     </Svg>
   );
@@ -101,7 +89,7 @@ function SocialProviderButton({
         style={[
           styles.button,
           {
-            minHeight: Math.max(52, minTarget),
+            minHeight: Math.max(50, minTarget),
             backgroundColor: colors.surface,
             borderColor: enabled ? colors.border.strong : colors.border.subtle,
             opacity: enabled ? 1 : 0.55,
@@ -113,22 +101,14 @@ function SocialProviderButton({
             <ActivityIndicator size="small" color={colors.text.secondary} />
           ) : provider === 'google' ? (
             <GoogleMark />
-          ) : provider === 'apple' ? (
-            <AppleMark color={markColor} />
           ) : (
-            <GitHubMark color={markColor} />
+            <AppleMark color={markColor} />
           )}
         </View>
         <Text variant="label" style={styles.label} numberOfLines={1}>
           {label}
         </Text>
-        {!enabled ? (
-          <Text variant="caption" tone="muted" style={styles.unavailable}>
-            Kullanılamıyor
-          </Text>
-        ) : (
-          <View style={styles.unavailableSpacer} />
-        )}
+
       </Pressable>
     </Animated.View>
   );
@@ -219,12 +199,6 @@ const styles = StyleSheet.create({
   },
   label: {
     flex: 1,
-  },
-  unavailable: {
-    flexShrink: 0,
-  },
-  unavailableSpacer: {
-    width: 1,
   },
   hint: {
     marginTop: SPACING.xs,

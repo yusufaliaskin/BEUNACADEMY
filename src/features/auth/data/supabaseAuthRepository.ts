@@ -385,7 +385,7 @@ export class SupabaseAuthRepository implements AuthRepository {
       });
       if (!response.ok) return err(mapSupabaseError({ status: response.status }));
       const settings = await response.json() as { external?: Partial<Record<AuthProviderId, unknown>> };
-      const providers: readonly AuthProviderId[] = ['google', 'apple', 'github'];
+      const providers: readonly AuthProviderId[] = ['google', 'apple'];
       return ok(providers.filter((provider) => settings?.external?.[provider] === true));
     } catch (error) {
       return err(mapSupabaseError(error));
@@ -397,7 +397,7 @@ export class SupabaseAuthRepository implements AuthRepository {
    * the system browser, captures the deep-link callback and exchanges the code.
    */
   async signInWithProvider(provider: AuthProviderId): Promise<Result<AuthSession | null>> {
-    if (provider !== 'google' && provider !== 'apple' && provider !== 'github') {
+    if (provider !== 'google' && provider !== 'apple') {
       return err(new AppError({
         code: 'VALIDATION',
         messageKey: 'auth.providerUnsupported',

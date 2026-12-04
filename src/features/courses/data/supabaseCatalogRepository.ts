@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { env } from '@/config/env';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type {
   Category,
@@ -28,6 +29,15 @@ import { enrollSharedCourse, sharedLearningClient, type SharedEnrollmentRow } fr
 import { AccountScopeManager, defaultAccountScopeManager } from '@/services/auth/accountScope';
 import { getSupabaseClient } from '@/services/supabase/client';
 import { logSafeError, mapSupabaseError } from '@/services/supabase/errorMapper';
+
+const COURSE_COVERS_BUCKET = 'course-covers';
+
+function courseCoverUrl(coverKey: string | null | undefined): string | null {
+  if (!coverKey) return null;
+  const base = env.EXPO_PUBLIC_SUPABASE_URL?.replace(/\/$/, '');
+  if (!base) return null;
+  return `${base}/storage/v1/object/public/${COURSE_COVERS_BUCKET}/${coverKey}`;
+}
 
 const ALLOWED_SORTS: ReadonlySet<CourseSortOption> = new Set(['newest', 'duration', 'title']);
 const DEFAULT_PAGE_LIMIT = 20;
@@ -89,7 +99,7 @@ function mapCourseSummaryRow(
     subtitle: row.subtitle ?? null,
     description: row.description ?? null,
     coverKey: row.cover_key ?? null,
-    coverUrl: null,
+    coverUrl: courseCoverUrl(row.cover_key),
     difficulty: row.difficulty as never,
     language: row.language,
     estimatedMinutes: row.estimated_minutes ?? null,
@@ -326,64 +336,114 @@ export class SupabaseCatalogRepository implements CatalogRepository {
         return err(new AppError({ code: 'AUTH_REQUIRED', messageKey: 'error.authRequired', safeMessage: 'Öğrenimlerinizi görmek için oturum açın.' }));
       }
       const offset = Math.max(0, Math.trunc(cursor));
-      if (resumeOnly) {
-        const page = await client.from('lesson_progress').select('*').eq('profile_id', accountId)
-          .eq('status', 'in_progress').order('updated_at', { ascending: false }).order('id', { ascending: true }).range(offset, offset + 20);
-        if (this.isStale(epoch, signal)) return this.abortedResult();
-        if (page.error) return err(mapSupabaseError(page.error));
-        const rows = page.data ?? [];
-        const visible = rows.slice(0, 20);
-        if (!visible.length) return ok({ items: [], nextCursor: null, hasMore: false });
-        const ids = [...new Set(visible.map((row) => row.course_id))];
-        const [courses, progress, lessons] = await Promise.all([
-          client.from('courses').select('*').in('id', ids).eq('published', true),
-          client.from('course_progress').select('*').eq('profile_id', accountId).in('course_id', ids).is('completed_at', null),
-          client.from('lessons').select('id,title,module_id').in('id', visible.map((row) => row.lesson_id)),
-        ]);
-        if (this.isStale(epoch, signal)) return this.abortedResult();
-        if (courses.error) return err(mapSupabaseError(courses.error));
-        if (progress.error) return err(mapSupabaseError(progress.error));
-        if (lessons.error) return err(mapSupabaseError(lessons.error));
-        const moduleIds = [...new Set((lessons.data ?? []).map((lesson) => lesson.module_id))];
-        const modules = moduleIds.length ? await client.from('course_modules').select('id,course_id').in('id', moduleIds) : { data: [], error: null };
-        if (this.isStale(epoch, signal)) return this.abortedResult();
-        if (modules.error) return err(mapSupabaseError(modules.error));
-        const courseMap = new Map((courses.data ?? []).map((course) => [course.id, course]));
-        const progressMap = new Map((progress.data ?? []).map((row) => [row.course_id, row]));
-        const lessonMap = new Map((lessons.data ?? []).map((lesson) => [lesson.id, lesson]));
-        const moduleMap = new Map((modules.data ?? []).map((module) => [module.id, module.course_id]));
-        const items = visible.flatMap((row) => {
-          const course = courseMap.get(row.course_id);
-          const courseProgress = progressMap.get(row.course_id);
-          const lesson = lessonMap.get(row.lesson_id);
-          return course && courseProgress && lesson && moduleMap.get(lesson.module_id) === row.course_id ? [{ course: mapCourseSummaryRow(course, null, null), progress: { ...mapCourseProgressRow(courseProgress), lastLessonId: row.lesson_id }, lastLessonTitle: lesson.title }] : [];
-        });
-        return ok({ items, hasMore: rows.length > 20, nextCursor: rows.length > 20 ? String(offset + 20) : null });
-      }
-      let query = client.from('course_progress').select('*').eq('profile_id', accountId);
-      query = completed ? query.not('completed_at', 'is', null) : query.is('completed_at', null);
-      const page = await query.order('last_activity_at', { ascending: false, nullsFirst: false }).order('id', { ascending: true }).range(offset, offset + 20);
+
+      // Enrollments are the source of truth: a course must appear even before any
+      // lesson progress row exists (0% progress, next lesson = first curriculum lesson).
+      const enrollmentRes = await client
+        .from('enrollments')
+        .select('id,profile_id,course_id,enrolled_at,completed_at')
+        .eq('profile_id', accountId)
+        .order('enrolled_at', { ascending: false });
       if (this.isStale(epoch, signal)) return this.abortedResult();
-      if (page.error) return err(mapSupabaseError(page.error));
-      const rows = page.data ?? [];
-      const visibleRows = rows.slice(0, 20);
-      if (!visibleRows.length) return ok({ items: [], nextCursor: null, hasMore: false });
-      const courseIds = visibleRows.map((row) => row.course_id);
-      const lessonIds = visibleRows.flatMap((row) => row.last_lesson_id ? [row.last_lesson_id] : []);
-      const [courses, lessons] = await Promise.all([
+      if (enrollmentRes.error) return err(mapSupabaseError(enrollmentRes.error));
+      const enrollments = enrollmentRes.data ?? [];
+      if (!enrollments.length) return ok({ items: [], nextCursor: null, hasMore: false });
+
+      const courseIds = [...new Set(enrollments.map((row) => row.course_id))];
+      const [coursesRes, progressRes] = await Promise.all([
         client.from('courses').select('*').in('id', courseIds).eq('published', true),
-        lessonIds.length ? client.from('lessons').select('id,title').in('id', lessonIds) : Promise.resolve({ data: [], error: null }),
+        client.from('course_progress').select('*').eq('profile_id', accountId).in('course_id', courseIds),
       ]);
       if (this.isStale(epoch, signal)) return this.abortedResult();
-      if (courses.error) return err(mapSupabaseError(courses.error));
-      if (lessons.error) return err(mapSupabaseError(lessons.error));
-      const courseMap = new Map((courses.data ?? []).map((course) => [course.id, course]));
-      const lessonMap = new Map((lessons.data ?? []).map((lesson) => [lesson.id, lesson.title]));
-      const items = visibleRows.flatMap((row) => {
-        const course = courseMap.get(row.course_id);
-        return course ? [{ course: mapCourseSummaryRow(course, null, null), progress: mapCourseProgressRow(row), lastLessonTitle: row.last_lesson_id ? lessonMap.get(row.last_lesson_id) ?? null : null }] : [];
+      if (coursesRes.error) return err(mapSupabaseError(coursesRes.error));
+      if (progressRes.error) return err(mapSupabaseError(progressRes.error));
+      const courseMap = new Map((coursesRes.data ?? []).map((course) => [course.id, course]));
+      const progressMap = new Map((progressRes.data ?? []).map((row) => [row.course_id, row]));
+
+      const lastLessonIds = [...new Set((progressRes.data ?? [])
+        .map((row) => row.last_lesson_id)
+        .filter((id): id is string => Boolean(id)))];
+      const lastLessonsRes = lastLessonIds.length
+        ? await client.from('lessons').select('id,title').in('id', lastLessonIds)
+        : { data: [] as Array<{ id: string; title: string }>, error: null };
+      if (this.isStale(epoch, signal)) return this.abortedResult();
+      if (lastLessonsRes.error) return err(mapSupabaseError(lastLessonsRes.error));
+      const lastLessonTitleMap = new Map((lastLessonsRes.data ?? []).map((lesson) => [lesson.id, lesson.title]));
+
+      // First curriculum lesson per course, used when progress has no last lesson yet.
+      const firstLessonMap = new Map<string, { id: string; title: string }>();
+      const modulesRes = await client
+        .from('course_modules')
+        .select('id,course_id,position')
+        .in('course_id', courseIds)
+        .order('position', { ascending: true });
+      if (this.isStale(epoch, signal)) return this.abortedResult();
+      if (modulesRes.error) return err(mapSupabaseError(modulesRes.error));
+      const modules = modulesRes.data ?? [];
+      if (modules.length) {
+        const lessonsRes = await client
+          .from('lessons')
+          .select('id,module_id,title,position')
+          .in('module_id', modules.map((module) => module.id))
+          .order('position', { ascending: true });
+        if (this.isStale(epoch, signal)) return this.abortedResult();
+        if (lessonsRes.error) return err(mapSupabaseError(lessonsRes.error));
+        const lessonByModule = new Map<string, { id: string; title: string }>();
+        for (const lesson of lessonsRes.data ?? []) {
+          if (!lessonByModule.has(lesson.module_id)) {
+            lessonByModule.set(lesson.module_id, { id: lesson.id, title: lesson.title });
+          }
+        }
+        for (const module of modules) {
+          const lesson = lessonByModule.get(module.id);
+          if (lesson && !firstLessonMap.has(module.course_id)) {
+            firstLessonMap.set(module.course_id, lesson);
+          }
+        }
+      }
+
+      const entries: Array<{ entry: LearnerCourseEntry; activity: string }> = [];
+      for (const enrollment of enrollments) {
+        const course = courseMap.get(enrollment.course_id);
+        if (!course) continue;
+        const progressRow = progressMap.get(enrollment.course_id);
+        const firstLesson = firstLessonMap.get(enrollment.course_id);
+        const baseProgress: CourseProgress = progressRow
+          ? mapCourseProgressRow(progressRow)
+          : {
+              id: `pending-${enrollment.course_id}`,
+              profileId: accountId,
+              courseId: enrollment.course_id,
+              percent: 0,
+              completedLessons: 0,
+              totalLessons: 0,
+              completedModules: 0,
+              totalModules: 0,
+              lastLessonId: null,
+              lastActivityAt: null,
+              completedAt: null,
+            };
+        const lastLessonId = baseProgress.lastLessonId ?? firstLesson?.id ?? null;
+        const progress: CourseProgress = { ...baseProgress, lastLessonId };
+        const isCompleted = Boolean(progress.completedAt);
+        if (isCompleted !== completed) continue;
+        const lastLessonTitle = lastLessonId
+          ? (lastLessonTitleMap.get(lastLessonId) ?? firstLesson?.title ?? null)
+          : null;
+        entries.push({
+          activity: progress.lastActivityAt ?? enrollment.enrolled_at,
+          entry: { course: mapCourseSummaryRow(course, null, null), progress, lastLessonTitle },
+        });
+      }
+
+      entries.sort((a, b) => (a.activity < b.activity ? 1 : a.activity > b.activity ? -1 : 0));
+      const pageItems = entries.slice(offset, offset + DEFAULT_PAGE_LIMIT);
+      const hasMore = entries.length > offset + DEFAULT_PAGE_LIMIT;
+      return ok({
+        items: pageItems.map((item) => item.entry),
+        hasMore,
+        nextCursor: hasMore ? String(offset + DEFAULT_PAGE_LIMIT) : null,
       });
-      return ok({ items, hasMore: rows.length > 20, nextCursor: rows.length > 20 ? String(offset + 20) : null });
     } catch (caught) {
       if (this.isStale(epoch, signal)) return this.abortedResult();
       return err(mapSupabaseError(caught));

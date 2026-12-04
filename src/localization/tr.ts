@@ -32,7 +32,14 @@ export const TR_STRINGS = {
     progressPercent: (percent: number) => `%${Math.round(percent)}`,
     modulesCount: (count: number) => `${count} modül`,
     lessonsCount: (count: number) => `${count} ders`,
-    durationMinutes: (minutes: number) => `${minutes} dk`,
+    durationMinutes: (minutes: number) => {
+      if (!Number.isFinite(minutes) || minutes <= 0) return '—';
+      const total = Math.round(minutes);
+      const hours = Math.floor(total / 60);
+      const rest = total % 60;
+      if (hours === 0) return `${rest} dk`;
+      return rest === 0 ? `${hours} sa` : `${hours} sa ${rest} dk`;
+    },
   },
   shell: {
     appName: 'Beün Academy',

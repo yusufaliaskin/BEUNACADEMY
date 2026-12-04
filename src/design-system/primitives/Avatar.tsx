@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
 import { RADIUS } from '@/design-system/tokens';
-import { Text } from './Text';
+import { Icon } from './Icon';
 
 export interface AvatarProps {
   name: string;
@@ -11,23 +11,27 @@ export interface AvatarProps {
   testID?: string;
 }
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '?';
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toLocaleUpperCase('tr-TR');
-  return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toLocaleUpperCase('tr-TR');
-}
-
+/**
+ * Circular user avatar. Falls back to the standard empty-person glyph whenever no
+ * image is available or the image fails to load, so a broken URL never leaves a
+ * blank hole in the UI.
+ */
 export function Avatar({ name, uri, size = 40, testID }: AvatarProps) {
   const { colors } = useTheme();
+  const [failed, setFailed] = useState(false);
 
-  if (uri) {
+  useEffect(() => {
+    setFailed(false);
+  }, [uri]);
+
+  if (uri && !failed) {
     return (
       <Image
         testID={testID}
         source={{ uri }}
         accessibilityRole="image"
         accessibilityLabel={name}
+        onError={() => setFailed(true)}
         style={{
           width: size,
           height: size,
@@ -54,18 +58,11 @@ export function Avatar({ name, uri, size = 40, testID }: AvatarProps) {
         },
       ]}
     >
-      <Text
-        variant="label"
-        tone="accent"
-        maxFontSizeMultiplier={1.2}
-        style={{
-          fontSize: Math.max(12, Math.round(size * 0.36)),
-          lineHeight: Math.round(size * 0.44),
-          letterSpacing: 0.5,
-        }}
-      >
-        {getInitials(name)}
-      </Text>
+      <Icon
+        name="person-outline"
+        size={Math.max(16, Math.round(size * 0.52))}
+        color={colors.accent.secondary}
+      />
     </View>
   );
 }
@@ -75,5 +72,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
+    overflow: 'hidden',
   },
 });

@@ -374,13 +374,14 @@ const styles = StyleSheet.create({
   successBadge: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },
   container: {
     gap: SPACING.lg,
-    paddingVertical: SPACING.xl,
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING.xxxl,
   },
   header: {
-    gap: SPACING.md,
+    gap: SPACING.sm,
   },
   form: {
-    gap: SPACING.md,
+    gap: SPACING.sm,
   },
   ovalField: {
     borderRadius: RADIUS.pill,

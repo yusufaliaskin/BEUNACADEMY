@@ -38,11 +38,10 @@ const EXPECTED_RPCS = [
   'enroll_course_self',
 ] as const;
 
-/** Tables the Supabase-only client may touch (storage bucket 'avatars' shares the name). */
+/** Tables the Supabase-only client may touch (storage buckets share these names). */
 const EXPECTED_TABLES = [
   'announcements',
   'audit_logs',
-  'avatars',
   'categories',
   'content_reports',
   'course_bookmarks',

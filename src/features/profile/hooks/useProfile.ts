@@ -27,6 +27,7 @@ export function useProfile(repo: SupabaseProfileRepository, accountId: UserId | 
     queryKey: profileQueryKeys(accountId).profile,
     queryFn: async () => unwrapResult(await repo.getProfile(accountId)),
     enabled: Boolean(accountId),
+    staleTime: 60_000,
   });
 }
 
@@ -56,6 +57,39 @@ export function useUpdatePreferences(repo: SupabaseProfileRepository, accountId:
     mutationFn: async (input) => unwrapResult(await repo.updatePreferences(input, accountId)),
     onSuccess: (updated) => {
       queryClient.setQueriesData({ queryKey: key, exact: true }, updated);
+    },
+  });
+}
+
+export interface AvatarUploadInput {
+  readonly uri: string;
+  readonly mimeType: string;
+}
+
+export function useUploadAvatar(repo: SupabaseProfileRepository, accountId: UserId | null) {
+  const queryClient = useQueryClient();
+  const key = profileQueryKeys(accountId).profile;
+  return useMutation<UserProfile, AppError, AvatarUploadInput>({
+    mutationFn: async (input) => unwrapResult(await repo.uploadAvatar(input, accountId)),
+    onSuccess: (updated) => {
+      queryClient.setQueriesData({ queryKey: key, exact: true }, updated);
+      void queryClient.invalidateQueries({
+        queryKey: ['account', accountId ?? 'anonymous', 'personal', 'avatar-url'],
+      });
+    },
+  });
+}
+
+export function useRemoveAvatar(repo: SupabaseProfileRepository, accountId: UserId | null) {
+  const queryClient = useQueryClient();
+  const key = profileQueryKeys(accountId).profile;
+  return useMutation<UserProfile, AppError, void>({
+    mutationFn: async () => unwrapResult(await repo.removeAvatar(accountId)),
+    onSuccess: (updated) => {
+      queryClient.setQueriesData({ queryKey: key, exact: true }, updated);
+      void queryClient.invalidateQueries({
+        queryKey: ['account', accountId ?? 'anonymous', 'personal', 'avatar-url'],
+      });
     },
   });
 }

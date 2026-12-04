@@ -33,7 +33,7 @@ describe('P00 Bootstrap Smoke Tests', () => {
 
   it('renders IndexScreen with Beün Academy title and triggers AuthGate redirect', async () => {
     await render(<IndexScreen />);
-    expect(screen.getByText('Beün Academy')).toBeTruthy();
+    expect(screen.getByTestId('splash-brand-logo')).toBeTruthy();
     expect(mockReplace).toHaveBeenCalledWith('/(auth)/onboarding');
   });
 

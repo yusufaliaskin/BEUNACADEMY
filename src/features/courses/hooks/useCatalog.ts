@@ -97,6 +97,14 @@ export function useEnrollCourse(repo: SupabaseCatalogRepository, accountId: User
       const keys = accountQueryKeys(accountId);
       void queryClient.invalidateQueries({ queryKey: keys.courseDetail(variables.courseId) });
       void queryClient.invalidateQueries({ queryKey: keys.enrollment(variables.courseId) });
+      // Home continue card and My Learning are driven by enrollments, so they must
+      // refresh as soon as a course is started.
+      void queryClient.invalidateQueries({
+        queryKey: ['account', accountId ?? 'anonymous', 'learner-courses'],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['account', accountId ?? 'anonymous', 'local', 'enrollments'],
+      });
     },
   });
 }
