@@ -6,6 +6,7 @@ import type { UpdateCandidate } from '../data/githubReleaseRepository';
 import { fetchLatestStableRelease } from '../data/githubReleaseRepository';
 import { isNewerVersionCode } from '../domain/version';
 import { openApkInstaller, startApkDownload } from '../services/apkUpdateService';
+import { inspectApkBeforeInstall } from '../../../../modules/beun-apk-inspector/src';
 import { readUpdatePreferences, writeUpdatePreferences } from '../services/updateStorage';
 
 export type UpdatePhase =
@@ -183,9 +184,42 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     setError(null);
     try {
       const file = new File(Paths.cache, 'updates', candidate.manifest.apkFileName);
+      setPhase('VERIFYING');
+      const inspection = await inspectApkBeforeInstall({
+        apkPath: file.uri,
+        expectedPackage: candidate.manifest.packageName,
+        expectedVersionCode: candidate.manifest.versionCode,
+        minSdk: candidate.manifest.minSdk,
+        abis: candidate.manifest.supportedAbis,
+      });
+      const rejection = !inspection.signatureMatchesCurrent
+        ? 'İndirilen APK mevcut uygulamayla aynı imzaya sahip değil. Kurulum engellendi.'
+        : !inspection.packageMatches
+          ? 'APK paket kimliği bu uygulamayla uyuşmuyor. Kurulum engellendi.'
+          : !inspection.versionMatches
+            ? 'APK sürüm kodu yayın manifestiyle uyuşmuyor. Kurulum engellendi.'
+            : !inspection.minSdkCompatible
+              ? 'APK bu Android sürümüyle uyumlu değil. Kurulum engellendi.'
+              : !inspection.abiCompatible
+                ? 'APK bu cihaz mimarisiyle uyumlu değil. Kurulum engellendi.'
+                : inspection.minSdk !== candidate.manifest.minSdk
+                  ? 'APK minSdk değeri manifest ile uyuşmuyor. Kurulum engellendi.'
+                  : null;
+      if (rejection) {
+        setError(rejection);
+        setPhase('ERROR');
+        return;
+      }
+      setPhase('INSTALLING');
       await openApkInstaller(file.uri);
       setPhase('READY_TO_INSTALL');
-    } catch {
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : '';
+      if (message === 'APK_INSPECTOR_UNAVAILABLE') {
+        setPhase('ERROR');
+        setError('APK güvenlik doğrulaması bu ortamda kullanılamıyor; kurulum engellendi.');
+        return;
+      }
       setPhase('INSTALL_PERMISSION_REQUIRED');
       setError('Kurulum için Android ayarlarından bu kaynağa "bilinmeyen uygulama yükleme" izni vermeniz gerekir.');
     }
