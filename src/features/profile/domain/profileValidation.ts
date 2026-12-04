@@ -37,6 +37,13 @@ const ALLOWED_PREFERENCE_KEYS = new Set<string>([
   'reduceMotion',
   'fontScale',
   'highContrast',
+  'weeklyGoalMinutes',
+  'autoNextLesson',
+  'defaultVideoSpeed',
+  'readingTheme',
+  'reduceTransparency',
+  'hapticsEnabled',
+  'liquidGlassMode',
 ]);
 
 /**
@@ -153,6 +160,44 @@ export function sanitizePreferencesUpdate(
     }
   }
 
+  if (rawInput.weeklyGoalMinutes !== undefined) {
+    const mins = Number(rawInput.weeklyGoalMinutes);
+    if (!Number.isFinite(mins) || mins < 0 || mins > 10080) {
+      return err(new AppError({
+        code: 'VALIDATION', messageKey: 'preferences.invalidWeeklyGoal',
+        safeMessage: 'Haftalık hedef 0 ile 10080 dakika arasında olmalıdır.', causeCode: 'INVALID_WEEKLY_GOAL',
+      }));
+    }
+  }
+  if (rawInput.defaultVideoSpeed !== undefined) {
+    const speed = Number(rawInput.defaultVideoSpeed);
+    if (!Number.isFinite(speed) || speed < 0.5 || speed > 2) {
+      return err(new AppError({
+        code: 'VALIDATION', messageKey: 'preferences.invalidVideoSpeed',
+        safeMessage: 'Video hızı 0.5x ile 2x arasında olmalıdır.', causeCode: 'INVALID_VIDEO_SPEED',
+      }));
+    }
+  }
+  if (rawInput.readingTheme !== undefined && !['system', 'light', 'dark', 'sepia'].includes(String(rawInput.readingTheme))) {
+    return err(new AppError({
+      code: 'VALIDATION', messageKey: 'preferences.invalidReadingTheme',
+      safeMessage: 'Geçersiz okuma teması.', causeCode: 'INVALID_READING_THEME',
+    }));
+  }
+  if (rawInput.liquidGlassMode !== undefined && !['full', 'reduced', 'flat'].includes(String(rawInput.liquidGlassMode))) {
+    return err(new AppError({
+      code: 'VALIDATION', messageKey: 'preferences.invalidGlassMode',
+      safeMessage: 'Geçersiz görünüm modu.', causeCode: 'INVALID_GLASS_MODE',
+    }));
+  }
+  if (rawInput.reminderTime !== undefined && rawInput.reminderTime !== null) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(rawInput.reminderTime))) {
+      return err(new AppError({
+        code: 'VALIDATION', messageKey: 'preferences.invalidReminderTime',
+        safeMessage: 'Hatırlatma saati SS:DD biçiminde olmalıdır.', causeCode: 'INVALID_REMINDER_TIME',
+      }));
+    }
+  }
   return ok(rawInput as UpdatePreferencesInput);
 }
 

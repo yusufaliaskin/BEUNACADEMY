@@ -9,6 +9,7 @@ import { AppServicesProvider } from '@/providers/AppServicesProvider';
 import { AuthGateProvider, type AuthGateStatus } from '@/providers/AuthGateContext';
 import { UpdateProvider } from '@/features/updates/providers/UpdateProvider';
 import { UpdateAvailableModal } from '@/features/updates/ui/UpdateAvailableModal';
+import { LegalConsentGate } from '@/features/legal/ui/LegalConsentGate';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { MotionPreferenceBridge } from '@/providers/MotionPreferenceBridge';
 import { ThemePreferenceBridge } from '@/providers/ThemePreferenceBridge';
@@ -105,6 +106,7 @@ export function RootProviders({
               </QueryClientProvider>
             </AuthGateProvider>
             <UpdateAvailableModal />
+            <LegalConsentGate />
             </UpdateProvider>
           </ErrorBoundary>
         </ThemeProvider>

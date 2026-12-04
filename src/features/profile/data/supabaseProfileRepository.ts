@@ -21,9 +21,12 @@ type ProfileRow = {
 };
 type SettingsRow = {
   profile_id: string; theme_preference: 'light' | 'dark' | 'system'; language: 'tr' | 'en';
-  timezone: string; daily_goal_minutes: number; notify_course_updates: boolean;
-  notify_reminders: boolean; notify_announcements: boolean; reduce_motion: boolean;
-  high_contrast: boolean; revision: number; updated_at: string;
+  timezone: string; daily_goal_minutes: number; weekly_goal_minutes: number;
+  notify_course_updates: boolean; notify_reminders: boolean; notify_announcements: boolean;
+  reduce_motion: boolean; high_contrast: boolean; reminder_time: string | null;
+  auto_next_lesson: boolean; default_video_speed: number; reading_theme: 'system' | 'light' | 'dark' | 'sepia';
+  reduce_transparency: boolean; haptics_enabled: boolean; liquid_glass_mode: 'full' | 'reduced' | 'flat';
+  font_scale: number; revision: number; updated_at: string;
 };
 type Relation<Row, Write> = { Row: Row; Update: Partial<Write> & { revision: number }; Insert: never; Relationships: [] };
 type ProfileFields = Omit<ProfileRow, 'id' | 'role' | 'revision' | 'created_at' | 'updated_at'>;
@@ -35,7 +38,7 @@ type SharedIdentityDatabase = { public: {
 type IdentityClient = SupabaseClient<SharedIdentityDatabase>;
 
 const PROFILE_COLUMNS = 'id,display_name,username,avatar_url,bio,role,onboarding_completed,revision,created_at,updated_at';
-const SETTINGS_COLUMNS = 'profile_id,theme_preference,language,timezone,daily_goal_minutes,notify_course_updates,notify_reminders,notify_announcements,reduce_motion,high_contrast,revision,updated_at';
+const SETTINGS_COLUMNS = 'profile_id,theme_preference,language,timezone,daily_goal_minutes,weekly_goal_minutes,notify_course_updates,notify_reminders,notify_announcements,reduce_motion,high_contrast,reminder_time,auto_next_lesson,default_video_speed,reading_theme,reduce_transparency,haptics_enabled,liquid_glass_mode,font_scale,revision,updated_at';
 
 function mapProfile(row: ProfileRow): UserProfile {
   return {
@@ -49,11 +52,17 @@ function mapProfile(row: ProfileRow): UserProfile {
 function mapSettings(row: SettingsRow): UserPreferences {
   return {
     profileId: row.profile_id, themePreference: row.theme_preference, language: row.language,
-    timezone: row.timezone, dailyGoalMinutes: row.daily_goal_minutes, level: null, interests: [],
-    reminderTime: null, remindersEnabled: row.notify_reminders, notifyCourseUpdates: row.notify_course_updates,
+    timezone: row.timezone, dailyGoalMinutes: row.daily_goal_minutes,
+    weeklyGoalMinutes: row.weekly_goal_minutes, level: null, interests: [],
+    reminderTime: row.reminder_time, remindersEnabled: row.notify_reminders,
+    notifyCourseUpdates: row.notify_course_updates,
     notifyAnnouncements: row.notify_announcements, notifyAchievements: false, notifyMissions: false,
-    notifyWeeklySummary: false, reduceMotion: row.reduce_motion, fontScale: 1,
-    highContrast: row.high_contrast, updatedAt: row.updated_at,
+    notifyWeeklySummary: false, reduceMotion: row.reduce_motion, fontScale: row.font_scale,
+    highContrast: row.high_contrast,
+    autoNextLesson: row.auto_next_lesson, defaultVideoSpeed: Number(row.default_video_speed),
+    readingTheme: row.reading_theme, reduceTransparency: row.reduce_transparency,
+    hapticsEnabled: row.haptics_enabled, liquidGlassMode: row.liquid_glass_mode,
+    updatedAt: row.updated_at,
   };
 }
 
@@ -143,14 +152,20 @@ export class SupabaseProfileRepository {
   async updatePreferences(input: UpdatePreferencesInput, expectedId?: string | null): Promise<Result<UserPreferences>> {
     const result = sanitizePreferencesUpdate({ ...input });
     if (!result.ok) return result;
-    const { themePreference, language, timezone, dailyGoalMinutes, remindersEnabled, notifyCourseUpdates,
-      notifyAnnouncements, reduceMotion, highContrast, ...unsupported } = result.data;
+    const { themePreference, language, timezone, dailyGoalMinutes, weeklyGoalMinutes, remindersEnabled,
+      notifyCourseUpdates, notifyAnnouncements, reduceMotion, highContrast, reminderTime,
+      autoNextLesson, defaultVideoSpeed, readingTheme, reduceTransparency, hapticsEnabled,
+      liquidGlassMode, fontScale, ...unsupported } = result.data;
     if (Object.values(unsupported).some((value) => value !== undefined)) return err(unsupportedFields());
     if (language !== undefined && language !== 'tr' && language !== 'en') return err(unsupportedFields());
     const fields: Partial<SettingsFields> = {
       theme_preference: themePreference, language, timezone, daily_goal_minutes: dailyGoalMinutes,
       notify_reminders: remindersEnabled, notify_course_updates: notifyCourseUpdates,
       notify_announcements: notifyAnnouncements, reduce_motion: reduceMotion, high_contrast: highContrast,
+      weekly_goal_minutes: weeklyGoalMinutes, reminder_time: reminderTime,
+      auto_next_lesson: autoNextLesson, default_video_speed: defaultVideoSpeed,
+      reading_theme: readingTheme, reduce_transparency: reduceTransparency,
+      haptics_enabled: hapticsEnabled, liquid_glass_mode: liquidGlassMode, font_scale: fontScale,
     };
     return this.forAccount(expectedId, async (client, id, signal) => {
       const current = await this.readSettings(client, id, signal);

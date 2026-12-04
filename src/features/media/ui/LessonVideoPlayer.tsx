@@ -38,6 +38,7 @@ export interface LessonVideoPlayerProps {
   learningRepo?: LearningRepository;
   initialPositionSeconds?: number;
   initialRevision?: number;
+  initialPlaybackRate?: number;
   title?: string;
   caption?: string | null;
   onMinimize?: (state: { positionSeconds: number; isPlaying: boolean }) => void;
@@ -52,6 +53,7 @@ function ActiveVideoPlayer({
   learningRepo,
   initialPositionSeconds = 0,
   initialRevision = 0,
+  initialPlaybackRate = 1,
   title,
   caption,
   onMinimize,
@@ -70,7 +72,9 @@ function ActiveVideoPlayer({
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(Math.max(0, initialPositionSeconds));
   const [duration, setDuration] = useState(0);
-  const [playbackRate, setPlaybackRate] = useState(1);
+  const [playbackRate, setPlaybackRate] = useState(
+    Number.isFinite(initialPlaybackRate) && initialPlaybackRate >= 0.5 && initialPlaybackRate <= 2 ? initialPlaybackRate : 1,
+  );
   const [playbackRateError, setPlaybackRateError] = useState<string | null>(null);
   const [subtitleTracks, setSubtitleTracks] = useState<SubtitleTrack[] | null>(null);
   const [activeSubtitleTrack, setActiveSubtitleTrack] = useState<SubtitleTrack | null>(null);
@@ -97,6 +101,13 @@ function ActiveVideoPlayer({
     instance.audioMixingMode = 'auto';
     if (initialPositionSeconds > 0) {
       instance.currentTime = initialPositionSeconds;
+    }
+    if (Number.isFinite(initialPlaybackRate) && initialPlaybackRate >= 0.5 && initialPlaybackRate <= 2) {
+      try {
+        instance.playbackRate = initialPlaybackRate;
+      } catch {
+        // Player may reject the initial rate; the UI keeps the last valid value.
+      }
     }
     if (Number.isFinite(instance.playbackRate)) {
       setPlaybackRate(instance.playbackRate);

@@ -57,7 +57,7 @@ export function HelpCenterScreen() {
         <Text variant="cardTitle">Destek</Text>
         <Text variant="body" tone="secondary">
           Ders içeriğiyle ilgili hataları ders ekranındaki İçerik Bildir akışından iletebilirsiniz.
-          Uygulama içi bilet sistemi henüz etkin değildir; kurumsal destek için üniversite bilgi işlem biriminize başvurun.
+          Teknik sorun ve özellik önerilerinizi Ayarlar → Destek Talepleri ekranından gönderip durumunu takip edebilirsiniz.
         </Text>
       </Card>
     </Screen>

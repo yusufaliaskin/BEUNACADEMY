@@ -165,6 +165,7 @@ export interface LessonBlockRendererProps {
   learningRepo?: LearningRepository;
   initialVideoPositionSeconds?: number;
   initialVideoRevision?: number;
+  initialVideoPlaybackRate?: number;
   onCopyCode?: (code: string) => void | Promise<void>;
   onOpenQuiz?: (quizId: QuizId) => void;
   onMinimizeVideo?: (state: { title: string; positionSeconds: number; isPlaying: boolean }) => void;
@@ -655,6 +656,7 @@ export function LessonBlockRenderer({
   learningRepo,
   initialVideoPositionSeconds = 0,
   initialVideoRevision = 0,
+  initialVideoPlaybackRate = 1,
   onCopyCode,
   onOpenQuiz,
   onMinimizeVideo,
@@ -818,6 +820,7 @@ export function LessonBlockRenderer({
           learningRepo={learningRepo}
           initialPositionSeconds={initialVideoPositionSeconds}
           initialRevision={initialVideoRevision}
+          initialPlaybackRate={initialVideoPlaybackRate}
           caption={block.caption}
           onMinimize={
             onMinimizeVideo

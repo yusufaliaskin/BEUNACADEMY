@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CourseId, LessonDetail, LessonId, QuizId, UserId } from '@/contracts/models';
 import type { LearningRepository } from '@/contracts/repositories';
 import type { SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
+import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
+import { usePreferences } from '@/features/profile/hooks/useProfile';
 import { useLessonDetail } from '@/features/courses/hooks/useCatalog';
 import { sanitizeMediaUri } from '@/features/learning/domain/lessonContent';
 import {
@@ -114,6 +116,11 @@ function LessonScreenContent({
     () => catalogRepo ?? appServices?.catalog ?? getDefaultLearningCatalogRepo(),
     [catalogRepo, appServices],
   );
+  const prefsRepo = useMemo(
+    () => appServices?.profile ?? new SupabaseProfileRepository(),
+    [appServices],
+  );
+  const preferencesQuery = usePreferences(prefsRepo, accountId);
   const resolvedLearningRepo = useMemo(
     () => learningRepo ?? appServices?.learning ?? getDefaultLearningRepo(),
     [learningRepo, appServices],
@@ -224,13 +231,18 @@ function LessonScreenContent({
         onSuccess: () => {
           setCompletedLocally(true);
           setSnackbarMessage('Ders tamamlandı');
+          const autoNext = preferencesQuery.data?.autoNextLesson;
+          const nextLesson = detail.nextLesson;
+          if (autoNext && nextLesson && detail.lesson.completionRule !== 'quiz_pass') {
+            setTimeout(() => navigateToLesson(nextLesson.id), 650);
+          }
         },
         onError: (err) => {
           setSnackbarMessage(err.safeMessage || TR_STRINGS.common.errorFallback);
         },
       },
     );
-  }, [completeLessonMutation, detail, navigateToQuiz]);
+  }, [completeLessonMutation, detail, navigateToLesson, navigateToQuiz, preferencesQuery.data?.autoNextLesson]);
 
   if (!lessonDetailOverride && !courseId && !effectiveCourseId && resolveError) {
     return (
@@ -391,6 +403,7 @@ function LessonScreenContent({
                   learningRepo={resolvedLearningRepo}
                   initialVideoPositionSeconds={detail.progress?.positionSeconds ?? 0}
                   initialVideoRevision={currentVideoRevision}
+                  initialVideoPlaybackRate={preferencesQuery.data?.defaultVideoSpeed ?? 1}
                   onCopyCode={onCopyCode}
                   onOpenQuiz={navigateToQuiz}
                   onMinimizeVideo={(state) =>

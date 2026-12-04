@@ -126,6 +126,13 @@ export interface UserPreferences {
   readonly language: string;
   readonly timezone: IanaTimezone;
   readonly dailyGoalMinutes: number;
+  readonly weeklyGoalMinutes: number;
+  readonly autoNextLesson: boolean;
+  readonly defaultVideoSpeed: number;
+  readonly readingTheme: 'system' | 'light' | 'dark' | 'sepia';
+  readonly reduceTransparency: boolean;
+  readonly hapticsEnabled: boolean;
+  readonly liquidGlassMode: 'full' | 'reduced' | 'flat';
   readonly level: string | null;
   readonly interests: readonly string[];
   readonly reminderTime: string | null;
@@ -146,6 +153,13 @@ export interface UpdatePreferencesInput {
   readonly language?: string;
   readonly timezone?: IanaTimezone;
   readonly dailyGoalMinutes?: number;
+  readonly weeklyGoalMinutes?: number;
+  readonly autoNextLesson?: boolean;
+  readonly defaultVideoSpeed?: number;
+  readonly readingTheme?: 'system' | 'light' | 'dark' | 'sepia';
+  readonly reduceTransparency?: boolean;
+  readonly hapticsEnabled?: boolean;
+  readonly liquidGlassMode?: 'full' | 'reduced' | 'flat';
   readonly level?: string | null;
   readonly interests?: readonly string[];
   readonly reminderTime?: string | null;

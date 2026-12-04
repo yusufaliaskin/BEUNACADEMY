@@ -27,6 +27,7 @@ import {
   Segment,
   Switch,
   Text,
+  TextField,
 } from '@/design-system/primitives';
 import { useReadingScale } from '@/features/learning/hooks/useReadingScale';
 import { ReadingScaleControl } from '@/features/learning/ui/ReadingScaleControl';
@@ -86,9 +87,13 @@ export function SettingsScreen({
   const [othersDialogVisible, setOthersDialogVisible] = useState(false);
   const [othersBusy, setOthersBusy] = useState(false);
   const [othersMessage, setOthersMessage] = useState<string | null>(null);
+  const [reminderDraft, setReminderDraft] = useState<string | null>(null);
   const [motionError, setMotionError] = useState<{ accountId: string; message: string } | null>(null);
 
   const prefs = preferencesQuery.data;
+
+  const reminderValue = reminderDraft ?? prefs?.reminderTime ?? '';
+  const prefsBusy = !prefs || updatePrefsMutation.isPending;
 
   const handleThemeChange = (next: ThemePreference) => {
     setThemePreference(next);
@@ -242,6 +247,57 @@ export function SettingsScreen({
         />
       </Card>
 
+      <Card style={styles.card}>
+        <Text variant="cardTitle">Öğrenim Tercihleri</Text>
+        <Text variant="caption" tone="secondary">Günlük hedef</Text>
+        <Segment
+          options={[{ value: '15', label: '15 dk' }, { value: '30', label: '30 dk' }, { value: '45', label: '45 dk' }, { value: '60', label: '60 dk' }]}
+          value={String(prefs?.dailyGoalMinutes ?? 30)}
+          onChange={(value) => updatePrefsMutation.mutate({ dailyGoalMinutes: Number(value) })}
+        />
+        <Text variant="caption" tone="secondary">Haftalık hedef</Text>
+        <Segment
+          options={[{ value: '0', label: 'Kapalı' }, { value: '60', label: '1 sa' }, { value: '120', label: '2 sa' }, { value: '180', label: '3 sa' }, { value: '300', label: '5 sa' }]}
+          value={String(prefs?.weeklyGoalMinutes ?? 0)}
+          onChange={(value) => updatePrefsMutation.mutate({ weeklyGoalMinutes: Number(value) })}
+        />
+        <Text variant="caption" tone="secondary">Varsayılan video hızı</Text>
+        <Segment
+          options={[{ value: '0.75', label: '0.75x' }, { value: '1', label: '1x' }, { value: '1.25', label: '1.25x' }, { value: '1.5', label: '1.5x' }]}
+          value={String(prefs?.defaultVideoSpeed ?? 1)}
+          onChange={(value) => updatePrefsMutation.mutate({ defaultVideoSpeed: Number(value) })}
+        />
+        <Switch
+          label="Otomatik sonraki ders"
+          description="Tamamlanan yazılı dersten sonra sıradaki ders açılır"
+          value={prefs?.autoNextLesson ?? false}
+          onValueChange={(next) => updatePrefsMutation.mutate({ autoNextLesson: next })}
+          disabled={prefsBusy}
+        />
+        <TextField
+          label="Öğrenim hatırlatma saati"
+          accessibilityLabel="Öğrenim hatırlatma saati"
+          placeholder="SS:DD (ör. 20:30)"
+          value={reminderValue}
+          onChangeText={setReminderDraft}
+          keyboardType="numbers-and-punctuation"
+          maxLength={5}
+        />
+        <Button
+          label="Hatırlatma Saatini Kaydet"
+          variant="secondary"
+          size="md"
+          fullWidth
+          loading={updatePrefsMutation.isPending}
+          disabled={prefsBusy || (reminderValue.length > 0 && !/^([01]\d|2[0-3]):[0-5]\d$/.test(reminderValue))}
+          onPress={() => updatePrefsMutation.mutate({ reminderTime: reminderValue.trim() ? reminderValue.trim() : null })}
+        />
+        {updatePrefsMutation.error && updatePrefsMutation.variables &&
+        Object.keys(updatePrefsMutation.variables).some((key) =>
+          ['dailyGoalMinutes', 'weeklyGoalMinutes', 'autoNextLesson', 'defaultVideoSpeed', 'reminderTime'].includes(key))
+          ? <Text variant="caption" tone="danger">{updatePrefsMutation.error.safeMessage}</Text> : null}
+      </Card>
+
       {prefs ? (
         <Card style={styles.card}>
           <Text variant="cardTitle">Bildirim Tercihleri</Text>
@@ -298,6 +354,13 @@ export function SettingsScreen({
         />
         <Divider />
         <ListRow
+          title="Onaylarım"
+          subtitle="Kabul ettiğiniz belgeler ve sürümleri"
+          onPress={() => router.push('/settings/consents' as never)}
+          testID="settings-consents-row"
+        />
+        <Divider />
+        <ListRow
           title="Koşullar & Gizlilik"
           subtitle="Veri işleme ve kurumsal metin durumu"
           onPress={() => router.push('/settings/legal' as never)}
@@ -307,6 +370,13 @@ export function SettingsScreen({
 
       <Card style={styles.card}>
         <Text variant="cardTitle">Destek</Text>
+        <ListRow
+          title="Destek Talepleri"
+          subtitle="Teknik sorun veya özellik önerisi gönderin"
+          onPress={() => router.push('/settings/support' as never)}
+          testID="settings-support-row"
+        />
+        <Divider />
         <ListRow
           title="Yardım Merkezi"
           subtitle="Hesap, kurslar, dersler ve teknik sorunlar"
