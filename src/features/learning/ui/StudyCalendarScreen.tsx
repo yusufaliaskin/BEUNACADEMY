@@ -1,0 +1,137 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useAuthGate } from '@/providers/AuthGateContext';
+import { SPACING, RADIUS } from '@/design-system/tokens';
+import { Button, Card, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { useTheme } from '@/providers/ThemeProvider';
+import { getLearningHistory, type HistoryItem } from '../data/learningInsightsRepository';
+import { getStudyPlan, type StudyPlanDay } from '../data/studyPlanRepository';
+
+const WEEKDAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+
+function isoDate(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+export function StudyCalendarScreen() {
+  const router = useRouter();
+  const { colors } = useTheme();
+  const { session } = useAuthGate();
+  const userId = session?.user.id ?? null;
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [plan, setPlan] = useState<StudyPlanDay[]>([]);
+  const [loading, setLoading] = useState(Boolean(userId));
+  const [error, setError] = useState<string | null>(null);
+  const [monthOffset, setMonthOffset] = useState(0);
+
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    Promise.all([getLearningHistory(userId), getStudyPlan(userId)])
+      .then(([items, planItems]) => {
+        if (!active) return;
+        setHistory(items);
+        setPlan(planItems);
+      })
+      .catch(() => { if (active) setError('Takvim verileri yüklenemedi.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [userId]);
+
+  const now = new Date();
+  const monthDate = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+  const monthKey = `${monthDate.getFullYear()}-${String(monthDate.getMonth() + 1).padStart(2, '0')}`;
+
+  const completedByDate = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of history) {
+      if (item.status !== 'completed') continue;
+      const key = item.updatedAt.slice(0, 10);
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    return map;
+  }, [history]);
+
+  const planByWeekday = new Map(plan.map((item) => [item.dayOfWeek, item.targetMinutes]));
+
+  const firstWeekday = ((monthDate.getDay() + 6) % 7) + 1;
+  const daysInMonth = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0).getDate();
+  const cells: Array<{ day: number | null; weekday: number }> = [];
+  for (let i = 1; i < firstWeekday; i += 1) cells.push({ day: null, weekday: i });
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const weekday = ((new Date(monthDate.getFullYear(), monthDate.getMonth(), day).getDay() + 6) % 7) + 1;
+    cells.push({ day, weekday });
+  }
+
+  return (
+    <Screen scroll contentStyle={styles.container} testID="study-calendar-screen">
+      <Header title="Öğrenim Takvimi" showBack onBack={() => router.back()} />
+      {!userId ? <ErrorState message="Takvim için oturum açın." /> : loading ? (
+        <Card style={styles.card}><Skeleton height={280} /></Card>
+      ) : error ? <ErrorState message={error} /> : (
+        <>
+          <Card style={styles.card}>
+            <View style={styles.monthRow}>
+              <Button label="‹" variant="ghost" size="md" onPress={() => setMonthOffset((value) => value - 1)} accessibilityLabel="Önceki ay" />
+              <Text variant="sectionTitle">{MONTHS[monthDate.getMonth()]} {monthDate.getFullYear()}</Text>
+              <Button label="›" variant="ghost" size="md" onPress={() => setMonthOffset((value) => value + 1)} accessibilityLabel="Sonraki ay" />
+            </View>
+            <View style={styles.weekRow}>
+              {WEEKDAYS.map((label) => (
+                <Text key={label} variant="caption" tone="muted" align="center" style={styles.cell}>{label}</Text>
+              ))}
+            </View>
+            <View style={styles.grid}>
+              {cells.map((cell, index) => {
+                if (!cell.day) return <View key={`empty-${index}`} style={styles.cell} />;
+                const dateKey = `${monthKey}-${String(cell.day).padStart(2, '0')}`;
+                const planned = planByWeekday.get(cell.weekday) ?? 0;
+                const completed = completedByDate.get(dateKey) ?? 0;
+                return (
+                  <View
+                    key={dateKey}
+                    style={[
+                      styles.cell,
+                      styles.dayCell,
+                      { borderColor: colors.border.subtle },
+                      completed > 0 ? { backgroundColor: colors.accent.subtle } : null,
+                    ]}
+                  >
+                    <Text variant="caption">{cell.day}</Text>
+                    {planned > 0 ? <Text variant="caption" tone="muted" style={styles.mini}>{planned}dk</Text> : null}
+                    {completed > 0 ? (
+                      <Text variant="caption" tone="accent" style={styles.mini}>{completed} ders</Text>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </View>
+            <Text variant="caption" tone="muted">
+              Planlanan dakikalar haftalık çalışma planından, ders sayıları gerçek tamamlama kayıtlarından gelir.
+            </Text>
+          </Card>
+        </>
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { gap: SPACING.lg },
+  card: { gap: SPACING.md },
+  monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  weekRow: { flexDirection: 'row', flexWrap: 'wrap' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  cell: { width: '14.2857%', alignItems: 'center', paddingVertical: SPACING.xs },
+  dayCell: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: RADIUS.sm,
+    marginVertical: 2,
+    paddingVertical: SPACING.xs,
+    minHeight: 52,
+    justifyContent: 'center',
+  },
+  mini: { fontSize: 9 },
+});

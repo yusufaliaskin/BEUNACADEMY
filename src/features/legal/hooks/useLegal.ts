@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { UserId } from '@/contracts/models';
-import { acceptLegalDocuments, listMyAcceptances, listPublishedLegalDocuments, type LegalAcceptance, type LegalDocument } from '../data/legalRepository';
+import { acceptLegalDocuments, consumePendingLegalAcceptance, listMyAcceptances, listPublishedLegalDocuments, type LegalAcceptance, type LegalDocument } from '../data/legalRepository';
 
 export function useLegalConsent(accountId: UserId | null) {
   const [documents, setDocuments] = useState<LegalDocument[]>([]);
@@ -13,11 +13,20 @@ export function useLegalConsent(accountId: UserId | null) {
   useEffect(() => {
     if (!accountId) return;
     let active = true;
-    Promise.all([listPublishedLegalDocuments(), listMyAcceptances(accountId)])
-      .then(([docs, accepted]) => {
+    Promise.all([listPublishedLegalDocuments(), listMyAcceptances(accountId), consumePendingLegalAcceptance()])
+      .then(async ([docs, accepted, pendingIds]) => {
         if (!active) return;
+        const acceptedSet = new Set(accepted.map((item) => item.documentId));
+        const stillMissing = pendingIds.filter((id) => docs.some((doc) => doc.id === id) && !acceptedSet.has(id));
+        if (stillMissing.length > 0) {
+          await acceptLegalDocuments(accountId, stillMissing);
+          const refreshed = await listMyAcceptances(accountId);
+          if (!active) return;
+          setAcceptances(refreshed);
+        } else {
+          setAcceptances(accepted);
+        }
         setDocuments(docs);
-        setAcceptances(accepted);
         setError(null);
       })
       .catch(() => {

@@ -56,3 +56,43 @@ export async function acceptLegalDocuments(userId: string, documentIds: readonly
   );
   if (error) throw error;
 }
+
+const PENDING_KEY = 'beun.pending.legal.acceptance.v1';
+
+export async function markPendingLegalAcceptance(documentIds: readonly string[]): Promise<void> {
+  if (documentIds.length === 0) return;
+  const value = JSON.stringify({ documentIds, createdAt: new Date().toISOString() });
+  try {
+    const { Platform } = await import('react-native');
+    if (Platform.OS === 'web') {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(PENDING_KEY, value);
+      return;
+    }
+    const SecureStore = await import('expo-secure-store');
+    await SecureStore.setItemAsync(PENDING_KEY, value);
+  } catch {
+    // Best-effort; the consent gate still requires explicit acceptance.
+  }
+}
+
+export async function consumePendingLegalAcceptance(): Promise<string[]> {
+  try {
+    const { Platform } = await import('react-native');
+    let raw: string | null = null;
+    if (Platform.OS === 'web') {
+      raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(PENDING_KEY);
+      if (typeof localStorage !== 'undefined') localStorage.removeItem(PENDING_KEY);
+    } else {
+      const SecureStore = await import('expo-secure-store');
+      raw = await SecureStore.getItemAsync(PENDING_KEY);
+      await SecureStore.deleteItemAsync(PENDING_KEY);
+    }
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as { documentIds?: unknown };
+    return Array.isArray(parsed.documentIds)
+      ? parsed.documentIds.filter((id): id is string => typeof id === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}

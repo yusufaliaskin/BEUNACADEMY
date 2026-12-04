@@ -17,6 +17,7 @@ import {
 } from '@/features/search/recentSearchesStorage';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
+import { logSearchTerm } from '@/features/search/data/searchHistoryRepository';
 import { TR_STRINGS } from '@/localization';
 import { useTabBarInset } from '@/design-system/navigation';
 import {
@@ -136,6 +137,7 @@ export function SearchScreen({
               MAX_RECENT_SEARCHES,
             );
             writeRecentSearches(accountScopeKey, next);
+            if (accountId) void logSearchTerm(accountId, term);
             return { ...prev, [accountScopeKey]: next };
           });
         } else {

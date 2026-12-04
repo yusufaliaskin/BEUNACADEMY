@@ -336,6 +336,13 @@ export function SettingsScreen({
         />
         <Divider />
         <ListRow
+          title="Öğrenim Takvimi"
+          subtitle="Aylık plan ve tamamlanan dersler"
+          onPress={() => router.push('/settings/calendar' as never)}
+          testID="settings-calendar-row"
+        />
+        <Divider />
+        <ListRow
           title="Çalışma Planı"
           subtitle="Haftalık gün bazlı hedefler"
           onPress={() => router.push('/settings/study-plan' as never)}

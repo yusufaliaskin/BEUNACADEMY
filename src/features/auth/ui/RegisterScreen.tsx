@@ -16,6 +16,7 @@ import { consumePendingProtectedPath } from '@/providers/AuthSceneBoundary';
 import { useTheme } from '@/providers/ThemeProvider';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { SocialAuthButtons } from './SocialAuthButtons';
+import { acceptLegalDocuments, listPublishedLegalDocuments, markPendingLegalAcceptance } from '@/features/legal/data/legalRepository';
 import {
   BrandLogo,
   Button,
@@ -155,6 +156,17 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
         acceptTerms,
       });
 
+      void (async () => {
+        try {
+          const docs = await listPublishedLegalDocuments();
+          const ids = docs.map((doc) => doc.id);
+          if (ids.length === 0) return;
+          if (outcome.session) await acceptLegalDocuments(outcome.session.user.id, ids);
+          else await markPendingLegalAcceptance(ids);
+        } catch {
+          // Acceptance will be requested by the consent gate after sign-in.
+        }
+      })();
       if (outcome.session) {
         setPendingSession(outcome.session);
         return;
