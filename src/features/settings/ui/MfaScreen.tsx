@@ -29,6 +29,8 @@ export function MfaScreen() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [factorToRemove, setFactorToRemove] = useState<TotpFactor | null>(null);
+  const [removeCode, setRemoveCode] = useState('');
 
   const load = useCallback(async () => {
     const clientRes = getSupabaseClient();
@@ -107,15 +109,26 @@ export function MfaScreen() {
     }
   };
 
-  const disableFactor = async (factorId: string) => {
+  const disableFactor = async () => {
+    if (!factorToRemove || removeCode.trim().length < 6) return;
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
       const clientRes = getSupabaseClient();
       if (!clientRes.ok) throw new Error(clientRes.error.safeMessage);
-      const { error: unenrollError } = await clientRes.data.auth.mfa.unenroll({ factorId });
+      const challenge = await clientRes.data.auth.mfa.challenge({ factorId: factorToRemove.id });
+      if (challenge.error || !challenge.data) throw new Error('Doğrulama başlatılamadı.');
+      const verify = await clientRes.data.auth.mfa.verify({
+        factorId: factorToRemove.id,
+        challengeId: challenge.data.id,
+        code: removeCode.trim(),
+      });
+      if (verify.error) throw new Error('Kod doğrulanamadı.');
+      const { error: unenrollError } = await clientRes.data.auth.mfa.unenroll({ factorId: factorToRemove.id });
       if (unenrollError) throw new Error('Faktör kaldırılamadı.');
+      setFactorToRemove(null);
+      setRemoveCode('');
       setMessage('İki aşamalı doğrulama kapatıldı.');
       await load();
     } catch (caught) {
@@ -143,7 +156,18 @@ export function MfaScreen() {
             {verified.map((factor) => (
               <View key={factor.id} style={styles.row}>
                 <Text variant="body" style={styles.flex1}>{factor.friendlyName ?? 'Authenticator'}</Text>
-                <Button label="Kaldır" variant="danger" size="md" loading={busy} onPress={() => void disableFactor(factor.id)} />
+                <Button
+                  label="Kaldır"
+                  variant="danger"
+                  size="md"
+                  loading={busy}
+                  onPress={() => {
+                    setError(null);
+                    setMessage(null);
+                    setRemoveCode('');
+                    setFactorToRemove(factor);
+                  }}
+                />
               </View>
             ))}
             {error ? <Text variant="caption" tone="danger">{error}</Text> : null}
@@ -152,6 +176,40 @@ export function MfaScreen() {
               <Button label="Kurulumu Başlat" variant="primary" size="lg" fullWidth loading={busy} onPress={() => void startEnrollment()} />
             ) : null}
           </Card>
+
+          {factorToRemove ? (
+            <Card style={styles.card}>
+              <Text variant="cardTitle">Faktörü kaldır</Text>
+              <Text variant="body" tone="secondary">
+                Kaldırmadan önce kimlik doğrulayıcı uygulamanızdaki 6 haneli kodu girin.
+              </Text>
+              <TextField
+                label="Doğrulama kodu"
+                value={removeCode}
+                onChangeText={setRemoveCode}
+                keyboardType="number-pad"
+                maxLength={6}
+                autoComplete="one-time-code"
+              />
+              <View style={styles.actions}>
+                <Button
+                  label="Vazgeç"
+                  variant="ghost"
+                  size="md"
+                  disabled={busy}
+                  onPress={() => { setFactorToRemove(null); setRemoveCode(''); }}
+                />
+                <Button
+                  label="Faktörü Kaldır"
+                  variant="danger"
+                  size="md"
+                  loading={busy}
+                  disabled={busy || removeCode.trim().length < 6}
+                  onPress={() => void disableFactor()}
+                />
+              </View>
+            </Card>
+          ) : null}
 
           {draft ? (
             <Card style={styles.card}>
@@ -188,6 +246,7 @@ const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
   card: { gap: SPACING.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  actions: { flexDirection: 'row', gap: SPACING.sm },
   flex1: { flex: 1 },
   qr: { alignItems: 'center', paddingVertical: SPACING.md },
 });

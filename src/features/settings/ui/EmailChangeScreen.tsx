@@ -6,7 +6,7 @@ import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthReposit
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { SPACING } from '@/design-system/tokens';
-import { Button, Card, ErrorState, Header, SafeKeyboardContainer, Screen, Text, TextField } from '@/design-system/primitives';
+import { Button, Card, ErrorState, Header, PasswordField, SafeKeyboardContainer, Screen, Text, TextField } from '@/design-system/primitives';
 
 export interface EmailChangeScreenProps {
   readonly authRepo?: AuthRepository;
@@ -21,6 +21,7 @@ export function EmailChangeScreen({ authRepo }: EmailChangeScreenProps) {
     [authRepo, appServices],
   );
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
@@ -33,8 +34,20 @@ export function EmailChangeScreen({ authRepo }: EmailChangeScreenProps) {
       setError('E-posta değiştirme bu sürümde kullanılamıyor.');
       return;
     }
+    if (!session?.user.email) {
+      setError('E-posta değiştirmek için oturum açın.');
+      return;
+    }
     setBusy(true);
     try {
+      const reauth = await repo.signInWithPassword({
+        email: session.user.email,
+        password,
+      });
+      if (!reauth.ok) {
+        setError('Parola doğrulanamadı. E-posta değişikliği başlatılmadı.');
+        return;
+      }
       const result = await repo.updateEmail(email);
       if (!result.ok) {
         setError(result.error.safeMessage);
@@ -42,6 +55,7 @@ export function EmailChangeScreen({ authRepo }: EmailChangeScreenProps) {
       }
       setSent(true);
       setEmail('');
+      setPassword('');
     } finally {
       setBusy(false);
     }
@@ -74,6 +88,14 @@ export function EmailChangeScreen({ authRepo }: EmailChangeScreenProps) {
             autoCorrect={false}
             autoComplete="email"
           />
+          <PasswordField
+            label="Mevcut Parola"
+            accessibilityLabel="Mevcut Parola"
+            value={password}
+            onChangeText={setPassword}
+            autoComplete="current-password"
+            textContentType="password"
+          />
           <Text variant="caption" tone="secondary">
             Yeni adrese bir doğrulama bağlantısı gönderilir. Onaylanana kadar mevcut e-posta kullanılmaya devam eder.
           </Text>
@@ -85,7 +107,7 @@ export function EmailChangeScreen({ authRepo }: EmailChangeScreenProps) {
             size="lg"
             fullWidth
             loading={busy}
-            disabled={busy || !email.trim()}
+            disabled={busy || !email.trim() || !password}
             onPress={() => void handleSubmit()}
           />
         </Card>
