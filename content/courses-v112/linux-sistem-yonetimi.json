@@ -618,7 +618,7 @@
         { "label": "Ağ hızı düşüşü", "correct": false },
         { "label": "Log silinmesi", "correct": false }
       ] },
-      { "type": "matching", "prompt": "Komutları işlevleriyle eşleştirin.", "payload": { "matchOptions": ["Dizin değiştirme", "Dosya arama", "Servis durumu"] }, "explanation": "cd dizin değiştirir, find dosya arar, systemctl durumu gösterir.", "options": [
+      { "type": "matching", "prompt": "Temel Linux komutlarını görevleriyle eşleştirin.", "payload": { "matchOptions": ["Dizin değiştirme", "Dosya arama", "Servis durumu"] }, "explanation": "cd dizin değiştirir, find dosya arar, systemctl durumu gösterir.", "options": [
         { "label": "cd", "correct": true, "matchKey": "Dizin değiştirme" },
         { "label": "find", "correct": true, "matchKey": "Dosya arama" },
         { "label": "systemctl", "correct": true, "matchKey": "Servis durumu" }

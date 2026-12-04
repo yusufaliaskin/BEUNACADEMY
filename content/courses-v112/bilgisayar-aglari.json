@@ -421,6 +421,7 @@
               "Rezervasyon belirli cihaza sabit adres verir.",
               "Rogue DHCP saldırılarına karşı port güvenliği uygulanır."
             ] } },
+            { "type": "callout", "payload": { "title": "DORA Adımları", "text": "Discover istemcinin yayını, Offer sunucunun teklifi, Request istemcinin talebi, Acknowledge ise sunucunun onayıdır. Bu dört adım tamamlanınca IP yapılandırması geçerli olur." } },
             { "type": "summary", "payload": { "points": [
               "DHCP otomatik IP yapılandırması sağlar.",
               "DORA dört adımlı süreçtir.",
