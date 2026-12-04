@@ -43,6 +43,7 @@ const EXPECTED_RPCS = [
 const EXPECTED_TABLES = [
   'announcements',
   'audit_logs',
+  'avatars',
   'categories',
   'content_reports',
   'course_bookmarks',
