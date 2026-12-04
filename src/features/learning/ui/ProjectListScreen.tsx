@@ -8,7 +8,7 @@ import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { Badge, Card, EmptyState, ErrorState, Header, Icon, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
 
-const LEVELS: Record<string, string> = { beginner: 'Başlangıç', intermediate: 'Orta', advanced: 'İleri' };
+const LEVELS: Record<string, string> = { beginner: 'Başlangıç', intermediate: 'Orta', advanced: 'İleri seviye' };
 
 function progressPercent(project: MiniProject): number {
   if (project.checklist.length === 0) return 0;

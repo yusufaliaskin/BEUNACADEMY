@@ -363,7 +363,7 @@ export function StudioManageScreen() {
                 options={[
                   { value: 'beginner', label: 'Başlangıç' },
                   { value: 'intermediate', label: 'Orta' },
-                  { value: 'advanced', label: 'İleri' },
+                  { value: 'advanced', label: 'İleri seviye' },
                 ]}
                 value={pathLevel}
                 onChange={setPathLevel}

@@ -10,7 +10,7 @@ import { useTheme } from '@/providers/ThemeProvider';
 import { Badge, Button, Card, ErrorState, Header, Icon, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 
-const LEVELS: Record<string, string> = { beginner: 'Başlangıç', intermediate: 'Orta', advanced: 'İleri' };
+const LEVELS: Record<string, string> = { beginner: 'Başlangıç', intermediate: 'Orta', advanced: 'İleri seviye' };
 
 function CodeBlock({ code, language, testID }: { code: string; language: string; testID?: string }) {
   const { colors } = useTheme();

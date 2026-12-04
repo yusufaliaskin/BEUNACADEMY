@@ -45,7 +45,7 @@ export function createUiOperationId(prefix: string): OperationId {
 export const DIFFICULTY_LABELS: Record<CourseDifficulty, string> = {
   beginner: 'Başlangıç',
   intermediate: 'Orta',
-  advanced: 'İleri',
+  advanced: 'İleri seviye',
 };
 
 export const SORT_LABELS: Record<CourseSortOption, string> = {

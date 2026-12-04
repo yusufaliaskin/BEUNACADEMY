@@ -12,7 +12,7 @@ import { SPACING } from '@/design-system/tokens';
 const LEVEL_LABELS: Record<LearningPathSummary['level'], string> = {
   beginner: 'Başlangıç',
   intermediate: 'Orta',
-  advanced: 'İleri',
+  advanced: 'İleri seviye',
 };
 
 function minutesLabel(minutes: number): string {
