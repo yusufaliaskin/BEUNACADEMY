@@ -63,6 +63,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     ['expo-router', { root: './src/app' }],
     './plugins/with-release-signing.js',
+    './plugins/with-dev-application-id.js',
     'expo-status-bar',
     ['expo-splash-screen', {
       backgroundColor: '#0B1530',
