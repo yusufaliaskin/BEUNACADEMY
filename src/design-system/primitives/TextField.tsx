@@ -39,7 +39,7 @@ export function TextField({
   accessibilityLabel,
   ...rest
 }: TextFieldProps) {
-  const { colors } = useTheme();
+  const { colors, fontScale } = useTheme();
   const language = useLanguage();
   const [focused, setFocused] = useState(false);
 
@@ -88,7 +88,7 @@ export function TextField({
           style={[
             styles.input,
             {
-              fontSize: TYPOGRAPHY_SCALE.body.fontSize,
+              fontSize: TYPOGRAPHY_SCALE.body.fontSize * fontScale,
               color: editable ? colors.text.primary : colors.disabled.text,
             },
             Platform.OS === 'web'
