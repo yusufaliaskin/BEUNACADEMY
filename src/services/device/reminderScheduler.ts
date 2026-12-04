@@ -16,7 +16,7 @@ const NOTIFICATION_CHANNEL = 'study-reminders';
 function notificationsAvailable(): boolean {
   if (Platform.OS === 'web') return false;
   try {
-    return requireOptionalNativeModule('ExpoNotifications') !== null;
+    return requireOptionalNativeModule('ExpoNotificationScheduler') !== null;
   } catch {
     return false;
   }
