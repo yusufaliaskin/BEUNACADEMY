@@ -372,6 +372,7 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   'Etkin': 'Active',
   'Dil tercihi kaydedildi.': 'Language preference saved.',
   'Tamamlanma:': 'Completed:',
+  'OAuth hesabı: parola yerine onay ifadesi ve yetkili ekip doğrulaması kullanılır.': 'OAuth account: a confirmation phrase and authorized-team verification are used instead of a password.',
   'Yayınla': 'Publish',
   'Duyuru yayından kaldırıldı': 'Announcement unpublished',
   'Bu alan yalnızca yetkili yöneticilere açıktır.': 'This area is open only to authorized administrators.',

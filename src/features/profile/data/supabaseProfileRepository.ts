@@ -276,35 +276,45 @@ export class SupabaseProfileRepository {
   }
 
   async deleteAccount(input: DeleteAccountInput): Promise<Result<void>> {
-    if (!input.reauthTokenOrPassword.trim() || !input.confirmationPhrase.trim()) {
+    if (!input.confirmationPhrase.trim()) {
       return err(new AppError({
         code: 'VALIDATION', messageKey: 'profile.deleteConfirmationRequired',
-        safeMessage: 'Hesap silme işlemi için yeniden doğrulama ve onay ifadesi gereklidir.',
+        safeMessage: 'Hesap silme işlemi için onay ifadesi gereklidir.',
         causeCode: 'DELETE_ACCOUNT_VALIDATION',
       }));
     }
     return this.forAccount(undefined, async (client, id) => {
       const { data: sessionData } = await client.auth.getSession();
+      const hasEmailIdentity = (sessionData.session?.user.identities ?? [])
+        .some((identity) => identity.provider === 'email');
       const email = sessionData.session?.user.email;
-      if (!email) {
-        throw new AppError({
-          code: 'VALIDATION', messageKey: 'profile.deleteEmailRequired',
-          safeMessage: 'Hesap silme talebi için e-posta adresi bulunamadı.',
-          causeCode: 'DELETE_ACCOUNT_NO_EMAIL',
+      if (hasEmailIdentity) {
+        if (!input.reauthTokenOrPassword.trim() || !email) {
+          throw new AppError({
+            code: 'VALIDATION', messageKey: 'profile.deleteReauthFailed',
+            safeMessage: 'Parola doğrulanamadı. Hesap silme talebi oluşturulmadı.',
+            causeCode: 'DELETE_ACCOUNT_REAUTH_REQUIRED',
+          });
+        }
+        const { error: reauthError } = await client.auth.signInWithPassword({
+          email,
+          password: input.reauthTokenOrPassword,
         });
+        if (reauthError) {
+          throw new AppError({
+            code: 'VALIDATION', messageKey: 'profile.deleteReauthFailed',
+            safeMessage: 'Parola doğrulanamadı. Hesap silme talebi oluşturulmadı.',
+            causeCode: 'DELETE_ACCOUNT_REAUTH_FAILED',
+          });
+        }
       }
-      const { error: reauthError } = await client.auth.signInWithPassword({
-        email,
-        password: input.reauthTokenOrPassword,
-      });
-      if (reauthError) {
-        throw new AppError({
-          code: 'VALIDATION', messageKey: 'profile.deleteReauthFailed',
-          safeMessage: 'Parola doğrulanamadı. Hesap silme talebi oluşturulmadı.',
-          causeCode: 'DELETE_ACCOUNT_REAUTH_FAILED',
-        });
-      }
-      await createPrivacyRequest(id, 'deletion', 'Reauthenticated in-app account deletion request.');
+      await createPrivacyRequest(
+        id,
+        'deletion',
+        hasEmailIdentity
+          ? 'Reauthenticated in-app account deletion request.'
+          : 'OAuth account deletion request pending authorized-team identity verification.',
+      );
     });
   }
 

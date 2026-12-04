@@ -150,6 +150,7 @@ export function PrivacyScreen() {
         visible={deleteOpen}
         loading={deleteLoading}
         errorMessage={deleteError}
+        passwordRequired={session?.user.providers?.includes('email') ?? true}
         onConfirm={(input) => void confirmDeletion(input)}
         onCancel={() => setDeleteOpen(false)}
       />

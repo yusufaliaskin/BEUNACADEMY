@@ -18,6 +18,7 @@ export interface DeleteAccountDialogProps {
   readonly visible: boolean;
   readonly loading?: boolean;
   readonly errorMessage?: string | null;
+  readonly passwordRequired?: boolean;
   readonly onConfirm: (input: {
     readonly reauthTokenOrPassword: string;
     readonly confirmationPhrase: string;
@@ -29,6 +30,7 @@ export function DeleteAccountDialog({
   visible,
   loading = false,
   errorMessage,
+  passwordRequired = true,
   onConfirm,
   onCancel,
 }: DeleteAccountDialogProps) {
@@ -38,7 +40,7 @@ export function DeleteAccountDialog({
   const [phrase, setPhrase] = useState('');
 
   const canConfirm =
-    password.trim().length > 0 &&
+    (!passwordRequired || password.trim().length > 0) &&
     phrase.trim().toUpperCase() === DELETE_CONFIRMATION_PHRASE &&
     !loading;
 
@@ -68,16 +70,26 @@ export function DeleteAccountDialog({
             </Text>
             <Text variant="body" tone="secondary">
               {language === 'en'
-                ? `This does not delete your account immediately. After your password is verified, a secure deletion request is created and the authorized team processes it after identity verification. Enter your password and type ${DELETE_CONFIRMATION_PHRASE} to continue.`
-                : `Bu işlem hesabınızı hemen silmez. Parolanız doğrulandıktan sonra güvenli bir silme talebi oluşturulur ve yetkili ekip talebi kimlik doğrulaması sonrası işler. Devam etmek için parolanızı girin ve onay kutusuna ${DELETE_CONFIRMATION_PHRASE} yazın.`}
+                ? passwordRequired
+                  ? `This does not delete your account immediately. After your password is verified, a secure deletion request is created and the authorized team processes it after identity verification. Enter your password and type ${DELETE_CONFIRMATION_PHRASE} to continue.`
+                  : `This does not delete your account immediately. Your OAuth account has no password; a secure deletion request is created and the authorized team verifies your identity before processing it. Type ${DELETE_CONFIRMATION_PHRASE} to continue.`
+                : passwordRequired
+                  ? `Bu işlem hesabınızı hemen silmez. Parolanız doğrulandıktan sonra güvenli bir silme talebi oluşturulur ve yetkili ekip talebi kimlik doğrulaması sonrası işler. Devam etmek için parolanızı girin ve onay kutusuna ${DELETE_CONFIRMATION_PHRASE} yazın.`
+                  : `Bu işlem hesabınızı hemen silmez. OAuth hesabınızda parola bulunmuyor; güvenli bir silme talebi oluşturulur ve yetkili ekip kimlik doğrulaması sonrası işler. Devam etmek için onay kutusuna ${DELETE_CONFIRMATION_PHRASE} yazın.`}
             </Text>
 
-            <PasswordField
-              label="Mevcut Parola"
-              accessibilityLabel="Mevcut Parola"
-              value={password}
-              onChangeText={setPassword}
-            />
+            {passwordRequired ? (
+              <PasswordField
+                label="Mevcut Parola"
+                accessibilityLabel="Mevcut Parola"
+                value={password}
+                onChangeText={setPassword}
+              />
+            ) : (
+              <Text variant="caption" tone="secondary">
+                OAuth hesabı: parola yerine onay ifadesi ve yetkili ekip doğrulaması kullanılır.
+              </Text>
+            )}
 
             <TextField
               label={`Onay İfadesi (${DELETE_CONFIRMATION_PHRASE})`}
@@ -109,7 +121,7 @@ export function DeleteAccountDialog({
                 loading={loading}
                 onPress={() =>
                   onConfirm({
-                    reauthTokenOrPassword: password,
+                    reauthTokenOrPassword: passwordRequired ? password : '',
                     confirmationPhrase: phrase.trim(),
                   })
                 }

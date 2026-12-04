@@ -801,12 +801,12 @@ export class SupabaseAuthRepository implements AuthRepository {
   }
 
   async deleteAccount(input: DeleteAccountInput): Promise<Result<void>> {
-    if (!input.reauthTokenOrPassword.trim() || !input.confirmationPhrase.trim()) {
+    if (!input.confirmationPhrase.trim()) {
       return err(
         new AppError({
           code: 'VALIDATION',
           messageKey: 'auth.deleteConfirmationRequired',
-          safeMessage: 'Hesap silme işlemi için doğrulama ve onay ifadesi gereklidir.',
+          safeMessage: 'Hesap silme işlemi için onay ifadesi gereklidir.',
           causeCode: 'DELETE_ACCOUNT_VALIDATION',
         }),
       );
@@ -827,34 +827,36 @@ export class SupabaseAuthRepository implements AuthRepository {
       );
     }
 
+    const hasEmailIdentity = (sessionData.session.user.identities ?? [])
+      .some((identity) => identity.provider === 'email');
     const email = sessionData.session.user.email;
-    if (!email) {
-      return err(
-        new AppError({
-          code: 'VALIDATION',
-          messageKey: 'auth.deleteEmailRequired',
-          safeMessage: 'Hesap silme talebi için e-posta adresi bulunamadı.',
-          causeCode: 'DELETE_ACCOUNT_NO_EMAIL',
-        }),
-      );
-    }
 
-    // Re-authenticate before creating the request; deletion itself stays with the
-    // authorized server-side retention workflow and is never automatic.
-    const { error: reauthError } = await clientRes.data.auth.signInWithPassword({
-      email,
-      password: input.reauthTokenOrPassword,
-    });
-    if (reauthError) {
-      const mapped = mapSupabaseError(reauthError);
-      return err(
-        new AppError({
-          code: 'VALIDATION',
-          messageKey: 'auth.deleteReauthFailed',
-          safeMessage: 'Parola doğrulanamadı. Hesap silme talebi oluşturulmadı.',
-          causeCode: mapped.causeCode ?? undefined,
-        }),
-      );
+    if (hasEmailIdentity) {
+      if (!input.reauthTokenOrPassword.trim() || !email) {
+        return err(
+          new AppError({
+            code: 'VALIDATION',
+            messageKey: 'auth.deleteReauthFailed',
+            safeMessage: 'Parola doğrulanamadı. Hesap silme talebi oluşturulmadı.',
+            causeCode: 'DELETE_ACCOUNT_REAUTH_REQUIRED',
+          }),
+        );
+      }
+      const { error: reauthError } = await clientRes.data.auth.signInWithPassword({
+        email,
+        password: input.reauthTokenOrPassword,
+      });
+      if (reauthError) {
+        const mapped = mapSupabaseError(reauthError);
+        return err(
+          new AppError({
+            code: 'VALIDATION',
+            messageKey: 'auth.deleteReauthFailed',
+            safeMessage: 'Parola doğrulanamadı. Hesap silme talebi oluşturulmadı.',
+            causeCode: mapped.causeCode ?? undefined,
+          }),
+        );
+      }
     }
 
     const { error: requestError } = await clientRes.data
@@ -863,7 +865,9 @@ export class SupabaseAuthRepository implements AuthRepository {
         user_id: sessionData.session.user.id,
         request_type: 'deletion',
         status: 'pending',
-        details: 'Reauthenticated in-app account deletion request.',
+        details: hasEmailIdentity
+          ? 'Reauthenticated in-app account deletion request.'
+          : 'OAuth account deletion request pending authorized-team identity verification.',
       });
     if (requestError) {
       const mapped = mapSupabaseError(requestError);

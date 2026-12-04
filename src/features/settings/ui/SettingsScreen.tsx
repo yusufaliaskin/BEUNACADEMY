@@ -585,6 +585,7 @@ export function SettingsScreen({
         visible={deleteDialogVisible}
         loading={deleteLoading}
         errorMessage={deleteError}
+        passwordRequired={session?.user.providers?.includes('email') ?? true}
         onConfirm={(input) => void handleDeleteAccountConfirm(input)}
         onCancel={() => setDeleteDialogVisible(false)}
       />
