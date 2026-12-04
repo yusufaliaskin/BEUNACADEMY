@@ -100,6 +100,10 @@ export interface AuthRepository {
   updateEmail?(newEmail: string): Promise<Result<void>>;
   /** Revokes every other refresh token/session for the current account. */
   signOutOthers?(): Promise<Result<void>>;
+  /** Returns the verified TOTP factor when the signed-in session still needs aal2. */
+  getPendingMfa?(): Promise<Result<{ readonly factorId: string } | null>>;
+  /** Completes the MFA challenge and returns the upgraded session. */
+  verifyMfaCode?(code: string): Promise<Result<AuthSession>>;
   /** Re-authenticated password change; port implementations must verify the current password. */
   changePassword?(currentPassword: string, newPassword: string): Promise<Result<void>>;
   exchangeAuthCode(callbackUrl: string): Promise<Result<AuthCallbackSession>>;

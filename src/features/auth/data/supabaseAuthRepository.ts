@@ -626,6 +626,57 @@ export class SupabaseAuthRepository implements AuthRepository {
     }
   }
 
+  async getPendingMfa(): Promise<Result<{ factorId: string } | null>> {
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+    try {
+      const level = await clientRes.data.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (level.error) return err(mapSupabaseError(level.error));
+      if (level.data?.currentLevel !== 'aal1' || level.data?.nextLevel !== 'aal2') return ok(null);
+      const factors = await clientRes.data.auth.mfa.listFactors();
+      if (factors.error) return err(mapSupabaseError(factors.error));
+      const factor = factors.data?.totp?.find((item) => item.status === 'verified');
+      return ok(factor ? { factorId: factor.id } : null);
+    } catch (caught) {
+      return err(mapSupabaseError(caught));
+    }
+  }
+
+  async verifyMfaCode(code: string): Promise<Result<AuthSession>> {
+    if (!/^\d{6}$/.test(code.trim())) {
+      return err(new AppError({
+        code: 'VALIDATION', messageKey: 'auth.mfaCodeInvalid',
+        safeMessage: '6 haneli doğrulama kodunu girin.', retryable: false,
+      }));
+    }
+    const pending = await this.getPendingMfa();
+    if (!pending.ok) return pending;
+    if (!pending.data) return err(new AppError({
+      code: 'VALIDATION', messageKey: 'auth.mfaNotPending',
+      safeMessage: 'İki aşamalı doğrulama gerekmiyor.', retryable: false,
+    }));
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+    const correlationId = generateCorrelationId();
+    try {
+      const challenge = await clientRes.data.auth.mfa.challenge({ factorId: pending.data.factorId });
+      if (challenge.error || !challenge.data) return err(normalizeAuthError(challenge.error ?? { message: 'challenge failed' }, 'exchange', correlationId));
+      const verify = await clientRes.data.auth.mfa.verify({
+        factorId: pending.data.factorId, challengeId: challenge.data.id, code: code.trim(),
+      });
+      if (verify.error) return err(normalizeAuthError(verify.error, 'exchange', correlationId));
+      const sessionRes = await clientRes.data.auth.getSession();
+      if (sessionRes.error || !sessionRes.data.session) {
+        return err(new AppError({ code: 'AUTH_REQUIRED', messageKey: 'error.authRequired', safeMessage: 'Oturum doğrulanamadı.' }));
+      }
+      const mapped = mapSupabaseSession(sessionRes.data.session, false);
+      this.accountScope.transitionAccount(mapped.user.id, this.queryClient);
+      return ok(mapped);
+    } catch (caught) {
+      return err(normalizeAuthError(caught, 'exchange', correlationId));
+    }
+  }
+
   async signOutOthers(): Promise<Result<void>> {
     const clientRes = this.resolveClient();
     if (!clientRes.ok) return clientRes;

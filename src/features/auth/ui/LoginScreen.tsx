@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import type { AuthProviderId } from '@/contracts/models';
@@ -16,6 +16,7 @@ import { SocialAuthButtons } from './SocialAuthButtons';
 import {
   BrandLogo,
   Button,
+  Card,
   PasswordField,
   SafeKeyboardContainer,
   Screen,
@@ -39,6 +40,10 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
   const [password, setPassword] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [providerPending, setProviderPending] = useState<AuthProviderId | null>(null);
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaBusy, setMfaBusy] = useState(false);
+  const [mfaError, setMfaError] = useState<string | null>(null);
   const submitLockRef = useRef(false);
   const isFormIncomplete = !email.trim() || !password;
   const listProviders = repo.signInWithProvider
@@ -103,6 +108,13 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
         email: trimmedEmail,
         password,
       });
+      const mfa = repo.getPendingMfa ? await repo.getPendingMfa() : null;
+      if (mfa?.ok && mfa.data) {
+        setMfaFactorId(mfa.data.factorId);
+        setMfaCode('');
+        setMfaError(null);
+        return;
+      }
       await publishAuthenticatedSession(
         session,
         setSessionState,
@@ -119,6 +131,36 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
     } finally {
       submitLockRef.current = false;
     }
+  };
+
+  const handleMfaVerify = async () => {
+    if (!mfaFactorId || mfaBusy || !repo.verifyMfaCode) return;
+    setMfaBusy(true);
+    setMfaError(null);
+    try {
+      const result = await repo.verifyMfaCode(mfaCode);
+      if (!result.ok) {
+        setMfaError(result.error.safeMessage);
+        return;
+      }
+      setMfaFactorId(null);
+      await publishAuthenticatedSession(
+        result.data,
+        setSessionState,
+        setRestoreError,
+        appServices ? (accountId) => appServices.transitionAccount(accountId) : undefined,
+      );
+      router.replace((consumePendingProtectedPath() ?? '/(tabs)/home') as Href);
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  const handleMfaCancel = async () => {
+    setMfaFactorId(null);
+    setMfaCode('');
+    setMfaError(null);
+    await repo.signOut().catch(() => undefined);
   };
 
   return (
@@ -252,6 +294,35 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
           </Text>
         </View>
       </Screen>
+
+      <Modal visible={Boolean(mfaFactorId)} transparent animationType="fade" onRequestClose={() => void handleMfaCancel()}>
+        <View style={styles.mfaBackdrop}>
+          <Card style={styles.mfaCard} testID="login-mfa-modal">
+            <Text variant="sectionTitle" align="center">İki Aşamalı Doğrulama</Text>
+            <Text variant="body" tone="secondary" align="center">
+              Kimlik doğrulayıcı uygulamanızdaki 6 haneli kodu girin.
+            </Text>
+            <TextField
+              label="Doğrulama kodu"
+              value={mfaCode}
+              onChangeText={setMfaCode}
+              keyboardType="number-pad"
+              maxLength={6}
+            />
+            {mfaError ? <Text variant="caption" tone="danger">{mfaError}</Text> : null}
+            <Button
+              label="Doğrula"
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={mfaBusy}
+              disabled={mfaBusy || mfaCode.trim().length < 6}
+              onPress={() => void handleMfaVerify()}
+            />
+            <Button label="Vazgeç" variant="ghost" size="md" fullWidth onPress={() => void handleMfaCancel()} />
+          </Card>
+        </View>
+      </Modal>
     </SafeKeyboardContainer>
   );
 }
@@ -310,6 +381,15 @@ const styles = StyleSheet.create({
   guestFooter: {
     gap: SPACING.xs,
     paddingTop: SPACING.sm,
+  },
+  mfaBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(4,10,22,0.72)',
+    justifyContent: 'center',
+    padding: SPACING.xl,
+  },
+  mfaCard: {
+    gap: SPACING.md,
   },
   errorBox: {
     borderWidth: 1,
