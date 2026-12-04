@@ -32,7 +32,13 @@ export async function listPublishedLegalDocuments(): Promise<LegalDocument[]> {
   if (!c) return [];
   const { data, error } = await c.from('legal_documents').select('*').eq('status', 'published').order('document_type').order('version', { ascending: false });
   if (error) throw error;
-  return (data ?? []).map((row) => ({
+  const latest = new Map<string, (typeof data)[number]>();
+  for (const row of data ?? []) {
+    const key = `${row.document_type}:${row.locale}`;
+    const current = latest.get(key);
+    if (!current || row.version > current.version) latest.set(key, row);
+  }
+  return [...latest.values()].map((row) => ({
     id: row.id, documentType: row.document_type as LegalDocument['documentType'],
     version: row.version, title: row.title, content: row.content, locale: row.locale,
     effectiveAt: row.effective_at, publishedAt: row.published_at,
