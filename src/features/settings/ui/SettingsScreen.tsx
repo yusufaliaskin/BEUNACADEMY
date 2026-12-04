@@ -88,6 +88,7 @@ export function SettingsScreen({
   const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteNotice, setDeleteNotice] = useState<string | null>(null);
   const [othersDialogVisible, setOthersDialogVisible] = useState(false);
   const [othersBusy, setOthersBusy] = useState(false);
   const [othersMessage, setOthersMessage] = useState<string | null>(null);
@@ -157,10 +158,7 @@ export function SettingsScreen({
     }
 
     setDeleteDialogVisible(false);
-    await appServices?.transitionAccount(null);
-    clearPendingProtectedPath();
-    signOutLocal();
-    router.replace('/(auth)/login');
+    setDeleteNotice('Hesap silme talebiniz alındı. Yetkili ekip kimlik doğrulaması sonrası talebi işleyecek.');
   };
 
   return (
@@ -515,9 +513,13 @@ export function SettingsScreen({
           fullWidth
           onPress={() => {
             setDeleteError(null);
+            setDeleteNotice(null);
             setDeleteDialogVisible(true);
           }}
         />
+        {deleteNotice ? (
+          <Text variant="caption" tone="success">{deleteNotice}</Text>
+        ) : null}
       </View>
 
       <Dialog

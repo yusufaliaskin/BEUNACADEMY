@@ -827,14 +827,50 @@ export class SupabaseAuthRepository implements AuthRepository {
       );
     }
 
-    // Account deletion requires an explicit server-side retention/deletion workflow.
-    return err(
-      new AppError({
-        code: 'FORBIDDEN',
-        messageKey: 'auth.deleteAccountServerRequired',
-        safeMessage: 'Hesap silme iş akışı sunucu onayı gerektiriyor.',
-        causeCode: 'DELETE_WORKFLOW_NOT_ENABLED',
-      }),
-    );
+    const email = sessionData.session.user.email;
+    if (!email) {
+      return err(
+        new AppError({
+          code: 'VALIDATION',
+          messageKey: 'auth.deleteEmailRequired',
+          safeMessage: 'Hesap silme talebi için e-posta adresi bulunamadı.',
+          causeCode: 'DELETE_ACCOUNT_NO_EMAIL',
+        }),
+      );
+    }
+
+    // Re-authenticate before creating the request; deletion itself stays with the
+    // authorized server-side retention workflow and is never automatic.
+    const { error: reauthError } = await clientRes.data.auth.signInWithPassword({
+      email,
+      password: input.reauthTokenOrPassword,
+    });
+    if (reauthError) {
+      const mapped = mapSupabaseError(reauthError);
+      return err(
+        new AppError({
+          code: 'VALIDATION',
+          messageKey: 'auth.deleteReauthFailed',
+          safeMessage: 'Parola doğrulanamadı. Hesap silme talebi oluşturulmadı.',
+          causeCode: mapped.causeCode ?? undefined,
+        }),
+      );
+    }
+
+    const { error: requestError } = await clientRes.data
+      .from('privacy_requests')
+      .insert({
+        user_id: sessionData.session.user.id,
+        request_type: 'deletion',
+        status: 'pending',
+        details: 'Reauthenticated in-app account deletion request.',
+      });
+    if (requestError) {
+      const mapped = mapSupabaseError(requestError);
+      logSafeError(mapped);
+      return err(mapped);
+    }
+
+    return ok(undefined);
   }
 }

@@ -6,6 +6,7 @@ import type { Database } from '@/data/supabase/database.types';
 import { sanitizePreferencesUpdate, sanitizeProfileUpdate, validateAvatarStoragePath } from '@/features/profile/domain/profileValidation';
 import { accountAbortedResult, AccountScopeManager, defaultAccountScopeManager } from '@/services/auth/accountScope';
 import { getSupabaseClient } from '@/services/supabase/client';
+import { createPrivacyRequest } from '@/features/privacy/data/privacyRepository';
 import { mapSupabaseError } from '@/services/supabase/errorMapper';
 
 export interface SupabaseProfileRepositoryOptions {
@@ -283,12 +284,28 @@ export class SupabaseProfileRepository {
         causeCode: 'DELETE_ACCOUNT_VALIDATION',
       }));
     }
-    return this.forAccount(undefined, async () => {
-      throw new AppError({
-        code: 'FORBIDDEN', messageKey: 'profile.deleteAccountWorkflowRequired',
-        safeMessage: 'Hesap silme işlemi için sunucu yetkilendirme akışı henüz etkin değil.',
-        causeCode: 'DELETE_WORKFLOW_DISABLED',
+    return this.forAccount(undefined, async (client, id) => {
+      const { data: sessionData } = await client.auth.getSession();
+      const email = sessionData.session?.user.email;
+      if (!email) {
+        throw new AppError({
+          code: 'VALIDATION', messageKey: 'profile.deleteEmailRequired',
+          safeMessage: 'Hesap silme talebi için e-posta adresi bulunamadı.',
+          causeCode: 'DELETE_ACCOUNT_NO_EMAIL',
+        });
+      }
+      const { error: reauthError } = await client.auth.signInWithPassword({
+        email,
+        password: input.reauthTokenOrPassword,
       });
+      if (reauthError) {
+        throw new AppError({
+          code: 'VALIDATION', messageKey: 'profile.deleteReauthFailed',
+          safeMessage: 'Parola doğrulanamadı. Hesap silme talebi oluşturulmadı.',
+          causeCode: 'DELETE_ACCOUNT_REAUTH_FAILED',
+        });
+      }
+      await createPrivacyRequest(id, 'deletion', 'Reauthenticated in-app account deletion request.');
     });
   }
 

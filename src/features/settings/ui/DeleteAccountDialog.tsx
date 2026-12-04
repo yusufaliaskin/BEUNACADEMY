@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
+import { useLanguage } from '@/localization/languageStore';
 import { TR_STRINGS } from '@/localization';
 import { ELEVATION, RADIUS, SPACING } from '@/design-system/tokens';
 import {
@@ -32,6 +33,7 @@ export function DeleteAccountDialog({
   onCancel,
 }: DeleteAccountDialogProps) {
   const { colors } = useTheme();
+  const language = useLanguage();
   const [password, setPassword] = useState('');
   const [phrase, setPhrase] = useState('');
 
@@ -65,9 +67,9 @@ export function DeleteAccountDialog({
               Kalıcı Hesap Silme
             </Text>
             <Text variant="body" tone="secondary">
-              Bu işlem geri alınamaz. Profiliniz, çalışma planlarınız ve cihaz önbelleğiniz kalıcı
-              olarak silinir. Devam etmek için parolanızı girin ve onay kutusuna{' '}
-              {DELETE_CONFIRMATION_PHRASE} yazın.
+              {language === 'en'
+                ? `This does not delete your account immediately. After your password is verified, a secure deletion request is created and the authorized team processes it after identity verification. Enter your password and type ${DELETE_CONFIRMATION_PHRASE} to continue.`
+                : `Bu işlem hesabınızı hemen silmez. Parolanız doğrulandıktan sonra güvenli bir silme talebi oluşturulur ve yetkili ekip talebi kimlik doğrulaması sonrası işler. Devam etmek için parolanızı girin ve onay kutusuna ${DELETE_CONFIRMATION_PHRASE} yazın.`}
             </Text>
 
             <PasswordField
