@@ -34,7 +34,7 @@ export function CodeInput({
   autoFocus = false,
   testID,
 }: CodeInputProps) {
-  const { colors } = useTheme();
+  const { colors, fontScale } = useTheme();
   const refs = useRef<(React.ComponentRef<typeof TextInput> | null)[]>([]);
   const minTarget = getMinTouchTarget();
   const characters = value.toUpperCase().split('').slice(0, length);
@@ -93,6 +93,7 @@ export function CodeInput({
                   style={[
                     styles.box,
                     {
+                      fontSize: 20 * fontScale,
                       minHeight: Math.max(minTarget, 48),
                       borderRadius: RADIUS.md,
                       borderColor: error ? colors.danger : filled ? colors.accent.primary : colors.border.subtle,
