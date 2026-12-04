@@ -127,7 +127,19 @@ export class SupabaseNotificationRepository {
 
       const rows = (Array.isArray(data) ? data : []) as NotificationRow[];
       const hasMore = rows.length > limit;
-      const visible = rows.slice(0, limit);
+      const rawVisible = rows.slice(0, limit);
+
+      const prefsRes = await loose(client)('user_settings')
+        .select('notify_course_updates,notify_announcements')
+        .eq('profile_id', uidRes.data);
+      const prefRow = Array.isArray(prefsRes.data)
+        ? (prefsRes.data[0] as { notify_course_updates?: boolean; notify_announcements?: boolean } | undefined)
+        : undefined;
+      const courseUpdates = prefRow?.notify_course_updates ?? true;
+      const announcements = prefRow?.notify_announcements ?? true;
+      const visible = rawVisible.filter((row) =>
+        row.type === 'course' ? courseUpdates : row.type === 'system' ? announcements : true,
+      );
 
       const readIds = new Set<string>();
       if (visible.length > 0) {
