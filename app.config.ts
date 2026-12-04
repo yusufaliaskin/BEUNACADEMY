@@ -86,6 +86,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-web-browser',
     'expo-localization',
     'expo-video',
+    'expo-notifications',
   ],
   experiments: {
     typedRoutes: true,

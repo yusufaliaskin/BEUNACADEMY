@@ -8,6 +8,7 @@ import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { SPACING } from '@/design-system/tokens';
 import { Button, Card, Chip, ErrorState, Header, Screen, Skeleton, Switch, Text, TextField } from '@/design-system/primitives';
+import { syncReminderSchedule, type ReminderScheduleStatus } from '@/services/device/reminderScheduler';
 
 const DAYS = [
   { value: 1, label: 'Pzt' }, { value: 2, label: 'Sal' }, { value: 3, label: 'Çar' },
@@ -26,6 +27,7 @@ export function ReminderScreen({ accountId }: { accountId?: UserId | null }) {
   const [timeOverride, setTimeOverride] = useState<string | null>(null);
   const [daysOverride, setDaysOverride] = useState<number[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [scheduleStatus, setScheduleStatus] = useState<ReminderScheduleStatus | null>(null);
 
   const savedDays = preferences.data?.reminderDays
     ? preferences.data.reminderDays.split(',').map((value) => Number(value)).filter((value) => value >= 1 && value <= 7)
@@ -46,7 +48,18 @@ export function ReminderScreen({ accountId }: { accountId?: UserId | null }) {
     }
     update.mutate(
       { remindersEnabled: enabled, reminderTime: time.trim() || null, reminderDays: days.join(',') },
-      { onSuccess: () => setMessage('Hatırlatıcı tercihleri kaydedildi.') },
+      {
+        onSuccess: () => {
+          setMessage('Hatırlatıcı tercihleri kaydedildi.');
+          if (!userId) return;
+          void syncReminderSchedule({
+            accountId: userId,
+            enabled,
+            time: time.trim(),
+            days,
+          }).then(setScheduleStatus);
+        },
+      },
     );
   };
 
@@ -88,8 +101,21 @@ export function ReminderScreen({ accountId }: { accountId?: UserId | null }) {
           {message ? <Text variant="caption" tone={message.includes('kaydedildi') ? 'success' : 'danger'}>{message}</Text> : null}
           <Button label="Kaydet" variant="primary" size="lg" fullWidth loading={update.isPending} disabled={update.isPending} onPress={save} />
           <Text variant="caption" tone="muted">
-            Tercih hesabınızda saklanır. Cihazda yerel bildirim zamanlaması için native bildirim modülü gerekir; mevcut build’de zamanlama PENDING_NATIVE_BUILD durumundadır.
+            Tercih hesabınızda saklanır. Cihazda yerel bildirim zamanlaması için native bildirim modülü gerekir.
           </Text>
+          {scheduleStatus ? (
+            <Text variant="caption" tone={scheduleStatus === 'scheduled' ? 'success' : 'secondary'} testID="reminder-schedule-status">
+              {scheduleStatus === 'scheduled'
+                ? 'Bildirimler bu cihazda planlandı.'
+                : scheduleStatus === 'disabled'
+                  ? 'Hatırlatıcılar kapalı.'
+                  : scheduleStatus === 'denied'
+                    ? 'Bildirim izni verilmedi; sistem ayarlarından izin verebilirsiniz.'
+                    : scheduleStatus === 'unsupported'
+                      ? 'Bu geliştirme istemcisinde bildirim modülü bulunmuyor; tercih hesabınızda saklandı (PENDING_NATIVE_BUILD).'
+                      : 'Bildirim zamanlaması tamamlanamadı; tercih hesabınızda saklandı.'}
+            </Text>
+          ) : null}
         </Card>
       )}
     </Screen>
