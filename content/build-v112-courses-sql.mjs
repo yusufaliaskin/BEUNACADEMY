@@ -17,6 +17,13 @@ const j = (value) => `${q(JSON.stringify(value))}::jsonb`;
 const n = (value) => (value === null || value === undefined ? 'NULL' : String(Math.trunc(value)));
 const b = (value) => (value ? 'true' : 'false');
 
+function orderedOptions(question) {
+  const options = [...question.options];
+  if (question.type !== 'single' && question.type !== 'multiple') return options;
+  const offset = [...question.id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % options.length;
+  return options.slice(offset).concat(options.slice(0, offset));
+}
+
 function questionRows(question, prefix, optionPrefix, answerOptionsTable) {
   const rows = [];
   rows.push(
@@ -24,7 +31,7 @@ function questionRows(question, prefix, optionPrefix, answerOptionsTable) {
       `(${q(question.id)}, ${q(prefix)}, ${q(question.type)}, ${q(question.prompt)}, ${j(question.payload ?? {})}, ` +
       `${q(question.explanation)}, ${n(question.points ?? 10)}, ${n(question.position)});`,
   );
-  const optionRows = question.options.map((option, index) =>
+  const optionRows = orderedOptions(question).map((option, index) =>
     `(${q(`${question.id}-o${index + 1}`)}, ${q(question.id)}, ${q(option.label)}, ${b(option.correct)}, ` +
     `${q(option.matchKey ?? null)}, ${n(index + 1)})`,
   );
@@ -40,7 +47,7 @@ function finalQuestionRows(question) {
       `(${q(question.id)}, ${q(question.finalId)}, ${q(question.type)}, ${q(question.prompt)}, ${j(question.payload ?? {})}, ` +
       `${q(question.explanation)}, ${n(question.points ?? 10)}, ${n(question.position)});`,
   ];
-  const optionRows = question.options.map((option, index) =>
+  const optionRows = orderedOptions(question).map((option, index) =>
     `(${q(`${question.id}-o${index + 1}`)}, ${q(question.id)}, ${q(option.label)}, ${b(option.correct)}, ` +
     `${q(option.matchKey ?? null)}, ${n(index + 1)})`,
   );

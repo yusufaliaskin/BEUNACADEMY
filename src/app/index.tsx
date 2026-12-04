@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
@@ -9,7 +9,7 @@ import {
   readOnboardingCompleted,
 } from '@/features/onboarding/onboardingStorage';
 import { SPACING } from '@/design-system/tokens';
-import { BrandLogo, Button, Screen, Text } from '@/design-system/primitives';
+import { BrandLogo, Button, Text } from '@/design-system/primitives';
 
 export interface IndexScreenProps {
   readonly onboardingCompleted?: boolean;
@@ -56,24 +56,29 @@ export default function IndexScreen({ onboardingCompleted = false }: IndexScreen
   }, [completed, restoreError, router, services?.publicCatalog, status]);
 
   return (
-    <Screen contentStyle={styles.container} testID="splash-auth-gate">
-      <Animated.View entering={FadeIn.duration(280)}>
-        <BrandLogo size={128} testID="splash-brand-logo" />
-      </Animated.View>
-      <Text variant="pageTitle" align="center">Beün Academy</Text>
-      {status === 'loading' && !services?.publicCatalog ? (
-        <Text variant="body" tone="secondary" align="center">Oturum kontrol ediliyor…</Text>
-      ) : null}
-
+    <View style={styles.container} testID="splash-auth-gate">
+      <StatusBar style="light" />
+      <BrandLogo size={160} testID="splash-brand-logo" />
       {restoreError ? (
         <View style={styles.errorBlock}>
-          <Text variant="body" tone="secondary" align="center">{restoreError}</Text>
+          <Text variant="body" style={styles.errorText} align="center">
+            {restoreError}
+          </Text>
           <Button label="Tekrar dene" onPress={retrySessionRestore} />
-          <Button label="Giriş ekranına git" variant="secondary" onPress={() => router.replace('/(auth)/login')} />
-          <Button label="Oturum süresi doldu mu?" variant="ghost" onPress={() => router.replace('/session-expired' as never)} testID="splash-session-expired-link" />
+          <Button
+            label="Giriş ekranına git"
+            variant="secondary"
+            onPress={() => router.replace('/(auth)/login')}
+          />
+          <Button
+            label="Oturum süresi doldu mu?"
+            variant="ghost"
+            onPress={() => router.replace('/session-expired' as never)}
+            testID="splash-session-expired-link"
+          />
         </View>
       ) : null}
-    </Screen>
+    </View>
   );
 }
 
@@ -83,6 +88,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: SPACING.xl,
+    backgroundColor: '#0B1530',
+  },
+  errorText: {
+    color: '#F7F9FC',
   },
   errorBlock: {
     alignItems: 'center',
