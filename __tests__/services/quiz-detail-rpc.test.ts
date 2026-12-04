@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const sql = fs.readFileSync(
-  path.resolve(__dirname, '../../supabase/migrations/0031_v1211_quiz_detail_security.sql'),
+  path.resolve(__dirname, '../../supabase/migrations/0032_v1211_answer_key_privacy.sql'),
   'utf8',
 );
 
@@ -13,9 +13,20 @@ describe('api_quiz_detail security contract', () => {
     expect(sql).not.toContain('v_quiz.published');
   });
 
-  it('does not return ordering options in their stored correct order', () => {
-    expect(sql).toContain("q.type = 'ordering' THEN 0");
+  it('does not return ordering or matching options in their stored correct order', () => {
+    expect(sql).toContain("q.type IN ('ordering', 'matching')");
     expect(sql).toContain("md5(q.id || ':' || o.id)");
+    expect(sql).toContain("md5(q.id || ':' || (value #>> '{}'))");
+  });
+
+  it('never returns fill or image options that can hold accepted answers', () => {
+    expect(sql).toContain("q.type IN ('fill', 'image')");
+    expect(sql).toContain("THEN '[]'::jsonb");
+  });
+
+  it('rebuilds payloads without correctness fields', () => {
+    expect(sql).not.toContain('is_correct');
+    expect(sql).not.toContain('match_key');
   });
 
   it('keeps enrollment and auth enforcement', () => {
