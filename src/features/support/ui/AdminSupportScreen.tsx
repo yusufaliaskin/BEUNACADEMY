@@ -118,8 +118,9 @@ export function AdminSupportScreen() {
             <Badge label={STATUS_OPTIONS.find((s) => s.value === item.status)?.label ?? item.status} tone={item.status === 'resolved' ? 'success' : 'neutral'} />
           </View>
           <Text variant="caption" tone="secondary">
-            Öğrenci: {studentNames[item.userId] ?? item.userId.slice(0, 8)} · {item.category} · {item.createdAt.slice(0, 16).replace('T', ' ')}
+            Talep No: {item.id.slice(0, 8).toUpperCase()} · Öğrenci: {studentNames[item.userId] ?? item.userId.slice(0, 8)} · {item.category}
           </Text>
+          <Text variant="caption" tone="muted">{item.createdAt.slice(0, 16).replace('T', ' ')}</Text>
           {selected?.id === item.id ? (
             <>
               <Text variant="body" tone="secondary">{item.description}</Text>

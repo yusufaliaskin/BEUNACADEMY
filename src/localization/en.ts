@@ -372,6 +372,7 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   'Etkin': 'Active',
   'Dil tercihi kaydedildi.': 'Language preference saved.',
   'Tamamlanma:': 'Completed:',
+  'Talep No:': 'Request No:',
   'Öğrenci:': 'Student:',
   'boyutunda. Kurulum Android onayıyla yapılır.': 'in size. Installation is performed with Android approval.',
   'doğru': 'correct',
