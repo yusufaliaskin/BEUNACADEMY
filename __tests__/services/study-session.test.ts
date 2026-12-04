@@ -1,5 +1,5 @@
 import { getSupabaseClient } from '@/services/supabase/client';
-import { getStudyProgress, recordStudyMinutes } from '@/features/learning/data/studySessionRepository';
+import { getStudyMinutesByDay, getStudyProgress, recordStudyMinutes } from '@/features/learning/data/studySessionRepository';
 
 jest.mock('@/services/supabase/client', () => ({
   getSupabaseClient: jest.fn(),
@@ -61,6 +61,24 @@ describe('study session repository', () => {
       data: { rpc: jest.fn().mockResolvedValue({ data: null, error: new Error('boom') }) },
     } as never);
     await expect(recordStudyMinutes(1, 'study:test:2')).rejects.toThrow('boom');
+  });
+
+  it('aggregates study minutes by the account timezone day', async () => {
+    const from = jest.fn((table: string) =>
+      table === 'user_settings'
+        ? queryChain({ data: { timezone: 'Europe/Istanbul' }, error: null })
+        : queryChain({
+            data: [
+              { minutes: 10, occurred_at: new Date().toISOString() },
+              { minutes: 5, occurred_at: new Date().toISOString() },
+            ],
+            error: null,
+          }),
+    );
+    mockedClient.mockReturnValue({ ok: true, data: { from } } as never);
+
+    const byDay = await getStudyMinutesByDay('user-1');
+    expect(Object.values(byDay)).toEqual([15]);
   });
 
   it('derives today and weekly minutes from real session rows', async () => {
