@@ -6,6 +6,7 @@ import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthReposit
 import { BrandLogo, Button, Card, Header, Icon, Screen, Text } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { useLanguage } from '@/localization/languageStore';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -15,6 +16,7 @@ const RESEND_COOLDOWN_SECONDS = 60;
  */
 export function VerifyEmailScreen({ email, authRepo }: { email: string; authRepo?: AuthRepository }) {
   const router = useRouter();
+  const language = useLanguage();
   const services = useOptionalAppServices();
   const repo = useMemo(
     () => authRepo ?? services?.auth ?? new SupabaseAuthRepository(),
@@ -64,8 +66,9 @@ export function VerifyEmailScreen({ email, authRepo }: { email: string; authRepo
         </View>
         <Text variant="pageTitle">E-postanı doğrula</Text>
         <Text variant="body" tone="secondary">
-          Kayıt işlemini tamamlamak için <Text variant="label">{email || 'e-posta adresinize'}</Text> gönderilen
-          doğrulama bağlantısına dokunun. Bağlantı açıldığında uygulama oturumu güvenli şekilde kuracaktır.
+          {language === 'en'
+            ? `Tap the verification link sent to ${email || 'your email address'} to complete registration. When the link opens, the app will securely establish your session.`
+            : `Kayıt işlemini tamamlamak için ${email || 'e-posta adresinize'} gönderilen doğrulama bağlantısına dokunun. Bağlantı açıldığında uygulama oturumu güvenli şekilde kuracaktır.`}
         </Text>
         {canResend ? (
           <Button

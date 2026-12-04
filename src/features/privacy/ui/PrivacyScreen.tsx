@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { getLanguage, translateText } from '@/localization/languageStore';
 import { useRouter } from 'expo-router';
 import { SPACING } from '@/design-system/tokens';
 import { Badge, Button, Card, ErrorState, Header, Screen, Skeleton, Switch, Text } from '@/design-system/primitives';
@@ -9,7 +10,7 @@ import {
   updatePrivacyPreferences, type PrivacyRequest,
 } from '../data/privacyRepository';
 
-const REQUEST_LABELS: Record<string, string> = { export: 'Veri dışa aktarma', deletion: 'Hesap silme talebi', access: 'Kişisel veri erişim talebi' };
+const REQUEST_LABELS: Record<string, string> = { export: 'Veri dışa aktarma', deletion: translateText('Hesap silme talebi', getLanguage()), access: 'Kişisel veri erişim talebi' };
 const STATUS_LABELS: Record<string, string> = { pending: 'Bekliyor', in_review: 'İnceleniyor', completed: 'Tamamlandı', rejected: 'Reddedildi' };
 
 export function PrivacyScreen() {
@@ -71,11 +72,11 @@ export function PrivacyScreen() {
 
   const confirmDeletion = () => {
     Alert.alert(
-      'Hesap silme talebi',
-      'Bu talep hesabınızı hemen silmez. Yetkili ekip kimlik doğrulaması sonrası talebi işler.',
+      translateText('Hesap silme talebi', getLanguage()),
+      translateText('Bu talep hesabınızı hemen silmez. Yetkili ekip kimlik doğrulaması sonrası talebi işler.', getLanguage()),
       [
         { text: 'Vazgeç', style: 'cancel' },
-        { text: 'Talep Gönder', style: 'destructive', onPress: () => void runRequest('deletion') },
+        { text: translateText('Talep Gönder', getLanguage()), style: 'destructive', onPress: () => void runRequest('deletion') },
       ],
     );
   };

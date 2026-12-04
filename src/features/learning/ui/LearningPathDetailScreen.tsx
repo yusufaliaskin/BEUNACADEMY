@@ -122,7 +122,7 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
           <View style={styles.progressBlock}>
             <Progress value={path.percent} label="Yol ilerlemesi" showPercent testID="learning-path-progress" />
             <Text variant="caption" tone="secondary">
-              {path.completedCourses}/{path.courseCount} kurs tamamlandı
+              {`${path.completedCourses}/${path.courseCount} kurs tamamlandı`}
             </Text>
           </View>
         ) : null}

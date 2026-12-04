@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { getLanguage, localeTag } from '@/localization/languageStore';
 import { useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppError } from '@/contracts/errors';
@@ -30,7 +31,7 @@ const TABS: readonly { value: ManageTab; label: string }[] = [
 function formatDate(value: string | null): string {
   if (!value) return '—';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('tr-TR');
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString(localeTag(getLanguage()));
 }
 
 export function StudioManageScreen() {

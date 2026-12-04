@@ -6,11 +6,12 @@ import type { AppError } from '@/contracts/errors';
 import type { QuizHistoryItem } from '@/features/assessment/data/supabaseQuizHistoryRepository';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
+import { getLanguage, localeTag } from '@/localization/languageStore';
 import { Badge, EmptyState, ErrorState, Header, ListRow, Screen, Skeleton, Text } from '@/design-system/primitives';
 
 function formatDate(value: string): string {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('tr-TR');
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString(localeTag(getLanguage()));
 }
 
 export function QuizHistoryScreen() {

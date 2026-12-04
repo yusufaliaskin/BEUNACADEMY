@@ -76,7 +76,7 @@ export function LearningPathsScreen() {
                 <View style={styles.flex1}>
                   <Text variant="cardTitle" numberOfLines={1}>{path.title}</Text>
                   <Text variant="caption" tone="secondary">
-                    {path.completedCourses}/{path.courseCount} kurs · %{path.percent}
+                    {`${path.completedCourses}/${path.courseCount} kurs · %${path.percent}`}
                   </Text>
                   <Progress value={path.percent} testID={`learning-path-mine-progress-${path.id}`} />
                 </View>
@@ -105,7 +105,7 @@ export function LearningPathsScreen() {
               <Text variant="cardTitle">{path.title}</Text>
               <Text variant="body" tone="secondary" numberOfLines={2}>{path.subtitle}</Text>
               <Text variant="caption" tone="muted">
-                {path.courseCount} kurs · {minutesLabel(path.estimatedMinutes)}
+                {`${path.courseCount} kurs · ${minutesLabel(path.estimatedMinutes)}`}
               </Text>
               <Button
                 label={path.enrolled ? 'Yoluna devam et' : 'Yolu incele'}

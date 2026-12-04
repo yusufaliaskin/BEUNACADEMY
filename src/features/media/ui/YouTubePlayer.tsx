@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState, type ComponentType } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { parseYouTubeVideoSource } from '../youtubeSource';
 import { buildNocookieEmbedUrl, canonicalYouTubeWatchUrl, isYouTubeVideoId } from '../youtubeEmbed';
+import { Text } from '@/design-system/primitives';
 
 export interface YouTubePlayerProps {
   sourceUrl?: string | null;

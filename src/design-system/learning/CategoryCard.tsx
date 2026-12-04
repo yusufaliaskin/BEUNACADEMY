@@ -55,7 +55,7 @@ export function CategoryCard({
       </Text>
       {typeof courseCount === 'number' ? (
         <Text variant="caption" tone="secondary" tabular>
-          {courseCount} kurs
+          {`${courseCount} kurs`}
         </Text>
       ) : null}
     </Pressable>

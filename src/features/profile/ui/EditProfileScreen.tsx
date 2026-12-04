@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { getLanguage, translateText } from '@/localization/languageStore';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import type { UserId } from '@/contracts/models';
@@ -98,7 +99,7 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
   };
 
   const handleRemoveAvatar = () => {
-    Alert.alert('Profil fotoğrafını kaldır', 'Varsayılan avatara dönmek istiyor musunuz?', [
+    Alert.alert(translateText('Profil fotoğrafını kaldır', getLanguage()), translateText('Varsayılan avatara dönmek istiyor musunuz?', getLanguage()), [
       { text: 'Vazgeç', style: 'cancel' },
       {
         text: 'Kaldır',

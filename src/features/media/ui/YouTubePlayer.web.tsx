@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { parseYouTubeVideoSource } from '../youtubeSource';
 import { buildNocookieEmbedUrl, canonicalYouTubeWatchUrl, isYouTubeVideoId } from '../youtubeEmbed';
+import { Text } from '@/design-system/primitives';
 
 type YouTubeState = 'loading' | 'unstarted' | 'buffering' | 'playing' | 'paused' | 'ended';
 type YouTubeError = { code: number; message: string };

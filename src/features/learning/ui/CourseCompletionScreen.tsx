@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { getLanguage, localeTag } from '@/localization/languageStore';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -129,7 +130,7 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
         <Progress value={summary.percent} showPercent label="Ders tamamlama" />
         {summary.completed && summary.completedAt ? (
           <Text variant="caption" tone="secondary">
-            Tamamlanma: {new Date(summary.completedAt).toLocaleDateString('tr-TR')}
+            Tamamlanma: {new Date(summary.completedAt).toLocaleDateString(localeTag(getLanguage()))}
           </Text>
         ) : null}
       </Card>

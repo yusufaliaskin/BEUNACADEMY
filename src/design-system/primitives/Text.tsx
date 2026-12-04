@@ -1,5 +1,6 @@
 import React from 'react';
 import { Text as RNText, type TextProps as RNTextProps, type StyleProp, type TextStyle } from 'react-native';
+import { translateText, useLanguage } from '@/localization/languageStore';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useReadingScale } from './ReadingScale';
 import {
@@ -40,8 +41,19 @@ export function Text({
   ...rest
 }: TextProps) {
   const { colors, fontScale } = useTheme();
+  const language = useLanguage();
   const readingScale = useReadingScale();
   const token = TYPOGRAPHY_SCALE[variant];
+  const translatedChildren =
+    language === 'en'
+      ? React.Children.map(children, (child) =>
+          typeof child === 'string' ? translateText(child, language) : child,
+        )
+      : children;
+  const translatedLabel =
+    language === 'en' && typeof rest.accessibilityLabel === 'string'
+      ? { ...rest, accessibilityLabel: translateText(rest.accessibilityLabel, language) }
+      : rest;
 
   const colorMap: Record<TextColorTone, string> = {
     primary: colors.text.primary,
@@ -71,9 +83,9 @@ export function Text({
         tabular ? TABULAR_NUMS_STYLE : undefined,
         style,
       ]}
-      {...rest}
+      {...translatedLabel}
     >
-      {children}
+      {translatedChildren}
     </RNText>
   );
 }

@@ -10,6 +10,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
+import { translateText, useLanguage } from '@/localization/languageStore';
 import { MAX_FONT_SIZE_MULTIPLIER, RADIUS, SPACING, TYPOGRAPHY_SCALE } from '@/design-system/tokens';
 import { Text } from './Text';
 
@@ -34,9 +35,12 @@ export function TextField({
   inputWrapperStyle,
   onFocus,
   onBlur,
+  placeholder,
+  accessibilityLabel,
   ...rest
 }: TextFieldProps) {
   const { colors } = useTheme();
+  const language = useLanguage();
   const [focused, setFocused] = useState(false);
 
   const hasError = Boolean(error);
@@ -71,7 +75,7 @@ export function TextField({
           editable={editable}
           maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER}
           placeholderTextColor={colors.text.muted}
-          accessibilityLabel={rest.accessibilityLabel ?? label}
+          accessibilityLabel={translateText(accessibilityLabel ?? label ?? '', language) || undefined}
           accessibilityState={{ disabled: !editable }}
           onFocus={(e) => {
             setFocused(true);
@@ -92,6 +96,7 @@ export function TextField({
               : null,
           ]}
           {...rest}
+          placeholder={placeholder ? translateText(placeholder, language) : undefined}
         />
         {trailing ? <View style={styles.adornment}>{trailing}</View> : null}
       </View>

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { getLanguage, localeTag } from '@/localization/languageStore';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
@@ -485,7 +486,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
             <View style={styles.flex1}>
               <Text variant="cardTitle">{attempt.title}</Text>
               <Text variant="caption" tone="secondary">
-                %{attempt.percent} · {new Date(attempt.submittedAt).toLocaleString('tr-TR')}
+                %{attempt.percent} · {new Date(attempt.submittedAt).toLocaleString(localeTag(getLanguage()))}
               </Text>
             </View>
             <Badge label={attempt.passed ? 'Geçti' : 'Kaldı'} tone={attempt.passed ? 'success' : 'danger'} />

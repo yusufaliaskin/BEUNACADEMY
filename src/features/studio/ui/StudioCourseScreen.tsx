@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { getLanguage, localeTag } from '@/localization/languageStore';
 import { useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Result } from '@/contracts/errors';
@@ -360,7 +361,7 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
             <ListRow
               key={version.id}
               title={`v${version.version}`}
-              subtitle={new Date(version.createdAt).toLocaleString('tr-TR')}
+              subtitle={new Date(version.createdAt).toLocaleString(localeTag(getLanguage()))}
               trailing={
                 <Button
                   label="Geri yükle"

@@ -14,6 +14,7 @@ import { AppLockProvider } from '@/providers/AppLockProvider';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { MotionPreferenceBridge } from '@/providers/MotionPreferenceBridge';
 import { ThemePreferenceBridge } from '@/providers/ThemePreferenceBridge';
+import { LanguagePreferenceBridge } from '@/providers/LanguagePreferenceBridge';
 import {
   getThemePreferenceSync,
   readThemePreference,
@@ -103,6 +104,7 @@ export function RootProviders({
                 >
                   <MotionPreferenceBridge />
                   <ThemePreferenceBridge />
+                  <LanguagePreferenceBridge />
                   {children}
                 </AppServicesProvider>
               </QueryClientProvider>

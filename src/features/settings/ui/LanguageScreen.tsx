@@ -10,6 +10,7 @@ import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { Badge, Card, Divider, Header, ListRow, Screen, Text } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
+import { setLanguage, type AppLanguage } from '@/localization/languageStore';
 
 export interface LanguageScreenProps {
   readonly profileRepo?: SupabaseProfileRepository;
@@ -17,6 +18,7 @@ export interface LanguageScreenProps {
 }
 
 const TURKISH = 'tr';
+const ENGLISH = 'en';
 
 export function LanguageScreen({ profileRepo, accountId: accountIdProp }: LanguageScreenProps) {
   const router = useRouter();
@@ -32,9 +34,12 @@ export function LanguageScreen({ profileRepo, accountId: accountIdProp }: Langua
   const update = useUpdatePreferences(repo, accountId);
   const activeLanguage = preferencesQuery.data?.language ?? TURKISH;
 
-  const selectTurkish = () => {
-    if (!repo || !accountId || update.isPending) return;
-    update.mutate({ language: TURKISH });
+  const select = (language: AppLanguage) => {
+    if (!repo || !accountId || update.isPending || activeLanguage === language) return;
+    update.mutate(
+      { language },
+      { onSuccess: () => void setLanguage(language) },
+    );
   };
 
   return (
@@ -43,23 +48,24 @@ export function LanguageScreen({ profileRepo, accountId: accountIdProp }: Langua
 
       <Card style={styles.card}>
         <Text variant="caption" tone="secondary">
-          Yalnızca tam çevirisi tamamlanan diller etkinleştirilir. Diğer diller hazır olmadan
-          arayüzde karma dil gösterilmez.
+          Arayüz dili hesabınıza kaydedilir ve bu cihazda hatırlanır. Kurs içerikleri kendi
+          özgün dilinde kalır.
         </Text>
         <ListRow
           title="Türkçe"
           subtitle="Uygulamanın tam çevrilmiş varsayılan dili"
           trailing={<Badge label={activeLanguage === TURKISH ? 'Etkin' : 'Seç'} tone={activeLanguage === TURKISH ? 'success' : 'neutral'} />}
-          onPress={selectTurkish}
+          onPress={() => select(TURKISH)}
           disabled={!accountId || update.isPending}
           testID="language-option-tr"
         />
         <Divider />
         <ListRow
           title="English"
-          subtitle="Çeviri tamamlanmadı; etkinleştirilemez"
-          trailing={<Badge label="Yakında" tone="neutral" />}
-          disabled
+          subtitle="Tam çevrilmiş İngilizce arayüz"
+          trailing={<Badge label={activeLanguage === ENGLISH ? 'Etkin' : 'Seç'} tone={activeLanguage === ENGLISH ? 'success' : 'neutral'} />}
+          onPress={() => select(ENGLISH)}
+          disabled={!accountId || update.isPending}
           testID="language-option-en"
         />
         {update.isError ? (
