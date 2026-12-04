@@ -38,6 +38,11 @@ export interface RegisterScreenProps {
 
 export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenProps) {
   const router = useRouter();
+  const legalDocsQuery = useQuery({
+    queryKey: ['legal', 'published'],
+    queryFn: () => listPublishedLegalDocuments(),
+    staleTime: 60_000,
+  });
   const { colors } = useTheme();
   const { setSessionState, setRestoreError } = useAuthGate();
 
@@ -322,6 +327,23 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
               checked={acceptTerms}
               onChange={setAcceptTerms}
             />
+            {legalDocsQuery.data && legalDocsQuery.data.length > 0 ? (
+              <View style={styles.legalLinks}>
+                <Text variant="caption" tone="secondary">
+                  Kabul etmeden önce belgeleri okuyabilirsiniz.
+                </Text>
+                {legalDocsQuery.data.map((doc) => (
+                  <Text
+                    key={doc.id}
+                    variant="caption"
+                    tone="accent"
+                    onPress={() => router.push(`/legal/${doc.id}` as Href)}
+                  >
+                    {doc.title} (v{doc.version})
+                  </Text>
+                ))}
+              </View>
+            ) : null}
 
             {formError ? (
               <View
@@ -382,6 +404,7 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
 }
 
 const styles = StyleSheet.create({
+  legalLinks: { gap: SPACING.xs },
   successContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: SPACING.md },
   successBadge: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },
   container: {

@@ -30,7 +30,7 @@ export function LegalDocumentScreen() {
     <Screen scroll contentStyle={styles.container}>
       <Header title={doc?.title ?? 'Yasal Belge'} showBack onBack={() => router.back()} />
       {loading ? <Card style={styles.card}><Skeleton height={180} /></Card> : error ? (
-        <ErrorState message={error} onRetry={() => router.replace('/settings/legal')} />
+        <ErrorState message={error} onRetry={() => router.back()} />
       ) : doc ? (
         <Card style={styles.card}>
           <Text variant="caption" tone="secondary">Sürüm v{doc.version}</Text>
