@@ -7,6 +7,7 @@ import { BrandIntro } from '@/components/BrandIntro';
 import { RootProviders } from '@/providers/RootProviders';
 import { useTheme } from '@/providers/ThemeProvider';
 import { AuthSceneLayout } from '@/providers/AuthSceneBoundary';
+import { useMotionConfig } from '@/design-system/motion/useMotionConfig';
 
 try {
   void SplashScreen.preventAutoHideAsync();
@@ -16,6 +17,7 @@ try {
 
 function ThemedRootStack() {
   const { resolvedMode, isThemeReady, colors } = useTheme();
+  const { reduceMotion } = useMotionConfig();
 
   useEffect(() => {
     if (isThemeReady) {
@@ -38,7 +40,9 @@ function ThemedRootStack() {
         )}
         screenOptions={{
           headerShown: false,
-          animation: Platform.select({ ios: 'default', android: 'slide_from_right', default: 'fade' }),
+          animation: reduceMotion
+            ? 'none'
+            : Platform.select({ ios: 'default', android: 'slide_from_right', default: 'fade' }),
           contentStyle: { backgroundColor: colors.canvas },
         }}
       />
