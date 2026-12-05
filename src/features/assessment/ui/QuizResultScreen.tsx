@@ -171,8 +171,16 @@ export function QuizResultScreen({
     return (
       <Screen testID="quiz-result-loading">
         <Header title={quizTitle} showBack onBack={() => router.back()} />
-        <Skeleton height={160} />
-        <Skeleton height={120} />
+        <View style={{ gap: 12 }}>
+          <Skeleton height={168} radius={16} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Skeleton height={64} width="31%" radius={12} />
+            <Skeleton height={64} width="31%" radius={12} />
+            <Skeleton height={64} width="31%" radius={12} />
+          </View>
+          <Skeleton height={52} radius={14} />
+          <Skeleton height={44} radius={14} />
+        </View>
       </Screen>
     );
   }

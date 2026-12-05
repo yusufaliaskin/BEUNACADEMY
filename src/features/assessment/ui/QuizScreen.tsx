@@ -209,9 +209,13 @@ export function QuizScreen({
     return (
       <Screen testID="quiz-loading-state">
         <Header title="Sınav Yükleniyor" showBack onBack={() => router.back()} />
-        <Skeleton height={24} />
-        <Skeleton height={180} />
-        <Skeleton height={56} />
+        <View style={{ gap: 12 }}>
+          <Skeleton height={8} radius={4} />
+          <Skeleton height={28} width="68%" />
+          <Skeleton height={148} radius={16} />
+          {[0, 1, 2, 3].map((item) => <Skeleton key={item} height={54} radius={14} />)}
+          <Skeleton height={48} radius={14} />
+        </View>
       </Screen>
     );
   }

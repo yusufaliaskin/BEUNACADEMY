@@ -48,7 +48,9 @@ export function QuizHistoryScreen() {
   return (
     <Screen scroll testID="quiz-history-screen">
       {header}
-      {query.isLoading ? <Skeleton height={120} /> : query.error ? (
+      {query.isLoading ? (
+        <View style={{ gap: 8 }}>{[0, 1, 2, 3].map((item) => <Skeleton key={item} height={78} radius={14} />)}</View>
+      ) : query.error ? (
         <ErrorState message={query.error.safeMessage} onRetry={() => void query.refetch()} />
       ) : query.data && query.data.length > 0 ? (
         <View style={{ gap: 8 }}>

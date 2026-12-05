@@ -214,8 +214,13 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
     return (
       <Screen>
         <Header title="Final Değerlendirmesi" showBack onBack={() => router.back()} />
-        <Skeleton height={140} />
-        <Skeleton height={220} />
+        <View style={{ gap: 12 }}>
+          <Skeleton height={8} radius={4} />
+          <Skeleton height={28} width="64%" />
+          <Skeleton height={148} radius={16} />
+          {[0, 1, 2, 3].map((item) => <Skeleton key={item} height={54} radius={14} />)}
+          <Skeleton height={48} radius={14} />
+        </View>
       </Screen>
     );
   }
