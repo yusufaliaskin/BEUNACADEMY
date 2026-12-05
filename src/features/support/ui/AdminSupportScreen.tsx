@@ -142,7 +142,7 @@ export function AdminSupportScreen() {
       {loading ? <Card style={styles.card}><Skeleton height={80} /><Skeleton height={80} /></Card> : filtered.length === 0 ? (
         <Card style={styles.card}><Text variant="body" tone="secondary">Filtreye uyan talep yok.</Text></Card>
       ) : filtered.map((item) => (
-        <Card key={item.id} style={styles.card}>
+        <Card key={item.id} style={styles.card} testID={`admin-support-request-${item.id}`}>
           <View style={styles.row}>
             <Text variant="label" style={styles.flex1}>{item.subject}</Text>
             <Badge label={STATUS_OPTIONS.find((s) => s.value === item.status)?.label ?? item.status} tone={item.status === 'resolved' ? 'success' : item.status === 'answered' ? 'accent' : 'neutral'} />

@@ -33,6 +33,7 @@ const ADMIN = ['/studio', '/studio/manage', '/studio/support', '/studio/course-b
             '[data-testid="profile-email"] { filter: blur(7px) !important; }',
             '[data-testid="settings-account-email"] { filter: blur(7px) !important; }',
             '[data-testid^="studio-student-name-"] { filter: blur(7px) !important; }',
+            '[data-testid^="admin-support-request-"] { filter: blur(7px) !important; }',
           ].join(' ');
           document.head?.appendChild(style);
         };
