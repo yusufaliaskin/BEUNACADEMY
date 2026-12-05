@@ -9,6 +9,7 @@ import {
 } from '@/config/env';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type { Database } from '@/data/supabase/database.types';
+import { createTimedFetch } from './timedFetch';
 
 /**
  * Safe UTF-8 byte ceiling per SecureStore entry (platform limit is 2048 bytes).
@@ -354,6 +355,7 @@ export function getSupabaseClient(
   const storage = config?.storage ??
     (Platform.OS === 'web' ? createWebStorageAdapter() : createChunkedSecureStoreAdapter());
   const client = createClient<Database>(url, publicKey, {
+    global: { fetch: createTimedFetch(30_000) },
     auth: {
       storage,
       autoRefreshToken: true,
