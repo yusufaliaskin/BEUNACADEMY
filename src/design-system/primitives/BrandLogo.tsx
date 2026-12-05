@@ -1,7 +1,20 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Image, StyleSheet, View, type ImageStyle, type StyleProp } from 'react-native';
 
 const CREST_TR = require('../../../assets/brand/kurumsallogo-tr.png');
+let crestPrefetchStarted = false;
+
+/** Warm the local crest asset once so the first Home paint cannot miss the header mark. */
+export function preloadBrandLogo(): void {
+  if (crestPrefetchStarted) return;
+  crestPrefetchStarted = true;
+  try {
+    const resolved = Image.resolveAssetSource(CREST_TR);
+    if (resolved?.uri) void Image.prefetch(resolved.uri).catch(() => { crestPrefetchStarted = false; });
+  } catch {
+    crestPrefetchStarted = false;
+  }
+}
 
 /** Kept for call-site compatibility; every variant renders the same official circular seal. */
 export type BrandLogoVariant = 'crest' | 'wordmark';
@@ -22,6 +35,7 @@ export function BrandLogo({
   testID,
   style,
 }: BrandLogoProps) {
+  useEffect(() => { preloadBrandLogo(); }, []);
   return (
     <View style={[styles.wrapper, { width: size, height: size }]}>
       <Image

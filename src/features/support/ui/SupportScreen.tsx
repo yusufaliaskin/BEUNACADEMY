@@ -6,6 +6,7 @@ import {
 } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
 import { useAuthGate } from '@/providers/AuthGateContext';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import {
   createSupportRequest, listMySupportRequests, type SupportCategory, type SupportRequest,
 } from '../data/supportRepository';
@@ -26,6 +27,7 @@ export function SupportScreen() {
   const router = useRouter();
   const { session } = useAuthGate();
   const userId = session?.user.id ?? null;
+  const online = useOnlineStatus();
   const [requests, setRequests] = useState<SupportRequest[]>([]);
   const [loading, setLoading] = useState(Boolean(userId));
   const [error, setError] = useState<string | null>(null);
@@ -126,7 +128,19 @@ export function SupportScreen() {
               />
             </Card>
             <Text variant="sectionTitle">Taleplerim</Text>
-            {loading ? <Card style={styles.card}><Skeleton height={64} /></Card> : requests.length === 0 ? (
+            {!online ? (
+              <ErrorState
+                message="İnternet bağlantısı yok. Destek talepleriniz bağlantı kurulduğunda yüklenecek."
+                onRetry={() => void load()}
+                testID="support-offline-state"
+              />
+            ) : loading ? <Card style={styles.card}><Skeleton height={64} /></Card> : error ? (
+              <Card style={styles.card}>
+                <Text variant="body" tone="danger">{error}</Text>
+                <Text variant="caption" tone="secondary">Bağlantı kurulduğunda talepleriniz yeniden yüklenebilir.</Text>
+                <Button label="Tekrar Dene" variant="secondary" onPress={() => void load()} testID="support-retry" />
+              </Card>
+            ) : requests.length === 0 ? (
               <Card style={styles.card}><Text variant="body" tone="secondary">Henüz bir destek talebiniz yok.</Text></Card>
             ) : requests.map((item) => (
               <Card key={item.id} style={styles.card}>

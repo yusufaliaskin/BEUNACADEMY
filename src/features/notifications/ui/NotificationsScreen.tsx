@@ -24,10 +24,10 @@ import {
   Header,
   ListRow,
   Screen,
-  Skeleton,
   Snackbar,
   Text,
 } from '@/design-system/primitives';
+import { NotificationListSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 
 export interface NotificationsScreenProps {
   readonly notificationRepo?: SupabaseNotificationRepository;
@@ -143,10 +143,7 @@ export function NotificationsScreen({
       ) : null}
 
       {notificationsQuery.isLoading ? (
-        <Card style={styles.card}>
-          <Skeleton height={24} width="70%" />
-          <Skeleton height={24} width="50%" />
-        </Card>
+        <NotificationListSkeleton />
       ) : notificationsQuery.isError ? (
         <ErrorState
           message={notificationsQuery.error.safeMessage}

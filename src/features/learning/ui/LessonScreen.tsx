@@ -46,11 +46,11 @@ import {
   ReadingScaleProvider,
   Screen,
   Segment,
-  Skeleton,
   Snackbar,
   Text,
   TextField,
 } from '@/design-system/primitives';
+import { LessonReaderSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 import {
   CONTENT_REPORT_CATEGORIES,
   type ContentReportCategory,
@@ -431,9 +431,7 @@ function LessonScreenContent({
     return (
       <Screen testID="lesson-loading-state">
         <Header title="Ders Yükleniyor" showBack onBack={() => router.back()} />
-        <Skeleton height={120} />
-        <Skeleton height={220} />
-        <Skeleton height={80} />
+        <LessonReaderSkeleton />
       </Screen>
     );
   }

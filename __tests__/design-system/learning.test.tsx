@@ -153,4 +153,20 @@ describe('F1 Learning Shared Components', () => {
     expect(screen.getByTestId('quiz-opt').props.accessibilityRole).toBe('radio');
     expect(screen.getByTestId('media-ph')).toBeTruthy();
   });
+
+  it('shows completed-lesson progress and a prominent CTA on rail cards', async () => {
+    await renderWithTheme(
+      <CourseCard
+        variant="rail"
+        title="Linux ve Sistem Yönetimi"
+        progressPercent={100}
+        progressCaption="15/15 ders tamamlandı"
+        actionLabel="İncele"
+        testID="rail-complete"
+      />,
+    );
+    expect(screen.getByText('15/15 ders tamamlandı')).toBeTruthy();
+    expect(screen.getByText('İncele')).toBeTruthy();
+    expect(screen.getByText('%100')).toBeTruthy();
+  });
 });

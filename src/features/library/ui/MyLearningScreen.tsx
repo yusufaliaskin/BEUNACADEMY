@@ -18,8 +18,8 @@ import {
   OfflineBanner,
   Screen,
   Segment,
-  Skeleton,
 } from '@/design-system/primitives';
+import { MyLearningSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 import { CourseCard } from '@/design-system/learning';
 import { SPACING } from '@/design-system/tokens';
 import {
@@ -132,10 +132,7 @@ export function MyLearningScreen({
           testID="my-learning-offline-state"
         />
       ) : learningEntries === undefined && coursesQuery.isLoading && scopedEntries.length === 0 ? (
-        <View style={styles.skeletonList} testID="my-learning-loading-skeleton">
-          <Skeleton height={88} />
-          <Skeleton height={88} />
-        </View>
+        <MyLearningSkeleton />
       ) : learningEntries === undefined && coursesQuery.error && scopedEntries.length === 0 ? (
         <ErrorState
           message={coursesQuery.error.safeMessage || TR_STRINGS.common.errorFallback}

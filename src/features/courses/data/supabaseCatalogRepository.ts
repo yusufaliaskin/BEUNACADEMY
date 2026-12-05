@@ -424,6 +424,11 @@ export class SupabaseCatalogRepository implements CatalogRepository {
     string,
     { readonly payloadHash: string; readonly data: Enrollment }
   >();
+  /** Short-lived course context reused while the reader moves between lessons. */
+  private readonly lessonCourseMemo = new Map<
+    string,
+    { readonly epoch: number; readonly at: number; readonly result: Result<CourseDetail> }
+  >();
 
   constructor(options: SupabaseCatalogRepositoryOptions = {}) {
     this.injectedClient = options.client;
@@ -957,9 +962,16 @@ export class SupabaseCatalogRepository implements CatalogRepository {
     }
 
     const fetchNetwork = async (): Promise<Result<LessonDetail>> => {
-      const courseDetailRes = await this.getCourse(courseId);
+      const epochForContext = this.accountScope.getEpoch();
+      const memo = this.lessonCourseMemo.get(courseId);
+      const courseDetailRes = memo && memo.epoch === epochForContext && Date.now() - memo.at < 4_000
+        ? memo.result
+        : await this.getCourse(courseId);
       if (!courseDetailRes.ok) {
         return courseDetailRes;
+      }
+      if (!memo || memo.epoch !== epochForContext || Date.now() - memo.at >= 4_000) {
+        this.lessonCourseMemo.set(courseId, { epoch: epochForContext, at: Date.now(), result: courseDetailRes });
       }
 
       const courseDetail = courseDetailRes.data;

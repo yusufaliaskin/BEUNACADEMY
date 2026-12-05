@@ -27,6 +27,7 @@ export interface CourseCardProps {
   lessonCount?: number | null;
   estimatedMinutes?: number | null;
   progressPercent?: number | null;
+  progressCaption?: string | null;
   actionLabel?: string;
   bookmarked?: boolean;
   onPress?: () => void;
@@ -68,6 +69,7 @@ export function CourseCard({
   lessonCount,
   estimatedMinutes,
   progressPercent,
+  progressCaption,
   actionLabel,
   bookmarked = false,
   onPress,
@@ -148,7 +150,16 @@ export function CourseCard({
             {typeof progressPercent === 'number' ? (
               <Progress value={progressPercent} showPercent height={6} />
             ) : null}
-            {actionLabel ? <Text variant="caption" tone="accent">{actionLabel}</Text> : null}
+            {progressCaption ? (
+              <Text variant="caption" tone="secondary" numberOfLines={1} tabular>
+                {progressCaption}
+              </Text>
+            ) : null}
+            {actionLabel ? (
+              <View style={[styles.actionChip, { borderColor: colors.accent.primary }]}>
+                <Text variant="caption" tone="accent">{actionLabel}</Text>
+              </View>
+            ) : null}
           </View>
         </Pressable>
         {showLike || onBookmarkPress ? (
@@ -181,7 +192,7 @@ export function CourseCard({
     variant === 'rail'
       ? {
           width: FIGMA_REFERENCE.railCourseCard.width,
-          minHeight: FIGMA_REFERENCE.railCourseCard.height,
+          height: FIGMA_REFERENCE.railCourseCard.height + 80,
         }
       : {
           flex: 1,
@@ -244,7 +255,16 @@ export function CourseCard({
           {typeof progressPercent === 'number' ? (
             <Progress value={progressPercent} showPercent height={6} />
           ) : null}
-          {actionLabel ? <Text variant="caption" tone="accent">{actionLabel}</Text> : null}
+          {progressCaption ? (
+            <Text variant="caption" tone="secondary" numberOfLines={1} tabular>
+              {progressCaption}
+            </Text>
+          ) : null}
+          {actionLabel ? (
+            <View style={[styles.actionChip, { borderColor: colors.accent.primary }]}>
+              <Text variant="caption" tone="accent">{actionLabel}</Text>
+            </View>
+          ) : null}
         </View>
       </Pressable>
       {showLike || onBookmarkPress ? (
@@ -293,6 +313,13 @@ const styles = StyleSheet.create({
     width: '100%',
     aspectRatio: 16 / 9,
     borderRadius: RADIUS.md,
+  },
+  actionChip: {
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 5,
   },
   cardBody: {
     padding: SPACING.md,

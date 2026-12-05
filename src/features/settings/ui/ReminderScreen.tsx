@@ -8,7 +8,7 @@ import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { SPACING } from '@/design-system/tokens';
 import { Button, Card, Chip, ErrorState, Header, Screen, Skeleton, Switch, Text, TextField } from '@/design-system/primitives';
-import { syncReminderSchedule, type ReminderScheduleStatus } from '@/services/device/reminderScheduler';
+import { hasLocalNotifications, syncReminderSchedule, type ReminderScheduleStatus } from '@/services/device/reminderScheduler';
 
 const DAYS = [
   { value: 1, label: 'Pzt' }, { value: 2, label: 'Sal' }, { value: 3, label: 'Çar' },
@@ -28,6 +28,7 @@ export function ReminderScreen({ accountId }: { accountId?: UserId | null }) {
   const [daysOverride, setDaysOverride] = useState<number[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [scheduleStatus, setScheduleStatus] = useState<ReminderScheduleStatus | null>(null);
+  const notificationsAvailable = hasLocalNotifications();
 
   const savedDays = preferences.data?.reminderDays
     ? preferences.data.reminderDays.split(',').map((value) => Number(value)).filter((value) => value >= 1 && value <= 7)
@@ -50,8 +51,8 @@ export function ReminderScreen({ accountId }: { accountId?: UserId | null }) {
       { remindersEnabled: enabled, reminderTime: time.trim() || null, reminderDays: days.join(',') },
       {
         onSuccess: () => {
-          setMessage('Hatırlatıcı tercihleri kaydedildi.');
-          if (!userId) return;
+          setMessage(notificationsAvailable ? 'Hatırlatıcı tercihleri kaydedildi.' : 'Hatırlatıcı tercihi kaydedildi; bu cihazda henüz planlanamıyor.');
+          if (!userId || !notificationsAvailable) return;
           void syncReminderSchedule({
             accountId: userId,
             enabled,
@@ -66,6 +67,14 @@ export function ReminderScreen({ accountId }: { accountId?: UserId | null }) {
   return (
     <Screen scroll contentStyle={styles.container} testID="reminders-screen">
       <Header title="Öğrenim Hatırlatıcıları" showBack onBack={() => router.back()} />
+      {!notificationsAvailable ? (
+        <Card style={styles.card}>
+          <Text variant="label">Cihaz desteği sınırlı</Text>
+          <Text variant="caption" tone="secondary">
+            Tercihiniz hesabınızda kaydedilir; bu cihazda yerel bildirim planlama henüz uygulanamıyor.
+          </Text>
+        </Card>
+      ) : null}
       {!userId ? <ErrorState message="Hatırlatıcıları yönetmek için oturum açın." /> : preferences.isLoading ? (
         <Card style={styles.card}><Skeleton height={100} /></Card>
       ) : preferences.isError ? (

@@ -340,6 +340,9 @@ const styles = StyleSheet.create({
   logoStage: { alignItems: 'center', paddingTop: SPACING.sm },
   container: {
     gap: SPACING.lg,
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingVertical: SPACING.xxl,
   },
   card: {
     gap: SPACING.md,

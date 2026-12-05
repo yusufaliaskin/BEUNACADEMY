@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import type { UserId, UserRole } from '@/contracts/models';
@@ -11,9 +11,11 @@ import { UserAvatar } from './UserAvatar';
 import { GuestAuthSheet } from '@/components/GuestAuthSheet';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
+import { useTheme } from '@/providers/ThemeProvider';
 import { SPACING } from '@/design-system/tokens';
 import {
   Badge,
+  Button,
   IconButton,
   Card,
   Divider,
@@ -22,9 +24,9 @@ import {
   Icon,
   ListRow,
   Screen,
-  Skeleton,
   Text,
 } from '@/design-system/primitives';
+import { ProfileSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 
 const STUDIO_ALLOWED_ROLES: readonly UserRole[] = ['admin', 'creator', 'moderator'];
 
@@ -59,6 +61,7 @@ export function ProfileScreen({
 }: ProfileScreenProps) {
   const router = useRouter();
   const { session, signOutLocal } = useAuthGate();
+  const { colors } = useTheme();
   const accountId = accountIdProp !== undefined ? accountIdProp : (session?.user.id ?? null);
   const [gateVisible, setGateVisible] = useState(false);
 
@@ -98,13 +101,6 @@ export function ProfileScreen({
 
   const menuCard = (
     <Card style={styles.menuCard}>
-      <ListRow
-        title="Profili Düzenle"
-        leading={<Icon name="person-outline" size={20} tone="secondary" />}
-        subtitle="Ad, kullanıcı adı ve biyografi"
-        onPress={() => router.push('/profile/edit')}
-      />
-      <Divider />
       <ListRow
         title="Kaydedilenler"
         leading={<Icon name="bookmark-outline" size={20} tone="secondary" />}
@@ -163,44 +159,34 @@ export function ProfileScreen({
       />
 
       {profileQuery.isLoading ? (
-        <Card style={styles.card}>
-          <Skeleton height={56} width={56} />
-          <Skeleton height={20} width="60%" />
-          <Skeleton height={16} width="40%" />
-        </Card>
+        <ProfileSkeleton />
       ) : profileQuery.isError ? (
         <ErrorState
           message={profileQuery.error.safeMessage}
           onRetry={() => void profileQuery.refetch()}
         />
       ) : profile ? (
-        <Card style={styles.profileCard}>
-          <View style={styles.identityRow}>
-            <UserAvatar
-              accountId={accountId}
-              profileRepo={pRepo}
-              size={64}
-              testID="profile-avatar"
-            />
-            <View style={styles.identityText}>
-              <Text variant="sectionTitle">
-                {profile.displayName ?? profile.username ?? 'Öğrenci'}
-              </Text>
-              {profile.displayName && profile.username ? (
-                <Text variant="caption" tone="secondary">
-                  @{profile.username}
-                </Text>
-              ) : null}
-              <Badge label={ROLE_LABELS[profile.role]} tone="accent" />
-            </View>
-          </View>
-          <View style={styles.accountMeta}>
-            <Text variant="caption" tone="secondary" testID="profile-email">{session?.user.email ?? 'E-posta yok'}</Text>
-            {session?.user.createdAt ? (
-              <Text variant="caption" tone="muted">
-                Üyelik: {formatMemberSince(session.user.createdAt)}
-              </Text>
+        <Card style={styles.profileHeroCard}>
+          <UserAvatar
+            accountId={accountId}
+            profileRepo={pRepo}
+            size={92}
+            testID="profile-avatar"
+          />
+          <View style={styles.identityCenter}>
+            <Text variant="pageTitle" align="center">
+              {profile.displayName ?? profile.username ?? 'Öğrenci'}
+            </Text>
+            {profile.displayName && profile.username ? (
+              <Text variant="caption" tone="secondary">@{profile.username}</Text>
             ) : null}
+            <View style={styles.badgeRow}>
+              <Badge label={ROLE_LABELS[profile.role]} tone="accent" />
+              {session?.user.createdAt ? (
+                <Text variant="caption" tone="muted">Üyelik: {formatMemberSince(session.user.createdAt)}</Text>
+              ) : null}
+            </View>
+            <Text variant="caption" tone="muted" testID="profile-email">{session?.user.email ?? 'E-posta yok'}</Text>
             {session?.user.providers && session.user.providers.length > 0 ? (
               <View style={styles.providerBadges}>
                 {session.user.providers.map((provider) => (
@@ -208,12 +194,17 @@ export function ProfileScreen({
                 ))}
               </View>
             ) : null}
+            {profile.bio ? (
+              <Text variant="body" tone="secondary" align="center">{profile.bio}</Text>
+            ) : null}
           </View>
-          {profile.bio ? (
-            <Text variant="body" tone="secondary">
-              {profile.bio}
-            </Text>
-          ) : null}
+          <Button
+            label="Profili Düzenle"
+            variant="secondary"
+            onPress={() => router.push('/profile/edit')}
+            testID="profile-edit-shortcut"
+            style={styles.editButton}
+          />
         </Card>
       ) : null}
 
@@ -245,22 +236,36 @@ export function ProfileScreen({
 
       {showMenu && accountId ? (
         <Card style={styles.card} testID="profile-learning-tools">
-          <Text variant="sectionTitle">Öğrenim Araçları</Text>
-          <ListRow title="İstatistikler" subtitle="Gerçek ilerleme ve çalışma süresi" onPress={() => router.push('/settings/stats' as never)} />
-          <Divider />
-          <ListRow title="Takvim" subtitle="Çalışma kayıtları ve plan" onPress={() => router.push('/settings/calendar' as never)} />
-          <Divider />
-          <ListRow title="Çalışma Planı" subtitle="Haftalık gün bazlı hedefler" onPress={() => router.push('/settings/study-plan' as never)} />
-          <Divider />
-          <ListRow title="Öğrenim Geçmişi" subtitle="Son etkinlikler" onPress={() => router.push('/settings/history' as never)} />
-          <Divider />
-          <ListRow title="Kaydedilen Dersler" subtitle="Ders okuyucuda kaydedilenler" onPress={() => router.push('/settings/saved-lessons' as never)} />
-          <Divider />
-          <ListRow title="Ders Notlarım" subtitle="Ders okuyucuda kaydedilen notlar" onPress={() => router.push('/profile/notes' as never)} />
-          <Divider />
-          <ListRow title="Vurgularım" subtitle="Ders içeriklerinden vurgular" onPress={() => router.push('/profile/highlights' as never)} />
-          <Divider />
-          <ListRow title="Beğenilen Kurslar" subtitle="Beğendiğiniz kurslar" onPress={() => router.push('/profile/liked-courses' as never)} />
+          <View style={styles.toolsHeader}>
+            <Text variant="sectionTitle">Öğrenim Araçları</Text>
+            <Text variant="caption" tone="muted">Gerçek verileriniz</Text>
+          </View>
+          <View style={styles.toolGrid}>
+            {[
+              { icon: 'stats-chart-outline', label: 'İstatistikler', path: '/settings/stats' },
+              { icon: 'calendar-outline', label: 'Takvim', path: '/settings/calendar' },
+              { icon: 'flag-outline', label: 'Çalışma Planı', path: '/settings/study-plan' },
+              { icon: 'time-outline', label: 'Geçmiş', path: '/settings/history' },
+              { icon: 'bookmark-outline', label: 'Kaydedilen', path: '/settings/saved-lessons' },
+              { icon: 'document-text-outline', label: 'Notlar', path: '/profile/notes' },
+              { icon: 'color-wand-outline', label: 'Vurgular', path: '/profile/highlights' },
+              { icon: 'heart-outline', label: 'Beğenilenler', path: '/profile/liked-courses' },
+            ].map((tool) => (
+              <Pressable
+                key={tool.path}
+                accessibilityRole="button"
+                accessibilityLabel={tool.label}
+                onPress={() => router.push(tool.path as never)}
+                style={({ pressed }) => [styles.toolTile, { opacity: pressed ? 0.78 : 1 }]}
+                testID={`profile-tool-${tool.path.split('/').pop()}`}
+              >
+                <View style={[styles.toolIcon, { backgroundColor: colors.accent.subtle }]}>
+                  <Icon name={tool.icon as never} size={19} tone="accent" />
+                </View>
+                <Text variant="label" numberOfLines={1}>{tool.label}</Text>
+              </Pressable>
+            ))}
+          </View>
         </Card>
       ) : null}
 
@@ -283,8 +288,51 @@ const styles = StyleSheet.create({
   card: {
     gap: SPACING.md,
   },
-  profileCard: {
+  profileHeroCard: {
+    alignItems: 'center',
     gap: SPACING.md,
+    paddingVertical: SPACING.xl,
+  },
+  identityCenter: {
+    alignItems: 'center',
+    gap: SPACING.xs,
+    alignSelf: 'stretch',
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+  },
+  editButton: {
+    alignSelf: 'stretch',
+    marginTop: SPACING.xs,
+  },
+  toolsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  toolGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
+  },
+  toolTile: {
+    width: '48%',
+    minHeight: 58,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    paddingHorizontal: SPACING.sm,
+  },
+  toolIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   identityRow: {
     flexDirection: 'row',
@@ -304,13 +352,13 @@ const styles = StyleSheet.create({
   },
   summaryGrid: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    rowGap: SPACING.md,
+    alignItems: 'stretch',
   },
   summaryCell: {
-    width: '50%',
+    flex: 1,
     alignItems: 'center',
     gap: 2,
+    paddingVertical: SPACING.xs,
   },
   providerBadges: {
     flexDirection: 'row',

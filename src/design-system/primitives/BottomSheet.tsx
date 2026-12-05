@@ -3,6 +3,7 @@ import React, { useCallback, useContext, useEffect, useRef, useState } from 'rea
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
+  cancelAnimation,
   Easing,
   interpolate,
   runOnJS,
@@ -57,6 +58,8 @@ export function BottomSheet({ visible, title, onClose, children, testID }: Botto
   }, [onClose]);
 
   const finishClose = useCallback(() => {
+    // A reopen during the exit animation cancels this callback; never unmount the new sheet.
+    if (!closingRef.current) return;
     closingRef.current = false;
     translateY.value = OPEN_RISE;
     setMounted(false);
@@ -89,6 +92,8 @@ export function BottomSheet({ visible, title, onClose, children, testID }: Botto
     if (visible) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- mount gate for the exit animation.
       setMounted(true);
+      cancelAnimation(fade);
+      cancelAnimation(translateY);
       closingRef.current = false;
       if (reduceMotion) {
         fade.value = 1;

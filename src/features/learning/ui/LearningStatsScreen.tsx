@@ -5,7 +5,8 @@ import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { localeTag, useLanguage } from '@/localization/languageStore';
 import { SPACING } from '@/design-system/tokens';
-import { Card, ErrorState, Header, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { Card, ErrorState, Header, Progress, Screen, Text } from '@/design-system/primitives';
+import { StatisticsSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 import { getLearningStats, type LearningStats } from '../data/learningInsightsRepository';
 import { getStudyMinutesByDay, getStudyProgress, type StudyProgress } from '../data/studySessionRepository';
 
@@ -53,23 +54,7 @@ export function LearningStatsScreen() {
     <Screen scroll contentStyle={styles.container} testID="learning-stats-screen">
       <Header title="Öğrenim İstatistikleri" showBack onBack={() => router.back()} />
       {!userId ? <ErrorState message="İstatistikler için oturum açın." /> : loading ? (
-        <>
-          <Card style={styles.card}>
-            <Skeleton height={22} width="40%" />
-            <View style={styles.grid}>
-              <Skeleton height={72} width="45%" />
-              <Skeleton height={72} width="45%" />
-              <Skeleton height={72} width="45%" />
-              <Skeleton height={72} width="45%" />
-            </View>
-          </Card>
-          <Card style={styles.card}>
-            <Skeleton height={22} width="45%" />
-            <Skeleton height={10} radius={5} />
-            <Skeleton height={10} radius={5} />
-            <Skeleton height={150} />
-          </Card>
-        </>
+        <StatisticsSkeleton />
       ) : error || !stats ? <ErrorState message={error ?? 'İstatistikler yüklenemedi.'} /> : (
         <>
           <Card style={styles.card}>

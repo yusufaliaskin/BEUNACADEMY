@@ -1088,4 +1088,11 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   "Yayınlanan yeni kurslar için uygulama içi bildirim": "In-app notification for newly published courses",
   "Güvenlik Bildirimleri": "Security notifications",
   "Güvenlik bildirimleri kapatılamaz": "Security notifications cannot be disabled",
+  "Beğenilenler": "Liked",
+  "Gerçek verileriniz": "Your real data",
+  "Geçmiş": "History",
+  "Cihaz desteği sınırlı": "Limited device support",
+  "Tercihiniz hesabınızda kaydedilir; bu cihazda yerel bildirim planlama henüz uygulanamıyor.": "Your preference is saved to your account; local notification scheduling is not available on this device yet.",
+  "Bağlantı kurulduğunda talepleriniz yeniden yüklenebilir.": "Your requests can reload when the connection returns.",
+  "İnternet bağlantısı yok. Destek talepleriniz bağlantı kurulduğunda yüklenecek.": "No internet connection. Your support requests will load when the connection returns.",
 };

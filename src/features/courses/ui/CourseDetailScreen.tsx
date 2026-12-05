@@ -31,6 +31,7 @@ import {
   Snackbar,
   Text,
 } from '@/design-system/primitives';
+import { CourseDetailSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 import { CourseCover, getSubjectVisual } from '@/design-system/learning';
 import { courseCoverVariant } from '@/design-system/learning/courseCoverVariants';
 import { CourseLikeButton } from '@/design-system/learning/CourseLikeButton';
@@ -274,12 +275,7 @@ function AuthenticatedCourseDetailScreen({
           testID="course-offline-state"
         />
       ) : detailQuery.isLoading ? (
-        <View style={styles.skeletonBlock} testID="course-loading-skeleton">
-          <Skeleton height={190} />
-          <Skeleton height={32} width="80%" />
-          <Skeleton height={52} />
-          <Skeleton height={140} />
-        </View>
+        <CourseDetailSkeleton />
       ) : detailQuery.error ? (
         <ErrorState
           message={detailQuery.error.safeMessage || TR_STRINGS.common.errorFallback}
@@ -567,11 +563,7 @@ function PublicCourseDetailScreen({
         ) : undefined}
       />
       {detailQuery.isLoading ? (
-        <View style={styles.skeletonBlock} testID="course-loading-skeleton">
-          <Skeleton height={190} />
-          <Skeleton height={32} width="80%" />
-          <Skeleton height={52} />
-        </View>
+        <CourseDetailSkeleton />
       ) : (detailQuery.error as { code?: string } | null | undefined)?.code === 'NOT_FOUND' ? (
         <EmptyState
           title="Kurs bulunamadı"

@@ -34,6 +34,7 @@ import {
   Snackbar,
   Text,
 } from '@/design-system/primitives';
+import { HomeSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 import { CategoryCard, ContinueCard, CourseCard } from '@/design-system/learning';
 import { FIGMA_REFERENCE, SPACING, getHorizontalPadding } from '@/design-system/tokens';
 import {
@@ -115,7 +116,7 @@ export function HomeScreen({
   }, [completedLearnerQuery]);
   const latest = learnerQuery.data?.pages.flatMap((page) => page.items)[0];
   const completedLearnerCount = completedLearnerQuery.data?.pages.flatMap((page) => page.items).length ?? 0;
-  const enrolledEntries = (() => {
+  const enrolledEntries = useMemo(() => {
     const active = learnerQuery.data?.pages.flatMap((page) => page.items) ?? [];
     const completed = completedLearnerQuery.data?.pages.flatMap((page) => page.items) ?? [];
     const merged = new Map<string, (typeof active)[number]>();
@@ -128,7 +129,7 @@ export function HomeScreen({
       if (aActive !== bActive) return aActive - bActive;
       return (b.progress.lastActivityAt ?? '').localeCompare(a.progress.lastActivityAt ?? '');
     });
-  })();
+  }, [learnerQuery.data, completedLearnerQuery.data]);
   const continueLearning = continueLearningOverride !== undefined
     ? continueLearningOverride
     : latest
@@ -317,15 +318,7 @@ export function HomeScreen({
       </Pressable>
 
       {isLoading ? (
-        <View style={styles.skeletonBlock} testID="home-loading-skeleton">
-          <Skeleton height={FIGMA_REFERENCE.continueCard.height} />
-          <Skeleton height={24} width={140} />
-          <View style={styles.skeletonRow}>
-            <Skeleton height={96} style={styles.flexItem} />
-            <Skeleton height={96} style={styles.flexItem} />
-          </View>
-          <Skeleton height={FIGMA_REFERENCE.railCourseCard.height} width={240} />
-        </View>
+        <HomeSkeleton />
       ) : primaryError && courses.length === 0 && categories.length === 0 ? (
         <ErrorState
           message={primaryError.safeMessage || TR_STRINGS.common.errorFallback}
@@ -376,6 +369,7 @@ export function HomeScreen({
                       coverUrl={item.course.coverUrl}
                       estimatedMinutes={item.course.estimatedMinutes}
                       progressPercent={item.progress.percent}
+                      progressCaption={`${item.progress.completedLessons}/${item.progress.totalLessons} ders tamamlandı`}
                       actionLabel={item.progress.completedAt ? 'İncele' : item.progress.percent > 0 ? 'Devam Et' : 'Başla'}
                       onPress={() => handleOpenEnrolled(item)}
                       testID={`home-enrolled-${item.course.id}`}

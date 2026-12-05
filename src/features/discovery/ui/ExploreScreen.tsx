@@ -24,11 +24,11 @@ import {
   IconButton,
   OfflineBanner,
   Screen,
-  Skeleton,
   Snackbar,
   Text,
   BottomSheet,
 } from '@/design-system/primitives';
+import { ExploreSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 import { CourseCard } from '@/design-system/learning';
 import { SPACING, getHorizontalPadding } from '@/design-system/tokens';
 import {
@@ -382,10 +382,7 @@ export function ExploreScreen({
       ) : browse.coursesQuery.isLoading && displayedItems.length === 0 ? (
         <View style={styles.loadingWrap}>
           {renderHeaderControls()}
-          <View style={styles.skeletonList} testID="explore-loading-skeleton">
-            <Skeleton height={180} />
-            <Skeleton height={180} />
-          </View>
+          <ExploreSkeleton />
         </View>
       ) : browse.coursesQuery.error && displayedItems.length === 0 ? (
         <View style={styles.loadingWrap}>
