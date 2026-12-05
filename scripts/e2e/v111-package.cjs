@@ -179,7 +179,7 @@ async function renderSheet(browser, name, title, subtitle, tiles, fileFor) {
     for (const f of fs.readdirSync(respDir)) {
       const m = /^w(\d+)-(\d+)-(.+)\.png$/.exec(f);
       if (!m) continue;
-      const [, w, idx, rest] = m;
+      const [, w, idx] = m;
       const h = w === '768' ? 1024 : 844;
       const entry = ROUTES[Number(idx)];
       if (!entry) continue;
