@@ -348,6 +348,9 @@ export function HomeScreen({
                   <Text variant="sectionTitle">Öğrenmeye Devam Et</Text>
                   <Button label="Tümü" variant="ghost" size="md" onPress={() => router.push('/(tabs)/my-learning')} testID="home-enrolled-all" />
                 </View>
+                {enrolledEntries.every((entry) => entry.progress.completedAt) ? (
+                  <Text variant="caption" tone="success">Tüm kurslarınızı tamamladınız — tamamlanan kursları inceleyebilirsiniz.</Text>
+                ) : null}
                 <FlatList
                   horizontal
                   data={enrolledEntries}

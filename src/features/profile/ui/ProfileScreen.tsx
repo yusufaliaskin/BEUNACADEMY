@@ -1,9 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import type { UserId, UserRole } from '@/contracts/models';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { useProfile } from '@/features/profile/hooks/useProfile';
+import { getLearningStats } from '@/features/learning/data/learningInsightsRepository';
+import { getStudyProgress } from '@/features/learning/data/studySessionRepository';
 import { UserAvatar } from './UserAvatar';
 import { GuestAuthSheet } from '@/components/GuestAuthSheet';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
@@ -11,6 +14,7 @@ import { useAuthGate } from '@/providers/AuthGateContext';
 import { SPACING } from '@/design-system/tokens';
 import {
   Badge,
+  IconButton,
   Card,
   Divider,
   ErrorState,
@@ -69,6 +73,18 @@ export function ProfileScreen({
   const profile = profileQuery.data;
   const canAccessStudio = profile ? STUDIO_ALLOWED_ROLES.includes(profile.role) : false;
   const showMenu = Boolean(profile);
+  const summaryQuery = useQuery({
+    queryKey: ['account', accountId, 'profile-learning-summary'],
+    enabled: Boolean(accountId),
+    staleTime: 60_000,
+    queryFn: async () => {
+      const [stats, study] = await Promise.all([
+        getLearningStats(accountId!),
+        getStudyProgress(accountId!).catch(() => null),
+      ]);
+      return { stats, study };
+    },
+  });
 
   const handleSignOut = async () => {
     try {
@@ -94,13 +110,6 @@ export function ProfileScreen({
         leading={<Icon name="bookmark-outline" size={20} tone="secondary" />}
         subtitle="Kaydettiğiniz kurslar"
         onPress={() => router.push('/saved')}
-      />
-      <Divider />
-      <ListRow
-        title="Beğenilen Kurslar"
-        leading={<Icon name="heart-outline" size={20} tone="secondary" />}
-        subtitle="Beğendiğiniz kurslar"
-        onPress={() => router.push('/profile/liked-courses' as never)}
       />
       <Divider />
       <ListRow
@@ -139,7 +148,19 @@ export function ProfileScreen({
 
   return (
     <Screen scroll contentStyle={styles.container} testID="profile-screen">
-      <Header title="Profil" showBack onBack={() => router.back()} />
+      <Header
+        title="Profil"
+        showBack
+        onBack={() => router.back()}
+        rightSlot={(
+          <IconButton
+            name="settings-outline"
+            accessibilityLabel="Ayarlar"
+            onPress={() => router.push('/settings')}
+            testID="profile-settings-shortcut"
+          />
+        )}
+      />
 
       {profileQuery.isLoading ? (
         <Card style={styles.card}>
@@ -198,6 +219,47 @@ export function ProfileScreen({
 
 
 
+      {showMenu && accountId ? (
+        <Card style={styles.card} testID="profile-learning-summary">
+          <Text variant="sectionTitle">Öğrenim Özeti</Text>
+          <View style={styles.summaryGrid}>
+            <View style={styles.summaryCell}>
+              <Text variant="pageTitle">{summaryQuery.data?.stats.enrolledCourses ?? '—'}</Text>
+              <Text variant="caption" tone="secondary" align="center">Kayıtlı kurs</Text>
+            </View>
+            <View style={styles.summaryCell}>
+              <Text variant="pageTitle">{summaryQuery.data?.stats.completedCourses ?? '—'}</Text>
+              <Text variant="caption" tone="secondary" align="center">Tamamlanan kurs</Text>
+            </View>
+            <View style={styles.summaryCell}>
+              <Text variant="pageTitle">{summaryQuery.data?.stats.completedLessons ?? '—'}</Text>
+              <Text variant="caption" tone="secondary" align="center">Tamamlanan ders</Text>
+            </View>
+            <View style={styles.summaryCell}>
+              <Text variant="pageTitle">{summaryQuery.data?.study?.weekMinutes ?? '—'}</Text>
+              <Text variant="caption" tone="secondary" align="center">Haftalık dk</Text>
+            </View>
+          </View>
+        </Card>
+      ) : null}
+
+      {showMenu && accountId ? (
+        <Card style={styles.card} testID="profile-learning-tools">
+          <Text variant="sectionTitle">Öğrenim Araçları</Text>
+          <ListRow title="İstatistikler" subtitle="Gerçek ilerleme ve çalışma süresi" onPress={() => router.push('/settings/stats' as never)} />
+          <Divider />
+          <ListRow title="Takvim" subtitle="Çalışma kayıtları ve plan" onPress={() => router.push('/settings/calendar' as never)} />
+          <Divider />
+          <ListRow title="Çalışma Planı" subtitle="Haftalık gün bazlı hedefler" onPress={() => router.push('/settings/study-plan' as never)} />
+          <Divider />
+          <ListRow title="Öğrenim Geçmişi" subtitle="Son etkinlikler" onPress={() => router.push('/settings/history' as never)} />
+          <Divider />
+          <ListRow title="Kaydedilen Dersler" subtitle="Ders okuyucuda kaydedilenler" onPress={() => router.push('/settings/saved-lessons' as never)} />
+          <Divider />
+          <ListRow title="Beğenilen Kurslar" subtitle="Beğendiğiniz kurslar" onPress={() => router.push('/profile/liked-courses' as never)} />
+        </Card>
+      ) : null}
+
       {showMenu ? menuCard : null}
 
       <GuestAuthSheet
@@ -235,6 +297,16 @@ const styles = StyleSheet.create({
   },
   accountMeta: {
     gap: SPACING.xs,
+  },
+  summaryGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: SPACING.md,
+  },
+  summaryCell: {
+    width: '50%',
+    alignItems: 'center',
+    gap: 2,
   },
   providerBadges: {
     flexDirection: 'row',

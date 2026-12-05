@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import type { AuthSession, ThemePreference } from '@/contracts';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { AppServicesProvider } from '@/providers/AppServicesProvider';
+import { AppServicesProvider, useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { AuthGateProvider, useAuthGate, type AuthGateStatus } from '@/providers/AuthGateContext';
 import { UpdateProvider } from '@/features/updates/providers/UpdateProvider';
 import { UpdateAvailableModal } from '@/features/updates/ui/UpdateAvailableModal';
@@ -13,6 +13,7 @@ import { LegalConsentGate } from '@/features/legal/ui/LegalConsentGate';
 import { AppLockProvider } from '@/providers/AppLockProvider';
 import { SupabaseCourseLikeRepository } from '@/features/course-likes/data/supabaseCourseLikeRepository';
 import { CourseLikeProvider } from '@/features/course-likes/providers/CourseLikeProvider';
+import { profileQueryKeys } from '@/features/profile/hooks/useProfile';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { MotionPreferenceBridge } from '@/providers/MotionPreferenceBridge';
 import { ThemePreferenceBridge } from '@/providers/ThemePreferenceBridge';
@@ -36,6 +37,36 @@ interface RootProvidersProps {
  * Root provider composition:
  * GestureHandlerRootView -> SafeAreaProvider -> ThemeProvider -> ErrorBoundary -> AuthGateProvider -> QueryClientProvider -> AppServicesProvider.
  */
+function SmartPrefetchBridge() {
+  const services = useOptionalAppServices();
+  const { session } = useAuthGate();
+  const queryClient = useQueryClient();
+  const accountId = session?.user.id ?? null;
+
+  useEffect(() => {
+    if (!accountId || !services?.catalog || !services.profile) return undefined;
+    const timer = setTimeout(() => {
+      void (async () => {
+        // Low-priority, after the first usable screen: likely next destinations only.
+        const profile = await services.profile.getProfile(accountId);
+        if (profile.ok) {
+          queryClient.setQueryData(profileQueryKeys(accountId).profile, profile.data);
+        }
+        const learner = await services.catalog.listLearnerCourses(accountId, 0, false, false);
+        if (learner.ok) {
+          queryClient.setQueryData(
+            ['account', accountId, 'learner-courses', false, false],
+            { pages: [learner.data], pageParams: [0] },
+          );
+        }
+      })().catch(() => undefined);
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [accountId, queryClient, services]);
+
+  return null;
+}
+
 function CourseLikesBridge({ children }: { readonly children: React.ReactNode }) {
   const { session } = useAuthGate();
   const repo = React.useMemo(() => new SupabaseCourseLikeRepository(), []);
@@ -118,6 +149,7 @@ export function RootProviders({
                   <ThemePreferenceBridge />
                   <LanguagePreferenceBridge />
                   <CourseLikesBridge>{children}</CourseLikesBridge>
+                  <SmartPrefetchBridge />
                 </AppServicesProvider>
               </QueryClientProvider>
             </AuthGateProvider>

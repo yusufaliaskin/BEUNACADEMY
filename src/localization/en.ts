@@ -1064,4 +1064,11 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   "Beğenilen kursları görmek için oturum açın.": "Sign in to view liked courses.",
   "Beğen": "Like",
   "Öğrenmeye Devam Et": "Continue Learning",
+  "Öğrenim Özeti": "Learning Summary",
+  "Öğrenim Araçları": "Learning Tools",
+  "Haftalık dk": "Weekly min",
+  "Gerçek ilerleme ve çalışma süresi": "Real progress and study time",
+  "Çalışma kayıtları ve plan": "Study records and plan",
+  "İstatistikler": "Statistics",
+  "Tüm kurslarınızı tamamladınız — tamamlanan kursları inceleyebilirsiniz.": "You completed all courses — review your completed courses.",
 };
