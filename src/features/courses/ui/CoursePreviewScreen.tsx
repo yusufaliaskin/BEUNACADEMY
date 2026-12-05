@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AppError } from '@/contracts/errors';
 import type { PublicCatalogRepository } from '@/features/courses/data/publicCatalogRepository';
 import { usePublicCourse } from '@/features/courses/hooks/useCatalogBrowse';
+import { SharedPublicCatalogRepository } from '@/features/courses/data/sharedPublicCatalogRepository';
 import { sanitizeLessonBlocks } from '@/features/learning/domain/lessonContent';
 import { LessonBlockRenderer } from '@/features/learning/ui/LessonBlockRenderer';
 import { GuestAuthSheet } from '@/components/GuestAuthSheet';
@@ -49,7 +50,7 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
   const router = useRouter();
   const { session } = useAuthGate();
   const services = useOptionalAppServices();
-  const repo = previewRepo ?? services?.publicCatalog ?? null;
+  const repo: PublicCatalogRepository = previewRepo ?? services?.publicCatalog ?? new SharedPublicCatalogRepository();
   const accountId = session?.user.id ?? null;
 
   const [gateVisible, setGateVisible] = useState(false);

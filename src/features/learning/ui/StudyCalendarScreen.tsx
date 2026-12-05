@@ -12,10 +12,6 @@ import { getStudyMinutesByDay } from '../data/studySessionRepository';
 const WEEKDAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 
-function isoDate(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
 export function StudyCalendarScreen() {
   const router = useRouter();
   const { colors } = useTheme();
@@ -61,7 +57,7 @@ export function StudyCalendarScreen() {
 
   const firstWeekday = ((monthDate.getDay() + 6) % 7) + 1;
   const daysInMonth = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0).getDate();
-  const cells: Array<{ day: number | null; weekday: number }> = [];
+  const cells: { day: number | null; weekday: number }[] = [];
   for (let i = 1; i < firstWeekday; i += 1) cells.push({ day: null, weekday: i });
   for (let day = 1; day <= daysInMonth; day += 1) {
     const weekday = ((new Date(monthDate.getFullYear(), monthDate.getMonth(), day).getDay() + 6) % 7) + 1;

@@ -53,7 +53,7 @@ const UpdateContext = createContext<UpdateContextValue | null>(null);
 const PRODUCTION_PACKAGE = 'dev.beun.academy';
 const AUTO_CHECK_DELAY_MS = 1800;
 const CHECK_CACHE_MS = 6 * 60 * 60 * 1000;
-const PREVIEW_MODE = process.env.EXPO_PUBLIC_UPDATE_PREVIEW === '1';
+const PREVIEW_MODE = __DEV__ && process.env.EXPO_PUBLIC_UPDATE_PREVIEW === '1';
 
 export function UpdateProvider({ children }: { children: React.ReactNode }) {
   const applicationId = Application.applicationId ?? '';
@@ -144,7 +144,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     } finally {
       busyRef.current = false;
     }
-  }, [applicationId, currentVersionCode, deferredVersionCode, isSupported]);
+  }, [applicationId, currentVersionCode, currentVersionName, deferredVersionCode, isSupported]);
 
   useEffect(() => {
     if (!isSupported && !PREVIEW_MODE) return;

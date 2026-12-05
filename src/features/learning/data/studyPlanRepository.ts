@@ -20,7 +20,7 @@ export async function getStudyPlan(userId: string): Promise<StudyPlanDay[]> {
     .eq('profile_id', userId)
     .order('day_of_week', { ascending: true });
   if (error) throw error;
-  return ((data ?? []) as Array<{ day_of_week: number; target_minutes: number }>).map((row) => ({
+  return ((data ?? []) as { day_of_week: number; target_minutes: number }[]).map((row) => ({
     dayOfWeek: row.day_of_week, targetMinutes: row.target_minutes,
   }));
 }

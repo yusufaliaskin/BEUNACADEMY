@@ -544,6 +544,8 @@ export interface FinalAttemptSummaryDto {
   readonly finalId: string;
   readonly courseId: CourseId;
   readonly title: string;
+  readonly courseTitle?: string;
+  readonly finalTitle?: string;
   readonly percent: number;
   readonly passed: boolean;
   readonly submittedAt: IsoUtcTimestamp;

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SPACING } from '@/design-system/tokens';
 import { Card, EmptyState, Header, Screen, SearchField, Text } from '@/design-system/primitives';
@@ -9,8 +9,8 @@ const FAQ: { title: string; items: { q: string; a: string }[] }[] = [
     title: 'Hesap ve giriş',
     items: [
       { q: 'Google veya Apple ile nasıl giriş yaparım?', a: 'Giriş ekranındaki Google/Apple butonlarını kullanın. Sağlayıcılar yönetici tarafından etkinleştirilene kadar butonlar devre dışı görünür.' },
-      { q: 'Parolamı nasıl değiştiririm?', a: 'Profil > Parola Değiştir yolunu izleyin; mevcut parolanız doğrulandıktan sonra yeni parolanız kaydedilir.' },
-      { q: 'E-postamı değiştirebilir miyim?', a: 'Profil > E-posta Adresini Değiştir ile yeni adrese doğrulama bağlantısı gönderilir; onaylanana kadar eski adres geçerlidir.' },
+      { q: 'Parolamı nasıl değiştiririm?', a: 'Ayarlar > Giriş ve Güvenlik > Parola Değiştir yolunu izleyin; mevcut parolanız doğrulandıktan sonra yeni parolanız kaydedilir.' },
+      { q: 'E-postamı değiştirebilir miyim?', a: 'Ayarlar > Giriş ve Güvenlik > E-posta Değiştir ile yeni adrese doğrulama bağlantısı gönderilir; onaylanana kadar eski adres geçerlidir.' },
     ],
   },
   {
@@ -40,6 +40,7 @@ const FAQ: { title: string; items: { q: string; a: string }[] }[] = [
 export function HelpCenterScreen() {
   const router = useRouter();
   const [query, setQuery] = useState('');
+  const [openQuestion, setOpenQuestion] = useState<string | null>(null);
   const normalized = query.trim().toLocaleLowerCase('tr-TR');
 
   const sections = useMemo(() => {
@@ -72,19 +73,31 @@ export function HelpCenterScreen() {
       ) : sections.map((section) => (
         <Card key={section.title} style={styles.card}>
           <Text variant="cardTitle">{section.title}</Text>
-          {section.items.map((item) => (
-            <React.Fragment key={item.q}>
-              <Text variant="label">{item.q}</Text>
-              <Text variant="body" tone="secondary">{item.a}</Text>
-            </React.Fragment>
-          ))}
+          {section.items.map((item) => {
+            const expanded = openQuestion === item.q;
+            return (
+              <View key={item.q}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded }}
+                  accessibilityLabel={item.q}
+                  onPress={() => setOpenQuestion(expanded ? null : item.q)}
+                  style={styles.questionRow}
+                >
+                  <Text variant="label" style={styles.flex1}>{item.q}</Text>
+                  <Text variant="label" tone="accent">{expanded ? '−' : '+'}</Text>
+                </Pressable>
+                {expanded ? <Text variant="body" tone="secondary" style={styles.answer}>{item.a}</Text> : null}
+              </View>
+            );
+          })}
         </Card>
       ))}
       <Card style={styles.card}>
         <Text variant="cardTitle">Destek</Text>
         <Text variant="body" tone="secondary">
           Ders içeriğiyle ilgili hataları ders ekranındaki İçerik Bildir akışından iletebilirsiniz.
-          Teknik sorun ve özellik önerilerinizi Ayarlar → Destek Talepleri ekranından gönderip durumunu takip edebilirsiniz.
+          Teknik sorun ve özellik önerilerinizi Ayarlar → Destek Taleplerim ekranından gönderip durumunu takip edebilirsiniz.
         </Text>
       </Card>
     </Screen>
@@ -94,4 +107,7 @@ export function HelpCenterScreen() {
 const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
   card: { gap: SPACING.sm },
+  questionRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  answer: { paddingBottom: SPACING.sm },
+  flex1: { flex: 1 },
 });

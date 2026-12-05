@@ -140,6 +140,7 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
       </View>
       {message ? <Text variant="caption" tone="secondary">{message}</Text> : null}
 
+      <Text variant="sectionTitle">Genel bilgiler ve yayın</Text>
       <Card style={styles.card}>
         <Text variant="cardTitle">Kurs Bilgileri</Text>
         <TextField label="Başlık" value={courseTitle} onChangeText={setCourseTitle} />
@@ -177,6 +178,7 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
         onCancel={() => setUnpublishConfirmVisible(false)}
       />
 
+      <Text variant="sectionTitle">Tamamlama politikası</Text>
       <Card style={styles.card} testID="studio-course-policy">
         <Text variant="cardTitle">Tamamlanma Politikası</Text>
         <Switch label="Mini projeler tamamlanmadan kurs bitmesin" value={policyRequiresProjects} onValueChange={setPolicyRequiresProjects} />
@@ -195,6 +197,7 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
         />
       </Card>
 
+      <Text variant="sectionTitle">Final değerlendirmesi</Text>
       <QuizBuilder
         key={`final-${courseId}`}
         repo={repo}
@@ -206,6 +209,7 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
         }}
       />
 
+      <Text variant="sectionTitle">Müfredat ve dersler</Text>
       <Card style={styles.card}>
         <Text variant="cardTitle">Yeni Modül</Text>
         <TextField label="Modül adı" value={moduleName} onChangeText={setModuleName} />

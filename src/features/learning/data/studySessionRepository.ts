@@ -113,7 +113,7 @@ export async function getStudyProgress(userId: string): Promise<StudyProgress> {
   const start = weekStart(today);
   let todayMinutes = 0;
   let weekMinutes = 0;
-  for (const session of (sessions.data ?? []) as Array<{ minutes: number; occurred_at: string }>) {
+  for (const session of (sessions.data ?? []) as { minutes: number; occurred_at: string }[]) {
     const day = localDay(timeZone, new Date(session.occurred_at));
     if (day === today) todayMinutes += session.minutes;
     if (day >= start && day <= today) weekMinutes += session.minutes;
@@ -148,7 +148,7 @@ export async function getStudyMinutesByDay(userId: string): Promise<Record<strin
     .gte('occurred_at', since);
   if (sessions.error) throw sessions.error;
   const byDay: Record<string, number> = {};
-  for (const session of (sessions.data ?? []) as Array<{ minutes: number; occurred_at: string }>) {
+  for (const session of (sessions.data ?? []) as { minutes: number; occurred_at: string }[]) {
     const day = localDay(timeZone, new Date(session.occurred_at));
     byDay[day] = (byDay[day] ?? 0) + session.minutes;
   }

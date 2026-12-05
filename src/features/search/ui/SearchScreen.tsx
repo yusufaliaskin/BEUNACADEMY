@@ -157,7 +157,7 @@ export function SearchScreen({
         }
       }
     },
-    [resolvedCatalogRepo, activePublicCatalogRepo, accountScopeKey],
+    [resolvedCatalogRepo, activePublicCatalogRepo, accountScopeKey, accountId],
   );
 
   const handleChangeQuery = (text: string) => {
@@ -260,7 +260,7 @@ export function SearchScreen({
           testID="search-input"
         />
         <View style={styles.filters}>
-          <Text variant="label" tone="secondary">Kategori</Text>
+          <Text variant="label" tone="secondary">Kategori filtresi</Text>
           <View style={styles.recentChips}>
             <Chip
               label="Tümü"
@@ -329,7 +329,7 @@ export function SearchScreen({
 
           {categoriesQuery.data && categoriesQuery.data.length > 0 ? (
             <View style={styles.recentSection} testID="search-categories">
-              <Text variant="label" tone="secondary">Kategoriler</Text>
+              <Text variant="label" tone="secondary">Popüler kategoriler</Text>
               <View style={styles.recentChips}>
                 {categoriesQuery.data.map((category) => (
                   <Chip

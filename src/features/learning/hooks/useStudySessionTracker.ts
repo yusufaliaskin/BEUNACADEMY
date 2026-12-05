@@ -90,7 +90,7 @@ export function useStudySessionTracker({ lessonId, enabled = true }: StudySessio
     } finally {
       flushBusyRef.current = false;
     }
-  }, [userId]);
+  }, [userId, sessionToken]);
 
   const active = Boolean(userId) && enabled && focused && appActive;
 

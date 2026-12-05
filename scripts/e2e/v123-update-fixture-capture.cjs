@@ -6,7 +6,7 @@ const path = require('node:path');
 const { chromium } = require(process.env.PW_PATH || 'playwright');
 
 const WEB = (process.env.QA_WEB_ORIGIN || 'http://localhost:18083').replace(/\/$/, '');
-const OUT = path.join(__dirname, '..', '..', 'artifacts', 'frontend-visual-review', 'v123', '_update-fixture');
+const OUT = process.env.QA_OUT || path.join(__dirname, '..', '..', 'artifacts', 'frontend-visual-review', 'v123', '_update-fixture');
 const THEME_KEY = 'beun.theme.preference.v1';
 const entries = [];
 

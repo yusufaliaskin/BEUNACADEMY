@@ -43,6 +43,7 @@ const BLOCK_TYPES: readonly { type: BlockType; label: string }[] = [
   { type: 'practice', label: 'Uygulama görevi' },
 ];
 
+const BLOCK_LABELS = new Map(BLOCK_TYPES.map((item) => [item.type, item.label]));
 const EMPTY_BLOCKS: StudioLessonBlock[] = [];
 
 const DEFAULT_PAYLOADS: Record<string, Record<string, unknown>> = {
@@ -218,7 +219,7 @@ export function LessonBlocksEditor({ repo, lessonId }: { repo: StudioAdminReposi
       {blocks.map((block, index) => (
         <Card key={`${block.id ?? 'new'}-${index}`} style={styles.blockCard}>
           <View style={styles.rowBetween}>
-            <Text variant="label">{index + 1}. {block.type}</Text>
+            <Text variant="label">{index + 1}. {BLOCK_LABELS.get(block.type as BlockType) ?? block.type}</Text>
             <View style={styles.rowActions}>
               <IconButton name="chevron-up-outline" accessibilityLabel="Bloğu yukarı taşı" onPress={() => move(index, -1)} />
               <IconButton name="chevron-down-outline" accessibilityLabel="Bloğu aşağı taşı" onPress={() => move(index, 1)} />

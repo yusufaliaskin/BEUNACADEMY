@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { SPACING } from '@/design-system/tokens';
-import { Card, ErrorState, Header, Screen, Segment, Skeleton, Text } from '@/design-system/primitives';
+import { Card, Chip, ErrorState, Header, Screen, Segment, Skeleton, Text } from '@/design-system/primitives';
 import { getStudyPlan, setStudyPlanDay, type StudyPlanDay } from '../data/studyPlanRepository';
 
 const DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
@@ -16,6 +16,7 @@ export function StudyPlanScreen() {
   const [plan, setPlan] = useState<StudyPlanDay[]>([]);
   const [loading, setLoading] = useState(Boolean(userId));
   const [error, setError] = useState<string | null>(null);
+  const [selectedDay, setSelectedDay] = useState(1);
 
   useEffect(() => {
     if (!userId) return;
@@ -48,17 +49,28 @@ export function StudyPlanScreen() {
           <Text variant="caption" tone="secondary">
             Haftalık hedeflerinizi gün bazında belirleyin. Bu değerler plan hedefleridir; gerçek çalışma süresi ölçümü değildir.
           </Text>
-          {DAYS.map((label, index) => (
-            <View key={label} style={styles.dayBlock}>
-              <Text variant="label">{label}</Text>
-              <Segment
-                options={OPTIONS}
-                value={String(minutesFor(index + 1))}
-                onChange={(value) => updateDay(index + 1, Number(value))}
-                testID={`study-plan-day-${index + 1}`}
-              />
-            </View>
-          ))}
+          <View style={styles.dayChips}>
+            {DAYS.map((label, index) => {
+              const day = index + 1;
+              const minutes = minutesFor(day);
+              return (
+                <Chip
+                  key={label}
+                  label={`${label.slice(0, 3)} · ${minutes === 0 ? 'Kapalı' : `${minutes} dk`}`}
+                  selected={selectedDay === day}
+                  onPress={() => setSelectedDay(day)}
+                  testID={`study-plan-day-${day}`}
+                />
+              );
+            })}
+          </View>
+          <Text variant="cardTitle">{DAYS[selectedDay - 1]}</Text>
+          <Segment
+            options={OPTIONS}
+            value={String(minutesFor(selectedDay))}
+            onChange={(value) => updateDay(selectedDay, Number(value))}
+            testID="study-plan-day-value"
+          />
           {error ? <Text variant="caption" tone="danger">{error}</Text> : null}
         </Card>
       )}
@@ -69,5 +81,5 @@ export function StudyPlanScreen() {
 const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
   card: { gap: SPACING.md },
-  dayBlock: { gap: SPACING.xs },
+  dayChips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
 });

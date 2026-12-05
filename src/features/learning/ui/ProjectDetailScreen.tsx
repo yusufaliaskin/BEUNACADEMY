@@ -120,9 +120,11 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
         <Card style={styles.section} testID="project-step-work">
           <View style={styles.rowBetween}>
             <Text variant="cardTitle">Adım adım çalışma</Text>
-            <Badge label={`Adım ${Math.min(stepIndex + 1, project.steps.length)} / ${project.steps.length}`} />
+            <Badge label={`İnceleme: Adım ${Math.min(stepIndex + 1, project.steps.length)} / ${project.steps.length}`} />
           </View>
-          <Progress value={Math.round(((stepIndex + 1) * 100) / project.steps.length)} showPercent label="Adım ilerlemesi" />
+          <Text variant="caption" tone="secondary">
+            Adım konumu yalnızca inceleme sırasıdır; tamamlanma yukarıdaki kontrol listesine göre hesaplanır.
+          </Text>
           {(() => {
             const step = project.steps[Math.min(stepIndex, project.steps.length - 1)]!;
             return (

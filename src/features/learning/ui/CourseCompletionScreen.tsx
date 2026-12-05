@@ -153,7 +153,7 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
         ) : null}
         <Card style={styles.statCard}>
           <Text variant="caption" tone="secondary">Final</Text>
-          <Text variant="cardTitle">{summary.final ? (summary.final.passed ? 'Geçti' : 'Bekliyor') : 'Yok'}</Text>
+          <Text variant="cardTitle">{!summary.finalRequired ? 'Gerekmiyor' : summary.final ? (summary.final.passed ? 'Geçti' : 'Bekliyor') : 'Yok'}</Text>
         </Card>
       </View>
 

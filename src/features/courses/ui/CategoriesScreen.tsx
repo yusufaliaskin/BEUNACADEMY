@@ -45,16 +45,14 @@ export function CategoriesScreen({
   const browse = useCatalogBrowse(publicRepo, fallbackRepo, { limit: 50, sort: 'title' }, true, accountId);
 
   const categories = browse.categoriesQuery.data ?? [];
-  const courses = browse.coursesQuery.data?.items ?? [];
-
   const courseCounts = useMemo(() => {
     const map = new Map<string, number>();
-    for (const course of courses) {
+    for (const course of browse.coursesQuery.data?.items ?? []) {
       const slug = course.category?.slug;
       if (slug) map.set(slug, (map.get(slug) ?? 0) + 1);
     }
     return map;
-  }, [courses]);
+  }, [browse.coursesQuery.data?.items]);
 
   const error = browse.categoriesQuery.error ?? browse.coursesQuery.error;
   const isLoading = browse.categoriesQuery.isLoading || browse.coursesQuery.isLoading;

@@ -207,10 +207,12 @@ function AuthenticatedCourseDetailScreen({
   };
 
   const primaryCtaLabel = !detail?.enrollment
-    ? 'Kursa Kaydol'
-    : detail.progress?.lastLessonId
-      ? TR_STRINGS.learning.resume
-      : TR_STRINGS.learning.start;
+    ? 'Kursa Başla'
+    : detail.progress?.completedAt
+      ? 'Kursu Tekrar İncele'
+      : detail.progress?.lastLessonId
+        ? (detail.progress.percent > 0 ? 'Devam Et' : 'İlk Derse Başla')
+        : 'İlk Derse Başla';
 
   return (
     <Screen scroll maxWidth="reading" testID="course-detail-screen">

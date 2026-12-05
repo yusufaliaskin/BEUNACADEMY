@@ -57,7 +57,7 @@ export async function listLessonBookmarks(userId: string): Promise<SavedLesson[]
     .eq('profile_id', userId)
     .order('created_at', { ascending: false });
   if (error) throw error;
-  const rows = (data ?? []) as Array<{ lesson_id: string; course_id: string; created_at: string }>;
+  const rows = (data ?? []) as { lesson_id: string; course_id: string; created_at: string }[];
   if (rows.length === 0) return [];
   const lessonIds = [...new Set(rows.map((row) => row.lesson_id))];
   const courseIds = [...new Set(rows.map((row) => row.course_id))];
@@ -67,8 +67,8 @@ export async function listLessonBookmarks(userId: string): Promise<SavedLesson[]
   ]);
   if (lessons.error) throw lessons.error;
   if (courses.error) throw courses.error;
-  const lessonMap = new Map(((lessons.data ?? []) as Array<{ id: string; title: string }>).map((lesson) => [lesson.id, lesson.title]));
-  const courseMap = new Map(((courses.data ?? []) as Array<{ id: string; title: string }>).map((course) => [course.id, course.title]));
+  const lessonMap = new Map(((lessons.data ?? []) as { id: string; title: string }[]).map((lesson) => [lesson.id, lesson.title]));
+  const courseMap = new Map(((courses.data ?? []) as { id: string; title: string }[]).map((course) => [course.id, course.title]));
   return rows.flatMap((row) => {
     const lessonTitle = lessonMap.get(row.lesson_id);
     const courseTitle = courseMap.get(row.course_id);

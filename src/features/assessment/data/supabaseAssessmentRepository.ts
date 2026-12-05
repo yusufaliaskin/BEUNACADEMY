@@ -11,7 +11,6 @@ import type {
   QuizDetailDto,
   QuizDraft,
   QuizId,
-  QuizSummaryDto,
   Sha256Hex,
   SubmitQuizOutcome,
   UserId,

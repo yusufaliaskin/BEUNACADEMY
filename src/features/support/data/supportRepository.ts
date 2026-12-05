@@ -39,7 +39,7 @@ export async function listSupportStudentNames(userIds: readonly string[]): Promi
   const ids = [...new Set(userIds)];
   const { data, error } = await c.from('profiles').select('id,display_name,username').in('id', ids);
   if (error) return {};
-  const rows = (data ?? []) as Array<{ id: string; display_name: string | null; username: string | null }>;
+  const rows = (data ?? []) as { id: string; display_name: string | null; username: string | null }[];
   return Object.fromEntries(rows.map((row) => [row.id, row.display_name ?? row.username ?? row.id.slice(0, 8)]));
 }
 

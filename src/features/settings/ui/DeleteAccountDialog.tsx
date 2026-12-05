@@ -66,7 +66,7 @@ export function DeleteAccountDialog({
             ]}
           >
             <Text variant="sectionTitle" tone="danger">
-              Kalıcı Hesap Silme
+              Hesap Silme Talebi
             </Text>
             <Text variant="body" tone="secondary">
               {language === 'en'
@@ -114,7 +114,7 @@ export function DeleteAccountDialog({
                 onPress={onCancel}
               />
               <Button
-                label="Hesabı Kalıcı Sil"
+                label="Silme Talebi Gönder"
                 variant="danger"
                 size="md"
                 disabled={!canConfirm}

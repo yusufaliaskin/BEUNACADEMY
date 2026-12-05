@@ -8,7 +8,6 @@ import type {
   AppNotification,
   AuthSession,
   CourseSummary,
-  LearnerProgressSummary,
   PaginatedResult,
   UserPreferences,
   UserProfile,
@@ -181,49 +180,6 @@ const basePreferences: UserPreferences = {
   updatedAt: '2026-11-10T10:00:00Z',
 };
 
-const baseProgressSummary: LearnerProgressSummary = {
-  level: {
-    profileId: 'user-1',
-    level: 3,
-    totalXp: 420,
-    title: 'Kaşif',
-    updatedAt: '2026-11-10T10:00:00Z',
-  },
-  streak: {
-    currentStreak: 5,
-    longestStreak: 12,
-    timezone: 'Europe/Istanbul',
-    weeklyDays: [],
-  },
-  totalMinutesLast30Days: 185,
-  missions: [],
-  achievements: [
-    {
-      id: 'ach-1',
-      key: 'first_lesson',
-      title: 'İlk Adım',
-      description: 'İlk dersini tamamla',
-      icon: 'ribbon-outline',
-      conditionType: 'lessons_completed',
-      conditionTarget: 1,
-      xpReward: 50,
-      tier: 'bronze',
-      unlockedAt: '2026-11-05T10:00:00Z',
-    },
-    {
-      id: 'ach-2',
-      key: 'streak_7',
-      title: '7 Gün Serisi',
-      description: '7 gün üst üste çalış',
-      icon: 'flame-outline',
-      conditionType: 'streak_days',
-      conditionTarget: 7,
-      xpReward: 100,
-      tier: 'silver',
-      unlockedAt: null,
-    },
-  ],
-};
 
 describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads, Studio & A11y', () => {
   beforeEach(() => {
@@ -587,9 +543,9 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
     });
 
     await fireEvent.press(screen.getByRole('button', { name: 'Hesabı Sil' }));
-    expect(screen.getByText(/Kalıcı Hesap Silme/i)).toBeTruthy();
+    expect(screen.getByText(/Hesap Silme Talebi/i)).toBeTruthy();
 
-    const confirmDeleteBtn = screen.getByRole('button', { name: 'Hesabı Kalıcı Sil' });
+    const confirmDeleteBtn = screen.getByRole('button', { name: 'Silme Talebi Gönder' });
     expect(confirmDeleteBtn.props.accessibilityState?.disabled).toBe(true);
   });
 

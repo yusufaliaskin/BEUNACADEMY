@@ -6,7 +6,7 @@ import type { CourseId, LessonDetail, LessonId, QuizId, UserId } from '@/contrac
 import type { LearningRepository } from '@/contracts/repositories';
 import type { SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
-import { usePreferences } from '@/features/profile/hooks/useProfile';
+import { usePreferences, useUpdatePreferences } from '@/features/profile/hooks/useProfile';
 import { deleteLessonNote, getLessonNote, saveLessonNote, type LessonNote } from '@/features/learning/data/learningNotesRepository';
 import { isLessonBookmarked, setLessonBookmark } from '@/features/learning/data/lessonBookmarksRepository';
 import { addLessonHighlight, deleteLessonHighlight, listLessonHighlights, type LessonHighlight } from '@/features/learning/data/lessonHighlightsRepository';
@@ -37,6 +37,7 @@ import {
   Button,
   Card,
   Chip,
+  Dialog,
   EmptyState,
   ErrorState,
   Header,
@@ -44,6 +45,7 @@ import {
   OfflineBanner,
   ReadingScaleProvider,
   Screen,
+  Segment,
   Skeleton,
   Snackbar,
   Text,
@@ -120,9 +122,11 @@ function LessonScreenContent({
   const [reportOpen, setReportOpen] = useState(false);
   const [reportCategory, setReportCategory] = useState<ContentReportCategory>('typo');
   const [reportMessage, setReportMessage] = useState('');
+  const [readingOpen, setReadingOpen] = useState(false);
   const [reportBusy, setReportBusy] = useState(false);
   const [reportStatus, setReportStatus] = useState<string | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [deleteNoteOpen, setDeleteNoteOpen] = useState(false);
   const [note, setNote] = useState<LessonNote | null>(null);
   const [noteBody, setNoteBody] = useState('');
   const [noteBusy, setNoteBusy] = useState(false);
@@ -155,6 +159,7 @@ function LessonScreenContent({
     [appServices],
   );
   const preferencesQuery = usePreferences(prefsRepo, accountId);
+  const updatePreferences = useUpdatePreferences(prefsRepo, accountId);
   useEffect(() => {
     if (!accountId || !lessonId) return;
     let active = true;
@@ -484,10 +489,20 @@ function LessonScreenContent({
         safeBottomInset={insets.bottom + 84}
       >
         <Header
-          title={detail.lesson.title}
-          subtitle={detail.module.name}
+          title={detail.module.name}
+          subtitle="Ders okuyucu"
           showBack
           onBack={() => router.back()}
+          rightSlot={
+            <Button
+              label="Aa"
+              variant="ghost"
+              size="md"
+              accessibilityLabel="Okuma ayarları"
+              onPress={() => setReadingOpen(true)}
+              testID="lesson-reading-settings"
+            />
+          }
         />
 
         <OfflineBanner visible={showOfflineBanner} />
@@ -532,13 +547,45 @@ function LessonScreenContent({
           ) : null}
         </Card>
 
-        <ReadingScaleControl
-          scale={readingScale}
-          onChange={setReadingScale}
-          lineHeightScale={readingLineHeight}
-          onLineHeightChange={setReadingLineHeight}
-          testID="lesson-reading-size"
-        />
+        <View style={styles.actionToolbar}>
+          <Button
+            testID="lesson-bookmark-toggle"
+            label={bookmarked ? 'Kaydedildi' : 'Kaydet'}
+            variant="secondary"
+            size="md"
+            leadingIcon={bookmarked ? 'bookmark' : 'bookmark-outline'}
+            loading={bookmarkBusy}
+            onPress={() => void toggleBookmark()}
+            style={styles.toolbarButton}
+          />
+          <Button
+            testID="lesson-highlights-toggle"
+            label={highlights.length > 0 ? `Vurgular (${highlights.length})` : 'Vurgular'}
+            variant="secondary"
+            size="md"
+            leadingIcon="color-fill-outline"
+            onPress={() => setHighlightsOpen(true)}
+            style={styles.toolbarButton}
+          />
+          <Button
+            testID="lesson-notes-toggle"
+            label="Notlar"
+            variant="secondary"
+            size="md"
+            leadingIcon="create-outline"
+            onPress={() => { setNoteStatus(null); setNotesOpen(true); }}
+            style={styles.toolbarButton}
+          />
+          <Button
+            testID="lesson-report-toggle"
+            label="Bildir"
+            variant="secondary"
+            size="md"
+            leadingIcon="flag-outline"
+            onPress={() => { setReportStatus(null); setReportOpen(true); }}
+            style={styles.toolbarButton}
+          />
+        </View>
 
         <ReadingScaleProvider scale={readingScale} lineHeightScale={readingLineHeight}>
           <View style={styles.blocksStack}>
@@ -630,39 +677,6 @@ function LessonScreenContent({
             </View>
           </Card>
         ) : null}
-        <Button
-          testID="lesson-bookmark-toggle"
-          label={bookmarked ? 'Kaydedildi' : 'Dersi Kaydet'}
-          variant="ghost"
-          size="md"
-          leadingIcon={bookmarked ? 'bookmark' : 'bookmark-outline'}
-          loading={bookmarkBusy}
-          onPress={() => void toggleBookmark()}
-        />
-        <Button
-          testID="lesson-highlights-toggle"
-          label={highlights.length > 0 ? `Vurgularım (${highlights.length})` : 'Vurgularım'}
-          variant="ghost"
-          size="md"
-          leadingIcon="color-fill-outline"
-          onPress={() => setHighlightsOpen(true)}
-        />
-        <Button
-          testID="lesson-notes-toggle"
-          label={note ? 'Notlarım (kayıtlı)' : 'Notlarım'}
-          variant="ghost"
-          size="md"
-          leadingIcon="create-outline"
-          onPress={() => { setNoteStatus(null); setNotesOpen(true); }}
-        />
-        <Button
-          testID="lesson-report-toggle"
-          label="İçerik hatası bildir"
-          variant="ghost"
-          size="md"
-          leadingIcon="flag-outline"
-          onPress={() => { setReportStatus(null); setReportOpen(true); }}
-        />
       </Screen>
 
       <MiniVideoPlayer
@@ -734,6 +748,43 @@ function LessonScreenContent({
         </View>
       </BottomSheet>
 
+      <BottomSheet visible={readingOpen} title="Okuma Ayarları" onClose={() => setReadingOpen(false)}>
+        <View style={{ gap: SPACING.md }}>
+          <ReadingScaleControl
+            scale={readingScale}
+            onChange={setReadingScale}
+            lineHeightScale={readingLineHeight}
+            onLineHeightChange={setReadingLineHeight}
+            label="Yazı boyutu"
+            testID="lesson-reading-size"
+          />
+          <Text variant="label" tone="secondary">Okuma teması</Text>
+          <Segment
+            options={[
+              { value: 'system', label: 'Sistem' },
+              { value: 'light', label: 'Açık' },
+              { value: 'dark', label: 'Koyu' },
+              { value: 'sepia', label: 'Sepya' },
+            ]}
+            value={readingPreference}
+            onChange={(next) => updatePreferences.mutate({ readingTheme: next as 'system' | 'light' | 'dark' | 'sepia' })}
+            testID="lesson-reading-theme"
+          />
+          <Button
+            label="Varsayılana dön"
+            variant="secondary"
+            size="md"
+            fullWidth
+            onPress={() => {
+              setReadingScale(1);
+              setReadingLineHeight(1);
+              updatePreferences.mutate({ readingTheme: 'system' });
+            }}
+            testID="lesson-reading-reset"
+          />
+        </View>
+      </BottomSheet>
+
       <BottomSheet visible={notesOpen} title="Ders Notlarım" onClose={() => setNotesOpen(false)}>
         <View style={{ gap: SPACING.sm }}>
           <Text variant="caption" tone="secondary">Bu not yalnızca size görünür ve dersle ilişkilendirilir.</Text>
@@ -748,9 +799,19 @@ function LessonScreenContent({
           />
           {noteStatus ? <Text variant="caption" tone={noteStatus.includes('kaydedildi') || noteStatus.includes('silindi') ? 'success' : 'danger'}>{noteStatus}</Text> : null}
           <Button label="Notu Kaydet" variant="primary" size="lg" fullWidth loading={noteBusy} disabled={noteBusy || !noteBody.trim()} onPress={() => void saveNote()} />
-          {note ? <Button label="Notu Sil" variant="danger" size="md" fullWidth loading={noteBusy} onPress={() => void removeNote()} /> : null}
+          {note ? <Button label="Notu Sil" variant="ghost" size="md" fullWidth loading={noteBusy} onPress={() => setDeleteNoteOpen(true)} /> : null}
         </View>
       </BottomSheet>
+
+      <Dialog
+        visible={deleteNoteOpen}
+        title="Notu sil"
+        message="Bu ders notu kalıcı olarak silinecek. Emin misiniz?"
+        confirmLabel="Notu Sil"
+        cancelLabel="Vazgeç"
+        onConfirm={() => { setDeleteNoteOpen(false); void removeNote(); }}
+        onCancel={() => setDeleteNoteOpen(false)}
+      />
 
       <BottomSheet visible={reportOpen} title="İçerik Hatası Bildir" onClose={() => setReportOpen(false)}>
         <View style={{ gap: SPACING.sm }}>
@@ -824,6 +885,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
+  },
+  actionToolbar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
+  },
+  toolbarButton: {
+    flexGrow: 1,
+    flexBasis: '45%',
   },
   flex1: {
     flex: 1,

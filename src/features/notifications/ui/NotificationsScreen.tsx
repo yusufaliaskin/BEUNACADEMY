@@ -158,10 +158,15 @@ export function NotificationsScreen({
               title={item.title}
               subtitle={item.body ?? undefined}
               trailing={
-                <Badge
-                  label={item.read ? 'Okundu' : 'Yeni'}
-                  tone={item.read ? 'neutral' : 'accent'}
-                />
+                <View style={styles.notificationMeta}>
+                  <Badge
+                    label={item.read ? 'Okundu' : 'Yeni'}
+                    tone={item.read ? 'neutral' : 'accent'}
+                  />
+                  <Text variant="caption" tone="muted">
+                    {item.createdAt ? new Date(item.createdAt).toLocaleDateString('tr-TR') : ''}
+                  </Text>
+                </View>
               }
               onPress={() => handlePressNotification(item)}
             />
@@ -189,6 +194,7 @@ const styles = StyleSheet.create({
     gap: SPACING.xs,
     paddingVertical: SPACING.sm,
   },
+  notificationMeta: { alignItems: 'flex-end', gap: 2 },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',

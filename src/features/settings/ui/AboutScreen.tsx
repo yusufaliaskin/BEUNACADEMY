@@ -28,7 +28,8 @@ export function AboutScreen() {
         <Text variant="body" tone="secondary">
           Zonguldak Bülent Ecevit Üniversitesi için ücretsiz eğitim uygulaması.
         </Text>
-        <Text variant="caption" tone="secondary">Sürüm {version}{build ? ` (${build})` : ''}</Text>
+        <Text variant="caption" tone="secondary">Uygulama sürümü {version}{build ? ` (${build})` : ''}</Text>
+        <Text variant="caption" tone="secondary">Geliştirme fazı: V12.4 (yayımlanmış production sürüm değildir)</Text>
         <Text variant="caption" tone="secondary">Veri kaynağı: {resolveDataMode(appServices)}</Text>
       </Card>
 
@@ -41,16 +42,27 @@ export function AboutScreen() {
       </Card>
 
       <Card style={styles.card}>
-        <Text variant="cardTitle">Sürüm Notları</Text>
-        <Text variant="label">V11.5 — Dil, erişilebilirlik ve kişiselleştirme</Text>
+        <Text variant="cardTitle">Geliştirme Geçmişi</Text>
+        <Text variant="caption" tone="muted">Aşağıdaki fazlar geliştirme kayıtlarıdır; mağaza production release’i değildir.</Text>
+        <Text variant="label">V12.4 — Bağımsız görsel denetim düzeltmeleri</Text>
         <Text variant="body" tone="secondary">
-          Türkçe/İngilizce arayüz, okuma satır aralığı, gerçek çalışma süresi takibi ve
-          hedef bağlantıları eklendi.
+          Gerçek tamamlanma durumu, öğrenci ana sayfa durumları, kategori/önizleme,
+          değerlendirme geçmişi, ders okuyucu ve ayarlar yapısı düzeltildi.
         </Text>
-        <Text variant="label">V11.4 — Hesap güvenliği</Text>
+        <Text variant="label">V12.3 — Görsel teslimat</Text>
         <Text variant="body" tone="secondary">
-          İki aşamalı doğrulama, e-posta/parola değiştirme, diğer oturumları kapatma ve
-          uygulama kilidi tamamlandı.
+          Tüm ekranlar için light/dark ve responsive kanıtlar, animasyon kayıtları ve
+          güvenli inceleme paketleri hazırlandı.
+        </Text>
+        <Text variant="label">V12.2 — Gerçek hesap doğrulaması</Text>
+        <Text variant="body" tone="secondary">
+          Öğrenci ve yönetici E2E, içerik blokları, cevap güvenliği ve canlı Supabase
+          doğrulamaları tamamlandı.
+        </Text>
+        <Text variant="label">V11.4–V11.5 — Hesap güvenliği ve kişiselleştirme</Text>
+        <Text variant="body" tone="secondary">
+          İki aşamalı doğrulama, e-posta/parola değiştirme, diğer oturumları kapatma,
+          okuma tercihleri ve Türkçe/İngilizce arayüz eklendi.
         </Text>
       </Card>
 

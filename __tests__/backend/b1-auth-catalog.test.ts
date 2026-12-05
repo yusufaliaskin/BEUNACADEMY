@@ -291,6 +291,20 @@ describe('B1 — Auth, PKCE, SecureStore, Account Isolation, Catalog & Enrollmen
 
       queryClient.clear();
     });
+
+    it('keeps public catalog queries alive across an account switch', async () => {
+      const queryClient = new QueryClient();
+      const scope = new AccountScopeManager();
+      scope.transitionAccount('user-a', queryClient);
+      queryClient.setQueryData(['catalog-browse', 'public', 'course', 'siber-guvenlik'], { title: 'Public course' });
+      queryClient.setQueryData(accountQueryKeys('user-a').courseDetail('course-1'), { secret: true });
+
+      scope.transitionAccount('user-b', queryClient);
+
+      expect(queryClient.getQueryData(['catalog-browse', 'public', 'course', 'siber-guvenlik'])).toEqual({ title: 'Public course' });
+      expect(queryClient.getQueryData(accountQueryKeys('user-a').courseDetail('course-1'))).toBeUndefined();
+      queryClient.clear();
+    });
   });
 
   /* ------------------------------------------------------------------------ */

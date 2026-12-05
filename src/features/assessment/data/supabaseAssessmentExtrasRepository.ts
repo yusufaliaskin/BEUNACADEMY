@@ -399,10 +399,20 @@ export class SupabaseAssessmentExtrasRepository {
         };
       };
       const enrollment = (await loose.from('enrollments').select('completed_at').eq('course_id', courseId).maybeSingle()).data;
-      const progress = (await loose.from('course_progress').select('percent').eq('course_id', courseId).maybeSingle()).data;
+      const progress = (await loose.from('course_progress').select('percent, completed_at').eq('course_id', courseId).maybeSingle()).data;
       const finals = (await loose.from('course_finals').select('id, title, pass_percent').eq('course_id', courseId).maybeSingle()).data;
-      const attempts = (await loose.from('final_attempts').select('percent, passed, completed_at')
-        .eq('course_id', courseId).maybeSingle()).data;
+      const attempts = (await (client as unknown as {
+        from(table: string): {
+          select(columns: string): {
+            eq(column: string, value: unknown): {
+              order(column: string, options?: { ascending?: boolean }): {
+                limit(count: number): { maybeSingle(): Promise<{ data: Record<string, unknown> | null; error: unknown }> };
+              };
+            };
+          };
+        };
+      }).from('final_attempts').select('percent, passed, completed_at')
+        .eq('course_id', courseId).order('completed_at', { ascending: false }).limit(1).maybeSingle()).data;
 
       const lessonsTotal = num(state.lessons);
       const lessonsCompleted = num(state.completedLessons);
@@ -433,7 +443,8 @@ export class SupabaseAssessmentExtrasRepository {
         courseTitle: course?.title ?? '',
         courseSlug: course?.slug ?? '',
         completed,
-        completedAt: enrollment && typeof enrollment.completed_at === 'string' ? enrollment.completed_at : null,
+        completedAt: (progress && typeof progress.completed_at === 'string' ? progress.completed_at : null)
+          ?? (enrollment && typeof enrollment.completed_at === 'string' ? enrollment.completed_at : null),
         percent: progress && typeof progress.percent === 'number' ? progress.percent : 0,
         lessonsCompleted, lessonsTotal,
         quizzesPassed, quizzesTotal,
@@ -441,7 +452,7 @@ export class SupabaseAssessmentExtrasRepository {
         final: finals ? {
           id: String(finals.id), title: String(finals.title), passPercent: num(finals.pass_percent, 70),
           percent: attempts && typeof attempts.percent === 'number' ? attempts.percent : null,
-          passed: attempts ? attempts.passed === true : false,
+          passed: finalPassed,
         } : null,
         finalRequired,
         requirements,
@@ -450,28 +461,61 @@ export class SupabaseAssessmentExtrasRepository {
     });
   }
 
-  myFinalAttempts(): Promise<Result<readonly FinalAttemptSummaryDto[]>> {
+  finalReceiptByAttempt(input: {
+    readonly attemptId: string;
+    readonly userId: UserId;
+    readonly requestHash: Sha256Hex;
+  }): Promise<Result<FinalAttemptReceiptDto | null>> {
     return this.guard(async (client) => {
-      const { data, error } = await (client as unknown as {
-        from(table: string): {
-          select(columns: string): {
-            order(column: string, options?: { ascending?: boolean }): {
-              limit(count: number): PromiseLike<{ data: unknown; error: unknown }>;
-            };
-          };
-        };
-      }).from('final_attempts').select('*').order('started_at', { ascending: false }).limit(50);
+      const { data: attempt, error } = await client.from('final_attempts')
+        .select('client_attempt_id,course_id').eq('id', input.attemptId).maybeSingle();
+      if (error) throw error;
+      if (!attempt) return ok(null);
+      return this.finalReceiptByClient({
+        courseId: String(attempt.course_id) as CourseId,
+        clientAttemptId: String(attempt.client_attempt_id),
+        userId: input.userId,
+        requestHash: input.requestHash,
+      });
+    });
+  }
+
+  myFinalAttempts(courseId?: CourseId): Promise<Result<readonly FinalAttemptSummaryDto[]>> {
+    return this.guard(async (client) => {
+      let query = client.from('final_attempts').select('*');
+      if (courseId) query = query.eq('course_id', courseId);
+      const { data, error } = await query.order('completed_at', { ascending: false }).limit(50);
       if (error) throw error;
       const rows = (Array.isArray(data) ? data : []) as Record<string, unknown>[];
-      return ok(rows.filter((row) => row.status === 'completed').map((row) => ({
-        attemptId: String(row.id),
-        finalId: String(row.final_id),
-        courseId: String(row.course_id) as CourseId,
-        title: String(row.final_id),
-        percent: num(row.percent),
-        passed: row.passed === true,
-        submittedAt: String(row.completed_at ?? row.started_at ?? ''),
-      })));
+      const completed = rows.filter((row) => row.status === 'completed');
+      const finalIds = [...new Set(completed.map((row) => String(row.final_id)))];
+      const finals = finalIds.length
+        ? (await client.from('course_finals').select('id,title').in('id', finalIds)).data ?? []
+        : [];
+      const finalTitles = new Map(finals.map((row) => [String(row.id), String(row.title)]));
+      const courseTitles = new Map<string, string>();
+      const courseIds = [...new Set(completed.map((row) => String(row.course_id)))];
+      for (const id of courseIds) {
+        const course = await client.from('courses').select('title').eq('id', id).maybeSingle();
+        if (course.data?.title) courseTitles.set(id, String(course.data.title));
+      }
+      return ok(completed.map((row) => {
+        const id = String(row.final_id);
+        const courseIdValue = String(row.course_id);
+        const finalTitle = finalTitles.get(id) ?? id;
+        const courseTitle = courseTitles.get(courseIdValue) ?? '';
+        return {
+          attemptId: String(row.id),
+          finalId: id,
+          courseId: courseIdValue as CourseId,
+          title: finalTitle,
+          courseTitle,
+          finalTitle,
+          percent: num(row.percent),
+          passed: row.passed === true,
+          submittedAt: String(row.completed_at ?? row.started_at ?? ''),
+        };
+      }));
     });
   }
 

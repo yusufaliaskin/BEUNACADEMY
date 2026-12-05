@@ -112,7 +112,7 @@ export function ReminderScreen({ accountId }: { accountId?: UserId | null }) {
                   : scheduleStatus === 'denied'
                     ? 'Bildirim izni verilmedi; sistem ayarlarından izin verebilirsiniz.'
                     : scheduleStatus === 'unsupported'
-                      ? 'Bu geliştirme istemcisinde bildirim modülü bulunmuyor; tercih hesabınızda saklandı (PENDING_NATIVE_BUILD).'
+                      ? 'Bu özellik mevcut uygulama sürümünde kullanılamıyor; tercihiniz hesabınızda saklandı.'
                       : 'Bildirim zamanlaması tamamlanamadı; tercih hesabınızda saklandı.'}
             </Text>
           ) : null}

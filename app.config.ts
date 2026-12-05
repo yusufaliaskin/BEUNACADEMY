@@ -41,6 +41,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   icon: './assets/brand/kurumsallogo-tr.png',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
+  backgroundColor: '#0B1530',
   ios: {
     supportsTablet: true,
     bundleIdentifier: DEV_BUNDLE_IDENTIFIER,

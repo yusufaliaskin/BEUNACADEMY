@@ -30,7 +30,7 @@ export async function listRecentServerSearches(userId: string, limit = 10): Prom
   if (error) return [];
   const seen = new Set<string>();
   const items: string[] = [];
-  for (const row of (data ?? []) as Array<{ query: string }>) {
+  for (const row of (data ?? []) as { query: string }[]) {
     if (!seen.has(row.query)) {
       seen.add(row.query);
       items.push(row.query);

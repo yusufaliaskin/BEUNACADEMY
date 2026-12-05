@@ -28,6 +28,15 @@ export function UpdateAvailableModal() {
   if (!modalVisible || !candidate) return null;
   const manifest = candidate.manifest;
   const busy = phase === 'DOWNLOADING' || phase === 'VERIFYING' || phase === 'INSTALLING';
+  const title = phase === 'DOWNLOADING'
+    ? 'Güncelleme indiriliyor'
+    : phase === 'VERIFYING'
+      ? 'Güncelleme doğrulanıyor'
+      : phase === 'READY_TO_INSTALL' || phase === 'INSTALL_PERMISSION_REQUIRED'
+        ? 'Güncelleme kuruluma hazır'
+        : phase === 'ERROR'
+          ? 'Güncelleme doğrulanamadı'
+          : 'Güncelleme Mevcut';
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={busy ? () => undefined : closeModal}>
@@ -38,7 +47,7 @@ export function UpdateAvailableModal() {
               <Icon name="cloud-download-outline" size={24} color={colors.accent.primary} />
             </View>
             <View style={styles.headerText}>
-              <Text variant="sectionTitle">Güncelleme Mevcut</Text>
+              <Text variant="sectionTitle">{title}</Text>
               <Text variant="caption" tone="secondary">
                 {currentVersionName} → {manifest.versionName}
               </Text>

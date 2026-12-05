@@ -484,9 +484,9 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
         <Card key={attempt.attemptId} testID={`final-history-${attempt.attemptId}`}>
           <View style={styles.rowBetween}>
             <View style={styles.flex1}>
-              <Text variant="cardTitle">{attempt.title}</Text>
+              <Text variant="cardTitle">{attempt.finalTitle ?? attempt.title}</Text>
               <Text variant="caption" tone="secondary">
-                %{attempt.percent} · {new Date(attempt.submittedAt).toLocaleString(localeTag(getLanguage()))}
+                {attempt.courseTitle ? `${attempt.courseTitle} · ` : ''}%{attempt.percent} · {new Date(attempt.submittedAt).toLocaleString(localeTag(getLanguage()))}
               </Text>
             </View>
             <Badge label={attempt.passed ? 'Geçti' : 'Kaldı'} tone={attempt.passed ? 'success' : 'danger'} />

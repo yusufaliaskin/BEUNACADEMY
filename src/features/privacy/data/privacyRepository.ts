@@ -1,7 +1,6 @@
 import { Platform } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Database } from '@/data/supabase/database.types';
 import { getSupabaseClient } from '@/services/supabase/client';
 
 export interface PrivacyPreferences {
@@ -48,7 +47,7 @@ export async function listPrivacyRequests(userId: string): Promise<PrivacyReques
   const { data, error } = await c.from('privacy_requests').select('id,user_id,request_type,status,created_at')
     .eq('user_id', userId).order('created_at', { ascending: false });
   if (error) throw error;
-  return ((data ?? []) as Array<{ id: string; request_type: string; status: string; created_at: string }>).map((row) => ({
+  return ((data ?? []) as { id: string; request_type: string; status: string; created_at: string }[]).map((row) => ({
     id: row.id, requestType: row.request_type as PrivacyRequest['requestType'],
     status: row.status as PrivacyRequest['status'], createdAt: row.created_at,
   }));

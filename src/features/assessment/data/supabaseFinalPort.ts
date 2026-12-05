@@ -55,16 +55,15 @@ export function createSupabaseFinalPort(options: {
         outcomes: submit.data.outcomes,
       });
     },
-    async readFinalReceipt(clientAttemptId): Promise<Result<FinalAttemptReceiptDto | null>> {
-      return options.extras.finalReceiptByClient({
-        courseId: options.courseId as never,
-        clientAttemptId,
+    async readFinalReceipt(attemptId): Promise<Result<FinalAttemptReceiptDto | null>> {
+      return options.extras.finalReceiptByAttempt({
+        attemptId,
         userId: options.accountId,
         requestHash: '0'.repeat(64) as Sha256Hex,
       });
     },
     async listMyFinalAttempts(): Promise<Result<readonly FinalAttemptSummaryDto[]>> {
-      return options.extras.myFinalAttempts();
+      return options.extras.myFinalAttempts(options.courseId as never);
     },
     async loadDraft(_quizId: QuizId, _quizVersion: number): Promise<Result<QuizDraft | null>> {
       return ok(null);

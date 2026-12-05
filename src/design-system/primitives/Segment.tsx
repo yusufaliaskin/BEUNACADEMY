@@ -66,7 +66,8 @@ export function Segment<T extends string>({
             <Text
               variant="label"
               tone={selected ? 'primary' : 'secondary'}
-              numberOfLines={1}
+              numberOfLines={scrollable ? 1 : 2}
+              style={styles.optionLabel}
             >
               {option.label}
             </Text>
@@ -111,5 +112,8 @@ const styles = StyleSheet.create({
   },
   optionIntrinsic: {
     paddingHorizontal: SPACING.md,
+  },
+  optionLabel: {
+    textAlign: 'center',
   },
 });

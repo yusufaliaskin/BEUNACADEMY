@@ -5,18 +5,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, act, waitFor } from '@testing-library/react-native';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/data/supabase/database.types';
-import { AppError, err, ok, type Result } from '@/contracts/errors';
+import { AppError, err, ok } from '@/contracts/errors';
 import type {
   CanonicalQuizSubmission,
-  OutboxEnqueueInput,
-  OutboxRecord,
   PublicQuestionDto,
   QuizAnswerPayload,
   QuizDetailDto,
   QuizDraft,
   VerifiedQuizReceipt,
 } from '@/contracts/models';
-import type { SyncOutboxPort } from '@/contracts/repositories';
 import { AccountScopeManager } from '@/services/auth/accountScope';
 import {
   isSafeMediaUri,
@@ -232,62 +229,6 @@ function createMemoryDraftPort(): QuizDraftPort & { store: Map<string, QuizDraft
   };
 }
 
-function createMemoryOutbox(): SyncOutboxPort & { records: OutboxRecord[] } {
-  const records: OutboxRecord[] = [];
-  return {
-    records,
-    async enqueue<TPayload>(input: OutboxEnqueueInput<TPayload>): Promise<Result<OutboxRecord<TPayload>>> {
-      const rec: OutboxRecord<TPayload> = {
-        operationId: input.operationId,
-        accountId: input.accountId,
-        entityId: input.entityId,
-        kind: input.kind,
-        payload: input.payload,
-        payloadHash: input.payloadHash,
-        revision: input.revision,
-        createdAt: '2026-11-26T12:00:00Z',
-        status: 'PENDING',
-        attemptCount: 0,
-        nextRetryAt: null,
-        lastErrorCode: null,
-        dependsOnOperationId: input.dependsOnOperationId ?? null,
-      };
-      records.push(rec);
-      return ok(rec);
-    },
-    async claimNextBatch() {
-      return ok([]);
-    },
-    async recoverStaleInFlight() {
-      return ok(0);
-    },
-    async markVerified() {
-      return ok(undefined);
-    },
-    async markRetryable() {
-      return ok(undefined);
-    },
-    async markConflict() {
-      return ok(undefined);
-    },
-    async markTerminal() {
-      return ok(undefined);
-    },
-    async getStatusSnapshot(accountId) {
-      return ok({
-        accountId,
-        pendingCount: records.filter((r) => r.accountId === accountId && r.status === 'PENDING').length,
-        inFlightCount: 0,
-        conflictCount: 0,
-        terminalErrorCount: 0,
-        lastSyncedAt: null,
-      });
-    },
-    async purgeAccountOutbox() {
-      return ok(undefined);
-    },
-  };
-}
 
 describe('B2 — Learning, Video/Notes, 7-Type Quiz Assessment & Server-Authoritative XP Engine', () => {
   /* ------------------------------------------------------------------------ */

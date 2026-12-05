@@ -23,7 +23,7 @@ export async function listLessonHighlights(userId: string, lessonId: string): Pr
     .eq('lesson_id', lessonId)
     .order('created_at', { ascending: false });
   if (error) return [];
-  return ((data ?? []) as Array<{ id: string; block_id: string; snippet: string; created_at: string }>).map((row) => ({
+  return ((data ?? []) as { id: string; block_id: string; snippet: string; created_at: string }[]).map((row) => ({
     id: row.id, blockId: row.block_id, snippet: row.snippet, createdAt: row.created_at,
   }));
 }

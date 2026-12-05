@@ -21,7 +21,9 @@ import {
   Badge,
   BrandLogo,
   Button,
+  Card,
   EmptyState,
+  Icon,
   ErrorState,
   IconButton,
   OfflineBanner,
@@ -103,7 +105,9 @@ export function HomeScreen({
     [bookmarkRepo, appServices],
   );
   const learnerQuery = useLearnerCourses(resolvedCatalogRepo, accountId, false, continueLearningOverride === undefined, true);
+  const completedLearnerQuery = useLearnerCourses(resolvedCatalogRepo, accountId, true, Boolean(accountId) && continueLearningOverride === undefined, false);
   const latest = learnerQuery.data?.pages.flatMap((page) => page.items)[0];
+  const completedLearnerCount = completedLearnerQuery.data?.pages.flatMap((page) => page.items).length ?? 0;
   const continueLearning = continueLearningOverride !== undefined
     ? continueLearningOverride
     : latest
@@ -305,28 +309,36 @@ export function HomeScreen({
                 testID="home-continue-card"
               />
             ) : !accountId && continueLearningOverride === undefined ? (
-              <EmptyState
-                title="Öğrenmeye başlayın"
-                description="Üniversitenin açık kurslarına göz atın."
-                icon="compass-outline"
-                actionLabel={TR_STRINGS.learning.exploreCourses}
-                onAction={() => router.push('/(tabs)/explore')}
+              <HomeLearnerNotice
                 testID="home-guest-discovery"
-              />
-            ) : learnerQuery.isLoading && accountId && continueLearningOverride === undefined ? (
-              <Skeleton height={100} />
-            ) : learnerQuery.error && continueLearningOverride === undefined ? (
-              <ErrorState message={learnerQuery.error.safeMessage || TR_STRINGS.common.errorFallback} onRetry={() => void learnerQuery.refetch()} />
-            ) : learnerQuery.hasNextPage && continueLearningOverride === undefined ? (
-              <Button label="Devam edilecek dersleri ara" onPress={() => void learnerQuery.fetchNextPage()} loading={learnerQuery.isFetchingNextPage} />
-            ) : (
-              <EmptyState
-                title="Henüz başladığınız bir kurs yok"
-                description="İlginizi çeken bir kurs seçerek öğrenmeye başlayabilirsiniz."
                 icon="compass-outline"
+                title="Öğrenmeye başlayın"
+                description="Açık kursları keşfedin; ilerlemeniz hesabınıza bağlanır."
                 actionLabel={TR_STRINGS.learning.exploreCourses}
                 onAction={() => router.push('/(tabs)/explore')}
+              />
+            ) : (learnerQuery.isLoading || completedLearnerQuery.isLoading) && accountId && continueLearningOverride === undefined ? (
+              <Skeleton height={96} />
+            ) : completedLearnerCount > 0 && continueLearningOverride === undefined ? (
+              <HomeLearnerNotice
+                testID="home-completed-summary"
+                icon="checkmark-circle-outline"
+                title="Tüm kurslarınızı tamamladınız"
+                description={`${completedLearnerCount} kurs tamamlandı. Yeni bir öğrenme yoluna göz atın.`}
+                actionLabel="Kursları Keşfet"
+                onAction={() => router.push('/(tabs)/explore')}
+                tone="success"
+              />
+            ) : (learnerQuery.error || completedLearnerQuery.error) && continueLearningOverride === undefined ? (
+              <ErrorState message={(learnerQuery.error ?? completedLearnerQuery.error)?.safeMessage || TR_STRINGS.common.errorFallback} onRetry={() => { void learnerQuery.refetch(); void completedLearnerQuery.refetch(); }} />
+            ) : (
+              <HomeLearnerNotice
                 testID="home-empty-continue"
+                icon="compass-outline"
+                title="Henüz bir kursa kaydolmadınız"
+                description="İlginizi çeken bir kurs seçerek öğrenmeye başlayabilirsiniz."
+                actionLabel={TR_STRINGS.learning.exploreCourses}
+                onAction={() => router.push('/(tabs)/explore')}
               />
             )}
           </View>
@@ -437,6 +449,37 @@ export function HomeScreen({
   );
 }
 
+function HomeLearnerNotice({
+  testID,
+  icon,
+  title,
+  description,
+  actionLabel,
+  onAction,
+  tone = 'accent',
+}: {
+  readonly testID: string;
+  readonly icon: React.ComponentProps<typeof Icon>['name'];
+  readonly title: string;
+  readonly description: string;
+  readonly actionLabel: string;
+  readonly onAction: () => void;
+  readonly tone?: 'accent' | 'success';
+}) {
+  return (
+    <Card testID={testID} style={styles.learnerNotice}>
+      <View style={styles.learnerNoticeRow}>
+        <Icon name={icon} size={24} tone={tone} />
+        <View style={styles.flex1}>
+          <Text variant="cardTitle">{title}</Text>
+          <Text variant="caption" tone="secondary">{description}</Text>
+        </View>
+      </View>
+      <Button label={actionLabel} variant="secondary" size="md" onPress={onAction} />
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
@@ -485,6 +528,16 @@ const styles = StyleSheet.create({
   categoryItem: {
     width: 144,
   },
+  learnerNotice: {
+    gap: SPACING.md,
+    paddingVertical: SPACING.md,
+  },
+  learnerNoticeRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SPACING.sm,
+  },
+  flex1: { flex: 1 },
   skeletonBlock: {
     gap: SPACING.lg,
   },

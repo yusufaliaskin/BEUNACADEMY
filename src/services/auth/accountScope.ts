@@ -83,13 +83,12 @@ export class AccountScopeManager {
     this.currentAccountId = nextAccountId;
 
     if (queryClient) {
-      void queryClient.cancelQueries();
-      queryClient.removeQueries({
-        predicate: (query) => {
-          const key = query.queryKey;
-          return Array.isArray(key) && key[0] === 'account' && key[1] === previousScope;
-        },
-      });
+      const isPreviousAccountQuery = (query: { queryKey: readonly unknown[] }) => {
+        const key = query.queryKey;
+        return Array.isArray(key) && key[0] === 'account' && key[1] === previousScope;
+      };
+      void queryClient.cancelQueries({ predicate: isPreviousAccountQuery });
+      queryClient.removeQueries({ predicate: isPreviousAccountQuery });
     }
 
     return true;

@@ -323,7 +323,9 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
             />
 
             <Checkbox
-              label="Kullanım koşullarını ve gizlilik politikasını kabul ediyorum"
+              label={legalDocsQuery.data && legalDocsQuery.data.length > 0
+                ? 'Kullanım koşullarını ve gizlilik politikasını kabul ediyorum'
+                : 'Hesabımın oluşturulmasını ve verilerimin hizmet için işlenmesini onaylıyorum'}
               checked={acceptTerms}
               onChange={setAcceptTerms}
             />
@@ -343,6 +345,10 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
                   </Text>
                 ))}
               </View>
+            ) : legalDocsQuery.data ? (
+              <Text variant="caption" tone="secondary">
+                Kurumsal yasal metinler henüz yayımlanmadı. Onaylanmış metin yayımlandığında kabulünüz ayrıca istenecek; sahte bir kabul kaydı oluşturulmaz.
+              </Text>
             ) : null}
 
             {formError ? (

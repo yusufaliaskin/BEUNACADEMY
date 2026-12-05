@@ -104,23 +104,9 @@ export function ProfileScreen({
       />
       <Divider />
       <ListRow
-        title="E-posta Adresini Değiştir"
-        leading={<Icon name="mail-outline" size={20} tone="secondary" />}
-        subtitle={session?.user.email ?? 'Doğrulama bağlantısı gönderilir'}
-        onPress={() => router.push('/settings/email')}
-      />
-      <Divider />
-      <ListRow
-        title="Parola Değiştir"
-        leading={<Icon name="lock-closed-outline" size={20} tone="secondary" />}
-        subtitle="Mevcut parolanızı doğrulayarak güncelleyin"
-        onPress={() => router.push('/settings/password')}
-      />
-      <Divider />
-      <ListRow
-        title="Ayarlar & Güvenlik"
+        title="Ayarlar"
         leading={<Icon name="settings-outline" size={20} tone="secondary" />}
-        subtitle="Tema, erişilebilirlik ve hesap"
+        subtitle="Hesap, görünüm, öğrenim ve destek"
         onPress={() => router.push('/settings')}
       />
       {canAccessStudio ? (

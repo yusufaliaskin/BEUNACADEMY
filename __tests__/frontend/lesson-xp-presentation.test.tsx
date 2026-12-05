@@ -30,6 +30,7 @@ jest.mock('@/design-system/primitives', () => {
     Segment: ({ options }: { options: readonly { value: string; label: string }[] }) => ReactActual.createElement(Native.View, null, options.map((option) => ReactActual.createElement(Native.Text, { key: option.value }, option.label))),
     ReadingScaleProvider: ({ children }: { children?: React.ReactNode }) => ReactActual.createElement(ReactActual.Fragment, null, children),
     Text: ({ children, testID }: { children?: React.ReactNode; testID?: string }) => ReactActual.createElement(Native.Text, { testID }, children),
+    Dialog: ({ visible, title, message }: { visible?: boolean; title?: string; message?: string }) => visible ? ReactActual.createElement(Native.View, null, ReactActual.createElement(Native.Text, null, title), ReactActual.createElement(Native.Text, null, message)) : null,
     Snackbar: ({ message }: { message: string }) => ReactActual.createElement(Native.Text, null, message),
     Button: ({ label, testID, disabled, onPress }: { label: string; testID?: string; disabled?: boolean; onPress?: () => void }) => ReactActual.createElement(Native.Pressable, { testID, disabled, onPress, accessibilityState: { disabled } }, ReactActual.createElement(Native.Text, null, label)),
   };

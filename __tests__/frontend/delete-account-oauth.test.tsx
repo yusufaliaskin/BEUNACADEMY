@@ -20,7 +20,7 @@ describe('OAuth account deletion dialog', () => {
     expect(view.queryByText('Mevcut Parola')).toBeNull();
     const phraseInput = view.getByLabelText('Hesap Silme Onay İfadesi');
     await fireEvent.changeText(phraseInput, DELETE_CONFIRMATION_PHRASE);
-    await fireEvent.press(view.getByRole('button', { name: 'Hesabı Kalıcı Sil' }));
+    await fireEvent.press(view.getByRole('button', { name: 'Silme Talebi Gönder' }));
 
     expect(onConfirm).toHaveBeenCalledWith({
       reauthTokenOrPassword: '',

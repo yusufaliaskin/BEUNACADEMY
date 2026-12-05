@@ -812,17 +812,22 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
 
   async getAnalytics(): Promise<Result<StudioAnalytics>> {
     return this.withAdmin(async (client) => {
-      const courses = await countRows(client, 'courses');
-      const publishedCourses = await countRows(client, 'courses', (query) => query.eq('published', true));
-      const modules = await countRows(client, 'course_modules');
-      const lessons = await countRows(client, 'lessons');
-      const quizzes = await countRows(client, 'quizzes');
-      const questions = await countRows(client, 'questions');
-      const enrollments = await countRows(client, 'enrollments');
-      const completedLessons = await countRows(client, 'lesson_progress', (query) => query.eq('status', 'completed'));
-      const quizAttempts = await countRows(client, 'quiz_attempts');
-      const bookmarks = await countRows(client, 'course_bookmarks');
-      const announcements = await countRows(client, 'notifications');
+      const [
+        courses, publishedCourses, modules, lessons, quizzes, questions,
+        enrollments, completedLessons, quizAttempts, bookmarks, announcements,
+      ] = await Promise.all([
+        countRows(client, 'courses'),
+        countRows(client, 'courses', (query) => query.eq('published', true)),
+        countRows(client, 'course_modules'),
+        countRows(client, 'lessons'),
+        countRows(client, 'quizzes'),
+        countRows(client, 'questions'),
+        countRows(client, 'enrollments'),
+        countRows(client, 'lesson_progress', (query) => query.eq('status', 'completed')),
+        countRows(client, 'quiz_attempts'),
+        countRows(client, 'course_bookmarks'),
+        countRows(client, 'notifications'),
+      ]);
       return ok({
         courses,
         publishedCourses,

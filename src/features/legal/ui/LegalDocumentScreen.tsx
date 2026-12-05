@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SPACING } from '@/design-system/tokens';
-import { Card, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { Card, EmptyState, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { listPublishedLegalDocuments, type LegalDocument } from '../data/legalRepository';
 
 export function LegalDocumentScreen() {
@@ -10,6 +10,7 @@ export function LegalDocumentScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const [doc, setDoc] = useState<LegalDocument | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [noPublishedDocuments, setNoPublishedDocuments] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -17,8 +18,8 @@ export function LegalDocumentScreen() {
     void listPublishedLegalDocuments()
       .then((docs) => {
         if (!active) return;
+        setNoPublishedDocuments(docs.length === 0);
         const found = docs.find((item) => item.id === id) ?? null;
-        if (!found) setError('Belge bulunamadı.');
         setDoc(found);
       })
       .catch(() => setError('Belge yüklenemedi.'))
@@ -31,6 +32,24 @@ export function LegalDocumentScreen() {
       <Header title={doc?.title ?? 'Yasal Belge'} showBack onBack={() => router.back()} />
       {loading ? <Card style={styles.card}><Skeleton height={180} /></Card> : error ? (
         <ErrorState message={error} onRetry={() => router.back()} />
+      ) : noPublishedDocuments ? (
+        <EmptyState
+          title="Henüz yayımlanmış belge yok"
+          description="Kurumsal metinler üniversite tarafından onaylanıp yayımlandığında burada görünecek. Onaysız metin gösterilmez."
+          icon="document-text-outline"
+          actionLabel="Geri Dön"
+          onAction={() => router.back()}
+          testID="legal-no-documents"
+        />
+      ) : !doc ? (
+        <EmptyState
+          title="Belge bulunamadı"
+          description="Bağlantı eski olabilir veya belge yayından kaldırılmış olabilir."
+          icon="search-outline"
+          actionLabel="Geri Dön"
+          onAction={() => router.back()}
+          testID="legal-document-not-found"
+        />
       ) : doc ? (
         <Card style={styles.card}>
           <Text variant="caption" tone="secondary">Sürüm v{doc.version}</Text>

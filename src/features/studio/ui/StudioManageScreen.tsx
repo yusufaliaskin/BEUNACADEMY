@@ -315,7 +315,19 @@ export function StudioManageScreen() {
   return (
     <Screen scroll contentStyle={styles.container} testID="studio-manage-screen">
       {header}
-      <Segment options={TABS} value={tab} onChange={setTab} testID="studio-manage-tabs" />
+      <View style={styles.tabGrid} testID="studio-manage-tabs">
+        {TABS.map((item) => (
+          <Button
+            key={item.value}
+            label={item.label}
+            variant={tab === item.value ? 'primary' : 'secondary'}
+            size="md"
+            onPress={() => setTab(item.value)}
+            style={styles.tabButton}
+            testID={`studio-tab-${item.value}`}
+          />
+        ))}
+      </View>
 
       {tab === 'students' ? (
         students.isLoading ? <Skeleton height={120} /> : students.error ? (
@@ -623,4 +635,6 @@ const styles = StyleSheet.create({
   form: { gap: SPACING.md },
   announcementTrailing: { alignItems: 'flex-end', gap: SPACING.xs },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
+  tabGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  tabButton: { flexGrow: 1, flexBasis: '30%' },
 });

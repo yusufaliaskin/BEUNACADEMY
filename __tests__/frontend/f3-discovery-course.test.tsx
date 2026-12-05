@@ -806,7 +806,7 @@ describe('F3 — Discovery, Search, Course & Library UI', () => {
       const { catalogRepo, bookmarkRepo } = makeMockRepos();
       await renderWithProviders(<CourseDetailScreen courseId="algoritma-temelleri" publicCatalogRepo={publicCatalogRepo}
         catalogRepo={catalogRepo} bookmarkRepo={bookmarkRepo} accountIdOverride="user-1" />);
-      await waitFor(() => expect(screen.getByText('Kursa Kaydol')).toBeTruthy());
+      await waitFor(() => expect(screen.getByText('Kursa Başla')).toBeTruthy());
       expect(catalogRepo.getCourse).toHaveBeenCalledWith('course-1');
     });
 

@@ -66,7 +66,7 @@ export function AppLockScreen() {
           />
         ) : (
           <Text variant="caption" tone="muted">
-            PENDING_NATIVE_BUILD: expo-local-authentication modülü mevcut build’e dahil değil.
+            Bu özellik mevcut uygulama sürümünde kullanılamıyor. Cihaz doğrulaması bu sürümde desteklenmiyor.
             Ayar kaydedilir ancak kilit yalnız modülün bulunduğu build’de uygulanır.
           </Text>
         )}
