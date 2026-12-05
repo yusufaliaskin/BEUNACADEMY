@@ -1082,4 +1082,6 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   "Vurgularınızı görmek için oturum açın.": "Sign in to view your highlights.",
   "Daha fazla öğrenci": "More students",
   "Öğrenci ara": "Search students",
+  "Değişiklikleriniz kaydedilmedi. Sayfadan ayrılmak istiyor musunuz?": "Your changes were not saved. Do you want to leave this page?",
+  "Değişiklikleri At": "Discard changes",
 };

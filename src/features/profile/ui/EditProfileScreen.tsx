@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, StyleSheet, View } from 'react-native';
 import { getLanguage, translateText } from '@/localization/languageStore';
 import * as ImagePicker from 'expo-image-picker';
-import { useRouter } from 'expo-router';
+import { useNavigation, useRouter } from 'expo-router';
 import type { UserId } from '@/contracts/models';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { sanitizeProfileUpdate } from '@/features/profile/domain/profileValidation';
@@ -38,6 +38,7 @@ export function EditProfileScreen(props: EditProfileScreenProps) {
 
 function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) {
   const router = useRouter();
+  const navigation = useNavigation();
   const { colors } = useTheme();
 
   const appServices = useOptionalAppServices();
@@ -58,6 +59,56 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedVisible, setSavedVisible] = useState(false);
   const initializedRef = useRef(false);
+  const dirtyRef = useRef(false);
+  const initial = profileQuery.data;
+  const dirty = Boolean(initial) && (
+    displayName !== (initial?.displayName ?? '')
+    || username !== (initial?.username ?? '')
+    || bio !== (initial?.bio ?? '')
+  );
+  dirtyRef.current = dirty;
+
+  const confirmDiscard = (onDiscard: () => void) => {
+    const message = translateText('Değişiklikleriniz kaydedilmedi. Sayfadan ayrılmak istiyor musunuz?', getLanguage());
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      if (window.confirm(message)) onDiscard();
+      return;
+    }
+    Alert.alert(
+      translateText('Kaydedilmemiş değişiklikler', getLanguage()),
+      message,
+      [
+        { text: translateText('Vazgeç', getLanguage()), style: 'cancel' },
+        { text: translateText('Değişiklikleri At', getLanguage()), style: 'destructive', onPress: onDiscard },
+      ],
+    );
+  };
+
+  const handleBack = () => {
+    if (!dirtyRef.current) {
+      router.back();
+      return;
+    }
+    confirmDiscard(() => {
+      dirtyRef.current = false;
+      router.back();
+    });
+  };
+
+  useEffect(() => {
+    const nav = navigation as unknown as {
+      addListener(event: 'beforeRemove', callback: (event: { preventDefault(): void; data?: { action: never } }) => void): () => void;
+    };
+    const unsubscribe = nav.addListener('beforeRemove', (event) => {
+      if (!dirtyRef.current) return;
+      event.preventDefault();
+      confirmDiscard(() => {
+        dirtyRef.current = false;
+        if (event.data?.action) navigation.dispatch(event.data.action);
+      });
+    });
+    return unsubscribe;
+  }, [navigation]);
 
   useEffect(() => {
     if (profileQuery.data && !initializedRef.current) {
@@ -146,7 +197,7 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
   return (
     <SafeKeyboardContainer>
       <Screen scroll contentStyle={styles.container} testID="edit-profile-screen">
-        <Header title="Profili Düzenle" showBack onBack={() => router.back()} />
+        <Header title="Profili Düzenle" showBack onBack={handleBack} />
 
         {profileQuery.isLoading ? (
           <Card style={styles.card}>
