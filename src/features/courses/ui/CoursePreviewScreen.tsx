@@ -30,6 +30,8 @@ import {
   Text,
 } from '@/design-system/primitives';
 import { CourseCover, getSubjectVisual } from '@/design-system/learning';
+import { CourseLikeButton } from '@/design-system/learning/CourseLikeButton';
+import { useCourseLikeState } from '@/design-system/learning/CourseLikeContext';
 import { courseCoverVariant } from '@/design-system/learning/courseCoverVariants';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 
@@ -71,6 +73,7 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
     retry: false,
   });
   const course = courseQuery.data;
+  const likeState = useCourseLikeState(course?.id ?? '');
 
   const blocks = useMemo(() => {
     const data = previewQuery.data;
@@ -94,7 +97,21 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
 
   return (
     <Screen scroll maxWidth="reading" testID="course-preview-screen">
-      <Header title="Kurs Önizlemesi" showBack onBack={() => router.back()} />
+      <Header
+        title="Kurs Önizlemesi"
+        showBack
+        onBack={() => router.back()}
+        rightSlot={course ? (
+          <CourseLikeButton
+            liked={likeState.liked}
+            count={likeState.count}
+            busy={likeState.busy}
+            disabled={!likeState.canLike}
+            onPress={() => likeState.toggleLike?.()}
+            testID="course-preview-like-button"
+          />
+        ) : undefined}
+      />
       <OfflineBanner visible={showOfflineBanner} />
 
       {courseQuery.isLoading ? (
