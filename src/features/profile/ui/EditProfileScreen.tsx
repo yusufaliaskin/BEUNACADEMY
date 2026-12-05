@@ -59,14 +59,12 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedVisible, setSavedVisible] = useState(false);
   const initializedRef = useRef(false);
-  const dirtyRef = useRef(false);
   const initial = profileQuery.data;
   const dirty = Boolean(initial) && (
     displayName !== (initial?.displayName ?? '')
     || username !== (initial?.username ?? '')
     || bio !== (initial?.bio ?? '')
   );
-  dirtyRef.current = dirty;
 
   const confirmDiscard = (onDiscard: () => void) => {
     const message = translateText('Değişiklikleriniz kaydedilmedi. Sayfadan ayrılmak istiyor musunuz?', getLanguage());
@@ -85,14 +83,11 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
   };
 
   const handleBack = () => {
-    if (!dirtyRef.current) {
+    if (!dirty) {
       router.back();
       return;
     }
-    confirmDiscard(() => {
-      dirtyRef.current = false;
-      router.back();
-    });
+    confirmDiscard(() => router.back());
   };
 
   useEffect(() => {
@@ -100,15 +95,14 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
       addListener(event: 'beforeRemove', callback: (event: { preventDefault(): void; data?: { action: never } }) => void): () => void;
     };
     const unsubscribe = nav.addListener('beforeRemove', (event) => {
-      if (!dirtyRef.current) return;
+      if (!dirty) return;
       event.preventDefault();
       confirmDiscard(() => {
-        dirtyRef.current = false;
         if (event.data?.action) navigation.dispatch(event.data.action);
       });
     });
     return unsubscribe;
-  }, [navigation]);
+  }, [navigation, dirty]);
 
   useEffect(() => {
     if (profileQuery.data && !initializedRef.current) {
