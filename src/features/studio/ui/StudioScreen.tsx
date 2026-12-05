@@ -209,7 +209,16 @@ export function StudioScreen({
       {repo ? (
         <Card style={styles.card} testID="studio-analytics-card">
           <Text variant="cardTitle">Analitik</Text>
-          {analyticsQuery.isLoading ? <Skeleton height={64} /> : analyticsQuery.isError ? (
+          {analyticsQuery.isLoading ? (
+            <View style={styles.statGrid}>
+              {Array.from({ length: 8 }).map((_, index) => (
+                <View key={index} style={styles.statItem}>
+                  <Skeleton height={12} width="60%" />
+                  <Skeleton height={24} width="40%" />
+                </View>
+              ))}
+            </View>
+          ) : analyticsQuery.isError ? (
             <ErrorState message={analyticsQuery.error.safeMessage} onRetry={() => void analyticsQuery.refetch()} />
           ) : analyticsQuery.data ? (
             <View style={styles.statGrid}>

@@ -53,7 +53,23 @@ export function LearningStatsScreen() {
     <Screen scroll contentStyle={styles.container} testID="learning-stats-screen">
       <Header title="Öğrenim İstatistikleri" showBack onBack={() => router.back()} />
       {!userId ? <ErrorState message="İstatistikler için oturum açın." /> : loading ? (
-        <Card style={styles.card}><Skeleton height={120} /></Card>
+        <>
+          <Card style={styles.card}>
+            <Skeleton height={22} width="40%" />
+            <View style={styles.grid}>
+              <Skeleton height={72} width="45%" />
+              <Skeleton height={72} width="45%" />
+              <Skeleton height={72} width="45%" />
+              <Skeleton height={72} width="45%" />
+            </View>
+          </Card>
+          <Card style={styles.card}>
+            <Skeleton height={22} width="45%" />
+            <Skeleton height={10} radius={5} />
+            <Skeleton height={10} radius={5} />
+            <Skeleton height={150} />
+          </Card>
+        </>
       ) : error || !stats ? <ErrorState message={error ?? 'İstatistikler yüklenemedi.'} /> : (
         <>
           <Card style={styles.card}>
