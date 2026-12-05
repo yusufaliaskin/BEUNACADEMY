@@ -374,6 +374,40 @@ export type Database = {
           },
         ]
       }
+      course_likes: {
+        Row: {
+          course_id: string
+          created_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          course_id: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          course_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "course_likes_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "course_likes_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "v_course_catalog"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       course_modules: {
         Row: {
           completion_requirement: string
@@ -2545,6 +2579,22 @@ export type Database = {
       }
     }
     Views: {
+      course_like_counts: {
+        Row: {
+          course_id: string | null
+          like_count: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "course_likes_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       v_course_catalog: {
         Row: {
           category_accent: string | null
@@ -2590,6 +2640,10 @@ export type Database = {
       }
     }
     Functions: {
+      api_set_course_like: {
+        Args: { p_course_id: string; p_liked: boolean }
+        Returns: Json
+      }
       api_course_completion: { Args: { p_course: string }; Returns: Json }
       api_empty_answer: { Args: { p: Json }; Returns: boolean }
       api_final_detail: { Args: { p_course: string }; Returns: Json }
