@@ -1071,4 +1071,5 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   "Çalışma kayıtları ve plan": "Study records and plan",
   "İstatistikler": "Statistics",
   "Tüm kurslarınızı tamamladınız — tamamlanan kursları inceleyebilirsiniz.": "You completed all courses — review your completed courses.",
+  "Beğeni güncellenemedi.": "Like could not be updated.",
 };

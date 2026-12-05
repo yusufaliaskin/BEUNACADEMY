@@ -4,6 +4,7 @@ import type { AppError } from '@/contracts/errors';
 import type { UserId } from '@/contracts/models';
 import type { SupabaseCourseLikeRepository, CourseLikeSnapshot, LikedCourseSummary } from '../data/supabaseCourseLikeRepository';
 import { CourseLikeProviderContext, type CourseLikeState } from '@/design-system/learning/CourseLikeContext';
+import { Snackbar } from '@/design-system/primitives';
 
 export function likeQueryKeys(accountId: UserId | null) {
   return {
@@ -125,5 +126,14 @@ export function CourseLikeProvider({
     },
   }), [accountId, busyCourseIds, countsQuery.data, mineQuery.data, mutation]);
 
-  return <CourseLikeProviderContext value={value}>{children}</CourseLikeProviderContext>;
+  return (
+    <CourseLikeProviderContext value={value}>
+      {children}
+      <Snackbar
+        visible={Boolean(mutation.error)}
+        message={mutation.error?.safeMessage ?? 'Beğeni güncellenemedi.'}
+        tone="danger"
+      />
+    </CourseLikeProviderContext>
+  );
 }
