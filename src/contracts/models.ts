@@ -140,6 +140,7 @@ export interface UserPreferences {
   readonly remindersEnabled: boolean;
   readonly notifyCourseUpdates: boolean;
   readonly notifyAnnouncements?: boolean;
+  readonly notifyNewCourses?: boolean;
   readonly notifyAchievements: boolean;
   readonly notifyMissions: boolean;
   readonly notifyWeeklySummary: boolean;
@@ -168,6 +169,7 @@ export interface UpdatePreferencesInput {
   readonly remindersEnabled?: boolean;
   readonly notifyCourseUpdates?: boolean;
   readonly notifyAnnouncements?: boolean;
+  readonly notifyNewCourses?: boolean;
   readonly notifyAchievements?: boolean;
   readonly notifyMissions?: boolean;
   readonly notifyWeeklySummary?: boolean;

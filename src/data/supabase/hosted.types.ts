@@ -2500,6 +2500,7 @@ export type Database = {
           liquid_glass_mode: string
           notify_announcements: boolean
           notify_course_updates: boolean
+          notify_new_courses: boolean
           notify_reminders: boolean
           profile_id: string
           profile_visibility: string
@@ -2527,6 +2528,7 @@ export type Database = {
           liquid_glass_mode?: string
           notify_announcements?: boolean
           notify_course_updates?: boolean
+          notify_new_courses?: boolean
           notify_reminders?: boolean
           profile_id: string
           profile_visibility?: string
@@ -2553,6 +2555,7 @@ export type Database = {
           liquid_glass_mode?: string
           notify_announcements?: boolean
           notify_course_updates?: boolean
+          notify_new_courses?: boolean
           notify_reminders?: boolean
           profile_id?: string
           profile_visibility?: string

@@ -1084,4 +1084,8 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   "Öğrenci ara": "Search students",
   "Değişiklikleriniz kaydedilmedi. Sayfadan ayrılmak istiyor musunuz?": "Your changes were not saved. Do you want to leave this page?",
   "Değişiklikleri At": "Discard changes",
+  "Yeni Kurslar": "New courses",
+  "Yayınlanan yeni kurslar için uygulama içi bildirim": "In-app notification for newly published courses",
+  "Güvenlik Bildirimleri": "Security notifications",
+  "Güvenlik bildirimleri kapatılamaz": "Security notifications cannot be disabled",
 };

@@ -23,7 +23,7 @@ type ProfileRow = {
 type SettingsRow = {
   profile_id: string; theme_preference: 'light' | 'dark' | 'system'; language: 'tr' | 'en';
   timezone: string; daily_goal_minutes: number; weekly_goal_minutes: number;
-  notify_course_updates: boolean; notify_reminders: boolean; notify_announcements: boolean;
+  notify_course_updates: boolean; notify_reminders: boolean; notify_announcements: boolean; notify_new_courses: boolean;
   reduce_motion: boolean; high_contrast: boolean; reminder_time: string | null; reminder_days: string;
   auto_next_lesson: boolean; default_video_speed: number; reading_theme: 'system' | 'light' | 'dark' | 'sepia';
   reduce_transparency: boolean; haptics_enabled: boolean; liquid_glass_mode: 'full' | 'reduced' | 'flat';
@@ -39,7 +39,7 @@ type SharedIdentityDatabase = { public: {
 type IdentityClient = SupabaseClient<SharedIdentityDatabase>;
 
 const PROFILE_COLUMNS = 'id,display_name,username,avatar_url,bio,role,onboarding_completed,revision,created_at,updated_at';
-const SETTINGS_COLUMNS = 'profile_id,theme_preference,language,timezone,daily_goal_minutes,weekly_goal_minutes,notify_course_updates,notify_reminders,notify_announcements,reduce_motion,high_contrast,reminder_time,reminder_days,auto_next_lesson,default_video_speed,reading_theme,reduce_transparency,haptics_enabled,liquid_glass_mode,font_scale,revision,updated_at';
+const SETTINGS_COLUMNS = 'profile_id,theme_preference,language,timezone,daily_goal_minutes,weekly_goal_minutes,notify_course_updates,notify_reminders,notify_announcements,notify_new_courses,reduce_motion,high_contrast,reminder_time,reminder_days,auto_next_lesson,default_video_speed,reading_theme,reduce_transparency,haptics_enabled,liquid_glass_mode,font_scale,revision,updated_at';
 
 function mapProfile(row: ProfileRow): UserProfile {
   return {
@@ -57,7 +57,9 @@ function mapSettings(row: SettingsRow): UserPreferences {
     weeklyGoalMinutes: row.weekly_goal_minutes, level: null, interests: [],
     reminderTime: row.reminder_time, reminderDays: row.reminder_days, remindersEnabled: row.notify_reminders,
     notifyCourseUpdates: row.notify_course_updates,
-    notifyAnnouncements: row.notify_announcements, notifyAchievements: false, notifyMissions: false,
+    notifyAnnouncements: row.notify_announcements,
+    notifyNewCourses: row.notify_new_courses,
+    notifyAchievements: false, notifyMissions: false,
     notifyWeeklySummary: false, reduceMotion: row.reduce_motion, fontScale: row.font_scale,
     highContrast: row.high_contrast,
     autoNextLesson: row.auto_next_lesson, defaultVideoSpeed: Number(row.default_video_speed),
@@ -154,7 +156,7 @@ export class SupabaseProfileRepository {
     const result = sanitizePreferencesUpdate({ ...input });
     if (!result.ok) return result;
     const { themePreference, language, timezone, dailyGoalMinutes, weeklyGoalMinutes, remindersEnabled,
-      notifyCourseUpdates, notifyAnnouncements, reduceMotion, highContrast, reminderTime, reminderDays,
+      notifyCourseUpdates, notifyAnnouncements, notifyNewCourses, reduceMotion, highContrast, reminderTime, reminderDays,
       autoNextLesson, defaultVideoSpeed, readingTheme, reduceTransparency, hapticsEnabled,
       liquidGlassMode, fontScale, ...unsupported } = result.data;
     if (Object.values(unsupported).some((value) => value !== undefined)) return err(unsupportedFields());
@@ -162,7 +164,8 @@ export class SupabaseProfileRepository {
     const fields: Partial<SettingsFields> = {
       theme_preference: themePreference, language, timezone, daily_goal_minutes: dailyGoalMinutes,
       notify_reminders: remindersEnabled, notify_course_updates: notifyCourseUpdates,
-      notify_announcements: notifyAnnouncements, reduce_motion: reduceMotion, high_contrast: highContrast,
+      notify_announcements: notifyAnnouncements, notify_new_courses: notifyNewCourses,
+      reduce_motion: reduceMotion, high_contrast: highContrast,
       weekly_goal_minutes: weeklyGoalMinutes, reminder_time: reminderTime, reminder_days: reminderDays,
       auto_next_lesson: autoNextLesson, default_video_speed: defaultVideoSpeed,
       reading_theme: readingTheme, reduce_transparency: reduceTransparency,

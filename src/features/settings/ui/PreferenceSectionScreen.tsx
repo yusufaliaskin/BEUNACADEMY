@@ -147,6 +147,20 @@ export function PreferenceSectionScreen({
           {section === 'notifications' ? (
             <Card style={styles.card}>
               <Switch
+                label="Yeni Kurslar"
+                description="Yayınlanan yeni kurslar için uygulama içi bildirim"
+                value={prefs.notifyNewCourses ?? true}
+                onValueChange={(next) => persist({ notifyNewCourses: next })}
+                disabled={busy}
+              />
+              <Switch
+                label="Güvenlik Bildirimleri"
+                description="Güvenlik bildirimleri kapatılamaz"
+                value
+                onValueChange={() => undefined}
+                disabled
+              />
+              <Switch
                 label="Kurs Güncellemeleri"
                 value={prefs.notifyCourseUpdates}
                 onValueChange={(next) => persist({ notifyCourseUpdates: next })}
