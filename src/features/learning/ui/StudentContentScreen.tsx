@@ -1,0 +1,82 @@
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import type { AppError } from '@/contracts/errors';
+import { useAuthGate } from '@/providers/AuthGateContext';
+import { SPACING } from '@/design-system/tokens';
+import { Card, EmptyState, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { listStudentHighlights, listStudentNotes, type StudentHighlight, type StudentNote } from '../data/studentContentRepository';
+
+export function StudentContentScreen({ mode }: { readonly mode: 'notes' | 'highlights' }) {
+  const router = useRouter();
+  const { session } = useAuthGate();
+  const accountId = session?.user.id ?? null;
+  const isNotes = mode === 'notes';
+  const notesQuery = useQuery<readonly StudentNote[], AppError>({
+    queryKey: ['account', accountId, 'student-content', 'notes'],
+    enabled: Boolean(accountId) && isNotes,
+    staleTime: 30_000,
+    queryFn: listStudentNotes,
+  });
+  const highlightsQuery = useQuery<readonly StudentHighlight[], AppError>({
+    queryKey: ['account', accountId, 'student-content', 'highlights'],
+    enabled: Boolean(accountId) && !isNotes,
+    staleTime: 30_000,
+    queryFn: listStudentHighlights,
+  });
+  const query = isNotes ? notesQuery : highlightsQuery;
+  const items: readonly (StudentNote | StudentHighlight)[] = isNotes
+    ? (notesQuery.data ?? [])
+    : (highlightsQuery.data ?? []);
+
+  return (
+    <Screen scroll contentStyle={styles.container} testID={`student-${mode}-screen`}>
+      <Header title={isNotes ? 'Ders Notlarım' : 'Vurgularım'} showBack onBack={() => router.back()} />
+      {!accountId ? (
+        <ErrorState message={isNotes ? 'Notlarınızı görmek için oturum açın.' : 'Vurgularınızı görmek için oturum açın.'} />
+      ) : query.isLoading ? (
+        <Card style={styles.card}>
+          <Skeleton height={88} />
+          <Skeleton height={88} />
+          <Skeleton height={88} />
+        </Card>
+      ) : query.isError ? (
+        <ErrorState message={query.error.safeMessage} onRetry={() => void query.refetch()} />
+      ) : items.length === 0 ? (
+        <EmptyState
+          title={isNotes ? 'Ders notu yok' : 'Vurgu yok'}
+          description={isNotes
+            ? 'Ders okuyucuda kaydettiğiniz notlar burada listelenir.'
+            : 'Ders okuyucuda uzun basarak oluşturduğunuz vurgular burada listelenir.'}
+          icon={isNotes ? 'create-outline' : 'color-fill-outline'}
+          testID={`student-${mode}-empty`}
+        />
+      ) : (
+        <View style={styles.list}>
+          {items.map((item) => (
+            <Card
+              key={item.id}
+              style={styles.item}
+              onPress={() => router.push({ pathname: '/lesson/[id]', params: { id: item.lessonId } } as never)}
+              testID={`student-${mode}-${item.id}`}
+            >
+              <Text variant="label" tone="accent">{item.lessonTitle ?? item.lessonId}</Text>
+              <Text variant="body" numberOfLines={4}>{isNotes ? (item as { body: string }).body : (item as { snippet: string }).snippet}</Text>
+              <Text variant="caption" tone="muted">
+                {new Date(isNotes ? (item as { updatedAt: string }).updatedAt : (item as { createdAt: string }).createdAt).toLocaleDateString('tr-TR')}
+              </Text>
+            </Card>
+          ))}
+        </View>
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { gap: SPACING.lg },
+  card: { gap: SPACING.md },
+  list: { gap: SPACING.md },
+  item: { gap: SPACING.xs },
+});

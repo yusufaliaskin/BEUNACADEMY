@@ -1072,4 +1072,12 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   "İstatistikler": "Statistics",
   "Tüm kurslarınızı tamamladınız — tamamlanan kursları inceleyebilirsiniz.": "You completed all courses — review your completed courses.",
   "Beğeni güncellenemedi.": "Like could not be updated.",
+  "Ders okuyucuda kaydedilen notlar": "Notes saved in the lesson reader",
+  "Ders içeriklerinden vurgular": "Highlights from lesson content",
+  "Ders notu yok": "No lesson notes",
+  "Vurgu yok": "No highlights",
+  "Ders okuyucuda kaydettiğiniz notlar burada listelenir.": "Notes you save in the lesson reader appear here.",
+  "Ders okuyucuda uzun basarak oluşturduğunuz vurgular burada listelenir.": "Highlights you create by long-pressing lesson content appear here.",
+  "Notlarınızı görmek için oturum açın.": "Sign in to view your notes.",
+  "Vurgularınızı görmek için oturum açın.": "Sign in to view your highlights.",
 };

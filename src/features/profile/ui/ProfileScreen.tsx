@@ -256,6 +256,10 @@ export function ProfileScreen({
           <Divider />
           <ListRow title="Kaydedilen Dersler" subtitle="Ders okuyucuda kaydedilenler" onPress={() => router.push('/settings/saved-lessons' as never)} />
           <Divider />
+          <ListRow title="Ders Notlarım" subtitle="Ders okuyucuda kaydedilen notlar" onPress={() => router.push('/profile/notes' as never)} />
+          <Divider />
+          <ListRow title="Vurgularım" subtitle="Ders içeriklerinden vurgular" onPress={() => router.push('/profile/highlights' as never)} />
+          <Divider />
           <ListRow title="Beğenilen Kurslar" subtitle="Beğendiğiniz kurslar" onPress={() => router.push('/profile/liked-courses' as never)} />
         </Card>
       ) : null}
