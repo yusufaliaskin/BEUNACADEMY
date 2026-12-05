@@ -544,6 +544,7 @@ function PublicCourseDetailScreen({
   const detail = detailQuery.data;
   const accountId = detailProps.accountIdOverride !== undefined
     ? detailProps.accountIdOverride : (session?.user.id ?? null);
+  const publicLikeState = useCourseLikeState(detail?.id ?? '');
 
   if (accountId && detail) {
     return <AuthenticatedCourseDetailScreen {...detailProps} courseId={detail.id} />;
@@ -551,7 +552,21 @@ function PublicCourseDetailScreen({
 
   return (
     <Screen scroll maxWidth="reading" testID="course-detail-screen">
-      <Header title="Kurs Detayı" showBack onBack={() => router.back()} />
+      <Header
+        title="Kurs Detayı"
+        showBack
+        onBack={() => router.back()}
+        rightSlot={detail ? (
+          <CourseLikeButton
+            liked={publicLikeState.liked}
+            count={publicLikeState.count}
+            busy={publicLikeState.busy}
+            disabled={!publicLikeState.canLike}
+            onPress={() => publicLikeState.toggleLike?.()}
+            testID="public-course-like-button"
+          />
+        ) : undefined}
+      />
       {detailQuery.isLoading ? (
         <View style={styles.skeletonBlock} testID="course-loading-skeleton">
           <Skeleton height={190} />
