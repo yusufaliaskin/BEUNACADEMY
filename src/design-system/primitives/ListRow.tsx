@@ -34,7 +34,7 @@ export function ListRow({
   const minTarget = getMinTouchTarget();
 
   const content = (
-    <View style={[styles.row, { minHeight: minTarget }, style]}>
+    <View testID={!onPress ? testID : undefined} style={[styles.row, { minHeight: minTarget }, style]}>
       {leading ? <View style={styles.leading}>{leading}</View> : null}
       <View style={styles.body}>
         <Text variant="body" tone={disabled ? 'muted' : 'primary'} numberOfLines={2} testID={titleTestID}>

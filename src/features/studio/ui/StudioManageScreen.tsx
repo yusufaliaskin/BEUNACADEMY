@@ -355,6 +355,7 @@ export function StudioManageScreen() {
             {visible.map((student) => (
               <ListRow
                 key={student.id}
+                testID={`studio-student-row-${student.id}`}
                 title={student.displayName}
                 titleTestID={`studio-student-name-${student.id}`}
                 subtitle={`${student.email} · ${student.enrollments} kurs · ${student.completedLessons} tamamlanan ders`}
