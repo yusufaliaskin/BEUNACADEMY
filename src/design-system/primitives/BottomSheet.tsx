@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/immutability, react-hooks/refs -- Reanimated shared values and runOnJS callbacks are touched from gesture/effect callbacks by design. */
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -150,6 +150,11 @@ export function BottomSheet({ visible, title, onClose, children, testID }: Botto
           onPress={requestClose}
           accessibilityLabel={TR_STRINGS.common.close}
         />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          pointerEvents="box-none"
+          style={styles.keyboardWrap}
+        >
         <Animated.View
           testID={testID}
           accessibilityViewIsModal
@@ -198,6 +203,7 @@ export function BottomSheet({ visible, title, onClose, children, testID }: Botto
             {children}
           </ScrollView>
         </Animated.View>
+        </KeyboardAvoidingView>
       </GestureHandlerRootView>
     </Modal>
   );
@@ -208,6 +214,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
   },
+  keyboardWrap: { width: '100%', alignItems: 'center' },
   sheet: {
     paddingTop: SPACING.sm,
     paddingHorizontal: SPACING.xl,
