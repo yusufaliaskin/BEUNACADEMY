@@ -76,7 +76,7 @@ export function EmailChangeScreen({ authRepo }: EmailChangeScreenProps) {
         <Header title="E-posta Değiştir" showBack onBack={() => router.back()} />
         <Card style={styles.card}>
           <Text variant="caption" tone="secondary">Mevcut e-posta</Text>
-          <Text variant="body">{session.user.email ?? '—'}</Text>
+          <Text variant="body" testID="settings-current-email">{session.user.email ?? '—'}</Text>
           <TextField
             label="Yeni e-posta"
             accessibilityLabel="Yeni e-posta"

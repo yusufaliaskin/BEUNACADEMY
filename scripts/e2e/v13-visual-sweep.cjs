@@ -6,14 +6,15 @@ const { chromium } = require(process.env.PW_PATH || 'playwright');
 const WEB = (process.env.QA_WEB_ORIGIN || 'http://localhost:18082').replace(/\/$/, '');
 const OUT = path.join(__dirname, '..', '..', 'artifacts', 'frontend-visual-review', 'v13', 'sweep');
 const STUDENT = [
-  '/home', '/explore', '/my-learning', '/saved', '/search', '/notifications', '/profile', '/profile/notes',
+  '/home', '/explore', '/my-learning', '/saved', '/search', '/notifications', '/announcements', '/profile', '/profile/edit', '/profile/notes',
   '/profile/highlights', '/profile/liked-courses', '/settings', '/settings/appearance', '/settings/accessibility',
   '/settings/notifications', '/settings/learning', '/settings/study-plan', '/settings/stats', '/settings/calendar',
   '/settings/history', '/settings/saved-lessons', '/settings/security', '/settings/privacy', '/settings/legal',
-  '/settings/help', '/settings/support', '/settings/about', '/course/course-beun-linux-101',
-  '/course/course-beun-linux-101/curriculum', '/lesson/lesson-beun-linux-m1-l1?courseId=course-beun-linux-101',
+  '/settings/consents', '/settings/email', '/settings/password', '/settings/mfa', '/settings/app-lock', '/settings/reminders', '/settings/language',
+  '/settings/update', '/settings/help', '/settings/support', '/settings/about', '/course/course-beun-linux-101',
+  '/course/course-beun-linux-101/curriculum', '/course/course-beun-linux-101/projects', '/lesson/lesson-beun-linux-m1-l1?courseId=course-beun-linux-101',
   '/quiz/quiz-beun-linux-m1', '/final/course-beun-linux-101', '/learning-paths', '/learning-paths/sistem-ve-ag-yonetimi',
-  '/projects', '/projects/linux-sistem-yonetimi-sistem-saglik-kontrolu', '/quiz-history',
+  '/projects', '/projects/linux-sistem-yonetimi-sistem-saglik-kontrolu', '/quiz-history', '/categories', '/category/siber-guvenlik',
 ];
 const ADMIN = ['/studio', '/studio/manage', '/studio/support', '/studio/course-beun-linux-101'];
 
@@ -31,9 +32,11 @@ const ADMIN = ['/studio', '/studio/manage', '/studio/support', '/studio/course-b
           const style = document.createElement('style');
           style.textContent = [
             '[data-testid="profile-email"] { filter: blur(7px) !important; }',
+            '[data-testid="settings-current-email"] { filter: blur(7px) !important; }',
             '[data-testid="settings-account-email"] { filter: blur(7px) !important; }',
             '[data-testid^="studio-student-name-"] { filter: blur(7px) !important; }',
             '[data-testid^="admin-support-request-"] { filter: blur(7px) !important; }',
+            'input[type="email"] { filter: blur(6px) !important; }',
           ].join(' ');
           document.head?.appendChild(style);
         };
