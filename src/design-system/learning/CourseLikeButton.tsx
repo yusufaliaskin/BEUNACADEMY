@@ -12,15 +12,17 @@ export interface CourseLikeButtonProps {
   readonly count: number;
   readonly onPress: () => void;
   readonly busy?: boolean;
+  readonly disabled?: boolean;
   readonly testID?: string;
 }
 
-export function CourseLikeButton({ liked, count, onPress, busy = false, testID }: CourseLikeButtonProps) {
+export function CourseLikeButton({ liked, count, onPress, busy = false, disabled = false, testID }: CourseLikeButtonProps) {
   const { colors } = useTheme();
   const reduceMotion = useReducedMotion();
   const [scale] = useState(() => new RNAnimated.Value(1));
 
   const handlePress = () => {
+    if (disabled) return;
     if (!reduceMotion) {
       RNAnimated.sequence([
         RNAnimated.timing(scale, { toValue: 1.18, duration: 110, useNativeDriver: true }),
@@ -35,16 +37,16 @@ export function CourseLikeButton({ liked, count, onPress, busy = false, testID }
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={liked ? `Beğeniyi kaldır, ${count} beğeni` : `Beğen, ${count} beğeni`}
-      accessibilityState={{ selected: liked, disabled: busy }}
-      disabled={busy}
+      accessibilityLabel={disabled ? `${count} beğeni` : liked ? `Beğeniyi kaldır, ${count} beğeni` : `Beğen, ${count} beğeni`}
+      accessibilityState={{ selected: liked, disabled: busy || disabled }}
+      disabled={busy || disabled}
       onPress={handlePress}
       style={({ pressed }) => [
         styles.button,
         {
           backgroundColor: colors.surfaceElevated,
           borderColor: liked ? colors.accent.primary : colors.border.subtle,
-          opacity: busy ? 0.6 : pressed ? 0.85 : 1,
+          opacity: busy ? 0.6 : disabled ? 0.72 : pressed ? 0.85 : 1,
         },
       ]}
     >

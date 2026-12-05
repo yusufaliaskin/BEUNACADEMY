@@ -89,7 +89,7 @@ export function CourseCard({
   const metadata = buildMetadataLine(lessonCount, estimatedMinutes, difficultyLabel);
   const subject = getSubjectVisual(categorySlug ?? categoryName);
   const likeState = useCourseLikeState(courseId ?? '');
-  const showLike = Boolean(courseId && likeState.canLike);
+  const showLike = Boolean(courseId);
   const bookmarkLabel = bookmarked
     ? TR_STRINGS.common.bookmarkRemove
     : TR_STRINGS.common.bookmarkAdd;
@@ -158,6 +158,7 @@ export function CourseCard({
                 liked={likeState.liked}
                 count={likeState.count}
                 busy={likeState.busy}
+                disabled={!likeState.canLike}
                 onPress={() => likeState.toggleLike?.()}
                 testID={testID ? `${testID}-like` : 'course-card-like'}
               />
@@ -253,6 +254,7 @@ export function CourseCard({
               liked={likeState.liked}
               count={likeState.count}
               busy={likeState.busy}
+              disabled={!likeState.canLike}
               onPress={() => likeState.toggleLike?.()}
               testID={testID ? `${testID}-like` : 'course-card-like'}
             />
