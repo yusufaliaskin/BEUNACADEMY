@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { getLanguage, localeTag } from '@/localization/languageStore';
 import { useRouter } from 'expo-router';
@@ -38,6 +38,8 @@ export function StudioManageScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const services = useOptionalAppServices();
+  const [studentQuery, setStudentQuery] = useState('');
+  const [studentPage, setStudentPage] = useState(1);
   const repo: StudioAdminRepository | null = services?.studio ?? null;
   const [tab, setTab] = useState<ManageTab>('students');
   const [announcementTitle, setAnnouncementTitle] = useState('');
@@ -333,8 +335,24 @@ export function StudioManageScreen() {
         students.isLoading ? <Skeleton height={120} /> : students.error ? (
           <ErrorState message={students.error.safeMessage} onRetry={() => void students.refetch()} />
         ) : students.data && students.data.length > 0 ? (
+          <>
+          <TextField
+            label="Öğrenci ara"
+            placeholder="Ad veya e-posta"
+            value={studentQuery}
+            onChangeText={(value) => { setStudentQuery(value); setStudentPage(1); }}
+            testID="studio-student-search"
+          />
           <Card>
-            {students.data.map((student) => (
+            {(() => {
+              const needle = studentQuery.trim().toLocaleLowerCase('tr-TR');
+              const filtered = students.data.filter((student) => !needle
+                || student.displayName.toLocaleLowerCase('tr-TR').includes(needle)
+                || student.email.toLocaleLowerCase('tr-TR').includes(needle));
+              const visible = filtered.slice(0, studentPage * 20);
+              return (
+                <>
+            {visible.map((student) => (
               <ListRow
                 key={student.id}
                 title={student.displayName}
@@ -349,7 +367,14 @@ export function StudioManageScreen() {
                 accessibilityLabel={`${student.displayName}, ${student.role}`}
               />
             ))}
+            {filtered.length > visible.length ? (
+              <Button label="Daha fazla öğrenci" variant="secondary" size="md" fullWidth onPress={() => setStudentPage((page) => page + 1)} testID="studio-students-more" />
+            ) : null}
+                </>
+              );
+            })()}
           </Card>
+          </>
         ) : (
           <EmptyState title="Öğrenci yok" description="Kayıtlı öğrenci bulunmuyor." icon="people-outline" />
         )

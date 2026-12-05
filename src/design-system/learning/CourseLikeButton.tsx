@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Animated as RNAnimated, Pressable, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
+import { triggerLightHaptic } from '@/services/device/deviceCapabilities';
 import { useTheme } from '@/providers/ThemeProvider';
 import { Icon } from '../primitives/Icon';
 import { Text } from '../primitives/Text';
@@ -26,6 +27,7 @@ export function CourseLikeButton({ liked, count, onPress, busy = false, testID }
         RNAnimated.spring(scale, { toValue: 1, friction: 5, tension: 160, useNativeDriver: true }),
       ]).start();
     }
+    void triggerLightHaptic();
     onPress();
   };
 

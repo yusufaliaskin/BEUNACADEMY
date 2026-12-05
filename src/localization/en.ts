@@ -1080,4 +1080,6 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   "Ders okuyucuda uzun basarak oluşturduğunuz vurgular burada listelenir.": "Highlights you create by long-pressing lesson content appear here.",
   "Notlarınızı görmek için oturum açın.": "Sign in to view your notes.",
   "Vurgularınızı görmek için oturum açın.": "Sign in to view your highlights.",
+  "Daha fazla öğrenci": "More students",
+  "Öğrenci ara": "Search students",
 };
