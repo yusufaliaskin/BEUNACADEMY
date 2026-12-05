@@ -20,6 +20,7 @@ import { useAuthGate } from '@/providers/AuthGateContext';
 import { logSearchTerm } from '@/features/search/data/searchHistoryRepository';
 import { TR_STRINGS } from '@/localization';
 import { useTabBarInset } from '@/design-system/navigation';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import {
   Badge,
   Chip,
@@ -70,6 +71,7 @@ export function SearchScreen({
   const accountId = accountIdOverride !== undefined ? accountIdOverride : (session?.user.id ?? null);
   const accountScopeKey = accountId ?? 'anonymous';
   const { tabBarHeight, safeBottomInset, scrollBottomPadding } = useTabBarInset();
+  const online = useOnlineStatus();
 
   const appServices = useOptionalAppServices();
   const activePublicCatalogRepo = publicCatalogRepo ?? appServices?.publicCatalog ?? null;
@@ -204,7 +206,7 @@ export function SearchScreen({
   }, [accountScopeKey]);
 
   const showOfflineBanner =
-    isOffline || Boolean(session?.isOfflineCached) || isOfflineError(searchError);
+    !online || isOffline || Boolean(session?.isOfflineCached) || isOfflineError(searchError);
 
   const handleBookmarkPress = (course: CourseSummary | PublicCatalogCourseSummary) => {
     const existing = bookmarkLookup.get(course.id);

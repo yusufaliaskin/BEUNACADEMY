@@ -64,7 +64,7 @@ export function NotificationsScreen({
 
   const items = notificationsQuery.data?.items ?? [];
 
-  const handlePressNotification = (item: AppNotification) => {
+  const handlePressNotification = async (item: AppNotification) => {
     setRouteNotice(null);
     if (!item.read) {
       markReadMutation.mutate(item.id);
@@ -79,6 +79,14 @@ export function NotificationsScreen({
     }
 
     if (validated.data) {
+      if (item.kind === 'course' && appServices?.catalog) {
+        const courseId = validated.data.split('/')[2] ?? '';
+        const course = courseId ? await appServices.catalog.getCourse(courseId) : null;
+        if (course && !course.ok) {
+          setRouteNotice('Bu kurs artık yayında değil. Bildirim bağlantısı açılamıyor.');
+          return;
+        }
+      }
       router.push(validated.data as never);
     }
   };
@@ -168,7 +176,7 @@ export function NotificationsScreen({
                   </Text>
                 </View>
               }
-              onPress={() => handlePressNotification(item)}
+              onPress={() => void handlePressNotification(item)}
             />
           ))}
         </Card>

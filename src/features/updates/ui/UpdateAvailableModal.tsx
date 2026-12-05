@@ -9,8 +9,7 @@ function formatMegabytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function UpdateAvailableModal() {
-  const { colors } = useTheme();
+export function UpdateAvailableModal() {  const { colors } = useTheme();
   const {
     modalVisible,
     phase,
@@ -26,6 +25,7 @@ export function UpdateAvailableModal() {
   } = useAppUpdate();
 
   if (!modalVisible || !candidate) return null;
+  const previewFixture = __DEV__ && process.env.EXPO_PUBLIC_UPDATE_PREVIEW === '1';
   const manifest = candidate.manifest;
   const busy = phase === 'DOWNLOADING' || phase === 'VERIFYING' || phase === 'INSTALLING';
   const title = phase === 'DOWNLOADING'
@@ -53,6 +53,12 @@ export function UpdateAvailableModal() {
               </Text>
             </View>
           </View>
+
+          {previewFixture ? (
+            <View style={[styles.fixtureBadge, { backgroundColor: colors.accent.subtle }]} testID="update-fixture-label">
+              <Text variant="caption" tone="accent">TEST — Güncelleme simülasyonu (APK kurulmaz)</Text>
+            </View>
+          ) : null}
 
           <Text variant="body" tone="secondary">
             Yeni sürüm {formatMegabytes(manifest.sizeBytes)} boyutunda. Kurulum Android onayıyla yapılır.
@@ -154,6 +160,11 @@ const styles = StyleSheet.create({
   headerText: {
     flex: 1,
     gap: 2,
+  },
+  fixtureBadge: {
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
   },
   notes: {
     maxHeight: 180,

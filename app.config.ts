@@ -53,6 +53,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: DEV_BUNDLE_IDENTIFIER,
     permissions: ['REQUEST_INSTALL_PACKAGES'],
+    blockedPermissions: ['android.permission.RECORD_AUDIO'],
     adaptiveIcon: {
       backgroundColor: '#FFFFFF',
       foregroundImage: './assets/brand/kurumsallogo-tr.png',
@@ -60,6 +61,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   web: {
     bundler: 'metro',
+    backgroundColor: '#0B1530',
+    themeColor: '#0B1530',
+    splash: {
+      backgroundColor: '#0B1530',
+      resizeMode: 'contain',
+      image: './assets/brand/kurumsallogo-tr.png',
+    },
     // Mobile-first product: the web preview is a client SPA. Static SSR added a
     // second Metro module registry that desynchronized in dev ("unknown module").
     output: 'single',

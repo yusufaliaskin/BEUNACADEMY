@@ -17,6 +17,7 @@ import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
 import { useTabBarInset } from '@/design-system/navigation';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import {
   Badge,
   BrandLogo,
@@ -143,8 +144,10 @@ export function HomeScreen({
 
   const categories = browse.categoriesQuery.data ?? [];
   const courses = browse.coursesQuery.data?.items ?? [];
+  const online = useOnlineStatus();
 
   const showOfflineBanner =
+    !online ||
     isOffline ||
     Boolean(session?.isOfflineCached) ||
     isOfflineError(browse.categoriesQuery.error) ||

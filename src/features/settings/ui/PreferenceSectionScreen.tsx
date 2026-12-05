@@ -5,7 +5,7 @@ import type { ThemePreference, UserId } from '@/contracts/models';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { usePreferences, useUpdatePreferences } from '@/features/profile/hooks/useProfile';
 import { hasHaptics } from '@/services/device/deviceCapabilities';
-import { syncReminderSchedule } from '@/services/device/reminderScheduler';
+import { hasLocalNotifications, syncReminderSchedule } from '@/services/device/reminderScheduler';
 import { useReadingLineHeight, useReadingScale } from '@/features/learning/hooks/useReadingScale';
 import { ReadingScaleControl } from '@/features/learning/ui/ReadingScaleControl';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
@@ -52,6 +52,8 @@ export function PreferenceSectionScreen({
   const { lineHeightScale: readingLineHeight, setLineHeightScale: setReadingLineHeight } = useReadingLineHeight(accountId);
   const [message, setMessage] = useState<string | null>(null);
   const prefs = preferencesQuery.data;
+  const hapticsAvailable = hasHaptics();
+  const remindersAvailable = hasLocalNotifications();
   const busy = !prefs || updatePreferences.isPending;
   const meta = SECTION_META[section];
 
@@ -101,10 +103,10 @@ export function PreferenceSectionScreen({
               />
               <Switch
                 label="Titreşim"
-                description={hasHaptics() ? 'Buton etkileşimlerinde hafif titreşim' : 'Bu özellik mevcut uygulama sürümünde kullanılamıyor.'}
-                value={prefs.hapticsEnabled}
+                description={hapticsAvailable ? 'Buton etkileşimlerinde hafif titreşim' : 'Bu özellik mevcut uygulama sürümünde kullanılamıyor; kayıtlı tercihiniz korunuyor.'}
+                value={hapticsAvailable ? prefs.hapticsEnabled : false}
                 onValueChange={(next) => persist({ hapticsEnabled: next })}
-                disabled={!hasHaptics() || busy}
+                disabled={!hapticsAvailable || busy}
               />
             </Card>
           ) : null}
@@ -158,11 +160,11 @@ export function PreferenceSectionScreen({
               />
               <Switch
                 label="Ders Hatırlatmaları"
-                description="Yerel hatırlatıcı bu sürümde destekleniyorsa planlanır"
-                value={prefs.remindersEnabled}
+                description={remindersAvailable ? 'Yerel hatırlatıcı planlanır' : 'Yerel hatırlatıcı bu sürümde kullanılamıyor; kayıtlı tercihiniz korunuyor.'}
+                value={remindersAvailable ? prefs.remindersEnabled : false}
                 onValueChange={(next) => {
                   persist({ remindersEnabled: next });
-                  if (accountId) {
+                  if (accountId && remindersAvailable) {
                     void syncReminderSchedule({
                       accountId,
                       enabled: next,
@@ -171,7 +173,7 @@ export function PreferenceSectionScreen({
                     });
                   }
                 }}
-                disabled={busy}
+                disabled={busy || !remindersAvailable}
               />
               <ListRow title="Hatırlatıcı günleri ve saati" subtitle="Ayrıntılı planlama" onPress={() => router.push('/settings/reminders' as never)} />
             </Card>

@@ -13,6 +13,7 @@ import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import {
   Badge,
   Button,
@@ -111,12 +112,16 @@ function AuthenticatedCourseDetailScreen({
   );
 
   const detail = detailQuery.data;
+  const online = useOnlineStatus();
   const isBookmarked = detail
     ? bookmarkLookup.has(detail.course.id) || (bookmarksQuery.data === undefined && detail.bookmarked)
     : false;
 
   const showOfflineBanner =
-    isOffline || Boolean(session?.isOfflineCached) || isOfflineError(detailQuery.error);
+    !online ||
+    isOffline ||
+    Boolean(session?.isOfflineCached) ||
+    isOfflineError(detailQuery.error);
 
   const firstLessonId = useMemo(() => {
     if (!detail) return null;
@@ -258,7 +263,15 @@ function AuthenticatedCourseDetailScreen({
         />
       ) : null}
 
-      {detailQuery.isLoading ? (
+      {!online && !detail ? (
+        <ErrorState
+          message="İnternet bağlantısı yok. Bağlantı kurulduğunda kurs yeniden yüklenecek."
+          onRetry={() => {
+            void detailQuery.refetch();
+          }}
+          testID="course-offline-state"
+        />
+      ) : detailQuery.isLoading ? (
         <View style={styles.skeletonBlock} testID="course-loading-skeleton">
           <Skeleton height={190} />
           <Skeleton height={32} width="80%" />

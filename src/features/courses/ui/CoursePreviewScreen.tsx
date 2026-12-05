@@ -5,11 +5,16 @@ import { useQuery } from '@tanstack/react-query';
 import { AppError } from '@/contracts/errors';
 import type { PublicCatalogRepository } from '@/features/courses/data/publicCatalogRepository';
 import { usePublicCourse } from '@/features/courses/hooks/useCatalogBrowse';
+import { useCourseDetail } from '@/features/courses/hooks/useCatalog';
 import { SharedPublicCatalogRepository } from '@/features/courses/data/sharedPublicCatalogRepository';
 import { sanitizeLessonBlocks } from '@/features/learning/domain/lessonContent';
 import { LessonBlockRenderer } from '@/features/learning/ui/LessonBlockRenderer';
 import { GuestAuthSheet } from '@/components/GuestAuthSheet';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import {
+  DIFFICULTY_LABELS,
+  getDefaultCatalogRepo,
+} from '@/features/discovery/ui/catalogUiHelpers';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { TR_STRINGS } from '@/localization';
 import {
@@ -22,16 +27,10 @@ import {
   OfflineBanner,
   Screen,
   Skeleton,
-  Snackbar,
   Text,
 } from '@/design-system/primitives';
 import { CourseCover, getSubjectVisual } from '@/design-system/learning';
 import { RADIUS, SPACING } from '@/design-system/tokens';
-import { DIFFICULTY_LABELS } from '@/features/discovery/ui/catalogUiHelpers';
-
-function errorSafeMessage(error: Error | null): string | undefined {
-  return error instanceof AppError ? error.safeMessage : undefined;
-}
 
 function isNetworkFailure(error: Error | null): boolean {
   return error instanceof AppError && error.code === 'NETWORK';
@@ -52,9 +51,12 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
   const services = useOptionalAppServices();
   const repo: PublicCatalogRepository = previewRepo ?? services?.publicCatalog ?? new SharedPublicCatalogRepository();
   const accountId = session?.user.id ?? null;
+  const catalogRepo = services?.catalog ?? getDefaultCatalogRepo();
+  const enrolledCourseQuery = useCourseDetail(catalogRepo, accountId, slug, { enabled: Boolean(accountId) });
+  const enrolled = Boolean(enrolledCourseQuery.data?.enrollment);
+  const completed = Boolean(enrolledCourseQuery.data?.progress?.completedAt);
 
   const [gateVisible, setGateVisible] = useState(false);
-  const [snackbarMessage, setSnackbarMessage] = useState<string | null>(null);
 
   const courseQuery = usePublicCourse(repo, slug);
   const previewQuery = useQuery({
@@ -76,6 +78,8 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
       data.blocks.map((block) => ({ ...block, lessonId: data.lesson!.id })),
     );
   }, [previewQuery.data]);
+
+  const ctaLabel = !accountId ? 'Kursa Katıl' : completed ? 'Kursu İncele' : enrolled ? 'Kursa Devam Et' : 'Kursa Başla';
 
   const openEnrollFlow = () => {
     if (!accountId) {
@@ -146,7 +150,7 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
 
           <Button
             testID="course-preview-cta"
-            label="Kursa Katıl"
+            label={ctaLabel}
             size="lg"
             fullWidth
             onPress={openEnrollFlow}
@@ -157,26 +161,15 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
             </Text>
           ) : null}
 
-          <Card testID="course-preview-player">
-            <Text variant="sectionTitle">Örnek Ders</Text>
-            {previewQuery.isLoading ? (
-              <Skeleton height={140} />
-            ) : previewQuery.isError ? (
-              <ErrorState
-                message={errorSafeMessage(previewQuery.error) ?? 'Önizleme yüklenemedi.'}
-                onRetry={() => void previewQuery.refetch()}
-              />
-            ) : !previewQuery.data?.available || !previewQuery.data.lesson ? (
-              <EmptyState title="Bu kurs için önizleme bulunmuyor" icon="book-outline" />
-            ) : (
-              <>
-                <Text variant="cardTitle">{previewQuery.data.lesson.title}</Text>
-                <Text variant="caption" tone="secondary">
-                  {TR_STRINGS.learning.durationMinutes(previewQuery.data.lesson.estimatedMinutes)} · Önizleme
-                </Text>
-              </>
-            )}
-          </Card>
+          {previewQuery.data?.available && previewQuery.data.lesson ? (
+            <Card testID="course-preview-player">
+              <Text variant="sectionTitle">Örnek Ders</Text>
+              <Text variant="cardTitle">{previewQuery.data.lesson.title}</Text>
+              <Text variant="caption" tone="secondary">
+                {TR_STRINGS.learning.durationMinutes(previewQuery.data.lesson.estimatedMinutes)} · Önizleme
+              </Text>
+            </Card>
+          ) : null}
 
           {blocks.length > 0 ? (
             <View style={styles.blocks} testID="course-preview-blocks">
@@ -186,12 +179,6 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
             </View>
           ) : null}
 
-          <Button
-            label="Kursa Katıl"
-            size="lg"
-            fullWidth
-            onPress={openEnrollFlow}
-          />
         </>
       )}
 
@@ -199,13 +186,6 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
         visible={gateVisible}
         onClose={() => setGateVisible(false)}
         pendingPath={`/course-preview/${slug}`}
-      />
-      <Snackbar
-        visible={Boolean(snackbarMessage)}
-        message={snackbarMessage ?? ''}
-        tone="danger"
-        actionLabel={TR_STRINGS.common.close}
-        onAction={() => setSnackbarMessage(null)}
       />
     </Screen>
   );

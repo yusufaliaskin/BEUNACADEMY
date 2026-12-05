@@ -217,11 +217,11 @@ export function StudioScreen({
                 ['Kurs', `${analyticsQuery.data.publishedCourses}/${analyticsQuery.data.courses} yayında`],
                 ['Modül', String(analyticsQuery.data.modules)],
                 ['Ders', String(analyticsQuery.data.lessons)],
-                ['Sınav', String(analyticsQuery.data.quizzes)],
+                ['Quiz', String(analyticsQuery.data.quizzes)],
                 ['Soru', String(analyticsQuery.data.questions)],
                 ['Kayıt', String(analyticsQuery.data.enrollments)],
                 ['Tamamlanan ders', String(analyticsQuery.data.completedLessons)],
-                ['Sınav denemesi', String(analyticsQuery.data.quizAttempts)],
+                ['Quiz denemesi (toplam)', String(analyticsQuery.data.quizAttempts)],
                 ['Kaydedilen', String(analyticsQuery.data.bookmarks)],
                 ['Okunmamış bildirim', String(analyticsQuery.data.unreadNotifications)],
               ].map(([label, value]) => (

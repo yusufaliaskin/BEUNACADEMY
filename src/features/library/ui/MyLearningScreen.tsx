@@ -8,6 +8,7 @@ import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { TR_STRINGS } from '@/localization';
 import { useTabBarInset } from '@/design-system/navigation';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import {
   Badge,
   Button,
@@ -60,6 +61,7 @@ export function MyLearningScreen({
     [catalogRepo, appServices],
   );
   const [segment, setSegment] = useState<LearningFilterTab>('in_progress');
+  const online = useOnlineStatus();
   const coursesQuery = useLearnerCourses(resolvedCatalogRepo, accountId, segment === 'completed', learningEntries === undefined);
 
   const scopedEntries = useMemo(() => {
@@ -76,7 +78,7 @@ export function MyLearningScreen({
   }, [scopedEntries, segment]);
 
   const showOfflineBanner =
-    isOffline || Boolean(session?.isOfflineCached) || isOfflineError(coursesQuery.error);
+    !online || isOffline || Boolean(session?.isOfflineCached) || isOfflineError(coursesQuery.error);
 
   const handleOpenEntry = (entry: MyLearningEntry) => {
     if (entry.progress.lastLessonId) {
@@ -120,6 +122,14 @@ export function MyLearningScreen({
 
       {!accountId ? (
         <ErrorState message="Öğrenimlerinizi görmek için oturum açın." />
+      ) : !online && scopedEntries.length === 0 ? (
+        <ErrorState
+          message="İnternet bağlantısı yok. Bağlantı kurulduğunda öğrenimleriniz yeniden yüklenecek."
+          onRetry={() => {
+            void coursesQuery.refetch();
+          }}
+          testID="my-learning-offline-state"
+        />
       ) : learningEntries === undefined && coursesQuery.isLoading && scopedEntries.length === 0 ? (
         <View style={styles.skeletonList} testID="my-learning-loading-skeleton">
           <Skeleton height={88} />

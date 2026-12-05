@@ -29,6 +29,7 @@ import { AuthCallbackScreen } from '@/features/auth/ui/AuthCallbackScreen';
 import { ProfileScreen } from '@/features/profile/ui/ProfileScreen';
 import { EditProfileScreen } from '@/features/profile/ui/EditProfileScreen';
 import { SettingsScreen } from '@/features/settings/ui/SettingsScreen';
+import { PreferenceSectionScreen } from '@/features/settings/ui/PreferenceSectionScreen';
 import { NotificationsScreen } from '@/features/notifications/ui/NotificationsScreen';
 import { StudioScreen } from '@/features/studio/ui/StudioScreen';
 
@@ -47,6 +48,15 @@ jest.mock('expo-router', () => ({
     back: mockBack,
   }),
   useLocalSearchParams: () => ({}),
+}));
+
+jest.mock('@/services/device/deviceCapabilities', () => ({
+  hasHaptics: () => false,
+}));
+
+jest.mock('@/services/device/reminderScheduler', () => ({
+  hasLocalNotifications: () => false,
+  syncReminderSchedule: jest.fn(),
 }));
 
 const activeQueryClients: QueryClient[] = [];
@@ -506,7 +516,7 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
         code: 'NETWORK', messageKey: 'preferences.failed', safeMessage: 'Tercih kaydedilemedi.',
       }))),
     } as never;
-    await renderWithProviders(<SettingsScreen authRepo={createMockAuthRepo()} profileRepo={profileRepo} accountId="user-1" />);
+    await renderWithProviders(<PreferenceSectionScreen section="accessibility" profileRepo={profileRepo as never} accountId="user-1" />);
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Hareketi Azalt' }).props.accessibilityState)
       .toMatchObject({ checked: false, disabled: false }));
     await fireEvent(screen.getByRole('switch', { name: 'Hareketi Azalt' }), 'valueChange', true);
@@ -514,8 +524,7 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
     expect(screen.getByRole('switch', { name: 'Hareketi Azalt' }).props.accessibilityState.checked).toBe(false);
   });
 
-  test('4. SettingsScreen switches theme and guards Hesabı Sil with confirmation phrase', async () => {
-    const authRepo = createMockAuthRepo();
+  test('4. Appearance subpage switches theme', async () => {
     const updatePreferencesMock = jest
       .fn()
       .mockResolvedValue(ok({ ...basePreferences, themePreference: 'dark' }));
@@ -525,12 +534,7 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
     } as never;
 
     await renderWithProviders(
-      <SettingsScreen
-        authRepo={authRepo}
-        profileRepo={profileRepo}
-        accountId="user-1"
-        pendingOutboxCount={2}
-      />,
+      <PreferenceSectionScreen section="appearance" profileRepo={profileRepo} accountId="user-1" />,
     );
 
     await waitFor(() => {
@@ -541,9 +545,47 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
     await waitFor(() => {
       expect(updatePreferencesMock).toHaveBeenCalledWith({ themePreference: 'dark' }, 'user-1');
     });
+  });
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Hesabı Sil' }));
-    expect(screen.getByText(/Hesap Silme Talebi/i)).toBeTruthy();
+  test('4c. Unsupported native capabilities render an effective off and disabled state', async () => {
+    const updatePreferencesMock = jest.fn();
+    const profileRepo = {
+      getPreferences: jest.fn().mockResolvedValue(ok(basePreferences)),
+      updatePreferences: updatePreferencesMock,
+    } as never;
+
+    const appearance = await renderWithProviders(
+      <PreferenceSectionScreen section="appearance" profileRepo={profileRepo} accountId="user-1" />,
+    );
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Titreşim' })).toBeTruthy());
+    expect(screen.getByRole('switch', { name: 'Titreşim' }).props.accessibilityState)
+      .toMatchObject({ checked: false, disabled: true });
+    expect(screen.getByText(/Bu özellik mevcut uygulama sürümünde kullanılamıyor/i)).toBeTruthy();
+    await appearance.unmount();
+
+    await renderWithProviders(
+      <PreferenceSectionScreen section="notifications" profileRepo={profileRepo} accountId="user-1" />,
+    );
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Ders Hatırlatmaları' })).toBeTruthy());
+    expect(screen.getByRole('switch', { name: 'Ders Hatırlatmaları' }).props.accessibilityState)
+      .toMatchObject({ checked: false, disabled: true });
+    expect(screen.getByText(/Yerel hatırlatıcı bu sürümde kullanılamıyor/i)).toBeTruthy();
+    expect(updatePreferencesMock).not.toHaveBeenCalled();
+  });
+
+  test('4b. Settings root guards account deletion request', async () => {
+    const authRepo = createMockAuthRepo();
+    const profileRepo = {
+      getPreferences: jest.fn().mockResolvedValue(ok(basePreferences)),
+      updatePreferences: jest.fn(),
+    } as never;
+
+    await renderWithProviders(
+      <SettingsScreen authRepo={authRepo} profileRepo={profileRepo} accountId="user-1" pendingOutboxCount={2} />,
+    );
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Hesap Silme Talebi' }));
+    expect(screen.getAllByText(/Hesap Silme Talebi/i).length).toBeGreaterThan(0);
 
     const confirmDeleteBtn = screen.getByRole('button', { name: 'Silme Talebi Gönder' });
     expect(confirmDeleteBtn.props.accessibilityState?.disabled).toBe(true);
@@ -592,6 +634,67 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
       expect(
         screen.getByText(/Güvenlik nedeniyle bildirim yönlendirmesi engellendi/i),
       ).toBeTruthy();
+    });
+  });
+
+  test('7b. NotificationsScreen does not navigate to an unpublished course', async () => {
+    const notifications: PaginatedResult<AppNotification> = {
+      items: [
+        {
+          id: 'notif-dead-course',
+          profileId: 'user-1',
+          title: 'Kurs Güncellemesi',
+          body: 'Kursa göz atın.',
+          kind: 'course',
+          screenRoute: '/course/course-removed-101',
+          read: true,
+          createdAt: '2026-11-25T10:00:00Z',
+          readAt: '2026-11-25T10:05:00Z',
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    };
+    const notificationRepo = {
+      listNotifications: jest.fn().mockResolvedValue(ok(notifications)),
+      markNotificationRead: jest.fn().mockResolvedValue(ok(undefined)),
+      markAllNotificationsRead: jest.fn().mockResolvedValue(ok(undefined)),
+    } as never;
+    const getCourse = jest.fn().mockResolvedValue(
+      err(
+        new AppError({
+          code: 'NOT_FOUND',
+          messageKey: 'catalog.courseNotFound',
+          safeMessage: 'Kurs bulunamadı veya henüz yayında değil.',
+        }),
+      ),
+    );
+    const services = { catalog: { getCourse } } as unknown as AppServices;
+
+    await renderWithProviders(
+      <AppServicesProvider services={services}>
+        <NotificationsScreen
+          notificationRepo={notificationRepo}
+          accountId="user-1"
+          pushProviderAvailable={false}
+        />
+      </AppServicesProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Kurs Güncellemesi')).toBeTruthy();
+    });
+    await fireEvent.press(screen.getByText('Kurs Güncellemesi'));
+    await waitFor(() => {
+      expect(getCourse).toHaveBeenCalledWith('course-removed-101');
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(screen.getByText(/artık yayında değil/i)).toBeTruthy();
+    });
+
+    getCourse.mockResolvedValue(ok({ id: 'course-removed-101' }));
+    await fireEvent.press(screen.getByText('Kurs Güncellemesi'));
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith('/course/course-removed-101');
     });
   });
 

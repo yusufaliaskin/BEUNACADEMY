@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, readdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 
@@ -20,7 +20,9 @@ if (!sdkRoot) {
   process.exit(1);
 }
 const buildToolsRoot = path.join(sdkRoot, 'build-tools');
-const aaptDir = execFileSync('powershell', ['-NoProfile', '-Command', `(Get-ChildItem '${buildToolsRoot}' | Sort-Object Name -Descending | Select-Object -First 1).FullName`], { encoding: 'utf8' }).trim();
+const aaptDir = process.platform === 'win32'
+  ? execFileSync('powershell', ['-NoProfile', '-Command', `(Get-ChildItem '${buildToolsRoot}' | Sort-Object Name -Descending | Select-Object -First 1).FullName`], { encoding: 'utf8' }).trim()
+  : path.join(buildToolsRoot, readdirSync(buildToolsRoot).sort().at(-1));
 const aapt = path.join(aaptDir, process.platform === 'win32' ? 'aapt.exe' : 'aapt');
 
 const badging = execFileSync(aapt, ['dump', 'badging', apkPath], { encoding: 'utf8' });
@@ -61,7 +63,7 @@ const manifest = {
   channel: 'stable',
   apkFileName,
   sha256,
-  sizeBytes: Number(execFileSync('powershell', ['-NoProfile', '-Command', `(Get-Item '${apkPath}').Length`], { encoding: 'utf8' }).trim()),
+  sizeBytes: statSync(apkPath).size,
   minSdk,
   supportedAbis: abis,
   publishedAt: new Date().toISOString(),

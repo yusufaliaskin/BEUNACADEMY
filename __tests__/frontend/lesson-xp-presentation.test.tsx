@@ -10,7 +10,7 @@ jest.mock('react-native-gesture-handler', () => ({ GestureHandlerRootView: ({ ch
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@/providers/AppServicesProvider', () => ({ useOptionalAppServices: () => ({ getLessonCompletionIntent: jest.fn().mockResolvedValue({ ok: true, data: null }) }) }));
 jest.mock('@/providers/AuthGateContext', () => ({ useAuthGate: () => ({ session: { user: { id: 'a' } } }) }));
-jest.mock('@/providers/ThemeProvider', () => ({ ThemeProvider: ({ children }: { children: React.ReactNode }) => children, useTheme: () => ({ colors: { canvas: '#fff', surfaceElevated: '#fff', surfaceMuted: '#fff', border: { subtle: '#000' }, text: { secondary: '#000' }, brand: { primary: '#000' } }, themePreference: 'light' }) }));
+jest.mock('@/providers/ThemeProvider', () => ({ ThemeProvider: ({ children }: { children: React.ReactNode }) => children, useTheme: () => ({ colors: { canvas: '#fff', surfaceElevated: '#fff', surfaceMuted: '#fff', border: { subtle: '#000' }, text: { secondary: '#000' }, brand: { primary: '#000' }, accent: { primary: '#000', subtle: '#eee' } }, themePreference: 'light' }) }));
 jest.mock('@/features/learning/ui/LessonBlockRenderer', () => ({
   LessonBlockRenderer: () => null,
   omitLeadingHeadingRepeatingTitle: (blocks: readonly unknown[]) => blocks,

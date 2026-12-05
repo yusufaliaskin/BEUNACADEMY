@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthGate } from '@/providers/AuthGateContext';
+import { useTheme } from '@/providers/ThemeProvider';
+import { localeTag, useLanguage } from '@/localization/languageStore';
 import { SPACING } from '@/design-system/tokens';
-import { Card, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { Card, ErrorState, Header, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { getLearningStats, type LearningStats } from '../data/learningInsightsRepository';
-import { getStudyProgress, type StudyProgress } from '../data/studySessionRepository';
+import { getStudyMinutesByDay, getStudyProgress, type StudyProgress } from '../data/studySessionRepository';
 
 function StatCell({ label, value }: { label: string; value: string | number }) {
   return (
@@ -19,9 +21,12 @@ function StatCell({ label, value }: { label: string; value: string | number }) {
 export function LearningStatsScreen() {
   const router = useRouter();
   const { session } = useAuthGate();
+  const { colors } = useTheme();
+  const language = useLanguage();
   const userId = session?.user.id ?? null;
   const [stats, setStats] = useState<LearningStats | null>(null);
   const [study, setStudy] = useState<StudyProgress | null>(null);
+  const [minutesByDay, setMinutesByDay] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(Boolean(userId));
   const [error, setError] = useState<string | null>(null);
 
@@ -31,11 +36,13 @@ export function LearningStatsScreen() {
     Promise.all([
       getLearningStats(userId),
       getStudyProgress(userId).catch(() => null),
+      getStudyMinutesByDay(userId).catch(() => ({})),
     ])
-      .then(([value, studyValue]) => {
+      .then(([value, studyValue, daily]) => {
         if (!active) return;
         setStats(value);
         setStudy(studyValue);
+        setMinutesByDay(daily as Record<string, number>);
       })
       .catch(() => { if (active) setError('İstatistikler yüklenemedi.'); })
       .finally(() => { if (active) setLoading(false); });
@@ -55,7 +62,7 @@ export function LearningStatsScreen() {
               <StatCell label="Kayıtlı kurs" value={stats.enrolledCourses} />
               <StatCell label="Devam eden" value={stats.activeCourses} />
               <StatCell label="Tamamlanan" value={stats.completedCourses} />
-              <StatCell label="Ortalama %" value={`${stats.averagePercent}%`} />
+              <StatCell label="Ortalama ilerleme" value={`${stats.averagePercent}%`} />
             </View>
           </Card>
           <Card style={styles.card}>
@@ -69,14 +76,57 @@ export function LearningStatsScreen() {
                   : `${study?.weekMinutes ?? 0} dk`}
               />
             </View>
+            <Progress
+              value={study && study.dailyGoalMinutes > 0 ? Math.min(100, Math.round((study.todayMinutes / study.dailyGoalMinutes) * 100)) : 0}
+              label={`Günlük hedef · ${study?.todayMinutes ?? 0}/${study?.dailyGoalMinutes ?? 0} dk`}
+              showPercent
+            />
             <Text variant="caption" tone={study?.dailyGoalMet ? 'success' : 'secondary'}>
               {study?.dailyGoalMet ? 'Günlük hedef tamamlandı' : 'Günlük hedef henüz tamamlanmadı'}
             </Text>
             {study && study.weeklyGoalMinutes > 0 ? (
-              <Text variant="caption" tone={study.weeklyGoalMet ? 'success' : 'secondary'}>
-                {study.weeklyGoalMet ? 'Haftalık hedef tamamlandı' : 'Haftalık hedef henüz tamamlanmadı'}
-              </Text>
+              <>
+                <Progress
+                  value={Math.min(100, Math.round((study.weekMinutes / study.weeklyGoalMinutes) * 100))}
+                  label={`Haftalık hedef · ${study.weekMinutes}/${study.weeklyGoalMinutes} dk`}
+                  showPercent
+                />
+                <Text variant="caption" tone={study.weeklyGoalMet ? 'success' : 'secondary'}>
+                  {study.weeklyGoalMet ? 'Haftalık hedef tamamlandı' : 'Haftalık hedef henüz tamamlanmadı'}
+                </Text>
+              </>
             ) : null}
+          </Card>
+          <Card style={styles.card} testID="stats-weekly-chart">
+            <Text variant="cardTitle">Bu hafta gerçek çalışma</Text>
+            {(() => {
+              const days = Array.from({ length: 7 }, (_, offset) => {
+                const date = new Date();
+                date.setDate(date.getDate() - (6 - offset));
+                const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+                return {
+                  key,
+                  label: date.toLocaleDateString(localeTag(language), { weekday: 'short' }),
+                  minutes: minutesByDay[key] ?? 0,
+                };
+              });
+              const max = Math.max(1, ...days.map((day) => day.minutes));
+              return days.some((day) => day.minutes > 0) ? (
+                <View style={styles.chart} accessibilityLabel="Son yedi gün çalışma dakikaları">
+                  {days.map((day) => (
+                    <View key={day.key} style={styles.chartColumn}>
+                      <Text variant="caption" tone="secondary">{day.minutes}</Text>
+                      <View style={[styles.chartTrack, { height: 72 }]}>
+                        <View style={[styles.chartBar, { height: Math.max(3, Math.round((day.minutes / max) * 72)), backgroundColor: colors.accent.primary }]} />
+                      </View>
+                      <Text variant="caption" tone="muted">{day.label}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <Text variant="body" tone="secondary">Bu hafta için gerçek çalışma kaydı yok. Ders okuyucuda geçirilen süre burada görünecek.</Text>
+              );
+            })()}
           </Card>
           <Card style={styles.card}>
             <Text variant="cardTitle">Dersler ve Sınavlar</Text>
@@ -103,4 +153,8 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: SPACING.lg },
   cell: { width: '50%', alignItems: 'center', gap: 2 },
   value: { fontSize: 28 },
+  chart: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: SPACING.xs },
+  chartColumn: { flex: 1, alignItems: 'center', gap: 2 },
+  chartTrack: { width: '70%', justifyContent: 'flex-end', backgroundColor: 'transparent' },
+  chartBar: { width: '100%', borderRadius: 4 },
 });

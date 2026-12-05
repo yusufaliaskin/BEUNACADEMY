@@ -2,15 +2,26 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthGate } from '@/providers/AuthGateContext';
+import { useLanguage } from '@/localization/languageStore';
 import { SPACING } from '@/design-system/tokens';
-import { Card, Chip, ErrorState, Header, Screen, Segment, Skeleton, Text } from '@/design-system/primitives';
+import { Card, Chip, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { getStudyPlan, setStudyPlanDay, type StudyPlanDay } from '../data/studyPlanRepository';
 
-const DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
+/** ISO weekday ids (1 = Monday … 7 = Sunday) with explicit locale labels. */
+const DAYS = [
+  { id: 1, tr: { short: 'Pzt.', full: 'Pazartesi' }, en: { short: 'Mon', full: 'Monday' } },
+  { id: 2, tr: { short: 'Sal.', full: 'Salı' }, en: { short: 'Tue', full: 'Tuesday' } },
+  { id: 3, tr: { short: 'Çar.', full: 'Çarşamba' }, en: { short: 'Wed', full: 'Wednesday' } },
+  { id: 4, tr: { short: 'Per.', full: 'Perşembe' }, en: { short: 'Thu', full: 'Thursday' } },
+  { id: 5, tr: { short: 'Cum.', full: 'Cuma' }, en: { short: 'Fri', full: 'Friday' } },
+  { id: 6, tr: { short: 'Cmt.', full: 'Cumartesi' }, en: { short: 'Sat', full: 'Saturday' } },
+  { id: 7, tr: { short: 'Paz.', full: 'Pazar' }, en: { short: 'Sun', full: 'Sunday' } },
+] as const;
 const OPTIONS = [0, 15, 30, 45, 60, 90].map((value) => ({ value: String(value), label: value === 0 ? 'Kapalı' : `${value} dk` }));
 
 export function StudyPlanScreen() {
   const router = useRouter();
+  const language = useLanguage();
   const { session } = useAuthGate();
   const userId = session?.user.id ?? null;
   const [plan, setPlan] = useState<StudyPlanDay[]>([]);
@@ -50,27 +61,31 @@ export function StudyPlanScreen() {
             Haftalık hedeflerinizi gün bazında belirleyin. Bu değerler plan hedefleridir; gerçek çalışma süresi ölçümü değildir.
           </Text>
           <View style={styles.dayChips}>
-            {DAYS.map((label, index) => {
-              const day = index + 1;
-              const minutes = minutesFor(day);
+            {DAYS.map((day) => {
+              const minutes = minutesFor(day.id);
               return (
                 <Chip
-                  key={label}
-                  label={`${label.slice(0, 3)} · ${minutes === 0 ? 'Kapalı' : `${minutes} dk`}`}
-                  selected={selectedDay === day}
-                  onPress={() => setSelectedDay(day)}
-                  testID={`study-plan-day-${day}`}
+                  key={day.id}
+                  label={`${day[language].short} · ${minutes === 0 ? 'Kapalı' : `${minutes} dk`}`}
+                  selected={selectedDay === day.id}
+                  onPress={() => setSelectedDay(day.id)}
+                  testID={`study-plan-day-${day.id}`}
                 />
               );
             })}
           </View>
-          <Text variant="cardTitle">{DAYS[selectedDay - 1]}</Text>
-          <Segment
-            options={OPTIONS}
-            value={String(minutesFor(selectedDay))}
-            onChange={(value) => updateDay(selectedDay, Number(value))}
-            testID="study-plan-day-value"
-          />
+          <Text variant="cardTitle">{DAYS.find((day) => day.id === selectedDay)?.[language].full}</Text>
+          <View style={styles.valueChips}>
+            {OPTIONS.map((option) => (
+              <Chip
+                key={option.value}
+                label={option.label}
+                selected={String(minutesFor(selectedDay)) === option.value}
+                onPress={() => updateDay(selectedDay, Number(option.value))}
+                testID={`study-plan-value-${option.value}`}
+              />
+            ))}
+          </View>
           {error ? <Text variant="caption" tone="danger">{error}</Text> : null}
         </Card>
       )}
@@ -82,4 +97,5 @@ const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
   card: { gap: SPACING.md },
   dayChips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
+  valueChips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
 });

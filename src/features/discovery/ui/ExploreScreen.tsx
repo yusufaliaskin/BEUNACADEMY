@@ -12,6 +12,7 @@ import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { TR_STRINGS } from '@/localization';
 import { useTabBarInset } from '@/design-system/navigation';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import {
   Badge,
   Button,
@@ -73,6 +74,7 @@ export function ExploreScreen({
   const routeSort = routeSortRaw === 'newest' || routeSortRaw === 'duration' || routeSortRaw === 'title' ? routeSortRaw : undefined;
   const { columns, width } = useWindowSizeClass();
   const { session } = useAuthGate();
+  const online = useOnlineStatus();
   const accountId = accountIdOverride !== undefined ? accountIdOverride : (session?.user.id ?? null);
   const { tabBarHeight, safeBottomInset, scrollBottomPadding } = useTabBarInset();
 
@@ -179,6 +181,7 @@ export function ExploreScreen({
   const hasActiveFilters = activeFilterCount > 0;
 
   const showOfflineBanner =
+    !online ||
     isOffline ||
     Boolean(session?.isOfflineCached) ||
     isOfflineError(browse.coursesQuery.error) ||
@@ -365,7 +368,18 @@ export function ExploreScreen({
       safeBottomInset={safeBottomInset}
       testID="tab-slot-explore"
     >
-      {browse.coursesQuery.isLoading && displayedItems.length === 0 ? (
+      {!online && displayedItems.length === 0 ? (
+        <View style={styles.loadingWrap}>
+          {renderHeaderControls()}
+          <ErrorState
+            message="İnternet bağlantısı yok. Bağlantı kurulduğunda kurslar yeniden yüklenecek."
+            onRetry={() => {
+              void browse.coursesQuery.refetch();
+            }}
+            testID="explore-offline-state"
+          />
+        </View>
+      ) : browse.coursesQuery.isLoading && displayedItems.length === 0 ? (
         <View style={styles.loadingWrap}>
           {renderHeaderControls()}
           <View style={styles.skeletonList} testID="explore-loading-skeleton">

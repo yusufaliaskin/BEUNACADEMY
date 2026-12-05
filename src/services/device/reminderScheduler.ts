@@ -13,6 +13,10 @@ interface ReminderScheduleInput {
 const SCHEDULE_KEY = 'beun.reminders.scheduled.v1';
 const NOTIFICATION_CHANNEL = 'study-reminders';
 
+export function hasLocalNotifications(): boolean {
+  return notificationsAvailable();
+}
+
 function notificationsAvailable(): boolean {
   if (Platform.OS === 'web') return false;
   try {

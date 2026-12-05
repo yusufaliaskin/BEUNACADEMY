@@ -60,11 +60,12 @@ export function useCourseDetail(
   repo: SupabaseCatalogRepository,
   accountId: UserId | null,
   courseIdOrSlug: string,
+  options?: { readonly enabled?: boolean },
 ) {
   return useQuery<CourseDetail, AppError>({
     queryKey: accountQueryKeys(accountId).courseDetail(courseIdOrSlug),
     queryFn: async () => unwrapResult(await repo.getCourse(courseIdOrSlug)),
-    enabled: courseIdOrSlug.trim().length > 0,
+    enabled: (options?.enabled ?? true) && courseIdOrSlug.trim().length > 0,
     staleTime: 30_000,
   });
 }

@@ -19,6 +19,7 @@ import type { SupabaseCatalogRepository } from '@/features/courses/data/supabase
 import type { PublicCatalogCourseSummary, PublicCatalogRepository } from '@/features/courses/data/publicCatalogRepository';
 import type { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { AuthGateProvider } from '@/providers/AuthGateContext';
+import { AppServicesProvider } from '@/providers/AppServicesProvider';
 import { clearPendingProtectedPath, consumePendingProtectedPath } from '@/providers/AuthSceneBoundary';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { HomeScreen } from '@/features/home/ui/HomeScreen';
@@ -26,6 +27,7 @@ import { ExploreScreen } from '@/features/discovery/ui/ExploreScreen';
 import { CategoryDetailScreen } from '@/features/discovery/ui/CategoryDetailScreen';
 import { SearchScreen } from '@/features/search/ui/SearchScreen';
 import { CourseDetailScreen } from '@/features/courses/ui/CourseDetailScreen';
+import { CoursePreviewScreen } from '@/features/courses/ui/CoursePreviewScreen';
 import { CurriculumScreen } from '@/features/courses/ui/CurriculumScreen';
 import { MyLearningScreen } from '@/features/library/ui/MyLearningScreen';
 import { SavedScreen } from '@/features/library/ui/SavedScreen';
@@ -695,12 +697,16 @@ describe('F3 — Discovery, Search, Course & Library UI', () => {
       const publicCatalogRepo: PublicCatalogRepository = {
         listCategories: jest.fn(), getCourse: jest.fn(),
         listCourses: jest.fn().mockResolvedValue(ok({ items: [{ id: 'course-1', slug: 'algoritma-temelleri',
-          title: 'Algoritma', subtitle: null, description: null, coverKey: null, difficulty: 'beginner',
+          title: 'Algoritma', subtitle: null, description: null, coverKey: 'covers/algoritma.png',
+          coverUrl: 'https://cdn.example/covers/algoritma.png', difficulty: 'beginner',
           language: 'tr', estimatedMinutes: null, category: { slug: 'bilgisayar', name: 'Bilgisayar' } }], nextCursor: null, hasMore: false })),
       };
       await renderWithProviders(<SearchScreen publicCatalogRepo={publicCatalogRepo} accountIdOverride={null} debounceMs={1} />);
       await fireEvent.changeText(screen.getByTestId('search-input'), 'algo');
       await waitFor(() => expect(screen.getByTestId('search-result-course-1')).toBeTruthy());
+      expect(screen.getByTestId('search-result-course-1-cover-image').props.source).toEqual({
+        uri: 'https://cdn.example/covers/algoritma.png',
+      });
       expect(publicCatalogRepo.listCourses).toHaveBeenCalledWith({ query: 'algo', limit: 25 });
       await fireEvent.press(screen.getByTestId('search-result-course-1'));
       expect(mockPush).toHaveBeenCalledWith('/course/algoritma-temelleri');
@@ -793,6 +799,32 @@ describe('F3 — Discovery, Search, Course & Library UI', () => {
   });
 
   describe('4. CourseDetailScreen & CurriculumScreen', () => {
+    it('course preview shows one CTA and hides the sample card when no preview exists', async () => {
+      const publicCatalogRepo: PublicCatalogRepository = {
+        listCategories: jest.fn(), listCourses: jest.fn(),
+        getCourse: jest.fn().mockResolvedValue(ok({
+          id: 'course-1', slug: 'algoritma-temelleri', title: 'Algoritma', subtitle: null,
+          description: null, coverKey: null, difficulty: 'beginner', language: 'tr',
+          estimatedMinutes: null, category: null, modules: [],
+        })),
+        getPreview: jest.fn().mockResolvedValue(ok({
+          courseId: 'course-1', courseSlug: 'algoritma-temelleri',
+          available: false, lesson: null, blocks: [],
+        })),
+      };
+      const catalogRepo = { getCourse: jest.fn().mockResolvedValue(err(new AppError({
+        code: 'NOT_FOUND', messageKey: 'catalog.courseNotFound', safeMessage: 'Bulunamadı.',
+      }))) };
+      await renderWithProviders(
+        <AppServicesProvider services={{ catalog: catalogRepo } as never}>
+          <CoursePreviewScreen slug="algoritma-temelleri" previewRepo={publicCatalogRepo} />
+        </AppServicesProvider>,
+      );
+      await waitFor(() => expect(screen.getAllByTestId('course-preview-cta')).toHaveLength(1));
+      expect(screen.queryByTestId('course-preview-player')).toBeNull();
+      expect(screen.queryByTestId('course-preview-blocks')).toBeNull();
+    });
+
     it('opens the enrolment view for a signed-in learner following a public course link', async () => {
       const detail = makeCourseDetail(false);
       const publicCatalogRepo: PublicCatalogRepository = {

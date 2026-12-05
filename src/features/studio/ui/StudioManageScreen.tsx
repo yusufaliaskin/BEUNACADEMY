@@ -338,7 +338,7 @@ export function StudioManageScreen() {
               <ListRow
                 key={student.id}
                 title={student.displayName}
-                subtitle={`${student.email} · ${student.enrollments} kurs · ${student.completedLessons} ders · ${student.quizAttempts} sınav`}
+                subtitle={`${student.email} · ${student.enrollments} kurs · ${student.completedLessons} tamamlanan ders`}
                 trailing={
                   <Badge
                     label={student.role === 'admin' ? 'Yönetici' : 'Öğrenci'}

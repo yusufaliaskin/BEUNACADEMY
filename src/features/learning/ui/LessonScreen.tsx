@@ -58,6 +58,7 @@ import {
 import { SPACING } from '@/design-system/tokens';
 import { TR_STRINGS } from '@/localization';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { ThemeProvider, useTheme } from '@/providers/ThemeProvider';
 
@@ -113,6 +114,7 @@ function LessonScreenContent({
   const insets = useSafeAreaInsets();
   const { colors, themePreference } = useTheme();
   const { session } = useAuthGate();
+  const online = useOnlineStatus();
   const accountId =
     accountIdOverride !== undefined ? accountIdOverride : (session?.user.id ?? null);
 
@@ -318,7 +320,7 @@ function LessonScreenContent({
       }
     : undefined;
   const showOfflineBanner =
-    isOffline || Boolean(session?.isOfflineCached) || isNetworkOrPendingError(detailQuery.error);
+    !online || isOffline || Boolean(session?.isOfflineCached) || isNetworkOrPendingError(detailQuery.error);
 
   const navigateToQuiz = useCallback(
     (quizId: QuizId) => {
@@ -489,8 +491,7 @@ function LessonScreenContent({
         safeBottomInset={insets.bottom + 84}
       >
         <Header
-          title={detail.module.name}
-          subtitle="Ders okuyucu"
+          title="Ders Okuyucu"
           showBack
           onBack={() => router.back()}
           rightSlot={
@@ -509,7 +510,6 @@ function LessonScreenContent({
 
         <Card testID="lesson-intro-card" elevated>
           <View style={styles.badgeRow}>
-            <Badge label={detail.module.name} tone="accent" />
             {detail.lesson.estimatedMinutes !== null ? (
               <Badge
                 label={TR_STRINGS.learning.durationMinutes(detail.lesson.estimatedMinutes)}
@@ -521,6 +521,7 @@ function LessonScreenContent({
             ) : null}
           </View>
 
+          <Text variant="caption" tone="secondary">{detail.module.name}</Text>
           <Text variant="pageTitle">{detail.lesson.title}</Text>
 
           {detail.lesson.objective ? (
@@ -548,43 +549,61 @@ function LessonScreenContent({
         </Card>
 
         <View style={styles.actionToolbar}>
-          <Button
+          <Pressable
             testID="lesson-bookmark-toggle"
-            label={bookmarked ? 'Kaydedildi' : 'Kaydet'}
-            variant="secondary"
-            size="md"
-            leadingIcon={bookmarked ? 'bookmark' : 'bookmark-outline'}
-            loading={bookmarkBusy}
+            accessibilityRole="button"
+            accessibilityLabel={bookmarked ? 'Kaydedildi' : 'Kaydet'}
             onPress={() => void toggleBookmark()}
-            style={styles.toolbarButton}
-          />
-          <Button
+            disabled={bookmarkBusy}
+            style={({ pressed }) => [
+              styles.toolbarItem,
+              { backgroundColor: bookmarked ? colors.accent.subtle : colors.surfaceMuted, borderColor: bookmarked ? colors.accent.primary : colors.border.subtle, opacity: pressed ? 0.85 : 1 },
+            ]}
+          >
+            <Icon name={bookmarked ? 'bookmark' : 'bookmark-outline'} size={20} color={colors.accent.primary} />
+            <Text variant="caption" numberOfLines={1} style={{ color: colors.accent.primary }}>{bookmarked ? 'Kaydedildi' : 'Kaydet'}</Text>
+          </Pressable>
+          <Pressable
             testID="lesson-highlights-toggle"
-            label={highlights.length > 0 ? `Vurgular (${highlights.length})` : 'Vurgular'}
-            variant="secondary"
-            size="md"
-            leadingIcon="color-fill-outline"
+            accessibilityRole="button"
+            accessibilityLabel={highlights.length > 0 ? `Vurgular (${highlights.length})` : 'Vurgular'}
             onPress={() => setHighlightsOpen(true)}
-            style={styles.toolbarButton}
-          />
-          <Button
+            style={({ pressed }) => [
+              styles.toolbarItem,
+              { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle, opacity: pressed ? 0.85 : 1 },
+            ]}
+          >
+            <Icon name="color-fill-outline" size={20} color={colors.accent.primary} />
+            <Text variant="caption" numberOfLines={1} style={{ color: colors.accent.primary }}>
+              {highlights.length > 0 ? `Vurgu (${highlights.length})` : 'Vurgular'}
+            </Text>
+          </Pressable>
+          <Pressable
             testID="lesson-notes-toggle"
-            label="Notlar"
-            variant="secondary"
-            size="md"
-            leadingIcon="create-outline"
+            accessibilityRole="button"
+            accessibilityLabel="Notlar"
             onPress={() => { setNoteStatus(null); setNotesOpen(true); }}
-            style={styles.toolbarButton}
-          />
-          <Button
+            style={({ pressed }) => [
+              styles.toolbarItem,
+              { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle, opacity: pressed ? 0.85 : 1 },
+            ]}
+          >
+            <Icon name="create-outline" size={20} color={colors.accent.primary} />
+            <Text variant="caption" numberOfLines={1} style={{ color: colors.accent.primary }}>Notlar</Text>
+          </Pressable>
+          <Pressable
             testID="lesson-report-toggle"
-            label="Bildir"
-            variant="secondary"
-            size="md"
-            leadingIcon="flag-outline"
+            accessibilityRole="button"
+            accessibilityLabel="Bildir"
             onPress={() => { setReportStatus(null); setReportOpen(true); }}
-            style={styles.toolbarButton}
-          />
+            style={({ pressed }) => [
+              styles.toolbarItem,
+              { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle, opacity: pressed ? 0.85 : 1 },
+            ]}
+          >
+            <Icon name="flag-outline" size={20} color={colors.accent.primary} />
+            <Text variant="caption" numberOfLines={1} style={{ color: colors.accent.primary }}>Bildir</Text>
+          </Pressable>
         </View>
 
         <ReadingScaleProvider scale={readingScale} lineHeightScale={readingLineHeight}>
@@ -891,9 +910,16 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: SPACING.sm,
   },
-  toolbarButton: {
+  toolbarItem: {
     flexGrow: 1,
-    flexBasis: '45%',
+    flexBasis: '22%',
+    minHeight: 52,
+    borderWidth: 1,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    paddingHorizontal: SPACING.xs,
   },
   flex1: {
     flex: 1,
