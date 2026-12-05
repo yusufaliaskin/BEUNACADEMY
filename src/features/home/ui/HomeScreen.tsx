@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -107,6 +107,12 @@ export function HomeScreen({
   );
   const learnerQuery = useLearnerCourses(resolvedCatalogRepo, accountId, false, continueLearningOverride === undefined, true);
   const completedLearnerQuery = useLearnerCourses(resolvedCatalogRepo, accountId, true, Boolean(accountId) && continueLearningOverride === undefined, false);
+  useEffect(() => {
+    if (learnerQuery.hasNextPage && !learnerQuery.isFetchingNextPage) void learnerQuery.fetchNextPage();
+  }, [learnerQuery]);
+  useEffect(() => {
+    if (completedLearnerQuery.hasNextPage && !completedLearnerQuery.isFetchingNextPage) void completedLearnerQuery.fetchNextPage();
+  }, [completedLearnerQuery]);
   const latest = learnerQuery.data?.pages.flatMap((page) => page.items)[0];
   const completedLearnerCount = completedLearnerQuery.data?.pages.flatMap((page) => page.items).length ?? 0;
   const enrolledEntries = (() => {
@@ -368,7 +374,7 @@ export function HomeScreen({
                       coverUrl={item.course.coverUrl}
                       estimatedMinutes={item.course.estimatedMinutes}
                       progressPercent={item.progress.percent}
-                      actionLabel={item.progress.completedAt ? 'İncele' : 'Devam Et'}
+                      actionLabel={item.progress.completedAt ? 'İncele' : item.progress.percent > 0 ? 'Devam Et' : 'Başla'}
                       onPress={() => handleOpenEnrolled(item)}
                       testID={`home-enrolled-${item.course.id}`}
                     />
