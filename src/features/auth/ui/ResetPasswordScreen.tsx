@@ -11,6 +11,7 @@ import { useTheme } from '@/providers/ThemeProvider';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { authCallbackUrl } from '@/services/auth/pkce';
 import {
+  BrandLogo,
   Button,
   Card,
   CodeInput,
@@ -202,6 +203,9 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false }: ResetPas
   return (
     <SafeKeyboardContainer>
       <Screen scroll maxWidth="auth" contentStyle={styles.container} testID="reset-password-screen">
+        <View style={styles.logoStage}>
+          <BrandLogo size={64} testID="reset-password-logo" />
+        </View>
         <Header title="Parolamı Sıfırla" showBack={!linkRecovery} onBack={() => router.back()} />
 
         <Card style={styles.card}>
@@ -316,12 +320,24 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false }: ResetPas
             </>
           )}
         </Card>
+
+        {step !== 'done' && !linkRecovery ? (
+          <Button
+            label="Giriş ekranına dön"
+            variant="ghost"
+            size="md"
+            fullWidth
+            onPress={() => router.replace('/(auth)/login')}
+            testID="reset-password-login-link"
+          />
+        ) : null}
       </Screen>
     </SafeKeyboardContainer>
   );
 }
 
 const styles = StyleSheet.create({
+  logoStage: { alignItems: 'center', paddingTop: SPACING.sm },
   container: {
     gap: SPACING.lg,
   },

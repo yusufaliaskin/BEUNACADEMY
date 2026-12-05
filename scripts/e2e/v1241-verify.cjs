@@ -28,6 +28,7 @@ async function mask(page) {
       style.id = 'qa-privacy-style';
       style.textContent = [
         '[data-testid="settings-account-email"] { filter: blur(7px) !important; }',
+        '[data-testid="profile-email"] { filter: blur(7px) !important; }',
         '[data-testid^="studio-student-name-"] { filter: blur(7px) !important; }',
       ].join('\n');
       document.head.appendChild(style);

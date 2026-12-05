@@ -195,7 +195,7 @@ export function ProfileScreen({
             </View>
           </View>
           <View style={styles.accountMeta}>
-            <Text variant="caption" tone="secondary">{session?.user.email ?? 'E-posta yok'}</Text>
+            <Text variant="caption" tone="secondary" testID="profile-email">{session?.user.email ?? 'E-posta yok'}</Text>
             {session?.user.createdAt ? (
               <Text variant="caption" tone="muted">
                 Üyelik: {formatMemberSince(session.user.createdAt)}
