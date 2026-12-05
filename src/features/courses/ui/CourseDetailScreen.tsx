@@ -230,15 +230,6 @@ function AuthenticatedCourseDetailScreen({
         rightSlot={
           detail ? (
             <>
-              {likeState.canLike ? (
-                <CourseLikeButton
-                  liked={likeState.liked}
-                  count={likeState.count}
-                  busy={likeState.busy}
-                  onPress={() => likeState.toggleLike?.()}
-                  testID="course-like-button"
-                />
-              ) : null}
               <IconButton
                 name="share-outline"
                 accessibilityLabel="Paylaş"
@@ -352,6 +343,14 @@ function AuthenticatedCourseDetailScreen({
                 tone="neutral"
               />
             ) : null}
+            <CourseLikeButton
+              liked={likeState.liked}
+              count={likeState.count}
+              busy={likeState.busy}
+              disabled={!likeState.canLike}
+              onPress={() => likeState.toggleLike?.()}
+              testID="course-like-button"
+            />
           </View>
 
           {detail.instructorName ? (
