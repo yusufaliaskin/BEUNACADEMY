@@ -73,9 +73,10 @@ async function countRows(
   table: string,
   configure?: (query: LooseCountQuery) => LooseCountQuery,
 ): Promise<number> {
+  const column = table === 'questions' ? 'id' : '*';
   const base = (client as unknown as {
     from(table: string): { select(columns: string, options: { count: 'exact'; head: true }): LooseCountQuery };
-  }).from(table).select('*', { count: 'exact', head: true });
+  }).from(table).select(column, { count: 'exact', head: true });
   const { count, error } = await (configure ? configure(base) : base);
   if (error) throw error;
   return count ?? 0;

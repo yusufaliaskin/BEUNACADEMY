@@ -256,6 +256,20 @@ export type LessonBlock =
   | { readonly id: string; readonly lessonId: LessonId; readonly position: number; readonly type: 'video'; readonly provider: string; readonly videoId: string | null; readonly uri: string | null; readonly caption: string | null }
   | { readonly id: string; readonly lessonId: LessonId; readonly position: number; readonly type: 'image'; readonly src: string; readonly alt: string; readonly caption: string | null }
   | { readonly id: string; readonly lessonId: LessonId; readonly position: number; readonly type: 'practice'; readonly objective: string; readonly requirements: readonly string[]; readonly deliverables: readonly string[] }
+  | { readonly id: string; readonly lessonId: LessonId; readonly position: number; readonly type: 'key_concept'; readonly title: string | null; readonly text: string }
+  | { readonly id: string; readonly lessonId: LessonId; readonly position: number; readonly type: 'warning'; readonly title: string | null; readonly text: string }
+  | { readonly id: string; readonly lessonId: LessonId; readonly position: number; readonly type: 'quote'; readonly text: string; readonly author: string | null }
+  | { readonly id: string; readonly lessonId: LessonId; readonly position: number; readonly type: 'quiz_link'; readonly quizId: QuizId; readonly title: string | null; readonly description: string | null }
+  | { readonly id: string; readonly lessonId: LessonId; readonly position: number; readonly type: 'table'; readonly headers: readonly string[]; readonly rows: readonly (readonly string[])[]; readonly caption: string | null }
+  | { readonly id: string; readonly lessonId: LessonId; readonly position: number; readonly type: 'expandable'; readonly title: string; readonly text: string }
+  | { readonly id: string; readonly lessonId: LessonId; readonly position: number; readonly type: 'term'; readonly term: string; readonly definition: string }
+  | { readonly id: string; readonly lessonId: LessonId; readonly position: number; readonly type: 'knowledge_check'; readonly question: string; readonly options: readonly { readonly label: string; readonly correct: boolean }[]; readonly explanation: string | null }
+  | { readonly id: string; readonly lessonId: LessonId; readonly position: number; readonly type: 'predict'; readonly code: string; readonly language: string; readonly expectedOutput: string; readonly explanation: string | null }
+  | { readonly id: string; readonly lessonId: LessonId; readonly position: number; readonly type: 'summary'; readonly points: readonly string[] }
+  | { readonly id: string; readonly lessonId: LessonId; readonly position: number; readonly type: 'references'; readonly items: readonly { readonly title: string; readonly url: string }[] }
+  | { readonly id: string; readonly lessonId: LessonId; readonly position: number; readonly type: 'comparison'; readonly leftTitle: string; readonly rightTitle: string; readonly rows: readonly { readonly label: string; readonly left: string; readonly right: string }[] }
+  | { readonly id: string; readonly lessonId: LessonId; readonly position: number; readonly type: 'youtube'; readonly videoId: string; readonly title: string | null }
+  | { readonly id: string; readonly lessonId: LessonId; readonly position: number; readonly type: 'resource'; readonly title: string; readonly uri: string; readonly description: string | null }
   | { readonly id: string; readonly lessonId: LessonId; readonly position: number; readonly type: 'unknown'; readonly rawType: string };
 
 export interface LessonAsset {

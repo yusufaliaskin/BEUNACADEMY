@@ -1,4 +1,4 @@
-import { SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
+import { mapLessonBlockRow, SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
 import { AccountScopeManager } from '@/services/auth/accountScope';
 
 type Tables = Record<string, Record<string, unknown>[]>;
@@ -29,6 +29,16 @@ const courseRow = (id: string, title = `Kurs ${id}`) => ({
   difficulty: 'beginner', language: 'tr', estimated_minutes: 60,
   skills_json: [], published: true, content_version: 1,
   created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z',
+});
+
+it('maps every supported lesson block payload instead of falling back to unknown', () => {
+  const block = (type: string, payload: Record<string, unknown>) => mapLessonBlockRow({
+    id: `b-${type}`, lesson_id: 'l1', position: 1, type, payload_json: payload,
+  } as never);
+  expect(block('summary', { points: ['a', 'b'] })).toMatchObject({ type: 'summary', points: ['a', 'b'] });
+  expect(block('table', { headers: ['A'], rows: [['1']], caption: null })).toMatchObject({ type: 'table', headers: ['A'], rows: [['1']] });
+  expect(block('warning', { title: 'Dikkat', text: 'Metin' })).toMatchObject({ type: 'warning', title: 'Dikkat', text: 'Metin' });
+  expect(block('key_concept', { text: 'Kavram' })).toMatchObject({ type: 'key_concept', text: 'Kavram' });
 });
 
 it('rejects a requested account that does not match the authenticated user before querying', async () => {

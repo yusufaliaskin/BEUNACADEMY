@@ -19,6 +19,7 @@ import type {
   LessonSummary,
   OperationId,
   PaginatedResult,
+  QuizId,
   QuizSummaryDto,
 } from '@/contracts/models';
 import type { CatalogRepository } from '@/contracts/repositories';
@@ -181,7 +182,7 @@ function mapLessonSummaryRow(row: Tables<'lessons'>): LessonSummary {
   };
 }
 
-function mapLessonBlockRow(row: Tables<'lesson_blocks'>): LessonBlock {
+export function mapLessonBlockRow(row: Tables<'lesson_blocks'>): LessonBlock {
   const payload = asRecord(row.payload_json);
   const base = { id: row.id, lessonId: row.lesson_id, position: row.position };
 
@@ -239,6 +240,136 @@ function mapLessonBlockRow(row: Tables<'lesson_blocks'>): LessonBlock {
         src: typeof payload.src === 'string' ? payload.src : '',
         alt: typeof payload.alt === 'string' ? payload.alt : '',
         caption: typeof payload.caption === 'string' ? payload.caption : null,
+      };
+    case 'key_concept':
+    case 'warning':
+      return {
+        ...base,
+        type: row.type,
+        title: typeof payload.title === 'string' ? payload.title : null,
+        text: typeof payload.text === 'string' ? payload.text : '',
+      };
+    case 'quote':
+      return {
+        ...base,
+        type: 'quote',
+        text: typeof payload.text === 'string' ? payload.text : '',
+        author: typeof payload.author === 'string' ? payload.author : null,
+      };
+    case 'quiz_link':
+      return {
+        ...base,
+        type: 'quiz_link',
+        quizId: (typeof payload.quizId === 'string' ? payload.quizId : '') as QuizId,
+        title: typeof payload.title === 'string' ? payload.title : null,
+        description: typeof payload.description === 'string' ? payload.description : null,
+      };
+    case 'table': {
+      const rows = Array.isArray(payload.rows)
+        ? payload.rows.filter(Array.isArray).map((cells) => asStringArray(cells as Json))
+        : [];
+      return {
+        ...base,
+        type: 'table',
+        headers: asStringArray(payload.headers as Json),
+        rows,
+        caption: typeof payload.caption === 'string' ? payload.caption : null,
+      };
+    }
+    case 'expandable':
+      return {
+        ...base,
+        type: 'expandable',
+        title: typeof payload.title === 'string' ? payload.title : '',
+        text: typeof payload.text === 'string' ? payload.text : '',
+      };
+    case 'term':
+      return {
+        ...base,
+        type: 'term',
+        term: typeof payload.term === 'string' ? payload.term : '',
+        definition: typeof payload.definition === 'string' ? payload.definition : '',
+      };
+    case 'knowledge_check': {
+      const options = Array.isArray(payload.options)
+        ? payload.options.map(asRecord).filter((option) => typeof option.label === 'string')
+          .map((option) => ({ label: String(option.label), correct: option.correct === true }))
+        : [];
+      return {
+        ...base,
+        type: 'knowledge_check',
+        question: typeof payload.question === 'string' ? payload.question : '',
+        options,
+        explanation: typeof payload.explanation === 'string' ? payload.explanation : null,
+      };
+    }
+    case 'predict':
+      return {
+        ...base,
+        type: 'predict',
+        code: typeof payload.code === 'string' ? payload.code : '',
+        language: typeof payload.language === 'string' ? payload.language : 'text',
+        expectedOutput: typeof payload.expectedOutput === 'string' ? payload.expectedOutput : '',
+        explanation: typeof payload.explanation === 'string' ? payload.explanation : null,
+      };
+    case 'summary':
+      return { ...base, type: 'summary', points: asStringArray(payload.points as Json) };
+    case 'references': {
+      const items = Array.isArray(payload.items)
+        ? payload.items.map(asRecord).filter((item) => typeof item.title === 'string' && typeof item.url === 'string')
+          .map((item) => ({ title: String(item.title), url: String(item.url) }))
+        : [];
+      return { ...base, type: 'references', items };
+    }
+    case 'comparison': {
+      const rows = Array.isArray(payload.rows)
+        ? payload.rows.map(asRecord).filter((item) => typeof item.label === 'string')
+          .map((item) => ({ label: String(item.label), left: String(item.left ?? ''), right: String(item.right ?? '') }))
+        : [];
+      return {
+        ...base,
+        type: 'comparison',
+        leftTitle: typeof payload.leftTitle === 'string' ? payload.leftTitle : '',
+        rightTitle: typeof payload.rightTitle === 'string' ? payload.rightTitle : '',
+        rows,
+      };
+    }
+    case 'steps': {
+      const steps = Array.isArray(payload.steps)
+        ? payload.steps.map(asRecord).filter((step) => typeof step.title === 'string')
+          .map((step) => ({ title: String(step.title), description: String(step.description ?? '') }))
+        : [];
+      return { ...base, type: 'steps', steps };
+    }
+    case 'flashcards': {
+      const cards = Array.isArray(payload.cards)
+        ? payload.cards.map(asRecord).filter((card) => typeof card.front === 'string' && typeof card.back === 'string')
+          .map((card, index) => ({ id: typeof card.id === 'string' ? card.id : `${row.id}-card-${index}`, front: String(card.front), back: String(card.back) }))
+        : [];
+      return { ...base, type: 'flashcards', cards };
+    }
+    case 'practice':
+      return {
+        ...base,
+        type: 'practice',
+        objective: typeof payload.objective === 'string' ? payload.objective : '',
+        requirements: asStringArray(payload.requirements as Json),
+        deliverables: asStringArray(payload.deliverables as Json),
+      };
+    case 'youtube':
+      return {
+        ...base,
+        type: 'youtube',
+        videoId: typeof payload.videoId === 'string' ? payload.videoId : '',
+        title: typeof payload.title === 'string' ? payload.title : null,
+      };
+    case 'resource':
+      return {
+        ...base,
+        type: 'resource',
+        title: typeof payload.title === 'string' ? payload.title : '',
+        uri: typeof payload.uri === 'string' ? payload.uri : '',
+        description: typeof payload.description === 'string' ? payload.description : null,
       };
     default:
       return {

@@ -6,6 +6,11 @@ const sql = fs.readFileSync(
   'utf8',
 );
 
+const finalResultSql = fs.readFileSync(
+  path.resolve(__dirname, '../../supabase/migrations/0034_v122_final_result_review_privacy.sql'),
+  'utf8',
+);
+
 describe('assessment RPC privacy contract', () => {
   it('defines internal safe payload and option helpers', () => {
     expect(sql).toContain('api_public_question_payload');
@@ -34,5 +39,15 @@ describe('assessment RPC privacy contract', () => {
   it('never exposes answer flags', () => {
     expect(sql).not.toContain("'is_correct'");
     expect(sql).not.toContain('match_key');
+  });
+
+  it('keeps final history review free of answer keys', () => {
+    expect(finalResultSql).toContain('create or replace function public.api_final_result');
+    expect(finalResultSql).toContain("'questionId', q.id");
+    expect(finalResultSql).toContain("'pointsAwarded'");
+    expect(finalResultSql).not.toContain("'correctAnswer'");
+    expect(finalResultSql).not.toContain("'options'");
+    expect(finalResultSql).not.toContain("'payload'");
+    expect(finalResultSql).not.toContain('match_key');
   });
 });
