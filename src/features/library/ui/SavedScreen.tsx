@@ -192,6 +192,7 @@ export function SavedScreen({
           ]}
           renderItem={({ item }) => (
             <CourseCard
+              courseId={item.course?.id ?? item.bookmark.itemId}
               variant="list"
               title={item.course?.title ?? item.bookmark.itemId}
               categoryName={item.course?.category?.name}

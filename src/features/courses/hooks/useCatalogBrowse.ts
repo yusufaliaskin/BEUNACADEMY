@@ -55,12 +55,12 @@ export function useCatalogBrowse(
       if (!fallbackRepo) throw unavailableError();
       return unwrap(await fallbackRepo.listCategories()).map(fromLegacyCategory);
     },
-    enabled: enabled && Boolean(publicRepo || fallbackRepo), staleTime: 60_000,
+    enabled: enabled && Boolean(publicRepo || fallbackRepo), staleTime: 5 * 60_000,
   });
   const coursesQuery = useQuery<PaginatedResult<PublicCatalogCourseSummary>, AppError>({
     queryKey: ['catalog-browse', source, accountId ?? 'public', 'courses', query],
     queryFn: async () => unwrap(await listFrom(publicRepo, fallbackRepo, query, accountId)),
-    enabled: enabled && Boolean(publicRepo || fallbackRepo), staleTime: 60_000,
+    enabled: enabled && Boolean(publicRepo || fallbackRepo), staleTime: 5 * 60_000,
   });
   const listCourses = useMemo(() => (nextQuery: CourseListQuery) => listFrom(publicRepo, fallbackRepo, nextQuery, accountId), [accountId, fallbackRepo, publicRepo]);
   return { categoriesQuery, coursesQuery, listCourses };
@@ -74,6 +74,6 @@ export function usePublicCourse(repo: PublicCatalogRepository | null, slug: stri
       return unwrap(await repo.getCourse(slug));
     },
     enabled: enabled && Boolean(repo) && slug.trim().length > 0,
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
   });
 }

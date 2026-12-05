@@ -6,11 +6,13 @@ import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-c
 import type { AuthSession, ThemePreference } from '@/contracts';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { AppServicesProvider } from '@/providers/AppServicesProvider';
-import { AuthGateProvider, type AuthGateStatus } from '@/providers/AuthGateContext';
+import { AuthGateProvider, useAuthGate, type AuthGateStatus } from '@/providers/AuthGateContext';
 import { UpdateProvider } from '@/features/updates/providers/UpdateProvider';
 import { UpdateAvailableModal } from '@/features/updates/ui/UpdateAvailableModal';
 import { LegalConsentGate } from '@/features/legal/ui/LegalConsentGate';
 import { AppLockProvider } from '@/providers/AppLockProvider';
+import { SupabaseCourseLikeRepository } from '@/features/course-likes/data/supabaseCourseLikeRepository';
+import { CourseLikeProvider } from '@/features/course-likes/providers/CourseLikeProvider';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { MotionPreferenceBridge } from '@/providers/MotionPreferenceBridge';
 import { ThemePreferenceBridge } from '@/providers/ThemePreferenceBridge';
@@ -34,9 +36,19 @@ interface RootProvidersProps {
  * Root provider composition:
  * GestureHandlerRootView -> SafeAreaProvider -> ThemeProvider -> ErrorBoundary -> AuthGateProvider -> QueryClientProvider -> AppServicesProvider.
  */
+function CourseLikesBridge({ children }: { readonly children: React.ReactNode }) {
+  const { session } = useAuthGate();
+  const repo = React.useMemo(() => new SupabaseCourseLikeRepository(), []);
+  return (
+    <CourseLikeProvider repo={repo} accountId={session?.user.id ?? null}>
+      {children}
+    </CourseLikeProvider>
+  );
+}
+
 export function RootProviders({
   children,
-  initialThemePreference = 'light',
+  initialThemePreference = 'system',
   initialAuthStatus,
   resolveSession,
   services,
@@ -105,7 +117,7 @@ export function RootProviders({
                   <MotionPreferenceBridge />
                   <ThemePreferenceBridge />
                   <LanguagePreferenceBridge />
-                  {children}
+                  <CourseLikesBridge>{children}</CourseLikesBridge>
                 </AppServicesProvider>
               </QueryClientProvider>
             </AuthGateProvider>

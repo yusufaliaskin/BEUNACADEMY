@@ -1001,7 +1001,7 @@ describe('F3 — Discovery, Search, Course & Library UI', () => {
       expect(mockPush).toHaveBeenCalledWith({ pathname: '/lesson/[id]', params: { id: 'lesson-2', courseId: 'course-1' } });
     });
 
-    it('loads the latest real lesson for the home continue card', async () => {
+    it('loads enrolled courses for the home carousel', async () => {
       const detail = makeCourseDetail(true);
       const listLearnerCourses = jest.fn().mockResolvedValue(ok({
         items: [{ course: detail.course, progress: detail.progress!, lastLessonTitle: 'Bağlı Listeler' }],
@@ -1010,8 +1010,10 @@ describe('F3 — Discovery, Search, Course & Library UI', () => {
       const { catalogRepo, bookmarkRepo, profileRepo } = makeMockRepos({ listLearnerCourses });
       await renderWithProviders(<HomeScreen catalogRepo={catalogRepo} bookmarkRepo={bookmarkRepo}
         profileRepo={profileRepo} accountIdOverride="user-1" />);
-      await waitFor(() => expect(screen.getByText('Bağlı Listeler')).toBeTruthy());
+      await waitFor(() => expect(screen.getByTestId('home-enrolled-course-1')).toBeTruthy());
       expect(listLearnerCourses).toHaveBeenCalledWith('user-1', 0, false, true);
+      await fireEvent.press(screen.getByTestId('home-enrolled-course-1'));
+      expect(mockPush).toHaveBeenCalledWith({ pathname: '/lesson/[id]', params: { id: 'lesson-2', courseId: 'course-1' } });
     });
 
     it('isolates MyLearning entries by account and switches Devam Eden / Tamamlanan segments', async () => {

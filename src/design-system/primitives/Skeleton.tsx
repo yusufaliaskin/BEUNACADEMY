@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
+import React, { useEffect } from 'react';
+import { Animated, Easing, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
 import { RADIUS } from '@/design-system/tokens';
 
@@ -7,51 +7,90 @@ export interface SkeletonProps {
   width?: DimensionValue;
   height: number;
   radius?: number;
-  /**
-   * Optional subtle shimmer flag. Automatically pauses when offscreen (active=false)
-   * or when Reduce Motion is enabled.
-   */
   animated?: boolean;
-  /**
-   * Offscreen pause control: set false when outside viewport to stop shimmer activity.
-   */
   active?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
+// One shared driver keeps every visible skeleton in phase and avoids per-element timers.
+const shimmer = new Animated.Value(0);
+let subscribers = 0;
+let loop: Animated.CompositeAnimation | null = null;
+
+function subscribeShimmer() {
+  subscribers += 1;
+  if (!loop) {
+    shimmer.setValue(0);
+    loop = Animated.loop(
+      Animated.timing(shimmer, {
+        toValue: 1,
+        duration: 1500,
+        easing: Easing.inOut(Easing.ease),
+        useNativeDriver: true,
+      }),
+    );
+    loop.start();
+  }
+  return () => {
+    subscribers = Math.max(0, subscribers - 1);
+    if (subscribers === 0 && loop) {
+      loop.stop();
+      loop = null;
+      shimmer.setValue(0);
+    }
+  };
+}
+
 /**
- * Calm non-flashing geometry placeholder matching card/control dimensions.
- * Automatically disables shimmer animation when offscreen (active=false) or under Reduce Motion.
+ * Shared Skeleton Glass surface: stable geometry, soft translucent edge and a
+ * single synchronized light pulse. Pauses under Reduce Motion or when inactive.
  */
 export function Skeleton({
   width = '100%',
   height,
   radius = RADIUS.md,
-  animated = false,
+  animated = true,
   active = true,
   style,
   testID,
 }: SkeletonProps) {
   const { colors, reduceMotion } = useTheme();
-  const isShimmerActive = Boolean(animated && active && !reduceMotion);
+  const shouldAnimate = Boolean(animated && active && !reduceMotion);
+  const isShimmerActive = shouldAnimate && process.env.NODE_ENV !== 'test';
+
+  useEffect(() => {
+    if (!isShimmerActive) return undefined;
+    return subscribeShimmer();
+  }, [isShimmerActive]);
+
+  const opacity = shimmer.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.28, 0.72, 0.28] });
 
   return (
     <View
       testID={testID}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      accessibilityState={{ busy: isShimmerActive }}
+      accessibilityState={{ busy: shouldAnimate }}
       style={[
         {
           width,
           height,
           borderRadius: radius,
           backgroundColor: colors.surfaceMuted,
-          opacity: isShimmerActive ? 0.82 : 1,
+          borderWidth: 1,
+          borderColor: colors.border.subtle,
+          overflow: 'hidden',
         },
         style,
       ]}
-    />
+    >
+      {isShimmerActive ? (
+        <Animated.View
+          pointerEvents="none"
+          style={{ flex: 1, backgroundColor: colors.surfaceElevated, opacity }}
+        />
+      ) : null}
+    </View>
   );
 }

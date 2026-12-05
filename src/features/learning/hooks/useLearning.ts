@@ -30,13 +30,19 @@ export function learningQueryKeys(accountId: UserId | null) {
 }
 
 /** Marks a lesson as started (`in_progress`) via `mark_lesson_started_v2` returning server revision. */
-export function useMarkLessonStarted(repo: LearningRepository) {
+export function useMarkLessonStarted(repo: LearningRepository, accountId?: UserId | null) {
+  const queryClient = useQueryClient();
   return useMutation<
     LessonProgress,
     AppError,
     { readonly lessonId: LessonId; readonly operationId: OperationId }
   >({
     mutationFn: async (input) => unwrapResult(await repo.markLessonStarted(input)),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['account', accountId ?? 'anonymous', 'learner-courses'],
+      });
+    },
   });
 }
 
@@ -61,6 +67,11 @@ export function useCompleteLesson(
           queryKey: accountKeys.lessonDetail(courseId, variables.lessonId),
         });
       }
+      // Home's Continue card and My Learning read the learner-courses pages;
+      // leaving them stale makes "Devam Et" reopen the lesson just completed.
+      void queryClient.invalidateQueries({
+        queryKey: ['account', accountId ?? 'anonymous', 'learner-courses'],
+      });
     },
   });
 }

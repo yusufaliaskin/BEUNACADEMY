@@ -97,6 +97,13 @@ export function ProfileScreen({
       />
       <Divider />
       <ListRow
+        title="Beğenilen Kurslar"
+        leading={<Icon name="heart-outline" size={20} tone="secondary" />}
+        subtitle="Beğendiğiniz kurslar"
+        onPress={() => router.push('/profile/liked-courses' as never)}
+      />
+      <Divider />
+      <ListRow
         title="Bildirimler"
         leading={<Icon name="notifications-outline" size={20} tone="secondary" />}
         subtitle="Duyurular ve güncellemeler"

@@ -1299,7 +1299,7 @@ describe('F4 — Ders Okuyucu, Video/Notlar ve 7 Quiz Tipi UI', () => {
 
       await waitFor(() => {
         expect(learningRepo.markLessonStarted).toHaveBeenCalled();
-        expect(screen.getByText('Devam et')).toBeTruthy();
+        expect(screen.queryByTestId('lesson-start-resume-btn')).toBeNull();
       });
 
       await fireEvent.press(screen.getByTestId('video-seek-forward-btn'));

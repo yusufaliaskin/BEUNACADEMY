@@ -413,6 +413,7 @@ export function ExploreScreen({
           renderItem={({ item }) => (
             <View style={numColumns > 1 ? styles.gridItem : undefined}>
               <CourseCard
+                courseId={item.id}
                 variant={viewMode}
                 title={item.title}
                 categoryName={item.category?.name}

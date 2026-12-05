@@ -33,6 +33,8 @@ import {
 } from '@/design-system/primitives';
 import { CourseCover, getSubjectVisual } from '@/design-system/learning';
 import { courseCoverVariant } from '@/design-system/learning/courseCoverVariants';
+import { CourseLikeButton } from '@/design-system/learning/CourseLikeButton';
+import { useCourseLikeState } from '@/design-system/learning/CourseLikeContext';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import {
   buildBookmarkLookup,
@@ -114,6 +116,7 @@ function AuthenticatedCourseDetailScreen({
 
   const detail = detailQuery.data;
   const online = useOnlineStatus();
+  const likeState = useCourseLikeState(courseId);
   const isBookmarked = detail
     ? bookmarkLookup.has(detail.course.id) || (bookmarksQuery.data === undefined && detail.bookmarked)
     : false;
@@ -227,6 +230,15 @@ function AuthenticatedCourseDetailScreen({
         rightSlot={
           detail ? (
             <>
+              {likeState.canLike ? (
+                <CourseLikeButton
+                  liked={likeState.liked}
+                  count={likeState.count}
+                  busy={likeState.busy}
+                  onPress={() => likeState.toggleLike?.()}
+                  testID="course-like-button"
+                />
+              ) : null}
               <IconButton
                 name="share-outline"
                 accessibilityLabel="Paylaş"

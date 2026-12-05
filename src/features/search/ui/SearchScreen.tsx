@@ -385,6 +385,7 @@ export function SearchScreen({
           ]}
           renderItem={({ item }) => (
             <CourseCard
+              courseId={item.id}
               variant="list"
               title={item.title}
               categoryName={item.category?.name}

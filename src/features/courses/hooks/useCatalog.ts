@@ -51,7 +51,7 @@ export function useCourses(
   return useQuery<PaginatedResult<CourseSummary>, AppError>({
     queryKey: accountQueryKeys(accountId).courses(query),
     queryFn: async () => unwrapResult(await repo.listCourses(query)),
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
   });
 }
 
@@ -66,7 +66,7 @@ export function useCourseDetail(
     queryKey: accountQueryKeys(accountId).courseDetail(courseIdOrSlug),
     queryFn: async () => unwrapResult(await repo.getCourse(courseIdOrSlug)),
     enabled: (options?.enabled ?? true) && courseIdOrSlug.trim().length > 0,
-    staleTime: 30_000,
+    staleTime: 5 * 60_000,
   });
 }
 
@@ -81,7 +81,7 @@ export function useLessonDetail(
     queryKey: accountQueryKeys(accountId).lessonDetail(courseId, lessonId),
     queryFn: async () => unwrapResult(await repo.getLesson(courseId, lessonId)),
     enabled: courseId.trim().length > 0 && lessonId.trim().length > 0,
-    staleTime: 30_000,
+    staleTime: 2 * 60_000,
   });
 }
 

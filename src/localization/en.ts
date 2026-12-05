@@ -1057,4 +1057,11 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   "İnternet bağlantısı yok. Bağlantı kurulduğunda öğrenimleriniz yeniden yüklenecek.": "No internet connection. Your learning will reload when the connection returns.",
   "İnternet bağlantısı yok. Bağlantı kurulduğunda kurs yeniden yüklenecek.": "No internet connection. The course will reload when the connection returns.",
   "İnternet bağlantısı yok. Bağlantı kurulduğunda içerikler yüklenecek.": "No internet connection. Content will load when the connection returns.",
+  "Beğenilen Kurslar": "Liked Courses",
+  "Beğendiğiniz kurslar": "Courses you liked",
+  "Beğenilen kurs yok": "No liked courses",
+  "Kurs kartlarındaki kalp simgesiyle beğendiğiniz kurslar burada listelenir.": "Courses you like with the heart icon on course cards appear here.",
+  "Beğenilen kursları görmek için oturum açın.": "Sign in to view liked courses.",
+  "Beğen": "Like",
+  "Öğrenmeye Devam Et": "Continue Learning",
 };

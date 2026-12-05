@@ -291,8 +291,8 @@ function LessonScreenContent({
     const timer = setTimeout(() => setLoadTimedOut(true), 12000);
     return () => clearTimeout(timer);
   }, [detailQuery.isLoading, lessonId]);
-  const markStartedMutation = useMarkLessonStarted(resolvedLearningRepo);
-  const completeLessonMutation = useCompleteLesson(resolvedLearningRepo, accountId, courseId);
+  const markStartedMutation = useMarkLessonStarted(resolvedLearningRepo, accountId);
+  const completeLessonMutation = useCompleteLesson(resolvedLearningRepo, accountId, effectiveCourseId);
   const [startedLocally, setStartedLocally] = useState(false);
   const [completedLocally, setCompletedLocally] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState<string | null>(null);
@@ -537,10 +537,10 @@ function LessonScreenContent({
             </View>
           ) : null}
 
-          {!isCompleted ? (
+          {!isCompleted && !isInProgress ? (
             <Button
               testID="lesson-start-resume-btn"
-              label={isInProgress ? TR_STRINGS.learning.resume : TR_STRINGS.learning.start}
+              label={TR_STRINGS.learning.start}
               variant="secondary"
               size="md"
               loading={markStartedMutation.isPending}

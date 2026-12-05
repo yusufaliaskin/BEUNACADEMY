@@ -109,6 +109,20 @@ export function HomeScreen({
   const completedLearnerQuery = useLearnerCourses(resolvedCatalogRepo, accountId, true, Boolean(accountId) && continueLearningOverride === undefined, false);
   const latest = learnerQuery.data?.pages.flatMap((page) => page.items)[0];
   const completedLearnerCount = completedLearnerQuery.data?.pages.flatMap((page) => page.items).length ?? 0;
+  const enrolledEntries = (() => {
+    const active = learnerQuery.data?.pages.flatMap((page) => page.items) ?? [];
+    const completed = completedLearnerQuery.data?.pages.flatMap((page) => page.items) ?? [];
+    const merged = new Map<string, (typeof active)[number]>();
+    for (const entry of [...active, ...completed]) {
+      if (!merged.has(entry.course.id)) merged.set(entry.course.id, entry);
+    }
+    return [...merged.values()].sort((a, b) => {
+      const aActive = a.progress.completedAt ? 1 : 0;
+      const bActive = b.progress.completedAt ? 1 : 0;
+      if (aActive !== bActive) return aActive - bActive;
+      return (b.progress.lastActivityAt ?? '').localeCompare(a.progress.lastActivityAt ?? '');
+    });
+  })();
   const continueLearning = continueLearningOverride !== undefined
     ? continueLearningOverride
     : latest
@@ -125,7 +139,7 @@ export function HomeScreen({
   const notificationsQuery = useQuery({
     queryKey: ['account', accountId, 'notifications', 'home-inbox'],
     enabled: Boolean(accountId && notificationsRepo),
-    staleTime: 30_000,
+    staleTime: 60_000,
     queryFn: async () => {
       const result = await notificationsRepo!.listNotifications({ limit: 50 });
       if (!result.ok) throw result.error;
@@ -173,6 +187,18 @@ export function HomeScreen({
         },
       },
     );
+  };
+
+  const handleOpenEnrolled = (entry: (typeof enrolledEntries)[number]) => {
+    if (entry.progress.completedAt) {
+      router.push(`/course/${entry.course.id}`);
+      return;
+    }
+    if (entry.progress.lastLessonId) {
+      router.push({ pathname: '/lesson/[id]', params: { id: entry.progress.lastLessonId, courseId: entry.course.id } });
+      return;
+    }
+    router.push(`/course/${entry.course.id}`);
   };
 
   const handleContinue = () => {
@@ -306,7 +332,7 @@ export function HomeScreen({
       ) : (
         <>
           <View style={styles.section}>
-            {continueLearning ? (
+            {continueLearningOverride !== undefined && continueLearning ? (
               <ContinueCard
                 courseTitle={continueLearning.courseTitle}
                 lessonTitle={continueLearning.lessonTitle}
@@ -316,6 +342,35 @@ export function HomeScreen({
                 onContinue={handleContinue}
                 testID="home-continue-card"
               />
+            ) : accountId && enrolledEntries.length > 0 ? (
+              <View style={styles.enrolledSection} testID="home-enrolled-carousel">
+                <View style={styles.sectionHeaderRow}>
+                  <Text variant="sectionTitle">Öğrenmeye Devam Et</Text>
+                  <Button label="Tümü" variant="ghost" size="md" onPress={() => router.push('/(tabs)/my-learning')} testID="home-enrolled-all" />
+                </View>
+                <FlatList
+                  horizontal
+                  data={enrolledEntries}
+                  keyExtractor={(item) => item.course.id}
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.enrolledRail}
+                  renderItem={({ item }) => (
+                    <CourseCard
+                      courseId={item.course.id}
+                      variant="rail"
+                      title={item.course.title}
+                      categoryName={item.course.category?.name}
+                      categorySlug={item.course.category?.slug}
+                      difficultyLabel={item.progress.completedAt ? 'Tamamlandı' : DIFFICULTY_LABELS[item.course.difficulty]}
+                      coverUrl={item.course.coverUrl}
+                      estimatedMinutes={item.course.estimatedMinutes}
+                      progressPercent={item.progress.percent}
+                      onPress={() => handleOpenEnrolled(item)}
+                      testID={`home-enrolled-${item.course.id}`}
+                    />
+                  )}
+                />
+              </View>
             ) : !accountId && continueLearningOverride === undefined ? (
               <HomeLearnerNotice
                 testID="home-guest-discovery"
@@ -411,6 +466,7 @@ export function HomeScreen({
                 contentContainerStyle={[styles.railContent, { paddingRight: getHorizontalPadding(viewportWidth) }]}
                 renderItem={({ item }) => (
                   <CourseCard
+                    courseId={item.id}
                     variant="rail"
                     title={item.title}
                     categoryName={item.category?.name}
@@ -489,6 +545,9 @@ function HomeLearnerNotice({
 }
 
 const styles = StyleSheet.create({
+  enrolledSection: { gap: SPACING.md },
+  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  enrolledRail: { gap: SPACING.md, paddingRight: SPACING.lg },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',

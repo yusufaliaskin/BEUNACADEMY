@@ -85,9 +85,9 @@ it('does not reset while the account is unchanged', async () => {
   expect(renderedTheme()).toBe('dark');
 });
 
-it('keeps the neutral default on first boot without an account', async () => {
+it('keeps the system default on first boot without an account', async () => {
   mockAccountId = null;
   mockPreference = 'dark';
   await render(<Tree />);
-  expect(renderedTheme()).toBe('light');
+  expect(renderedTheme()).toBe('system');
 });

@@ -106,14 +106,14 @@ describe('V2 Adaptive Layout, White-First Default & AppServicesProvider', () => 
     expect(m1200.dialogMaxWidth).toBe(520);
   });
 
-  it('defaults RootProviders to white-first light theme (#FFFFFF) and wires AppServicesProvider', async () => {
+  it('defaults RootProviders to the system theme and wires AppServicesProvider', async () => {
     await render(
       <RootProviders initialAuthStatus="unauthenticated">
         <DefaultThemeAndServicesProbe />
       </RootProviders>,
     );
 
-    expect(screen.getByTestId('default-pref').props.children).toBe('light');
+    expect(screen.getByTestId('default-pref').props.children).toBe('system');
     expect(screen.getByTestId('default-mode').props.children).toBe('light');
     expect(screen.getByTestId('default-canvas').props.children).toBe('#FFFFFF');
     expect(screen.getByTestId('has-services').props.children).toBe('true');

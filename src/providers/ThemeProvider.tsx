@@ -43,7 +43,7 @@ export interface ThemeProviderProps {
 
 export function ThemeProvider({
   children,
-  initialPreference = 'light',
+  initialPreference = 'system',
   initialHighContrast = false,
   initialReduceMotion = false,
   initialReduceTransparency = false,

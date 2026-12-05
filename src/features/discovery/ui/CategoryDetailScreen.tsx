@@ -231,6 +231,7 @@ function RemoteCategoryDetailScreen({
           renderItem={({ item }) => (
             <View style={numColumns > 1 ? styles.gridItem : undefined}>
               <CourseCard
+              courseId={item.id}
                 variant={viewMode}
                 title={item.title}
                 categoryName={item.category?.name}
@@ -344,7 +345,7 @@ function LocalCategoryDetailScreen({ categoryId, repo }: { categoryId: string; r
       ) : <FlatList key={`local-category-${numColumns}`} data={items} numColumns={numColumns}
         keyExtractor={(item) => item.id} columnWrapperStyle={numColumns > 1 ? styles.columnGap : undefined}
         contentContainerStyle={styles.listContent} renderItem={({ item }) => <View style={numColumns > 1 ? styles.gridItem : undefined}>
-          <CourseCard variant={viewMode} title={item.title} categoryName={item.category?.name} categorySlug={item.category?.slug}
+          <CourseCard courseId={item.id} variant={viewMode} title={item.title} categoryName={item.category?.name} categorySlug={item.category?.slug}
             difficultyLabel={DIFFICULTY_LABELS[item.difficulty]} coverUrl={item.coverUrl} estimatedMinutes={item.estimatedMinutes}
             onPress={() => router.push(`/course/${item.slug}`)} testID={`category-course-${item.id}`} />
         </View>}

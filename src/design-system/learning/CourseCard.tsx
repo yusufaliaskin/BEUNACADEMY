@@ -10,11 +10,14 @@ import { Progress } from '@/design-system/primitives/Progress';
 import { Text } from '@/design-system/primitives/Text';
 import { CourseCover } from './CourseCover';
 import { courseCoverVariant } from './courseCoverVariants';
+import { CourseLikeButton } from './CourseLikeButton';
+import { useCourseLikeState } from './CourseLikeContext';
 import { getSubjectVisual } from './subjectVisuals';
 
 export type CourseCardVariant = 'rail' | 'grid' | 'list';
 
 export interface CourseCardProps {
+  courseId?: string;
   title: string;
   variant?: CourseCardVariant;
   categoryName?: string | null;
@@ -54,6 +57,7 @@ function buildMetadataLine(
  * Bookmark button is an independent touch target that does not fire card onPress.
  */
 export function CourseCard({
+  courseId,
   title,
   variant = 'rail',
   categoryName,
@@ -82,6 +86,8 @@ export function CourseCard({
   const coverTestID = testID ? `${testID}-cover-image` : 'course-card-cover-image';
   const metadata = buildMetadataLine(lessonCount, estimatedMinutes, difficultyLabel);
   const subject = getSubjectVisual(categorySlug ?? categoryName);
+  const likeState = useCourseLikeState(courseId ?? '');
+  const showLike = Boolean(courseId && likeState.canLike);
   const bookmarkLabel = bookmarked
     ? TR_STRINGS.common.bookmarkRemove
     : TR_STRINGS.common.bookmarkAdd;
@@ -142,13 +148,26 @@ export function CourseCard({
             ) : null}
           </View>
         </Pressable>
-        {onBookmarkPress ? (
-          <IconButton
-            name={bookmarked ? 'bookmark' : 'bookmark-outline'}
-            selected={bookmarked}
-            accessibilityLabel={bookmarkLabel}
-            onPress={onBookmarkPress}
-          />
+        {showLike || onBookmarkPress ? (
+          <View style={styles.listActions}>
+            {showLike ? (
+              <CourseLikeButton
+                liked={likeState.liked}
+                count={likeState.count}
+                busy={likeState.busy}
+                onPress={() => likeState.toggleLike?.()}
+                testID={testID ? `${testID}-like` : 'course-card-like'}
+              />
+            ) : null}
+            {onBookmarkPress ? (
+              <IconButton
+                name={bookmarked ? 'bookmark' : 'bookmark-outline'}
+                selected={bookmarked}
+                accessibilityLabel={bookmarkLabel}
+                onPress={onBookmarkPress}
+              />
+            ) : null}
+          </View>
         ) : null}
       </Animated.View>
     );
@@ -223,15 +242,26 @@ export function CourseCard({
           ) : null}
         </View>
       </Pressable>
-      {onBookmarkPress ? (
-        <View style={styles.floatingBookmark}>
-          <IconButton
-            name={bookmarked ? 'bookmark' : 'bookmark-outline'}
-            variant="surface"
-            selected={bookmarked}
-            accessibilityLabel={bookmarkLabel}
-            onPress={onBookmarkPress}
-          />
+      {showLike || onBookmarkPress ? (
+        <View style={styles.floatingActions}>
+          {showLike ? (
+            <CourseLikeButton
+              liked={likeState.liked}
+              count={likeState.count}
+              busy={likeState.busy}
+              onPress={() => likeState.toggleLike?.()}
+              testID={testID ? `${testID}-like` : 'course-card-like'}
+            />
+          ) : null}
+          {onBookmarkPress ? (
+            <IconButton
+              name={bookmarked ? 'bookmark' : 'bookmark-outline'}
+              variant="surface"
+              selected={bookmarked}
+              accessibilityLabel={bookmarkLabel}
+              onPress={onBookmarkPress}
+            />
+          ) : null}
         </View>
       ) : null}
     </Animated.View>
@@ -264,10 +294,17 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'space-between',
   },
-  floatingBookmark: {
+  floatingActions: {
     position: 'absolute',
-    top: SPACING.md,
-    right: SPACING.md,
+    top: SPACING.sm,
+    right: SPACING.sm,
+    alignItems: 'flex-end',
+    gap: SPACING.xs,
+  },
+  listActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
   },
   listOuter: {
     flexDirection: 'row',

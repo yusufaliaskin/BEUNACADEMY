@@ -154,6 +154,7 @@ export function MyLearningScreen({
           ]}
           renderItem={({ item }) => (
             <CourseCard
+              courseId={item.course.id}
               variant="list"
               title={item.course.title}
               categoryName={item.lastLessonTitle ?? item.course.category?.name}

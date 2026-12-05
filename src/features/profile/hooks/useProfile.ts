@@ -27,7 +27,7 @@ export function useProfile(repo: SupabaseProfileRepository, accountId: UserId | 
     queryKey: profileQueryKeys(accountId).profile,
     queryFn: async () => unwrapResult(await repo.getProfile(accountId)),
     enabled: Boolean(accountId),
-    staleTime: 60_000,
+    staleTime: 3 * 60_000,
   });
 }
 
