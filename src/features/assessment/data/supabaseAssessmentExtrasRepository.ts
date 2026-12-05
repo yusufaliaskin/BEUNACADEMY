@@ -17,6 +17,7 @@ import type { Database, Json } from '@/data/supabase/database.types';
 import {
   mapSharedQuestionList,
   mapSharedQuizError,
+  toSharedQuizResponses,
 } from '@/features/assessment/data/supabaseAssessmentRepository';
 import { AccountScopeManager, defaultAccountScopeManager } from '@/services/auth/accountScope';
 import { getSupabaseClient } from '@/services/supabase/client';
@@ -230,7 +231,7 @@ export class SupabaseAssessmentExtrasRepository {
     return this.guard(async (client) => {
       const { data, error } = await this.rpc(client).rpc('api_practice_submit', {
         p_attempt: input.attemptId,
-        p_answers: input.answers as unknown as Json,
+        p_answers: toSharedQuizResponses(input.answers) as unknown as Json,
       });
       if (error) throw error;
       const obj = asRecord(data);
@@ -294,7 +295,7 @@ export class SupabaseAssessmentExtrasRepository {
     return this.guard(async (client) => {
       const { data, error } = await this.rpc(client).rpc('api_final_submit', {
         p_attempt: input.attemptId,
-        p_answers: input.answers as unknown as Json,
+        p_answers: toSharedQuizResponses(input.answers) as unknown as Json,
       });
       if (error) throw error;
       return ok(this.mapFinalResult(data, input.attemptId));

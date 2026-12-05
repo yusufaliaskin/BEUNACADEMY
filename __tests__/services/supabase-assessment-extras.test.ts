@@ -89,6 +89,31 @@ describe('SupabaseAssessmentExtrasRepository', () => {
     }
   });
 
+  it('maps canonical final answers to the shared submission shape', async () => {
+    const { client, rpc } = makeClient((fn) => {
+      if (fn !== 'api_final_submit') throw new Error(`unexpected rpc ${fn}`);
+      return {
+        data: { attemptId: 'a1', finalId: 'f1', score: 10, maxScore: 10, percent: 100, passPercent: 70, passed: true, review: [] },
+        error: null,
+      };
+    });
+    const repo = new SupabaseAssessmentExtrasRepository({ client, accountScope: scopeFor() });
+    await repo.submitFinal({
+      attemptId: 'a1',
+      answers: {
+        q1: { type: 'single', selectedOptionId: 'o1' },
+        q2: { type: 'multiple', selectedOptionIds: ['o2', 'o3'] },
+        q3: { type: 'fill', text: 'cevap' },
+      },
+    });
+    const call = rpc.mock.calls.find((entry) => entry[0] === 'api_final_submit');
+    expect(call?.[1]?.p_answers).toEqual({
+      q1: { optionId: 'o1' },
+      q2: { optionIds: ['o2', 'o3'] },
+      q3: { text: 'cevap' },
+    });
+  });
+
   it('maps final intro/start/submit and reports completion policy state', async () => {
     const { client } = makeClient((fn) => {
       if (fn === 'api_final_intro') {
