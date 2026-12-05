@@ -23,6 +23,15 @@ async function boot(page) {
 
 async function mask(page) {
   await page.evaluate(() => {
+    if (!document.getElementById('qa-privacy-style')) {
+      const style = document.createElement('style');
+      style.id = 'qa-privacy-style';
+      style.textContent = [
+        '[data-testid="settings-account-email"] { filter: blur(7px) !important; }',
+        '[data-testid^="studio-student-name-"] { filter: blur(7px) !important; }',
+      ].join('\n');
+      document.head.appendChild(style);
+    }
     const emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     let node = walker.nextNode();
@@ -39,6 +48,11 @@ async function mask(page) {
 }
 
 async function shot(page, id) {
+  await page.evaluate(async () => {
+    const images = Array.from(document.images).filter((image) => image.src.includes('/course-covers/'));
+    await Promise.all(images.map((image) => image.decode().catch(() => undefined)));
+  }).catch(() => undefined);
+  await page.waitForTimeout(260);
   await mask(page);
   fs.mkdirSync(OUT, { recursive: true });
   const file = path.join(OUT, `${id}.png`);

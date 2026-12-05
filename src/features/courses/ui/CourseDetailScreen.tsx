@@ -32,6 +32,7 @@ import {
   Text,
 } from '@/design-system/primitives';
 import { CourseCover, getSubjectVisual } from '@/design-system/learning';
+import { courseCoverVariant } from '@/design-system/learning/courseCoverVariants';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import {
   buildBookmarkLookup,
@@ -117,11 +118,9 @@ function AuthenticatedCourseDetailScreen({
     ? bookmarkLookup.has(detail.course.id) || (bookmarksQuery.data === undefined && detail.bookmarked)
     : false;
 
-  const showOfflineBanner =
-    !online ||
-    isOffline ||
-    Boolean(session?.isOfflineCached) ||
-    isOfflineError(detailQuery.error);
+  const showOfflineBanner = !online
+    ? Boolean(detail)
+    : isOffline || Boolean(session?.isOfflineCached) || isOfflineError(detailQuery.error);
 
   const firstLessonId = useMemo(() => {
     if (!detail) return null;
@@ -306,7 +305,7 @@ function AuthenticatedCourseDetailScreen({
             />
             {detail.course.coverUrl ? (
               <Image
-                source={{ uri: detail.course.coverUrl }}
+                source={{ uri: courseCoverVariant(detail.course.coverUrl, 960) ?? detail.course.coverUrl }}
                 style={styles.coverOverlay}
                 resizeMode="cover"
                 accessibilityLabel={detail.course.title}
@@ -653,7 +652,7 @@ function PublicCourseMetadata({
           tone={getSubjectVisual(detail.category?.name ?? detail.title).tone}
         />
         {detail.coverUrl ? (
-          <Image source={{ uri: detail.coverUrl }} style={styles.coverOverlay} resizeMode="cover" accessibilityLabel={detail.title} />
+          <Image source={{ uri: courseCoverVariant(detail.coverUrl, 960) ?? detail.coverUrl }} style={styles.coverOverlay} resizeMode="cover" accessibilityLabel={detail.title} />
         ) : null}
       </View>
       <View style={styles.titleBlock}>

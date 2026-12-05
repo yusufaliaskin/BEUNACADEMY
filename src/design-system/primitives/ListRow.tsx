@@ -13,6 +13,7 @@ export interface ListRowProps {
   onPress?: () => void;
   disabled?: boolean;
   accessibilityLabel?: string;
+  titleTestID?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }
@@ -25,6 +26,7 @@ export function ListRow({
   onPress,
   disabled = false,
   accessibilityLabel,
+  titleTestID,
   testID,
   style,
 }: ListRowProps) {
@@ -35,7 +37,7 @@ export function ListRow({
     <View style={[styles.row, { minHeight: minTarget }, style]}>
       {leading ? <View style={styles.leading}>{leading}</View> : null}
       <View style={styles.body}>
-        <Text variant="body" tone={disabled ? 'muted' : 'primary'} numberOfLines={2}>
+        <Text variant="body" tone={disabled ? 'muted' : 'primary'} numberOfLines={2} testID={titleTestID}>
           {title}
         </Text>
         {subtitle ? (

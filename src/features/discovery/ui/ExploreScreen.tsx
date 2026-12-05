@@ -180,12 +180,12 @@ export function ExploreScreen({
   const activeFilterCount = [selectedCategoryId, filters.difficulty, filters.sort !== 'newest' ? filters.sort : null].filter(Boolean).length;
   const hasActiveFilters = activeFilterCount > 0;
 
-  const showOfflineBanner =
-    !online ||
-    isOffline ||
-    Boolean(session?.isOfflineCached) ||
-    isOfflineError(browse.coursesQuery.error) ||
-    isOfflineError(browse.categoriesQuery.error);
+  const showOfflineBanner = !online
+    ? displayedItems.length > 0
+    : isOffline ||
+      Boolean(session?.isOfflineCached) ||
+      isOfflineError(browse.coursesQuery.error) ||
+      isOfflineError(browse.categoriesQuery.error);
 
   const handleSelectCategory = (categoryId: string | undefined) => {
     paginationRequestId.current += 1;

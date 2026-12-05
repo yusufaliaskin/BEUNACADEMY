@@ -319,8 +319,9 @@ function LessonScreenContent({
         border: { subtle: '#E0D2B8', strong: '#C9B896' },
       }
     : undefined;
-  const showOfflineBanner =
-    !online || isOffline || Boolean(session?.isOfflineCached) || isNetworkOrPendingError(detailQuery.error);
+  const showOfflineBanner = !online
+    ? Boolean(detail)
+    : isOffline || Boolean(session?.isOfflineCached) || isNetworkOrPendingError(detailQuery.error);
 
   const navigateToQuiz = useCallback(
     (quizId: QuizId) => {

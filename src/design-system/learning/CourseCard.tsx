@@ -9,6 +9,7 @@ import { IconButton } from '@/design-system/primitives/IconButton';
 import { Progress } from '@/design-system/primitives/Progress';
 import { Text } from '@/design-system/primitives/Text';
 import { CourseCover } from './CourseCover';
+import { courseCoverVariant } from './courseCoverVariants';
 import { getSubjectVisual } from './subjectVisuals';
 
 export type CourseCardVariant = 'rail' | 'grid' | 'list';
@@ -72,11 +73,12 @@ export function CourseCard({
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const pressMotion = usePressMotion({ disabled: !onPress });
   const [imageOpacity] = useState(() => new RNAnimated.Value(0));
+  const resolvedCoverUrl = courseCoverVariant(coverUrl, variant === 'list' ? 320 : 640);
   useEffect(() => {
     imageOpacity.setValue(0);
-  }, [coverUrl, imageOpacity]);
+  }, [resolvedCoverUrl, imageOpacity]);
 
-  const showCoverImage = Boolean(coverUrl && failedCoverUrl !== coverUrl);
+  const showCoverImage = Boolean(resolvedCoverUrl && failedCoverUrl !== resolvedCoverUrl);
   const coverTestID = testID ? `${testID}-cover-image` : 'course-card-cover-image';
   const metadata = buildMetadataLine(lessonCount, estimatedMinutes, difficultyLabel);
   const subject = getSubjectVisual(categorySlug ?? categoryName);
@@ -110,14 +112,14 @@ export function CourseCard({
         >
           <View style={styles.listThumb}>
             <CourseCover aspectRatio={1} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} compact testID={`${coverTestID}-fallback`} />
-            {showCoverImage && coverUrl ? (
+            {showCoverImage && resolvedCoverUrl ? (
               <RNAnimated.Image
                 testID={coverTestID}
-                source={{ uri: coverUrl }}
+                source={{ uri: resolvedCoverUrl }}
                 style={[{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: RADIUS.md, opacity: imageOpacity }]}
                 resizeMode="cover"
                 onLoad={() => RNAnimated.timing(imageOpacity, { toValue: 1, duration: 220, useNativeDriver: true }).start()}
-                onError={() => { imageOpacity.setValue(0); setFailedCoverUrl(coverUrl); }}
+                onError={() => { imageOpacity.setValue(0); setFailedCoverUrl(resolvedCoverUrl); }}
               />
             ) : null}
           </View>
@@ -190,14 +192,14 @@ export function CourseCard({
         <View style={styles.coverWrap}>
           <View style={styles.coverInner}>
             <CourseCover aspectRatio={16 / 9} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} testID={`${coverTestID}-fallback`} />
-            {showCoverImage && coverUrl ? (
+            {showCoverImage && resolvedCoverUrl ? (
               <RNAnimated.Image
                 testID={coverTestID}
-                source={{ uri: coverUrl }}
+                source={{ uri: resolvedCoverUrl }}
                 style={[{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: RADIUS.md, opacity: imageOpacity }]}
                 resizeMode="cover"
                 onLoad={() => RNAnimated.timing(imageOpacity, { toValue: 1, duration: 220, useNativeDriver: true }).start()}
-                onError={() => { imageOpacity.setValue(0); setFailedCoverUrl(coverUrl); }}
+                onError={() => { imageOpacity.setValue(0); setFailedCoverUrl(resolvedCoverUrl); }}
               />
             ) : null}
           </View>

@@ -205,8 +205,9 @@ export function SearchScreen({
     };
   }, [accountScopeKey]);
 
-  const showOfflineBanner =
-    !online || isOffline || Boolean(session?.isOfflineCached) || isOfflineError(searchError);
+  const showOfflineBanner = !online
+    ? results.length > 0
+    : isOffline || Boolean(session?.isOfflineCached) || isOfflineError(searchError);
 
   const handleBookmarkPress = (course: CourseSummary | PublicCatalogCourseSummary) => {
     const existing = bookmarkLookup.get(course.id);

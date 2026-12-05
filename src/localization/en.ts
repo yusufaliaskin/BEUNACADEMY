@@ -1056,4 +1056,5 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   "İnternet bağlantısı yok. Bağlantı kurulduğunda kurslar yeniden yüklenecek.": "No internet connection. Courses will reload when the connection returns.",
   "İnternet bağlantısı yok. Bağlantı kurulduğunda öğrenimleriniz yeniden yüklenecek.": "No internet connection. Your learning will reload when the connection returns.",
   "İnternet bağlantısı yok. Bağlantı kurulduğunda kurs yeniden yüklenecek.": "No internet connection. The course will reload when the connection returns.",
+  "İnternet bağlantısı yok. Bağlantı kurulduğunda içerikler yüklenecek.": "No internet connection. Content will load when the connection returns.",
 };

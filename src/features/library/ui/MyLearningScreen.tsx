@@ -77,8 +77,9 @@ export function MyLearningScreen({
     });
   }, [scopedEntries, segment]);
 
-  const showOfflineBanner =
-    !online || isOffline || Boolean(session?.isOfflineCached) || isOfflineError(coursesQuery.error);
+  const showOfflineBanner = !online
+    ? scopedEntries.length > 0
+    : isOffline || Boolean(session?.isOfflineCached) || isOfflineError(coursesQuery.error);
 
   const handleOpenEntry = (entry: MyLearningEntry) => {
     if (entry.progress.lastLessonId) {

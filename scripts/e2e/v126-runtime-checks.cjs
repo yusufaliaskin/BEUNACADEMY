@@ -33,31 +33,67 @@ async function main() {
 
   const browser = await chromium.launch({ headless: true });
   try {
-    const guestContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    const guestPage = await guestContext.newPage();
-    const start = Date.now();
-    await guestPage.goto(`${WEB}/`, { waitUntil: 'domcontentloaded', timeout: 60000 });
-    const intro = guestPage.locator('[data-testid="brand-intro"]');
-    await intro.waitFor({ state: 'visible', timeout: 5000 }).catch(() => undefined);
-    const introVisibleAt = Date.now() - start;
-    await intro.waitFor({ state: 'detached', timeout: 15000 }).catch(() => undefined);
-    const introGoneAt = Date.now() - start;
-    const guestPaint = await guestPage.evaluate(() => {
-      const paints = performance.getEntriesByType('paint').map((entry) => ({ name: entry.name, startTime: Math.round(entry.startTime) }));
-      const navigation = performance.getEntriesByType('navigation')[0];
-      return { paints, domContentLoaded: navigation ? Math.round(navigation.domContentLoadedEventEnd) : null };
-    });
-    records.push({ screen: 'guest-launch', introVisibleAt, introGoneAt, ...guestPaint });
-    await guestContext.close();
+    async function measureLaunch(page, label) {
+      const start = Date.now();
+      console.log('LAUNCH', label, 'start');
+      try {
+      if (label === 'warm') await page.reload({ waitUntil: 'load', timeout: 60000 });
+      else await page.goto(`${WEB}/`, { waitUntil: 'load', timeout: 60000 });
+      await page.waitForFunction(() => document.body && document.body.innerText.trim().length > 20, undefined, { timeout: 30000 });
+      } catch (error) {
+        console.log('LAUNCH_FAIL', label, page.url(), JSON.stringify((await page.evaluate(() => document.body?.innerText?.slice(0, 120) ?? '').catch(() => ''))));
+        throw error;
+      }
+      const contentAt = Date.now() - start;
+      const intro = page.locator('[data-testid="brand-intro"]');
+      const introPresentAtContentCheck = (await intro.count()) > 0;
+      let introGoneAt = contentAt;
+      if (introPresentAtContentCheck) {
+        await intro.waitFor({ state: 'detached', timeout: 20000 }).catch(() => undefined);
+        introGoneAt = Date.now() - start;
+      }
+      const paint = await page.evaluate(() => {
+        const paints = performance.getEntriesByType('paint').map((entry) => ({ name: entry.name, startTime: Math.round(entry.startTime) }));
+        const navigation = performance.getEntriesByType('navigation')[0];
+        return { paints, domContentLoaded: navigation ? Math.round(navigation.domContentLoadedEventEnd) : null };
+      });
+      return { label, contentAt, introGoneAt, introPresentAtContentCheck, ...paint };
+    }
+
+    const cold = [];
+    for (let index = 0; index < 3; index += 1) {
+      const guestContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const guestPage = await guestContext.newPage();
+      cold.push(await measureLaunch(guestPage, 'cold'));
+      await guestContext.close();
+    }
+    const warmContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const warmPage = await warmContext.newPage();
+    await warmPage.goto(`${WEB}/`, { waitUntil: 'load', timeout: 60000 });
+    const warm = [];
+    for (let index = 0; index < 3; index += 1) {
+      warm.push(await measureLaunch(warmPage, 'warm'));
+    }
+    await warmContext.close();
+    records.push({ screen: 'startup-cold-warm', cold, warm, note: 'Expo Web dev server; cold = new browser context, warm = same-context reload. Not Android performance.' });
 
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await context.newPage();
     const pageErrors = [];
     page.on('pageerror', (error) => pageErrors.push(String(error.message || error).split('\n')[0]));
     const coverResponses = [];
+    const coverStarted = new Map();
+    page.on('request', (request) => {
+      if (request.url().includes('/course-covers/')) coverStarted.set(request, Date.now());
+    });
     page.on('response', (response) => {
       if (response.url().includes('/course-covers/')) {
-        coverResponses.push({ url: response.url().split('/').pop(), bytes: Number(response.headers()['content-length'] ?? 0) });
+        coverResponses.push({
+          file: response.url().split('/').pop(),
+          status: response.status(),
+          bytes: Number(response.headers()['content-length'] ?? 0),
+          ms: Date.now() - (coverStarted.get(response.request()) ?? Date.now()),
+        });
       }
     });
     await login(page, email, password);
@@ -67,53 +103,71 @@ async function main() {
     await page.getByText('Kategoriler').waitFor({ state: 'visible', timeout: 20000 }).catch(() => undefined);
     const homeReadyAt = Date.now() - homeStart;
     await page.waitForTimeout(4000);
-    records.push({ screen: 'home-authenticated', homeReadyAt, coverResponses, pageErrors: [...pageErrors] });
+    records.push({ screen: 'home-authenticated', homeReadyAt, coverResponses: coverResponses.map((item) => ({ ...item })), coverTotalBytes: coverResponses.reduce((sum, item) => sum + item.bytes, 0), pageErrors: [...pageErrors] });
 
     pageErrors.length = 0;
-    await page.goto(`${WEB}/home`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.goto(`${WEB}/explore`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await boot(page);
-    await page.waitForTimeout(4000);
+    await page.locator('[data-testid="explore-course-course-beun-linux-101"]').waitFor({ state: 'visible', timeout: 20000 });
+    const onlineExploreCount = await page.locator('[data-testid^="explore-course-"]').count();
+    await page.locator('[data-testid="explore-course-course-beun-linux-101"]').click();
+    await page.locator('[data-testid="course-share-button"]').waitFor({ state: 'visible', timeout: 25000 });
+    await page.waitForTimeout(400);
+    const onlineCourseLoaded = (await page.locator('body').innerText()).includes('Linux ve Sistem Yönetimi');
+    await page.goBack();
+    await page.locator('[data-testid="explore-course-course-beun-linux-101"]').waitFor({ state: 'visible', timeout: 20000 });
+    await page.locator('[data-testid="tab-item-my-learning"]').click();
+    await page.waitForTimeout(800);
+    await page.getByText('Tamamlanan', { exact: true }).first().click().catch(() => undefined);
+    await page.locator('[data-testid="my-learning-course-course-beun-linux-101"]').waitFor({ state: 'visible', timeout: 20000 });
+    const onlineLearningCount = await page.locator('[data-testid^="my-learning-course-"]').count();
+
     await context.setOffline(true);
     await page.locator('[data-testid="tab-item-explore"]').click({ timeout: 10000 });
-    await page.waitForTimeout(6500);
-    const offlineHome = await page.evaluate(() => ({
-      exploreText: document.querySelector('[data-testid="tab-slot-explore"]')?.textContent?.slice(0, 200) ?? '',
+    await page.waitForTimeout(1200);
+    const offlineExplore = await page.evaluate(() => ({
+      cachedCourses: document.querySelectorAll('[data-testid^="explore-course-"]').length,
       hasOfflineBanner: Boolean(document.querySelector('[data-testid="explore-offline-banner"]')),
       hasErrorState: Boolean(document.querySelector('[data-testid="explore-error-state"]')),
     }));
     await page.screenshot({ path: path.join(OUT, 'offline-explore.png') });
 
-    const firstCourse = page.locator('[data-testid^="home-course-"]').first();
-    await firstCourse.click({ timeout: 10000, force: true }).catch(() => undefined);
-    await page.waitForTimeout(2600);
+    await page.locator('[data-testid="explore-course-course-beun-linux-101"]').click();
+    await page.locator('[data-testid="course-detail-screen"]').waitFor({ state: 'visible', timeout: 20000 });
+    await page.locator('[data-testid="course-share-button"]').waitFor({ state: 'visible', timeout: 12000 }).catch(() => undefined);
+    await page.waitForTimeout(600);
     const offlineCourse = await page.evaluate(() => ({
       url: location.pathname,
       hasOfflineBanner: Boolean(document.querySelector('[data-testid="course-offline-banner"]')),
       hasErrorState: Boolean(document.querySelector('[data-testid="course-error-state"]')),
-      textLength: document.body.innerText.trim().length,
+      hasTitle: document.body.innerText.includes('Linux ve Sistem Yönetimi'),
     }));
     await page.screenshot({ path: path.join(OUT, 'offline-course-detail.png') });
 
-    await page.getByText('Öğrenimim', { exact: true }).first().click({ timeout: 10000 }).catch(() => undefined);
-    await page.waitForTimeout(2500);
+    await page.goBack();
+    await page.locator('[data-testid="tab-item-my-learning"]').click({ timeout: 10000 });
+    await page.waitForTimeout(900);
     const offlineLearning = await page.evaluate(() => ({
-      text: document.body.innerText.slice(0, 300),
+      cachedCourses: document.querySelectorAll('[data-testid^="my-learning-course-"]').length,
       hasOfflineBanner: Boolean(document.querySelector('[data-testid="my-learning-offline-banner"]')),
       hasErrorState: Boolean(document.querySelector('[data-testid="my-learning-error-state"]')),
     }));
     await page.screenshot({ path: path.join(OUT, 'offline-my-learning.png') });
     records.push({
       screen: 'offline-navigation',
-      explore: offlineHome,
+      online: { exploreCount: onlineExploreCount, courseLoaded: onlineCourseLoaded, learningCount: onlineLearningCount },
+      explore: offlineExplore,
       course: offlineCourse,
       myLearning: offlineLearning,
       pageErrors: [...pageErrors],
     });
 
     await context.setOffline(false);
-    await page.goto(`${WEB}/home`, { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await page.waitForTimeout(3000);
-    records.push({ screen: 'online-restored', homeText: (await page.locator('body').innerText()).slice(0, 120) });
+    await page.goto(`${WEB}/explore`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await boot(page);
+    await page.locator('[data-testid^="explore-course-"]').first().waitFor({ state: 'visible', timeout: 20000 });
+    const restoredCount = await page.locator('[data-testid^="explore-course-"]').count();
+    records.push({ screen: 'online-restored', restoredExploreCount: restoredCount, pageErrors: [...pageErrors] });
     await context.close();
   } finally {
     await browser.close();

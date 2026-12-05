@@ -145,6 +145,7 @@ export function HomeScreen({
   const categories = browse.categoriesQuery.data ?? [];
   const courses = browse.coursesQuery.data?.items ?? [];
   const online = useOnlineStatus();
+  const hasCachedHomeContent = courses.length > 0 || categories.length > 0;
 
   const showOfflineBanner =
     !online ||
@@ -253,7 +254,11 @@ export function HomeScreen({
         </View>
       </View>
 
-      <OfflineBanner visible={showOfflineBanner} testID="home-offline-banner" />
+      <OfflineBanner
+        visible={showOfflineBanner}
+        message={!online && !hasCachedHomeContent ? 'İnternet bağlantısı yok. Bağlantı kurulduğunda içerikler yüklenecek.' : undefined}
+        testID="home-offline-banner"
+      />
 
       {pendingSyncCount > 0 ? (
         <Badge

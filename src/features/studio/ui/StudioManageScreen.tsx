@@ -338,6 +338,7 @@ export function StudioManageScreen() {
               <ListRow
                 key={student.id}
                 title={student.displayName}
+                titleTestID={`studio-student-name-${student.id}`}
                 subtitle={`${student.email} · ${student.enrollments} kurs · ${student.completedLessons} tamamlanan ders`}
                 trailing={
                   <Badge

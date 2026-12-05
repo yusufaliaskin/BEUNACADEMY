@@ -30,6 +30,7 @@ import {
   Text,
 } from '@/design-system/primitives';
 import { CourseCover, getSubjectVisual } from '@/design-system/learning';
+import { courseCoverVariant } from '@/design-system/learning/courseCoverVariants';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 
 function isNetworkFailure(error: Error | null): boolean {
@@ -121,7 +122,7 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
           <View style={styles.coverWrap}>
             {course.coverUrl ? (
               <Image
-                source={{ uri: course.coverUrl }}
+                source={{ uri: courseCoverVariant(course.coverUrl, 960) ?? course.coverUrl }}
                 style={styles.cover}
                 resizeMode="cover"
                 accessibilityLabel={course.title}
