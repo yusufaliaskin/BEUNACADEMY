@@ -222,8 +222,11 @@ export function StudioScreen({
                 ['Kayıt', String(analyticsQuery.data.enrollments)],
                 ['Tamamlanan ders', String(analyticsQuery.data.completedLessons)],
                 ['Quiz denemesi (toplam)', String(analyticsQuery.data.quizAttempts)],
+                ['Final denemesi (toplam)', String(analyticsQuery.data.finalAttempts)],
+                ['Destek talebi', String(analyticsQuery.data.supportRequests)],
+                ['Kurs beğenisi', String(analyticsQuery.data.courseLikes)],
                 ['Kaydedilen', String(analyticsQuery.data.bookmarks)],
-                ['Okunmamış bildirim', String(analyticsQuery.data.unreadNotifications)],
+                ['Bildirim (toplam)', String(analyticsQuery.data.unreadNotifications)],
               ].map(([label, value]) => (
                 <View key={label} style={styles.statItem}>
                   <Text variant="caption" tone="secondary">{label}</Text>

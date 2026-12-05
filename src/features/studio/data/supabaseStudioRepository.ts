@@ -814,7 +814,8 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     return this.withAdmin(async (client) => {
       const [
         courses, publishedCourses, modules, lessons, quizzes, questions,
-        enrollments, completedLessons, quizAttempts, bookmarks, announcements,
+        enrollments, completedLessons, quizAttempts, finalAttempts, supportRequests,
+        courseLikes, bookmarks, announcements,
       ] = await Promise.all([
         countRows(client, 'courses'),
         countRows(client, 'courses', (query) => query.eq('published', true)),
@@ -825,6 +826,9 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
         countRows(client, 'enrollments'),
         countRows(client, 'lesson_progress', (query) => query.eq('status', 'completed')),
         countRows(client, 'quiz_attempts'),
+        countRows(client, 'final_attempts'),
+        countRows(client, 'support_requests'),
+        countRows(client, 'course_likes'),
         countRows(client, 'course_bookmarks'),
         countRows(client, 'notifications'),
       ]);
@@ -838,6 +842,9 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
         enrollments,
         completedLessons,
         quizAttempts,
+        finalAttempts,
+        supportRequests,
+        courseLikes,
         bookmarks,
         unreadNotifications: announcements,
       });

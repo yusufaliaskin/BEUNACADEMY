@@ -209,6 +209,9 @@ export interface StudioAnalytics {
   readonly enrollments: number;
   readonly completedLessons: number;
   readonly quizAttempts: number;
+  readonly finalAttempts: number;
+  readonly supportRequests: number;
+  readonly courseLikes: number;
   readonly bookmarks: number;
   readonly unreadNotifications: number;
 }
