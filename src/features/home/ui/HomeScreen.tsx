@@ -368,6 +368,7 @@ export function HomeScreen({
                       coverUrl={item.course.coverUrl}
                       estimatedMinutes={item.course.estimatedMinutes}
                       progressPercent={item.progress.percent}
+                      actionLabel={item.progress.completedAt ? 'İncele' : 'Devam Et'}
                       onPress={() => handleOpenEnrolled(item)}
                       testID={`home-enrolled-${item.course.id}`}
                     />

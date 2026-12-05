@@ -27,6 +27,7 @@ export interface CourseCardProps {
   lessonCount?: number | null;
   estimatedMinutes?: number | null;
   progressPercent?: number | null;
+  actionLabel?: string;
   bookmarked?: boolean;
   onPress?: () => void;
   onBookmarkPress?: () => void;
@@ -67,6 +68,7 @@ export function CourseCard({
   lessonCount,
   estimatedMinutes,
   progressPercent,
+  actionLabel,
   bookmarked = false,
   onPress,
   onBookmarkPress,
@@ -146,6 +148,7 @@ export function CourseCard({
             {typeof progressPercent === 'number' ? (
               <Progress value={progressPercent} showPercent height={6} />
             ) : null}
+            {actionLabel ? <Text variant="caption" tone="accent">{actionLabel}</Text> : null}
           </View>
         </Pressable>
         {showLike || onBookmarkPress ? (
@@ -240,6 +243,7 @@ export function CourseCard({
           {typeof progressPercent === 'number' ? (
             <Progress value={progressPercent} showPercent height={6} />
           ) : null}
+          {actionLabel ? <Text variant="caption" tone="accent">{actionLabel}</Text> : null}
         </View>
       </Pressable>
       {showLike || onBookmarkPress ? (
