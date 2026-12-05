@@ -362,6 +362,8 @@ export function HomeScreen({
                   data={enrolledEntries}
                   keyExtractor={(item) => item.course.id}
                   showsHorizontalScrollIndicator={false}
+                  snapToInterval={FIGMA_REFERENCE.railCourseCard.width + SPACING.md}
+                  decelerationRate="fast"
                   contentContainerStyle={styles.enrolledRail}
                   renderItem={({ item }) => (
                     <CourseCard
