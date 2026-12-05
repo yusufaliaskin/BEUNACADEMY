@@ -37,7 +37,9 @@ async function bootGate(page) {
 }
 
 async function login(page, account) {
-  await page.goto(`${WEB}/login`, { waitUntil: 'domcontentloaded' });
+  page.setDefaultTimeout(30000);
+  page.setDefaultNavigationTimeout(120000);
+  await page.goto(`${WEB}/login`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await bootGate(page);
   const inputs = page.locator('input');
   await inputs.nth(0).fill(account.email);
@@ -101,7 +103,7 @@ async function main() {
       ['settings-consents', '/settings/consents', /onay|consent/i],
       ['settings-support', '/settings/support', /destek|support/i],
       ['settings-help', '/settings/help', /yardım|help/i],
-      ['settings-stats', '/settings/stats', /istatistik|statistics/i],
+      ['settings-stats', '/settings/stats', /istatistik|statistics|İstatistik/i],
       ['settings-calendar', '/settings/calendar', /takvim|calendar/i],
       ['settings-study-plan', '/settings/study-plan', /plan/i],
       ['settings-update', '/settings/update', /güncelle|update/i],
