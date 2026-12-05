@@ -169,6 +169,27 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     setError(null);
     setProgress({ received: 0, total: candidate.manifest.sizeBytes, percent: 0 });
     setPhase('DOWNLOADING');
+    if (PREVIEW_MODE && typeof window !== 'undefined') {
+      const scenario = new URLSearchParams(window.location.search).get('updateScenario');
+      if (scenario) {
+        const total = candidate.manifest.sizeBytes;
+        const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+        setProgress({ received: Math.round(total * 0.18), total, percent: 18 });
+        await wait(1200);
+        setProgress({ received: Math.round(total * 0.64), total, percent: 64 });
+        await wait(1200);
+        setProgress({ received: total, total, percent: 100 });
+        setPhase('VERIFYING');
+        await wait(1400);
+        if (scenario === 'error') {
+          setError('İndirilen dosyanın SHA-256 özeti doğrulanamadı. Kurulum engellendi.');
+          setPhase('ERROR');
+        } else {
+          setPhase('READY_TO_INSTALL');
+        }
+        return;
+      }
+    }
     const controller = startApkDownload(candidate, (received, total) => {
       const safeTotal = total > 0 ? total : candidate.manifest.sizeBytes;
       setProgress({ received, total: safeTotal, percent: Math.min(100, Math.round((received / safeTotal) * 100)) });
