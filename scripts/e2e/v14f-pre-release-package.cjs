@@ -68,6 +68,10 @@ async function main() {
   for (const image of ['my-learning-active-online.png', 'my-learning-active-offline.png', 'home-active-offline.png', 'my-learning-active-recovered.png']) {
     copy(path.join(V14F, image), path.join(OUT, 'screens', image));
   }
+  for (const video of ['v14f-web-session-dark.webm', 'v14f-auth-flows.webm']) {
+    const source = path.join(V14F, 'video', video);
+    if (fs.existsSync(source)) copy(source, path.join(OUT, 'video', video));
+  }
 
   fs.writeFileSync(
     path.join(OUT, 'V14F_SOURCE_CHANGES.patch'),
