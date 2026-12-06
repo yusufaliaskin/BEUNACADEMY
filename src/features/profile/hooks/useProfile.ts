@@ -47,6 +47,7 @@ export function usePreferences(repo: SupabaseProfileRepository, accountId: UserI
     queryKey: profileQueryKeys(accountId).preferences,
     queryFn: async () => unwrapResult(await repo.getPreferences(accountId)),
     enabled: Boolean(accountId),
+    staleTime: 5 * 60_000,
   });
 }
 

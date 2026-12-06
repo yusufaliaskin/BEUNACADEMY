@@ -76,14 +76,25 @@ async function main() {
     await nav(page, '/home');
     samples.push(await snapshot(session, page, 'home-revisit'));
 
-    const background = await context.newPage();
-    await background.goto('about:blank');
-    await background.bringToFront();
+    // Installed Chromium lacks Emulation.setPageVisibilityOverride; simulate the
+    // browser visibilitychange contract and record it honestly instead of claiming
+    // a visible page is backgrounded.
+    const visibilityMethod = 'web visibilitychange simulation (CDP override unsupported in bundled Chromium)';
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
     await page.waitForTimeout(2500);
-    samples.push(await snapshot(session, page, 'page-backgrounded'));
-    await background.close();
-    await page.bringToFront();
-    await page.waitForTimeout(800);
+    const hiddenSample = await snapshot(session, page, 'page-backgrounded');
+    hiddenSample.visibilityMethod = visibilityMethod;
+    samples.push(hiddenSample);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForTimeout(900);
     samples.push(await snapshot(session, page, 'page-foregrounded'));
 
     await nav(page, '/profile');
@@ -98,12 +109,15 @@ async function main() {
     await browser.close();
   }
   const leaks = samples.filter((sample, index) => index > 0 && sample.jsHeapUsedBytes > samples[index - 1].jsHeapUsedBytes * 1.6);
+  const backgroundSample = samples.find((sample) => sample.label === 'page-backgrounded');
   fs.writeFileSync(path.join(OUT, 'background-profiler.json'), JSON.stringify({
     generatedAt: new Date().toISOString(),
     environment: 'Expo Web 18082 / headless Chromium. Web JavaScript heap only.',
     commit: require('node:child_process').execSync('git rev-parse --short HEAD', { cwd: path.join(__dirname, '..', '..') }).toString().trim(),
     samples,
     possibleLeakTransitions: leaks.map((sample) => sample.label),
+    backgroundVisibility: backgroundSample?.visibility,
+    visibilityMethod: backgroundSample?.visibilityMethod || null,
     lifecycleAudit: [
       'Skeleton: one module-level driver; stops on zero subscribers, AppState background, screen active prop and Reduce Motion.',
       'Study session timer: interval and AppState listener are cleaned on unmount/background.',

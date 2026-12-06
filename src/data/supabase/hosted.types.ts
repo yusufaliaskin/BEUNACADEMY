@@ -2616,6 +2616,7 @@ export type Database = {
           instructor_title: string | null
           language: string | null
           lesson_count: number | null
+          like_count: number | null
           module_count: number | null
           outcomes_json: Json | null
           prerequisites_json: Json | null

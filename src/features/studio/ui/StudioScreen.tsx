@@ -34,6 +34,7 @@ import {
   Text,
   TextField,
 } from '@/design-system/primitives';
+import { AdminAnalyticsSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 
 const STUDIO_ALLOWED_ROLES: readonly UserRole[] = ['admin', 'creator', 'moderator'];
 
@@ -210,14 +211,7 @@ export function StudioScreen({
         <Card style={styles.card} testID="studio-analytics-card">
           <Text variant="cardTitle">Analitik</Text>
           {analyticsQuery.isLoading ? (
-            <View style={styles.statGrid}>
-              {Array.from({ length: 8 }).map((_, index) => (
-                <View key={index} style={styles.statItem}>
-                  <Skeleton height={12} width="60%" />
-                  <Skeleton height={24} width="40%" />
-                </View>
-              ))}
-            </View>
+            <AdminAnalyticsSkeleton />
           ) : analyticsQuery.isError ? (
             <ErrorState message={analyticsQuery.error.safeMessage} onRetry={() => void analyticsQuery.refetch()} />
           ) : analyticsQuery.data ? (

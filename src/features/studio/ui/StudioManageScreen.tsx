@@ -358,6 +358,7 @@ export function StudioManageScreen() {
                 testID={`studio-student-row-${student.id}`}
                 title={student.displayName}
                 titleTestID={`studio-student-name-${student.id}`}
+                subtitleTestID={`studio-student-email-${student.id}`}
                 subtitle={`${student.email} · ${student.enrollments} kurs · ${student.completedLessons} tamamlanan ders`}
                 trailing={
                   <Badge

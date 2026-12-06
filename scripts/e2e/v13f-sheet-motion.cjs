@@ -39,8 +39,11 @@ async function main() {
   const checks = [];
   try {
     await login(page, email, password);
-    await page.goto(`${WEB}/explore`, { waitUntil: 'domcontentloaded' });
-    await boot(page);
+    await page.evaluate(() => {
+      window.history.pushState({}, '', '/explore');
+      window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+    });
+    await page.waitForURL(/\/explore/, { timeout: 12000 });
     await page.waitForSelector('[data-testid^="explore-course-"]', { timeout: 20000 });
     await page.waitForTimeout(900);
 

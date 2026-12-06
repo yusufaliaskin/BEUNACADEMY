@@ -11,7 +11,7 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   'Cihazda saklandı': 'Saved on device',
   'Senkronizasyon bekliyor': 'Waiting to sync',
   'Cihazda saklandı · Senkronizasyon bekliyor': 'Saved on device · Waiting to sync',
-  'Çevrimdışı mod — cihazda saklanan içerikler gösteriliyor': 'Offline mode — showing content saved on device',
+  'Çevrimdışı mod — cihazda saklanan içerikler gösteriliyor': 'Offline mode — showing cached content',
   'Onayla': 'Confirm',
   'Kapat': 'Close',
   'Geri': 'Back',
@@ -1095,4 +1095,5 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   "Tercihiniz hesabınızda kaydedilir; bu cihazda yerel bildirim planlama henüz uygulanamıyor.": "Your preference is saved to your account; local notification scheduling is not available on this device yet.",
   "Bağlantı kurulduğunda talepleriniz yeniden yüklenebilir.": "Your requests can reload when the connection returns.",
   "İnternet bağlantısı yok. Destek talepleriniz bağlantı kurulduğunda yüklenecek.": "No internet connection. Your support requests will load when the connection returns.",
+  "En Çok Beğenilen": "Most Liked",
 };

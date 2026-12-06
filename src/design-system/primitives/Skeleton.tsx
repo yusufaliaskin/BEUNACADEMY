@@ -20,6 +20,14 @@ const shimmer = new Animated.Value(0);
 let subscribers = 0;
 let loop: Animated.CompositeAnimation | null = null;
 
+function publishDriverState() {
+  if (process.env.NODE_ENV === 'production' || typeof globalThis === 'undefined') return;
+  (globalThis as typeof globalThis & { __BEUN_SKELETON_DRIVER__?: { subscribers: number; running: boolean } }).__BEUN_SKELETON_DRIVER__ = {
+    subscribers,
+    running: Boolean(loop),
+  };
+}
+
 function startLoop() {
   if (loop) return;
   shimmer.setValue(0);
@@ -32,6 +40,7 @@ function startLoop() {
     }),
   );
   loop.start();
+  publishDriverState();
 }
 
 function stopLoop() {
@@ -39,14 +48,17 @@ function stopLoop() {
   loop.stop();
   loop = null;
   shimmer.setValue(0);
+  publishDriverState();
 }
 
 function subscribeShimmer() {
   subscribers += 1;
   startLoop();
+  publishDriverState();
   return () => {
     subscribers = Math.max(0, subscribers - 1);
     if (subscribers === 0) stopLoop();
+    publishDriverState();
   };
 }
 

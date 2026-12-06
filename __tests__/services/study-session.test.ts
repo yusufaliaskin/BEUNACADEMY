@@ -1,5 +1,5 @@
 import { getSupabaseClient } from '@/services/supabase/client';
-import { getStudyMinutesByDay, getStudyProgress, recordStudyMinutes } from '@/features/learning/data/studySessionRepository';
+import { getStudyMinutesByDay, getStudyProgress, recordStudyMinutes, resetStudySettingsCacheForTests } from '@/features/learning/data/studySessionRepository';
 
 jest.mock('@/services/supabase/client', () => ({
   getSupabaseClient: jest.fn(),
@@ -17,6 +17,8 @@ function queryChain(result: unknown) {
 }
 
 describe('study session repository', () => {
+  beforeEach(() => { resetStudySettingsCacheForTests(); });
+
   afterEach(() => {
     jest.resetAllMocks();
   });

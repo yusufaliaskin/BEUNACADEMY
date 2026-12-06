@@ -40,7 +40,7 @@ function courseCoverUrl(coverKey: string | null | undefined): string | null {
   return `${base}/storage/v1/object/public/${COURSE_COVERS_BUCKET}/${coverKey}`;
 }
 
-const ALLOWED_SORTS: ReadonlySet<CourseSortOption> = new Set(['newest', 'duration', 'title']);
+const ALLOWED_SORTS: ReadonlySet<CourseSortOption> = new Set(['newest', 'duration', 'title', 'liked']);
 const DEFAULT_PAGE_LIMIT = 20;
 const MAX_PAGE_LIMIT = 50;
 
@@ -673,13 +673,16 @@ export class SupabaseCatalogRepository implements CatalogRepository {
       const signal = this.accountScope.getAbortSignal();
 
       try {
-        const [categoriesResult, coursesResult] = await Promise.all([
+        const [categoriesResult, coursesResult, likeCountsResult] = await Promise.all([
           client.from('categories').select('*').order('position', { ascending: true }),
           client
             .from('courses')
             .select('*')
             .eq('published', true)
             .order('created_at', { ascending: false }),
+          query.sort === 'liked'
+            ? client.from('course_like_counts').select('course_id,like_count')
+            : Promise.resolve({ data: [], error: null }),
         ]);
 
         if (this.isStale(epoch, signal)) return this.abortedResult();
@@ -691,6 +694,11 @@ export class SupabaseCatalogRepository implements CatalogRepository {
         }
         if (coursesResult.error) {
           const mapped = mapSupabaseError(coursesResult.error);
+          logSafeError(mapped);
+          return err(mapped);
+        }
+        if (likeCountsResult.error) {
+          const mapped = mapSupabaseError(likeCountsResult.error);
           logSafeError(mapped);
           return err(mapped);
         }
@@ -745,7 +753,18 @@ export class SupabaseCatalogRepository implements CatalogRepository {
         }
 
         const sortBy: CourseSortOption = query.sort ?? 'newest';
-        if (sortBy === 'title') {
+        if (sortBy === 'liked') {
+          const likeMap = new Map(
+            ((likeCountsResult.data ?? []) as { course_id: string; like_count: number }[])
+              .map((row) => [row.course_id, Number(row.like_count) || 0]),
+          );
+          items.sort((a, b) => {
+            const delta = (likeMap.get(b.id) ?? 0) - (likeMap.get(a.id) ?? 0);
+            if (delta !== 0) return delta;
+            const published = b.createdAt.localeCompare(a.createdAt);
+            return published !== 0 ? published : a.id.localeCompare(b.id);
+          });
+        } else if (sortBy === 'title') {
           items.sort((a, b) => a.title.localeCompare(b.title, 'tr-TR'));
         } else if (sortBy === 'duration') {
           items.sort((a, b) => {
@@ -964,13 +983,13 @@ export class SupabaseCatalogRepository implements CatalogRepository {
     const fetchNetwork = async (): Promise<Result<LessonDetail>> => {
       const epochForContext = this.accountScope.getEpoch();
       const memo = this.lessonCourseMemo.get(courseId);
-      const courseDetailRes = memo && memo.epoch === epochForContext && Date.now() - memo.at < 4_000
+      const courseDetailRes = memo && memo.epoch === epochForContext && Date.now() - memo.at < 15_000
         ? memo.result
         : await this.getCourse(courseId);
       if (!courseDetailRes.ok) {
         return courseDetailRes;
       }
-      if (!memo || memo.epoch !== epochForContext || Date.now() - memo.at >= 4_000) {
+      if (!memo || memo.epoch !== epochForContext || Date.now() - memo.at >= 15_000) {
         this.lessonCourseMemo.set(courseId, { epoch: epochForContext, at: Date.now(), result: courseDetailRes });
       }
 

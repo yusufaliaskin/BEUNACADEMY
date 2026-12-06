@@ -6,7 +6,7 @@ export const TR_STRINGS = {
     storedOnDevice: 'Cihazda saklandı',
     syncPending: 'Senkronizasyon bekliyor',
     storedSyncPending: 'Cihazda saklandı · Senkronizasyon bekliyor',
-    offlineBanner: 'Çevrimdışı mod — cihazda saklanan içerikler gösteriliyor',
+    offlineBanner: 'Çevrimdışı mod — önbellekteki içerikler gösteriliyor',
     cancel: 'Vazgeç',
     confirm: 'Onayla',
     close: 'Kapat',

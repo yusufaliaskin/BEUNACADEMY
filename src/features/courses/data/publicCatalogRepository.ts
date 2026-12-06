@@ -63,5 +63,5 @@ export function isCourseDifficulty(value: unknown): value is CourseDifficulty {
 }
 
 export function isCourseSortOption(value: unknown): value is CourseSortOption {
-  return value === 'newest' || value === 'duration' || value === 'title';
+  return value === 'newest' || value === 'duration' || value === 'title' || value === 'liked';
 }

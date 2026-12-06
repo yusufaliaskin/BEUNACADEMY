@@ -82,21 +82,34 @@ export async function recordStudyMinutes(
   return toProgress(data, DEFAULT_PROGRESS);
 }
 
-export async function getStudyProgress(userId: string): Promise<StudyProgress> {
-  const c = client();
-  if (!c) return DEFAULT_PROGRESS;
 
+const settingsMemo = new Map<string, { readonly at: number; readonly value: { timezone: string | null; daily_goal_minutes: number | null; weekly_goal_minutes: number | null } | null }>();
+const SETTINGS_TTL_MS = 10_000;
+
+export function resetStudySettingsCacheForTests(): void {
+  settingsMemo.clear();
+}
+
+async function loadSettings(userId: string, c: ReturnType<typeof client>) {
+  const cached = settingsMemo.get(userId);
+  if (cached && Date.now() - cached.at < SETTINGS_TTL_MS) return cached.value;
+  if (!c) return null;
   const settings = await c
     .from('user_settings')
     .select('timezone,daily_goal_minutes,weekly_goal_minutes')
     .eq('profile_id', userId)
     .maybeSingle();
   if (settings.error) throw settings.error;
-  const row = settings.data as {
-    timezone: string | null;
-    daily_goal_minutes: number | null;
-    weekly_goal_minutes: number | null;
-  } | null;
+  const value = settings.data as { timezone: string | null; daily_goal_minutes: number | null; weekly_goal_minutes: number | null } | null;
+  settingsMemo.set(userId, { at: Date.now(), value });
+  return value;
+}
+
+export async function getStudyProgress(userId: string): Promise<StudyProgress> {
+  const c = client();
+  if (!c) return DEFAULT_PROGRESS;
+
+  const row = await loadSettings(userId, c);
   const timeZone = row?.timezone || 'Europe/Istanbul';
   const dailyGoalMinutes = row?.daily_goal_minutes ?? 15;
   const weeklyGoalMinutes = row?.weekly_goal_minutes ?? 0;
@@ -133,13 +146,8 @@ export async function getStudyProgress(userId: string): Promise<StudyProgress> {
 export async function getStudyMinutesByDay(userId: string): Promise<Record<string, number>> {
   const c = client();
   if (!c) return {};
-  const settings = await c
-    .from('user_settings')
-    .select('timezone')
-    .eq('profile_id', userId)
-    .maybeSingle();
-  if (settings.error) throw settings.error;
-  const timeZone = (settings.data as { timezone: string | null } | null)?.timezone || 'Europe/Istanbul';
+  const row = await loadSettings(userId, c);
+  const timeZone = row?.timezone || 'Europe/Istanbul';
   const since = new Date(Date.now() - 400 * 24 * 60 * 60 * 1000).toISOString();
   const sessions = await c
     .from('study_sessions')

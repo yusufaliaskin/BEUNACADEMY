@@ -14,6 +14,7 @@ export interface ListRowProps {
   disabled?: boolean;
   accessibilityLabel?: string;
   titleTestID?: string;
+  subtitleTestID?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }
@@ -27,6 +28,7 @@ export function ListRow({
   disabled = false,
   accessibilityLabel,
   titleTestID,
+  subtitleTestID,
   testID,
   style,
 }: ListRowProps) {
@@ -41,7 +43,7 @@ export function ListRow({
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="caption" tone="secondary" numberOfLines={2}>
+          <Text variant="caption" tone="secondary" numberOfLines={2} testID={subtitleTestID}>
             {subtitle}
           </Text>
         ) : null}

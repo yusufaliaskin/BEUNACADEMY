@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { isCourseSortOption } from '@/features/courses/data/publicCatalogRepository';
 import {
   SharedPublicCatalogRepository,
   type SharedCatalogDatabase,
@@ -36,6 +37,17 @@ describe('shared public catalog contract', () => {
     expect(url.searchParams.get('order')).toContain('estimated_minutes.asc.nullslast,id.asc');
     expect(url.searchParams.get('offset')).toBe('2');
     expect(url.searchParams.get('limit')).toBe('2');
+  });
+
+  it('orders most-liked results globally with deterministic ties', async () => {
+    const { repo, fetcher } = createRepository(() => Response.json([course, { ...course, id: 'second' }]));
+    expect(isCourseSortOption('liked')).toBe(true);
+    const result = await repo.listCourses({ sort: 'liked', limit: 12 });
+    expect(result).toMatchObject({ ok: true });
+    const url = new URL(String(fetcher.mock.calls[0]?.[0]));
+    expect(url.searchParams.get('order')).toContain('like_count.desc.nullslast');
+    expect(url.searchParams.get('order')).toContain('published_at.desc.nullslast');
+    expect(url.searchParams.get('order')).toContain('id.asc');
   });
 
   it('builds the public course detail from headers and skips lesson content', async () => {

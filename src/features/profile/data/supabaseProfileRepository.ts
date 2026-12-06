@@ -80,6 +80,8 @@ const conflict = () => new AppError({
   causeCode: 'REVISION_CONFLICT',
 });
 
+const sharedPreferencesMemo = new Map<string, { readonly at: number; readonly value: UserPreferences }>();
+
 export class SupabaseProfileRepository {
   private readonly accountScope: AccountScopeManager;
 
@@ -149,7 +151,13 @@ export class SupabaseProfileRepository {
   }
 
   getPreferences(expectedId?: string | null): Promise<Result<UserPreferences>> {
-    return this.forAccount(expectedId, async (client, id, signal) => mapSettings(await this.readSettings(client, id, signal)));
+    return this.forAccount(expectedId, async (client, id, signal) => {
+      const memo = sharedPreferencesMemo.get(id);
+      if (memo && Date.now() - memo.at < 10_000) return memo.value;
+      const value = mapSettings(await this.readSettings(client, id, signal));
+      sharedPreferencesMemo.set(id, { at: Date.now(), value });
+      return value;
+    });
   }
 
   async updatePreferences(input: UpdatePreferencesInput, expectedId?: string | null): Promise<Result<UserPreferences>> {
@@ -178,6 +186,7 @@ export class SupabaseProfileRepository {
         .eq('profile_id', id).eq('revision', current.revision).select(SETTINGS_COLUMNS).abortSignal(signal).maybeSingle();
       if (error) throw error;
       if (!data) throw conflict();
+      sharedPreferencesMemo.delete(id);
       return mapSettings(data);
     });
   }

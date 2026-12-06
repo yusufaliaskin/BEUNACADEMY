@@ -9,12 +9,25 @@ export interface SavedLesson {
   readonly createdAt: string;
 }
 
+const bookmarkCache = new Map<string, { readonly at: number; readonly value: boolean }>();
+const BOOKMARK_TTL_MS = 10_000;
+
+function bookmarkKey(userId: string, lessonId: string): string {
+  return `${userId}:${lessonId}`;
+}
+
+export function resetLessonBookmarkCacheForTests(): void {
+  bookmarkCache.clear();
+}
+
 function client(): SupabaseClient | null {
   const result = getSupabaseClient();
   return result.ok ? (result.data as unknown as SupabaseClient) : null;
 }
 
 export async function isLessonBookmarked(userId: string, lessonId: string): Promise<boolean> {
+  const cached = bookmarkCache.get(bookmarkKey(userId, lessonId));
+  if (cached && Date.now() - cached.at < BOOKMARK_TTL_MS) return cached.value;
   const c = client();
   if (!c) return false;
   const { data, error } = await c
@@ -24,7 +37,9 @@ export async function isLessonBookmarked(userId: string, lessonId: string): Prom
     .eq('lesson_id', lessonId)
     .maybeSingle();
   if (error) throw error;
-  return Boolean(data);
+  const value = Boolean(data);
+  bookmarkCache.set(bookmarkKey(userId, lessonId), { at: Date.now(), value });
+  return value;
 }
 
 export async function setLessonBookmark(input: {
@@ -38,6 +53,7 @@ export async function setLessonBookmark(input: {
       { onConflict: 'profile_id,lesson_id', ignoreDuplicates: true },
     );
     if (error) throw error;
+    bookmarkCache.set(bookmarkKey(input.userId, input.lessonId), { at: Date.now(), value: true });
     return;
   }
   const { error } = await c
@@ -46,6 +62,7 @@ export async function setLessonBookmark(input: {
     .eq('profile_id', input.userId)
     .eq('lesson_id', input.lessonId);
   if (error) throw error;
+  bookmarkCache.set(bookmarkKey(input.userId, input.lessonId), { at: Date.now(), value: false });
 }
 
 export async function listLessonBookmarks(userId: string): Promise<SavedLesson[]> {

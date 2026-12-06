@@ -56,6 +56,7 @@ async function main() {
   const browser = await chromium.launch({ headless: true });
   const requests = [];
   const decodes = [];
+  let initialHomeCoverRequests = [];
   try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light' });
     const page = await context.newPage();
@@ -69,6 +70,7 @@ async function main() {
     });
     await login(page, email, password);
     await page.waitForTimeout(3500);
+    initialHomeCoverRequests = requests.filter((item) => /course-covers\//.test(item.url));
     for (const url of variants.map((item) => item.url)) {
       const timing = await page.evaluate(async (source) => {
         const image = new Image();
@@ -85,7 +87,7 @@ async function main() {
   }
   const totalOriginal = originals.reduce((sum, item) => sum + item.bytes, 0);
   const total640 = variants.filter((item) => item.url.includes('cover-640')).reduce((sum, item) => sum + item.bytes, 0);
-  const homeCoverRequests = requests.filter((item) => /course-covers\//.test(item.url));
+  const homeCoverRequests = initialHomeCoverRequests;
   fs.writeFileSync(path.join(OUT, 'cover-benchmark.json'), JSON.stringify({
     generatedAt: new Date().toISOString(),
     commit: require('node:child_process').execSync('git rev-parse --short HEAD', { cwd: path.join(__dirname, '..', '..') }).toString().trim(),
@@ -97,8 +99,10 @@ async function main() {
       savingPercent: totalOriginal ? Number((100 - (total640 / totalOriginal) * 100).toFixed(1)) : null,
     },
     homeCoverRequests,
+    initialHomeCoverRequests,
     homeUsesWebp: homeCoverRequests.length > 0 && homeCoverRequests.every((item) => item.contentType?.includes('webp')),
     homeUsesOriginalPng: homeCoverRequests.some((item) => /cover\.png/.test(item.url)),
+    nineVariantPrefetch: homeCoverRequests.length >= 9,
     decodes,
     note: 'Originals remain untouched; optimized WebP objects live under optimized/<courseId>/ and the mobile resolver selects 320/640/960 by card variant.',
   }, null, 2));

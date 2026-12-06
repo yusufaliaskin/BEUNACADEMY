@@ -188,7 +188,7 @@ export interface DeviceTokenRegistration {
 /* -------------------------------------------------------------------------- */
 
 export type CourseDifficulty = 'beginner' | 'intermediate' | 'advanced';
-export type CourseSortOption = 'newest' | 'duration' | 'title';
+export type CourseSortOption = 'newest' | 'duration' | 'title' | 'liked';
 export type LessonType = 'reading' | 'video' | 'quiz' | 'practice';
 export type LessonCompletionRule = 'view' | 'quiz_pass';
 

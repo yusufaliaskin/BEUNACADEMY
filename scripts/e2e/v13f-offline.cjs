@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-/** V13F real cached-offline scenario using the existing SPA cache. */
+/** V13F corrected offline evidence: populated cache, both My Learning tabs, support recovery. */
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PW_PATH || 'playwright');
@@ -49,6 +49,11 @@ async function nav(page, route, waitMs = 900) {
   await page.waitForTimeout(waitMs);
 }
 
+async function selectSegment(page, label) {
+  await page.getByRole('tab', { name: label, exact: true }).first().evaluate((element) => element.click());
+  await page.waitForTimeout(800);
+}
+
 async function shot(page, name) {
   await page.screenshot({ path: path.join(OUT, `${name}.png`) });
 }
@@ -62,14 +67,14 @@ async function main() {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light' });
   await context.addInitScript({ content: MASK });
   const page = await context.newPage();
+  const content = {};
   try {
     await login(page, email, password);
     await page.waitForTimeout(1600);
-    async function text() { return page.locator('body').innerText(); }
+    const text = () => page.locator('body').innerText();
 
     check('online-home-cached', /Öğrenmeye Devam Et|Kategoriler|Öne çıkan/.test(await text()), { route: page.url() });
     await nav(page, '/explore', 1600);
-    check('online-explore', /Keşfet/.test(await text()), { route: page.url() });
     const card = page.locator('[data-testid^="explore-course-"]').first();
     const cardId = await card.getAttribute('data-testid');
     await card.evaluate((element) => element.click());
@@ -78,44 +83,72 @@ async function main() {
     await page.waitForTimeout(900);
     const courseUrl = page.url();
     check('online-course-detail', /\/course\//.test(courseUrl), { courseUrl, cardId });
-    await nav(page, '/my-learning', 1400);
-    check('online-my-learning', /my-learning/.test(page.url()) && (await text()).length > 120, { route: page.url() });
+
+    await nav(page, '/notifications', 1400);
+    const notificationsOnline = await text();
+    check('online-notifications-empty-success', /Bildirim yok|Bildirimler/.test(notificationsOnline) && !/İnternet bağlantısı yok/.test(notificationsOnline), { length: notificationsOnline.length });
+    await shot(page, 'notifications-empty-online');
+
+    await nav(page, '/my-learning', 1800);
+    await page.waitForSelector('[data-testid="my-learning-segment"]', { timeout: 15000 });
+    await page.waitForTimeout(700);
+    const inProgressOnline = await page.locator('[data-testid^="my-learning-course-"]').count();
+    await selectSegment(page, 'Tamamlanan');
+    const completedOnline = await page.locator('[data-testid^="my-learning-course-"]').count();
+    content.online = { inProgressRows: inProgressOnline, completedRows: completedOnline };
+    check('online-my-learning-populated', completedOnline > 0, content.online);
+    await shot(page, 'my-learning-completed-online');
+    await selectSegment(page, 'Devam Eden');
     await nav(page, '/home', 1000);
 
     await context.setOffline(true);
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(900);
     const offlineHome = await text();
-    check('offline-home-cached', /Öğrenmeye Devam Et|Kategoriler/.test(offlineHome) && !/İnternet bağlantısı yok\. Bağlantı kurulduğunda içerikler yüklenecek\./.test(offlineHome), { route: page.url(), textLength: offlineHome.length });
+    check('offline-home-cached', /Öğrenmeye Devam Et|Kategoriler/.test(offlineHome) && !/İnternet bağlantısı yok\. Bağlantı kurulduğunda içerikler yüklenecek\./.test(offlineHome), { textLength: offlineHome.length });
     await shot(page, 'home-cached-offline');
 
-    await nav(page, '/explore', 1400);
+    await nav(page, '/explore', 1200);
     const offlineExplore = await text();
-    check('offline-explore-cached', /Keşfet/.test(offlineExplore) && offlineExplore.length > 200, { route: page.url(), textLength: offlineExplore.length });
+    check('offline-explore-cached', /Keşfet/.test(offlineExplore) && offlineExplore.length > 200, { textLength: offlineExplore.length });
     await shot(page, 'explore-cached-offline');
 
-    await nav(page, courseUrl.replace(WEB, ''), 1500);
+    await nav(page, courseUrl.replace(WEB, ''), 1400);
     const offlineCourse = await text();
-    check('offline-course-detail-cached', offlineCourse.length > 200 && /Linux|Kurs|Ders/.test(offlineCourse), { route: page.url(), textLength: offlineCourse.length });
+    check('offline-course-detail-cached', offlineCourse.length > 200 && /Linux|Kurs|Ders/.test(offlineCourse), { textLength: offlineCourse.length });
     await shot(page, 'course-cached-offline');
 
-    await nav(page, '/my-learning', 1400);
-    const offlineLearning = await text();
-    check('offline-my-learning-cached', offlineLearning.length > 120, { route: page.url(), textLength: offlineLearning.length });
-    await shot(page, 'my-learning-cached-offline');
+    await nav(page, '/notifications', 1400);
+    const notificationsOffline = await text();
+    check('offline-notifications-cached-empty', /Bildirim yok/.test(notificationsOffline) && !/İnternet bağlantısı yok/.test(notificationsOffline), { length: notificationsOffline.length });
+    await shot(page, 'notifications-cached-empty-offline');
 
-    await nav(page, '/settings/support', 2400);
+    await nav(page, '/my-learning', 1600);
+    const offlineState = await page.locator('[data-testid="my-learning-offline-state"]').count();
+    const inProgressOfflineRows = await page.locator('[data-testid^="my-learning-course-"]').count();
+    await selectSegment(page, 'Tamamlanan');
+    const completedTabRows = await page.locator('[data-testid^="my-learning-course-"]').count();
+    content.offline = { inProgressRows: inProgressOfflineRows, completedRows: completedTabRows, offlineError: offlineState };
+    check('offline-my-learning-no-full-error', offlineState === 0 && completedTabRows > 0, content.offline);
+    await shot(page, 'my-learning-completed-cached-offline');
+    await selectSegment(page, 'Devam Eden');
+    const inProgressOfflineState = await page.locator('[data-testid="my-learning-offline-state"]').count();
+    check('offline-in-progress-tab-empty-not-error', inProgressOfflineState === 0, { offlineError: inProgressOfflineState });
+    await shot(page, 'my-learning-in-progress-cached-offline');
+
+    await nav(page, '/settings/support', 2200);
     const cachelessText = await text();
-    check('cacheless-screen-connection-error', /bağlantı|İnternet|yüklenemedi|tekrar deneyin|hata/i.test(cachelessText), { route: page.url(), text: cachelessText.slice(0, 180), length: cachelessText.length });
+    check('cacheless-support-connection-error', /İnternet|bağlantı|yüklenemedi/i.test(cachelessText), { text: cachelessText.slice(0, 180), length: cachelessText.length });
     await shot(page, 'support-cacheless-offline');
 
     await context.setOffline(false);
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(500);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await boot(page);
-    await page.waitForTimeout(2400);
-    await nav(page, '/home', 1800);
+    await page.waitForSelector('[data-testid="support-screen"]', { timeout: 20000 });
+    await page.waitForTimeout(1800);
     const recovered = await text();
-    check('online-recovery', recovered.length > 200 && !/İnternet bağlantısı yok/.test(recovered), { route: page.url(), textLength: recovered.length });
+    const recoveredOfflineState = await page.locator('[data-testid="support-offline-state"]').count();
+    check('support-online-recovered', /Destek Talepleri/.test(recovered) && recoveredOfflineState === 0 && !/İnternet bağlantısı yok/.test(recovered), { route: page.url(), length: recovered.length });
     await shot(page, 'support-online-recovered');
   } finally {
     await context.close();
@@ -125,10 +158,11 @@ async function main() {
     generatedAt: new Date().toISOString(),
     commit: require('node:child_process').execSync('git rev-parse --short HEAD', { cwd: path.join(__dirname, '..', '..') }).toString().trim(),
     checks,
+    content,
     status: checks.every((item) => item.pass) ? 'PASS' : 'FAIL',
-    note: 'Same SPA React Query cache; no persistent download or SQLite was added.',
+    note: 'Same SPA React Query RAM cache only; no persistent download or SQLite was added. My Learning tabs were warmed separately.',
   }, null, 2));
-  console.log(JSON.stringify({ status: checks.every((item) => item.pass) ? 'PASS' : 'FAIL', checks: checks.length }, null, 2));
+  console.log(JSON.stringify({ status: checks.every((item) => item.pass) ? 'PASS' : 'FAIL', checks: checks.length, content }, null, 2));
   if (checks.some((item) => !item.pass)) process.exit(1);
 }
 

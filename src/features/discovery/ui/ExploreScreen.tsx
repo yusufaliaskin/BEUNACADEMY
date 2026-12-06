@@ -71,7 +71,7 @@ export function ExploreScreen({
   const routeDifficultyRaw = pickParam(routeParams.difficulty);
   const routeSortRaw = pickParam(routeParams.sort);
   const routeDifficulty = routeDifficultyRaw === 'beginner' || routeDifficultyRaw === 'intermediate' || routeDifficultyRaw === 'advanced' ? routeDifficultyRaw : undefined;
-  const routeSort = routeSortRaw === 'newest' || routeSortRaw === 'duration' || routeSortRaw === 'title' ? routeSortRaw : undefined;
+  const routeSort = routeSortRaw === 'newest' || routeSortRaw === 'duration' || routeSortRaw === 'title' || routeSortRaw === 'liked' ? routeSortRaw : undefined;
   const { columns, width } = useWindowSizeClass();
   const { session } = useAuthGate();
   const online = useOnlineStatus();
@@ -470,7 +470,7 @@ export function ExploreScreen({
         testID="explore-sort-sheet"
       >
         <View style={styles.sortOptions}>
-          {(['newest', 'duration', 'title'] as const).map((sortOption) => (
+          {(['newest', 'duration', 'title', 'liked'] as const).map((sortOption) => (
             <Chip
               key={sortOption}
               label={SORT_LABELS[sortOption]}

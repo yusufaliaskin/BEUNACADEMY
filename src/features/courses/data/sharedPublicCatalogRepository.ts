@@ -121,7 +121,11 @@ export class SharedPublicCatalogRepository implements PublicCatalogRepository {
       if (options.query?.trim()) {
         request = request.textSearch('search_vector', options.query.trim(), { config: 'simple', type: 'websearch' });
       }
-      if (options.sort === 'duration') request = request.order('estimated_minutes', { nullsFirst: false });
+      if (options.sort === 'liked') {
+        request = request
+          .order('like_count', { ascending: false, nullsFirst: false })
+          .order('published_at', { ascending: false, nullsFirst: false });
+      } else if (options.sort === 'duration') request = request.order('estimated_minutes', { nullsFirst: false });
       else if (options.sort === 'title') request = request.order('title');
       else request = request.order('published_at', { ascending: false, nullsFirst: false });
 

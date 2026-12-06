@@ -52,6 +52,7 @@ export const SORT_LABELS: Record<CourseSortOption, string> = {
   newest: 'En Yeni',
   duration: 'Süre',
   title: 'Ada Göre',
+  liked: 'En Çok Beğenilen',
 };
 
 export function isOfflineError(error: AppError | null | undefined): boolean {

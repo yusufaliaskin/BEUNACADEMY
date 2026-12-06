@@ -123,7 +123,7 @@ export function MyLearningScreen({
 
       {!accountId ? (
         <ErrorState message="Öğrenimlerinizi görmek için oturum açın." />
-      ) : !online && scopedEntries.length === 0 ? (
+      ) : !online && scopedEntries.length === 0 && coursesQuery.data === undefined ? (
         <ErrorState
           message="İnternet bağlantısı yok. Bağlantı kurulduğunda öğrenimleriniz yeniden yüklenecek."
           onRetry={() => {
@@ -131,9 +131,9 @@ export function MyLearningScreen({
           }}
           testID="my-learning-offline-state"
         />
-      ) : learningEntries === undefined && coursesQuery.isLoading && scopedEntries.length === 0 ? (
+      ) : learningEntries === undefined && coursesQuery.isLoading && scopedEntries.length === 0 && coursesQuery.data === undefined ? (
         <MyLearningSkeleton />
-      ) : learningEntries === undefined && coursesQuery.error && scopedEntries.length === 0 ? (
+      ) : learningEntries === undefined && coursesQuery.error && scopedEntries.length === 0 && coursesQuery.data === undefined ? (
         <ErrorState
           message={coursesQuery.error.safeMessage || TR_STRINGS.common.errorFallback}
           onRetry={() => {

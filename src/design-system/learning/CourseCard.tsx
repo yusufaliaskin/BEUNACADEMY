@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Animated as RNAnimated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated as RNAnimated, PixelRatio, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
@@ -81,7 +81,15 @@ export function CourseCard({
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const pressMotion = usePressMotion({ disabled: !onPress });
   const [imageOpacity] = useState(() => new RNAnimated.Value(0));
-  const resolvedCoverUrl = courseCoverVariant(coverUrl, variant === 'list' ? 320 : 640);
+  const pixelRatio = PixelRatio.get();
+  const coverWidth: 320 | 640 | 960 = variant === 'list'
+    ? 320
+    : pixelRatio >= 2.5
+      ? 960
+      : pixelRatio >= 1.5
+        ? 640
+        : 320;
+  const resolvedCoverUrl = courseCoverVariant(coverUrl, coverWidth);
   useEffect(() => {
     imageOpacity.setValue(0);
   }, [resolvedCoverUrl, imageOpacity]);
