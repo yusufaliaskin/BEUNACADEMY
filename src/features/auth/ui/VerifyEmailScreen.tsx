@@ -3,10 +3,10 @@ import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { AuthRepository } from '@/contracts/repositories';
 import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
-import { BrandLogo, Button, Card, Header, Icon, Screen, Text } from '@/design-system/primitives';
-import { SPACING } from '@/design-system/tokens';
+import { Button, Icon, Text } from '@/design-system/primitives';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useLanguage } from '@/localization/languageStore';
+import { AuthLayout } from './AuthLayout';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -54,60 +54,53 @@ export function VerifyEmailScreen({ email, authRepo }: { email: string; authRepo
   };
 
   return (
-    <Screen maxWidth="auth" contentStyle={styles.container} testID="verify-email-screen">
-      <Header title="E-posta Doğrulama" showBack onBack={() => router.back()} />
-      <View style={styles.hero}>
-        <BrandLogo size={56} />
+    <AuthLayout
+      testID="verify-email-screen"
+      title="E-postanı Doğrula"
+      showBack
+      onBack={() => router.back()}
+    >
+      <View style={styles.iconRow}>
+        <Icon name="mail-outline" size={26} tone="accent" />
       </View>
-      <Card elevated>
-        <View style={styles.stack}>
-        <View style={styles.iconRow}>
-          <Icon name="mail-outline" size={26} tone="accent" />
-        </View>
-        <Text variant="pageTitle">E-postanı doğrula</Text>
-        <Text variant="body" tone="secondary">
-          {language === 'en'
-            ? `Tap the verification link sent to ${email || 'your email address'} to complete registration. When the link opens, the app will securely establish your session.`
-            : `Kayıt işlemini tamamlamak için ${email || 'e-posta adresinize'} gönderilen doğrulama bağlantısına dokunun. Bağlantı açıldığında uygulama oturumu güvenli şekilde kuracaktır.`}
-        </Text>
-        {canResend ? (
-          <Button
-            label={cooldown > 0 ? `Tekrar gönder (${cooldown} sn)` : busy ? 'Gönderiliyor…' : 'E-postayı tekrar gönder'}
-            variant="secondary"
-            size="md"
-            fullWidth
-            loading={busy}
-            disabled={cooldown > 0 || busy}
-            onPress={() => void resend()}
-            testID="verify-resend-btn"
-          />
-        ) : (
-          <Text variant="caption" tone="secondary" testID="verify-local-note">
-            Bu geliştirme ortamında e-posta doğrulaması gerekmez; hesabınız doğrudan kullanılabilir.
-          </Text>
-        )}
-        {message ? (
-          <Text variant="caption" tone={failed ? 'danger' : 'success'} testID="verify-message">
-            {message}
-          </Text>
-        ) : null}
+      <Text variant="body" tone="secondary">
+        {language === 'en'
+          ? `Tap the verification link sent to ${email || 'your email address'} to complete registration. When the link opens, the app will securely establish your session.`
+          : `Kayıt işlemini tamamlamak için ${email || 'e-posta adresinize'} gönderilen doğrulama bağlantısına dokunun. Bağlantı açıldığında uygulama oturumu güvenli şekilde kuracaktır.`}
+      </Text>
+      {canResend ? (
         <Button
-          label="Giriş ekranına dön"
-          variant="primary"
-          size="lg"
+          label={cooldown > 0 ? `Tekrar gönder (${cooldown} sn)` : busy ? 'Gönderiliyor…' : 'E-postayı tekrar gönder'}
+          variant="secondary"
+          size="md"
           fullWidth
-          onPress={() => router.replace('/(auth)/login')}
-          testID="verify-back-to-login"
+          loading={busy}
+          disabled={cooldown > 0 || busy}
+          onPress={() => void resend()}
+          testID="verify-resend-btn"
         />
-        </View>
-      </Card>
-    </Screen>
+      ) : (
+        <Text variant="caption" tone="secondary" testID="verify-local-note">
+          Doğrulama e-postasını gelen kutunuzda bulamazsanız spam klasörünü kontrol edin.
+        </Text>
+      )}
+      {message ? (
+        <Text variant="caption" tone={failed ? 'danger' : 'success'} testID="verify-message">
+          {message}
+        </Text>
+      ) : null}
+      <Button
+        label="Giriş ekranına dön"
+        variant="primary"
+        size="lg"
+        fullWidth
+        onPress={() => router.replace('/(auth)/login')}
+        testID="verify-back-to-login"
+      />
+    </AuthLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { gap: SPACING.md },
-  hero: { alignItems: 'center', paddingVertical: SPACING.sm },
   iconRow: { alignItems: 'flex-start' },
-  stack: { gap: SPACING.sm },
 });

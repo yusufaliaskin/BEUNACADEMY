@@ -5,7 +5,7 @@ import { triggerLightHaptic } from '@/services/device/deviceCapabilities';
 import { useTheme } from '@/providers/ThemeProvider';
 import { Icon } from '../primitives/Icon';
 import { Text } from '../primitives/Text';
-import { RADIUS, SPACING, getMinTouchTarget } from '../tokens';
+import { RADIUS, SPACING } from '../tokens';
 
 export interface CourseLikeButtonProps {
   readonly liked: boolean;
@@ -41,6 +41,7 @@ export function CourseLikeButton({ liked, count, onPress, busy = false, disabled
       accessibilityState={{ selected: liked, disabled: busy || disabled }}
       disabled={busy || disabled}
       onPress={handlePress}
+      hitSlop={8}
       style={({ pressed }) => [
         styles.button,
         {
@@ -53,11 +54,11 @@ export function CourseLikeButton({ liked, count, onPress, busy = false, disabled
       <RNAnimated.View style={{ transform: [{ scale }] }}>
         <Icon
           name={liked ? 'heart' : 'heart-outline'}
-          size={18}
+          size={16}
           color={liked ? colors.accent.primary : colors.text.secondary}
         />
       </RNAnimated.View>
-      <View style={{ minWidth: 12 }}>
+      <View style={{ minWidth: 10 }}>
         <Text variant="caption" tone={liked ? 'accent' : 'secondary'} tabular>{count}</Text>
       </View>
     </Pressable>
@@ -66,14 +67,14 @@ export function CourseLikeButton({ liked, count, onPress, busy = false, disabled
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: getMinTouchTarget(),
-    minWidth: getMinTouchTarget(),
+    minHeight: 34,
+    minWidth: 34,
     paddingHorizontal: SPACING.sm,
-    borderRadius: RADIUS.pill,
+    borderRadius: RADIUS.control,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 3,
   },
 });

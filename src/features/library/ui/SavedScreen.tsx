@@ -12,7 +12,6 @@ import { useAuthGate } from '@/providers/AuthGateContext';
 import { TR_STRINGS } from '@/localization';
 import { useTabBarInset } from '@/design-system/navigation';
 import {
-  Badge,
   EmptyState,
   ErrorState,
   Header,
@@ -35,7 +34,6 @@ export interface SavedScreenProps {
   bookmarkRepo?: SupabaseBookmarkRepository;
   accountIdOverride?: UserId | null;
   isOffline?: boolean;
-  pendingSyncCount?: number;
 }
 
 interface SavedDisplayItem {
@@ -72,7 +70,6 @@ export function SavedScreen({
   bookmarkRepo,
   accountIdOverride,
   isOffline = false,
-  pendingSyncCount = 0,
 }: SavedScreenProps) {
   const router = useRouter();
   const { session } = useAuthGate();
@@ -159,14 +156,6 @@ export function SavedScreen({
       <View style={styles.headerBlock}>
         <Header title="Kaydedilenler" />
         <OfflineBanner visible={showOfflineBanner} testID="saved-offline-banner" />
-        {pendingSyncCount > 0 ? (
-          <Badge
-            label={TR_STRINGS.common.storedSyncPending}
-            tone="warning"
-            icon="time-outline"
-            testID="saved-pending-badge"
-          />
-        ) : null}
       </View>
 
       {bookmarksQuery.isLoading ? (

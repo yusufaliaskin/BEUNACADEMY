@@ -85,7 +85,7 @@ export function Button({
           {
             minHeight: height,
             minWidth: minTarget,
-            borderRadius: RADIUS.pill,
+            borderRadius: RADIUS.control,
             backgroundColor: isDisabled ? colors.disabled.background : bgByVariant[variant],
             borderColor: focused
               ? colors.focus

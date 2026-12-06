@@ -13,20 +13,15 @@ import { useSignUp } from '@/features/auth/hooks/useAuth';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { publishAuthenticatedSession, useAuthGate } from '@/providers/AuthGateContext';
 import { consumePendingProtectedPath } from '@/providers/AuthSceneBoundary';
-import { useTheme } from '@/providers/ThemeProvider';
-import { RADIUS, SPACING } from '@/design-system/tokens';
+import { SPACING } from '@/design-system/tokens';
 import { SocialAuthButtons } from './SocialAuthButtons';
+import { AuthLayout, AuthNotice } from './AuthLayout';
 import { acceptLegalDocuments, listPublishedLegalDocuments, markPendingLegalAcceptance } from '@/features/legal/data/legalRepository';
 import {
-  BrandLogo,
   Button,
-  Card,
   Checkbox,
-  Header,
   Icon,
   PasswordField,
-  SafeKeyboardContainer,
-  Screen,
   Text,
   TextField,
 } from '@/design-system/primitives';
@@ -43,7 +38,6 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
     queryFn: () => listPublishedLegalDocuments(),
     staleTime: 60_000,
   });
-  const { colors } = useTheme();
   const { setSessionState, setRestoreError } = useAuthGate();
 
   const resolvedPolicy: ExtendedAccessPolicyMode =
@@ -193,15 +187,15 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
 
   if (pendingSession) {
     return (
-      <SafeKeyboardContainer>
-        <Screen maxWidth="auth" contentStyle={styles.successContainer} testID="register-success">
-          <View style={[styles.successBadge, { backgroundColor: colors.successSubtle }]}>
+      <AuthLayout
+        testID="register-success"
+        title="Kayıt Başarılı"
+        subtitle="Hesabınız oluşturuldu."
+      >
+        <View style={styles.successStack}>
+          <View style={styles.successBadge}>
             <Icon name="checkmark" size={36} tone="success" />
           </View>
-          <Text variant="pageTitle" align="center">Kayıt Başarılı</Text>
-          <Text variant="body" tone="secondary" align="center">
-            Hesabınız oluşturuldu. Öğrenme ilerlemeniz artık bu hesaba bağlı.
-          </Text>
           <Button
             label="Devam Et"
             variant="primary"
@@ -220,177 +214,20 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
             testID="register-success-continue"
           />
           <Button label="Giriş ekranına dön" variant="ghost" size="md" fullWidth onPress={() => router.replace('/(auth)/login')} />
-        </Screen>
-      </SafeKeyboardContainer>
+        </View>
+      </AuthLayout>
     );
   }
 
   return (
-    <SafeKeyboardContainer>
-      <Screen
-        scroll
-        edges={['top', 'right', 'bottom', 'left']}
-        maxWidth="auth"
-        contentStyle={styles.container}
-        testID="register-screen"
-      >
-        <View style={styles.header}>
-          <BrandLogo size={56} testID="register-brand-logo" />
-          <Header
-            title="Hesap Oluştur"
-            subtitle="Beün Academy'de öğrenmeye başla."
-            showBack
-            onBack={() => router.back()}
-          />
-        </View>
-
-        {isClosedPolicy ? (
-          <Card style={styles.card}>
-            <Text variant="sectionTitle">Kayıt şu anda kapalı</Text>
-            <Text variant="body" tone="secondary">
-              Beün Academy erişimi şu anda yalnızca davetiye veya yetkili kurumsal hesaplarla
-              sınırlıdır. Hesabınız tanımlıysa giriş ekranından oturum açabilirsiniz.
-            </Text>
-            <Button
-              label="Giriş Ekranına Dön"
-              variant="primary"
-              size="lg"
-              fullWidth
-              onPress={() => router.replace('/(auth)/login')}
-            />
-          </Card>
-        ) : (
-          <View style={styles.form}>
-            {resolvedPolicy === 'university_domain' ||
-            resolvedPolicy === 'university_restricted' ? (
-              <Text variant="caption" tone="accent">
-                Yalnızca @beun.edu.tr kurumsal e-posta adresleriyle kayıt yapılabilir.
-              </Text>
-            ) : null}
-
-            <TextField
-              label="E-posta"
-              accessibilityLabel="E-posta"
-              placeholder="ornek@beun.edu.tr"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="email"
-              textContentType="emailAddress"
-              inputWrapperStyle={[styles.ovalField, { backgroundColor: colors.surfaceMuted }]}
-            />
-            <TextField
-              label="Ad Soyad"
-              accessibilityLabel="Ad Soyad"
-              placeholder="Adınız ve soyadınız"
-              value={displayName}
-              onChangeText={setDisplayName}
-              autoComplete="name"
-              textContentType="name"
-              inputWrapperStyle={[styles.ovalField, { backgroundColor: colors.surfaceMuted }]}
-            />
-            <PasswordField
-              label="Parola"
-              accessibilityLabel="Parola"
-              helperText="En az 8 karakter"
-              value={password}
-              onChangeText={(value) => {
-                setPassword(value);
-                setConfirmPasswordError(null);
-              }}
-              autoComplete="new-password"
-              textContentType="newPassword"
-              returnKeyType="next"
-              inputWrapperStyle={[styles.ovalField, { backgroundColor: colors.surfaceMuted }]}
-            />
-            <PasswordField
-              label="Parola tekrarı"
-              accessibilityLabel="Parola tekrarı"
-              helperText="Parolanızı doğrulamak için yeniden girin."
-              error={passwordConfirmationError}
-              value={confirmPassword}
-              onChangeText={(value) => {
-                setConfirmPassword(value);
-                setConfirmPasswordError(null);
-              }}
-              autoComplete="new-password"
-              textContentType="newPassword"
-              returnKeyType="done"
-              onSubmitEditing={() => void handleSignUp()}
-              inputWrapperStyle={[styles.ovalField, { backgroundColor: colors.surfaceMuted }]}
-            />
-
-            <Checkbox
-              label={legalDocsQuery.data && legalDocsQuery.data.length > 0
-                ? 'Kullanım koşullarını ve gizlilik politikasını kabul ediyorum'
-                : 'Hesabımın oluşturulmasını ve verilerimin hizmet için işlenmesini onaylıyorum'}
-              checked={acceptTerms}
-              onChange={setAcceptTerms}
-            />
-            {legalDocsQuery.data && legalDocsQuery.data.length > 0 ? (
-              <View style={styles.legalLinks}>
-                <Text variant="caption" tone="secondary">
-                  Kabul etmeden önce belgeleri okuyabilirsiniz.
-                </Text>
-                {legalDocsQuery.data.map((doc) => (
-                  <Text
-                    key={doc.id}
-                    variant="caption"
-                    tone="accent"
-                    onPress={() => router.push(`/legal/${doc.id}` as Href)}
-                  >
-                    {doc.title} (v{doc.version})
-                  </Text>
-                ))}
-              </View>
-            ) : legalDocsQuery.data ? (
-              <Text variant="caption" tone="secondary">
-                Kurumsal yasal metinler henüz yayımlanmadı. Onaylanmış metin yayımlandığında kabulünüz ayrıca istenecek; sahte bir kabul kaydı oluşturulmaz.
-              </Text>
-            ) : null}
-
-            {formError ? (
-              <View
-                accessibilityRole="alert"
-                style={[
-                  styles.noticeBox,
-                  {
-                    backgroundColor: colors.dangerSubtle,
-                    borderColor: colors.danger,
-                    borderRadius: RADIUS.md,
-                  },
-                ]}
-              >
-                <Text variant="caption" tone="danger">
-                  {formError}
-                </Text>
-              </View>
-            ) : null}
-
-
-            <Button
-              label="Kayıt Ol"
-              variant="primary"
-              size="lg"
-              fullWidth
-              loading={signUpMutation.isPending}
-              disabled={isFormIncomplete || signUpMutation.isPending}
-              onPress={() => void handleSignUp()}
-            />
-
-            <SocialAuthButtons
-              enabledProviders={providers}
-              pendingProvider={providerPending}
-              disabled={signUpMutation.isPending}
-              onProviderPress={(provider) => void handleProviderSignIn(provider)}
-              testIDPrefix="register-provider"
-            />
-          </View>
-        )}
-
-        {!isClosedPolicy ? (
+    <AuthLayout
+      testID="register-screen"
+      logoTestID="register-brand-logo"
+      title="Hesap Oluştur"
+      showBack
+      onBack={() => router.back()}
+      footer={
+        !isClosedPolicy ? (
           <View style={styles.footer}>
             <Text variant="body" tone="secondary">
               Zaten hesabınız var mı?
@@ -403,30 +240,135 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
               onPress={() => router.replace('/(auth)/login')}
             />
           </View>
-        ) : null}
-      </Screen>
-    </SafeKeyboardContainer>
+        ) : null
+      }
+    >
+      {isClosedPolicy ? (
+        <View style={styles.closedBlock}>
+          <Text variant="sectionTitle">Kayıt şu anda kapalı</Text>
+          <Text variant="body" tone="secondary">
+            Erişim yalnızca davet veya kurumsal hesaplarla sınırlıdır. Hesabınız tanımlıysa giriş yapabilirsiniz.
+          </Text>
+          <Button
+            label="Giriş Ekranına Dön"
+            variant="primary"
+            size="lg"
+            fullWidth
+            onPress={() => router.replace('/(auth)/login')}
+          />
+        </View>
+      ) : (
+        <>
+          {resolvedPolicy === 'university_domain' ||
+          resolvedPolicy === 'university_restricted' ? (
+            <Text variant="caption" tone="accent">
+              Yalnızca @beun.edu.tr e-posta adresleriyle kayıt yapılabilir.
+            </Text>
+          ) : null}
+
+          <TextField
+            label="Ad Soyad"
+            accessibilityLabel="Ad Soyad"
+            placeholder="Adınız ve soyadınız"
+            value={displayName}
+            onChangeText={setDisplayName}
+            autoComplete="name"
+            textContentType="name"
+            returnKeyType="next"
+          />
+          <TextField
+            label="E-posta"
+            accessibilityLabel="E-posta"
+            placeholder="ornek@beun.edu.tr"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            textContentType="emailAddress"
+            returnKeyType="next"
+          />
+          <PasswordField
+            label="Parola"
+            accessibilityLabel="Parola"
+            helperText="En az 8 karakter"
+            value={password}
+            onChangeText={(value) => {
+              setPassword(value);
+              setConfirmPasswordError(null);
+            }}
+            autoComplete="new-password"
+            textContentType="newPassword"
+            returnKeyType="next"
+          />
+          <PasswordField
+            label="Parola tekrarı"
+            accessibilityLabel="Parola tekrarı"
+            error={passwordConfirmationError}
+            value={confirmPassword}
+            onChangeText={(value) => {
+              setConfirmPassword(value);
+              setConfirmPasswordError(null);
+            }}
+            autoComplete="new-password"
+            textContentType="newPassword"
+            returnKeyType="done"
+            onSubmitEditing={() => void handleSignUp()}
+          />
+
+          <Checkbox
+            label={legalDocsQuery.data && legalDocsQuery.data.length > 0
+              ? 'Kullanım koşullarını ve gizlilik politikasını kabul ediyorum'
+              : 'Hesabımın oluşturulmasını ve verilerimin hizmet için işlenmesini onaylıyorum'}
+            checked={acceptTerms}
+            onChange={setAcceptTerms}
+          />
+          {legalDocsQuery.data && legalDocsQuery.data.length > 0 ? (
+            <View style={styles.legalLinks}>
+              {legalDocsQuery.data.map((doc) => (
+                <Text
+                  key={doc.id}
+                  variant="caption"
+                  tone="accent"
+                  onPress={() => router.push(`/legal/${doc.id}` as Href)}
+                >
+                  {doc.title} (v{doc.version})
+                </Text>
+              ))}
+            </View>
+          ) : null}
+
+          {formError ? <AuthNotice message={formError} /> : null}
+
+          <Button
+            label="Kayıt Ol"
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={signUpMutation.isPending}
+            disabled={isFormIncomplete || signUpMutation.isPending}
+            onPress={() => void handleSignUp()}
+          />
+
+          <SocialAuthButtons
+            enabledProviders={providers}
+            pendingProvider={providerPending}
+            disabled={signUpMutation.isPending}
+            onProviderPress={(provider) => void handleProviderSignIn(provider)}
+            testIDPrefix="register-provider"
+          />
+        </>
+      )}
+    </AuthLayout>
   );
 }
 
 const styles = StyleSheet.create({
   legalLinks: { gap: SPACING.xs },
-  successContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: SPACING.md },
-  successBadge: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },
-  container: {
-    gap: SPACING.lg,
-    paddingTop: SPACING.lg,
-    paddingBottom: SPACING.xxxl,
-  },
-  header: {
-    gap: SPACING.sm,
-  },
-  form: {
-    gap: SPACING.sm,
-  },
-  ovalField: {
-    borderRadius: RADIUS.pill,
-  },
+  successStack: { alignItems: 'center', gap: SPACING.lg },
+  successBadge: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center' },
+  closedBlock: { gap: SPACING.md },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -437,14 +379,5 @@ const styles = StyleSheet.create({
   textButton: {
     paddingHorizontal: SPACING.xs,
     paddingVertical: 0,
-  },
-  card: {
-    gap: SPACING.md,
-    borderCurve: 'continuous',
-  },
-  noticeBox: {
-    borderWidth: 1,
-    padding: SPACING.md,
-    borderCurve: 'continuous',
   },
 });

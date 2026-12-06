@@ -174,11 +174,11 @@ export function ProfileScreen({
             testID="profile-avatar"
           />
           <View style={styles.identityCenter}>
-            <Text variant="pageTitle" align="center">
+            <Text variant="pageTitle" align="center" testID="profile-display-name">
               {profile.displayName ?? profile.username ?? 'Öğrenci'}
             </Text>
             {profile.displayName && profile.username ? (
-              <Text variant="caption" tone="secondary">@{profile.username}</Text>
+              <Text variant="caption" tone="secondary" testID="profile-username">@{profile.username}</Text>
             ) : null}
             <View style={styles.badgeRow}>
               <Badge label={ROLE_LABELS[profile.role]} tone="accent" />
@@ -187,6 +187,7 @@ export function ProfileScreen({
               ) : null}
             </View>
             <Text variant="caption" tone="muted" testID="profile-email">{session?.user.email ?? 'E-posta yok'}</Text>
+
             {session?.user.providers && session.user.providers.length > 0 ? (
               <View style={styles.providerBadges}>
                 {session.user.providers.map((provider) => (

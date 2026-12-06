@@ -91,3 +91,29 @@ it('keeps the system default on first boot without an account', async () => {
   await render(<Tree />);
   expect(renderedTheme()).toBe('system');
 });
+
+it('keeps the auth-screen theme through login until the account preference arrives', async () => {
+  mockAccountId = null;
+  mockPreference = undefined;
+  function DarkLoginTree() {
+    return (
+      <ThemeProvider initialPreference="dark">
+        <ThemePreferenceBridge />
+        <Probe />
+      </ThemeProvider>
+    );
+  }
+  const view = await render(<DarkLoginTree />);
+  expect(renderedTheme()).toBe('dark');
+
+  // Login transition: anonymous → account while preferences are still loading.
+  mockAccountId = 'new-login';
+  mockPreference = undefined;
+  await view.rerender(<DarkLoginTree />);
+  expect(renderedTheme()).toBe('dark');
+
+  // The account's saved preference then applies normally.
+  mockPreference = 'light';
+  await view.rerender(<DarkLoginTree />);
+  expect(renderedTheme()).toBe('light');
+});

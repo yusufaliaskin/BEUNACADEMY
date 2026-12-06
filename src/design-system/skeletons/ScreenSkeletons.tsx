@@ -35,14 +35,18 @@ export function HomeSkeleton({ active = true }: ScreenSkeletonProps) {
         <Skeleton height={22} width={180} radius={RADIUS.sm} active={active} />
         <Skeleton height={16} width={34} radius={RADIUS.sm} active={active} />
       </View>
-      <View style={styles.rail}>
+      <View style={styles.continueRail}>
         {[0, 1].map((index) => (
-          <CardSkeleton key={index} style={styles.railCard}>
-            <Skeleton height={128} radius={RADIUS.md} active={active} />
-            <Skeleton height={14} width="38%" radius={RADIUS.xs} active={active} />
-            <Lines widths={['92%', '68%']} gap={SPACING.xs} active={active} />
-            <Skeleton height={6} radius={RADIUS.pill} active={active} />
-            <Skeleton height={30} width="52%" radius={RADIUS.control} active={active} />
+          <CardSkeleton key={index} style={styles.continueCard}>
+            <View style={styles.continueRow}>
+              <Skeleton height={72} width={72} radius={RADIUS.md} active={active} />
+              <View style={styles.featureBody}>
+                <Skeleton height={14} width="90%" radius={RADIUS.xs} active={active} />
+                <Skeleton height={11} width="64%" radius={RADIUS.xs} active={active} />
+                <Skeleton height={4} radius={RADIUS.sm} active={active} />
+                <Skeleton height={24} width={72} radius={RADIUS.sm} active={active} />
+              </View>
+            </View>
           </CardSkeleton>
         ))}
       </View>
@@ -315,6 +319,9 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACING.xs },
   rail: { flexDirection: 'row', gap: SPACING.md, overflow: 'hidden' },
   railCard: { width: FIGMA_REFERENCE.railCourseCard.width, minHeight: 300 },
+  continueRail: { flexDirection: 'row', gap: SPACING.md, overflow: 'hidden' },
+  continueCard: { width: 268, padding: SPACING.md },
+  continueRow: { flexDirection: 'row', gap: SPACING.md, alignItems: 'flex-start' },
   categoryRow: { flexDirection: 'row', gap: SPACING.md, overflow: 'hidden' },
   categoryCard: { width: 118, minHeight: 86, justifyContent: 'center' },
   featureRow: { flexDirection: 'row', alignItems: 'center' },

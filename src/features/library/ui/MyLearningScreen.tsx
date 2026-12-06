@@ -10,7 +10,6 @@ import { TR_STRINGS } from '@/localization';
 import { useTabBarInset } from '@/design-system/navigation';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import {
-  Badge,
   Button,
   EmptyState,
   ErrorState,
@@ -38,7 +37,6 @@ export interface MyLearningScreenProps {
   accountIdOverride?: UserId | null;
   learningEntries?: readonly MyLearningEntry[];
   isOffline?: boolean;
-  pendingSyncCount?: number;
 }
 
 type LearningFilterTab = 'in_progress' | 'completed';
@@ -48,7 +46,6 @@ export function MyLearningScreen({
   accountIdOverride,
   learningEntries,
   isOffline = false,
-  pendingSyncCount = 0,
 }: MyLearningScreenProps) {
   const router = useRouter();
   const { session } = useAuthGate();
@@ -100,15 +97,6 @@ export function MyLearningScreen({
         <Header title="Öğrenimim" />
 
         <OfflineBanner visible={showOfflineBanner} testID="my-learning-offline-banner" />
-
-        {pendingSyncCount > 0 ? (
-          <Badge
-            label={TR_STRINGS.common.storedSyncPending}
-            tone="warning"
-            icon="time-outline"
-            testID="my-learning-pending-badge"
-          />
-        ) : null}
 
         <Segment
           options={[

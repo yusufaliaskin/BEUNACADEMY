@@ -19,7 +19,6 @@ import { TR_STRINGS } from '@/localization';
 import { useTabBarInset } from '@/design-system/navigation';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import {
-  Badge,
   BrandLogo,
   Button,
   Card,
@@ -35,8 +34,8 @@ import {
   Text,
 } from '@/design-system/primitives';
 import { HomeSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
-import { CategoryCard, ContinueCard, CourseCard } from '@/design-system/learning';
-import { FIGMA_REFERENCE, SPACING, getHorizontalPadding } from '@/design-system/tokens';
+import { CategoryCard, ContinueCard, ContinueCourseCard, CourseCard } from '@/design-system/learning';
+import { SPACING, getHorizontalPadding } from '@/design-system/tokens';
 import {
   buildBookmarkLookup,
   createUiOperationId,
@@ -64,7 +63,6 @@ export interface HomeScreenProps {
   accountIdOverride?: UserId | null;
   continueLearning?: ContinueLearningSummary | null;
   isOffline?: boolean;
-  pendingSyncCount?: number;
 }
 
 export function HomeScreen({
@@ -75,7 +73,6 @@ export function HomeScreen({
   accountIdOverride,
   continueLearning: continueLearningOverride,
   isOffline = false,
-  pendingSyncCount = 0,
 }: HomeScreenProps) {
   const router = useRouter();
   const { session } = useAuthGate();
@@ -219,6 +216,7 @@ export function HomeScreen({
 
   const isLoading = browse.categoriesQuery.isLoading || browse.coursesQuery.isLoading;
   const primaryError = browse.categoriesQuery.error ?? browse.coursesQuery.error;
+  const continueCardWidth = Math.min(288, Math.max(240, Math.round(viewportWidth * 0.7)));
 
   return (
     <Screen
@@ -293,15 +291,6 @@ export function HomeScreen({
         testID="home-offline-banner"
       />
 
-      {pendingSyncCount > 0 ? (
-        <Badge
-          label={TR_STRINGS.common.storedSyncPending}
-          tone="warning"
-          icon="time-outline"
-          testID="home-pending-badge"
-        />
-      ) : null}
-
       <Pressable
         testID="home-search-trigger"
         accessibilityRole="search"
@@ -347,30 +336,26 @@ export function HomeScreen({
                   <Text variant="sectionTitle">Öğrenmeye Devam Et</Text>
                   <Button label="Tümü" variant="ghost" size="md" onPress={() => router.push('/(tabs)/my-learning')} testID="home-enrolled-all" />
                 </View>
-                {enrolledEntries.every((entry) => entry.progress.completedAt) ? (
-                  <Text variant="caption" tone="success">Tüm kurslarınızı tamamladınız — tamamlanan kursları inceleyebilirsiniz.</Text>
-                ) : null}
                 <FlatList
                   horizontal
                   data={enrolledEntries}
                   keyExtractor={(item) => item.course.id}
                   showsHorizontalScrollIndicator={false}
-                  snapToInterval={FIGMA_REFERENCE.railCourseCard.width + SPACING.md}
+                  snapToInterval={continueCardWidth + SPACING.md}
                   decelerationRate="fast"
                   contentContainerStyle={styles.enrolledRail}
                   renderItem={({ item }) => (
-                    <CourseCard
-                      courseId={item.course.id}
-                      variant="rail"
+                    <ContinueCourseCard
+                      width={continueCardWidth}
                       title={item.course.title}
+                      lessonTitle={item.lastLessonTitle}
                       categoryName={item.course.category?.name}
                       categorySlug={item.course.category?.slug}
-                      difficultyLabel={item.progress.completedAt ? 'Tamamlandı' : DIFFICULTY_LABELS[item.course.difficulty]}
                       coverUrl={item.course.coverUrl}
-                      estimatedMinutes={item.course.estimatedMinutes}
                       progressPercent={item.progress.percent}
-                      progressCaption={`${item.progress.completedLessons}/${item.progress.totalLessons} ders tamamlandı`}
-                      actionLabel={item.progress.completedAt ? 'İncele' : item.progress.percent > 0 ? 'Devam Et' : 'Başla'}
+                      completedLessons={item.progress.completedLessons}
+                      totalLessons={item.progress.totalLessons}
+                      completed={Boolean(item.progress.completedAt)}
                       onPress={() => handleOpenEnrolled(item)}
                       testID={`home-enrolled-${item.course.id}`}
                     />

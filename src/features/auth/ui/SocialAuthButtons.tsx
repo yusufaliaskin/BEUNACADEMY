@@ -170,7 +170,7 @@ export function SocialAuthButtons({
 
       {allDisabled ? (
         <Text variant="caption" tone="muted" align="center" style={styles.hint}>
-          Sosyal giriş sağlayıcıları henüz etkinleştirilmedi.
+          Sosyal giriş şu anda kullanılamıyor.
         </Text>
       ) : null}
     </View>
@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: RADIUS.pill,
+    borderRadius: RADIUS.control,
     paddingHorizontal: SPACING.lg,
     gap: SPACING.sm,
   },

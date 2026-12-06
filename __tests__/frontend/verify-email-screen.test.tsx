@@ -13,7 +13,7 @@ const resend = jest.fn();
 test('explains the link flow and hides resend when the provider has no resend capability', async () => {
   const repo = {} as AuthRepository;
   const view = await render(<VerifyEmailScreen email="ogrenci@beun.edu.tr" authRepo={repo} />);
-  expect(view.getByText(/E-postanı doğrula/)).toBeTruthy();
+  expect(view.getByText(/E-postanı Doğrula/)).toBeTruthy();
   expect(view.getByText(/ogrenci@beun.edu.tr/)).toBeTruthy();
   expect(view.getByTestId('verify-local-note')).toBeTruthy();
   expect(view.queryByTestId('verify-resend-btn')).toBeNull();

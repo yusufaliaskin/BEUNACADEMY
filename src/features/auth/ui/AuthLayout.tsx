@@ -1,0 +1,138 @@
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useTheme } from '@/providers/ThemeProvider';
+import { RADIUS, SPACING } from '@/design-system/tokens';
+import {
+  BackButton,
+  BrandLogo,
+  SafeKeyboardContainer,
+  Screen,
+  Text,
+} from '@/design-system/primitives';
+
+export interface AuthLayoutProps {
+  readonly title: string;
+  readonly subtitle?: string;
+  readonly children: React.ReactNode;
+  readonly footer?: React.ReactNode;
+  readonly showBack?: boolean;
+  readonly onBack?: () => void;
+  readonly logoSize?: number;
+  readonly logoTestID?: string;
+  readonly backTestID?: string;
+  readonly testID: string;
+}
+
+/**
+ * Shared authentication scaffold: logo, single title, compact form width, safe
+ * keyboard handling and one footer slot for cross-links. Login, Register,
+ * Forgot/Reset Password and Email Verification all resolve through this layout
+ * so the auth family cannot drift into separate visual systems.
+ */
+export function AuthLayout({
+  title,
+  subtitle,
+  children,
+  footer,
+  showBack = false,
+  onBack,
+  logoSize = 48,
+  logoTestID,
+  backTestID,
+  testID,
+}: AuthLayoutProps) {
+  return (
+    <SafeKeyboardContainer>
+      <Screen
+        scroll
+        edges={['top', 'right', 'bottom', 'left']}
+        maxWidth="auth"
+        contentStyle={styles.container}
+        testID={testID}
+      >
+        <View style={styles.topRow}>
+          {showBack ? <BackButton onPress={onBack} testID={backTestID} /> : <View style={styles.backSlot} />}
+        </View>
+
+        <View style={styles.header}>
+          <BrandLogo size={logoSize} testID={logoTestID} />
+          <Text variant="pageTitle" align="center">
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text variant="body" tone="secondary" align="center">
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
+
+        <View style={styles.form}>{children}</View>
+        {footer ? <View style={styles.footer}>{footer}</View> : null}
+      </Screen>
+    </SafeKeyboardContainer>
+  );
+}
+
+export interface AuthNoticeProps {
+  readonly tone?: 'danger' | 'success';
+  readonly message: string;
+  readonly testID?: string;
+}
+
+/** Compact inline form notice shared by every auth screen. */
+export function AuthNotice({ tone = 'danger', message, testID }: AuthNoticeProps) {
+  const { colors } = useTheme();
+  return (
+    <View
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+      testID={testID}
+      style={[
+        styles.notice,
+        {
+          backgroundColor: tone === 'danger' ? colors.dangerSubtle : colors.successSubtle,
+          borderColor: tone === 'danger' ? colors.danger : colors.success,
+        },
+      ]}
+    >
+      <Text variant="caption" tone={tone}>
+        {message}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingTop: SPACING.xl,
+    paddingBottom: SPACING.xxxl,
+    gap: SPACING.xl,
+  },
+  topRow: {
+    minHeight: 44,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+  },
+  backSlot: {
+    width: 44,
+    height: 44,
+  },
+  header: {
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  form: {
+    gap: SPACING.md,
+  },
+  footer: {
+    alignItems: 'center',
+    gap: SPACING.xs,
+  },
+  notice: {
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+  },
+});

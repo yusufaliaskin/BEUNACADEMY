@@ -22,7 +22,6 @@ import { TR_STRINGS } from '@/localization';
 import { useTabBarInset } from '@/design-system/navigation';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import {
-  Badge,
   Chip,
   EmptyState,
   ErrorState,
@@ -53,7 +52,6 @@ export interface SearchScreenProps {
   debounceMs?: number;
   autoFocus?: boolean;
   isOffline?: boolean;
-  pendingSyncCount?: number;
 }
 
 export function SearchScreen({
@@ -64,7 +62,6 @@ export function SearchScreen({
   debounceMs = 250,
   autoFocus = false,
   isOffline = false,
-  pendingSyncCount = 0,
 }: SearchScreenProps) {
   const router = useRouter();
   const { session } = useAuthGate();
@@ -245,14 +242,6 @@ export function SearchScreen({
         <Header title="Arama" />
 
         <OfflineBanner visible={showOfflineBanner} testID="search-offline-banner" />
-
-        {pendingSyncCount > 0 ? (
-          <Badge
-            label={TR_STRINGS.common.storedSyncPending}
-            tone="warning"
-            icon="time-outline"
-          />
-        ) : null}
 
         <SearchField
           value={queryText}

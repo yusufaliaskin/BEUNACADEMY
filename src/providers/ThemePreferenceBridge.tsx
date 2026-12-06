@@ -36,7 +36,12 @@ export function ThemePreferenceBridge() {
     previousAccountId.current = accountId;
     // No account change (or first observation on boot) → no reset, keep the neutral default.
     if (previous === undefined || previous === accountId) return;
+    // Login (anonymous → account): keep the theme painted by the auth screens until the
+    // account's saved preference arrives. Resetting here flipped a dark Login to the
+    // system-light Home for one paint (visible flash) before the saved value applied.
+    if (previous === null && accountId !== null) return;
 
+    // Account switch or logout: drop the previous account's theme immediately.
     // 'system' resolves through ThemeProvider's existing system-scheme handling.
     setThemePreference('system');
     setHighContrast(false);

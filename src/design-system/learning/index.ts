@@ -1,5 +1,6 @@
 export * from './CategoryCard';
 export * from './ContinueCard';
+export * from './ContinueCourseCard';
 export * from './CourseCard';
 export * from './CourseCover';
 export * from './subjectVisuals';

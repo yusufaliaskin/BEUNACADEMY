@@ -9,7 +9,6 @@ import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { TR_STRINGS } from '@/localization';
 import {
-  Badge,
   EmptyState,
   ErrorState,
   Header,
@@ -30,7 +29,6 @@ export interface CurriculumScreenProps {
   publicCatalogRepo?: PublicCatalogRepository | null;
   accountIdOverride?: UserId | null;
   isOffline?: boolean;
-  pendingSyncCount?: number;
 }
 
 function RemoteCurriculumScreen({
@@ -38,7 +36,6 @@ function RemoteCurriculumScreen({
   catalogRepo,
   accountIdOverride,
   isOffline = false,
-  pendingSyncCount = 0,
 }: CurriculumScreenProps) {
   const router = useRouter();
   const { session } = useAuthGate();
@@ -83,14 +80,6 @@ function RemoteCurriculumScreen({
       />
 
       <OfflineBanner visible={showOfflineBanner} testID="curriculum-offline-banner" />
-
-      {pendingSyncCount > 0 ? (
-        <Badge
-          label={TR_STRINGS.common.storedSyncPending}
-          tone="warning"
-          icon="time-outline"
-        />
-      ) : null}
 
       {detailQuery.isLoading ? (
         <View style={styles.list} testID="curriculum-loading-skeleton">

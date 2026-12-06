@@ -10,15 +10,11 @@ import { clearPendingProtectedPath } from '@/providers/AuthSceneBoundary';
 import { useTheme } from '@/providers/ThemeProvider';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { authCallbackUrl } from '@/services/auth/pkce';
+import { AuthLayout } from './AuthLayout';
 import {
-  BrandLogo,
   Button,
-  Card,
   CodeInput,
-  Header,
   PasswordField,
-  SafeKeyboardContainer,
-  Screen,
   Text,
   TextField,
 } from '@/design-system/primitives';
@@ -116,9 +112,7 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false }: ResetPas
         setStep('complete');
         return;
       }
-      setNotice(
-        'Bu yerel geliştirme ortamında e-posta teslimi yapılandırılmadığı için kurtarma kodu gönderilemedi.',
-      );
+      setNotice('Kurtarma e-postası şu anda gönderilemiyor. Lütfen daha sonra tekrar deneyin.');
     } finally {
       setPending(false);
       submitLockRef.current = false;
@@ -201,152 +195,139 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false }: ResetPas
   );
 
   return (
-    <SafeKeyboardContainer>
-      <Screen scroll maxWidth="auth" contentStyle={styles.container} testID="reset-password-screen">
-        <View style={styles.logoStage}>
-          <BrandLogo size={64} testID="reset-password-logo" />
-        </View>
-        <Header title="Parolamı Sıfırla" showBack={!linkRecovery} onBack={() => router.back()} />
-
-        <Card style={styles.card}>
-          {step === 'done' ? (
-            <>
-              <Text variant="body" tone="secondary">
-                Parolanız güncellendi. Yeni parolanızla giriş yapabilirsiniz.
-              </Text>
-              {noticeBox('success', 'Parola sıfırlama tamamlandı.')}
-              <Button
-                label="Girişe Dön"
-                variant="primary"
-                size="lg"
-                fullWidth
-                onPress={() => router.replace('/(auth)/login')}
-                testID="reset-password-back-to-login"
-              />
-            </>
-          ) : (
-            <>
-              <Text variant="body" tone="secondary">
-                {step === 'complete'
-                  ? linkRecovery
-                    ? passwordUpdated ? 'Parolanız güncellendi. Kurtarma oturumunu kapatın.' : 'Yeni parolanızı girin.'
-                    : 'Kurtarma kodunu ve yeni parolanızı girin. Kod 15 dakika geçerlidir ve tek kullanımlıktır.'
-                  : supportsCodeRecovery
-                    ? 'Kayıtlı e-posta adresinizi girin. Yerel geliştirme ortamında tek kullanımlık bir kurtarma kodu oluşturulur.'
-                    : 'Kayıtlı e-posta adresinizi girin. Uygun hesaplar için sıfırlama bağlantısı gönderilecektir.'}
-              </Text>
-
-              {!linkRecovery ? <TextField
-                label="E-posta"
-                accessibilityLabel="E-posta"
-                placeholder="ornek@beun.edu.tr"
-                value={email}
-                onChangeText={setEmail}
-                editable={step === 'request'}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete="email"
-                textContentType="emailAddress"
-              /> : null}
-
-              {step === 'complete' && !passwordUpdated ? (
-                <>
-                  {devCode ? (
-                    <View
-                      accessibilityLiveRegion="polite"
-                      style={[
-                        styles.noticeBox,
-                        { backgroundColor: colors.accent.subtle, borderColor: colors.accent.primary, borderRadius: RADIUS.md },
-                      ]}
-                    >
-                      <Text variant="caption" tone="secondary">
-                        Geliştirme kodu (yerel ortamda e-posta teslimi yok):
-                      </Text>
-                      <Text variant="cardTitle" testID="reset-password-dev-code">
-                        {devCode}
-                      </Text>
-                    </View>
-                  ) : null}
-                  {!linkRecovery ? <CodeInput
-                    length={8}
-                    columns={4}
-                    value={code}
-                    onChangeText={setCode}
-                    label="Kurtarma kodu"
-                    helperText="E-postanıza gelen 8 karakterlik tek kullanımlık kod."
-                    testID="reset-password-code-input"
-                  /> : null}
-                  <PasswordField
-                    label="Yeni parola"
-                    accessibilityLabel="Yeni parola"
-                    placeholder="En az 8 karakter"
-                    value={newPassword}
-                    onChangeText={setNewPassword}
-                    autoComplete="new-password"
-                    textContentType="newPassword"
-                  />
-                  <PasswordField
-                    label="Yeni parola (tekrar)"
-                    accessibilityLabel="Yeni parola tekrarı"
-                    placeholder="Parolayı yeniden girin"
-                    value={confirmPassword}
-                    onChangeText={setConfirmPassword}
-                    autoComplete="new-password"
-                    textContentType="newPassword"
-                  />
-                </>
-              ) : null}
-
-              {errorMsg ? noticeBox('danger', errorMsg) : null}
-              {notice ? noticeBox('success', notice) : null}
-
-              <Button
-                label={
-                  step === 'complete'
-                    ? passwordUpdated ? 'Oturumu Kapat' : 'Parolayı Güncelle'
-                    : supportsCodeRecovery
-                      ? 'Kurtarma Kodu Oluştur'
-                      : 'Sıfırlama Bağlantısı Gönder'
-                }
-                variant="primary"
-                size="lg"
-                fullWidth
-                loading={pending || resetMutation.isPending}
-                disabled={pending || resetMutation.isPending}
-                onPress={handleSubmit}
-                testID="reset-password-submit"
-              />
-            </>
-          )}
-        </Card>
-
-        {step !== 'done' && !linkRecovery ? (
+    <AuthLayout
+      testID="reset-password-screen"
+      logoTestID="reset-password-logo"
+      title={step === 'done' ? 'Parola Güncellendi' : 'Parolamı Sıfırla'}
+      showBack={!linkRecovery}
+      onBack={() => router.back()}
+    >
+      {step === 'done' ? (
+        <>
+          <Text variant="body" tone="secondary" align="center">
+            Yeni parolanızla giriş yapabilirsiniz.
+          </Text>
+          {noticeBox('success', 'Parola sıfırlama tamamlandı.')}
           <Button
-            label="Giriş ekranına dön"
-            variant="ghost"
-            size="md"
+            label="Girişe Dön"
+            variant="primary"
+            size="lg"
             fullWidth
             onPress={() => router.replace('/(auth)/login')}
-            testID="reset-password-login-link"
+            testID="reset-password-back-to-login"
           />
-        ) : null}
-      </Screen>
-    </SafeKeyboardContainer>
+        </>
+      ) : (
+        <>
+          <Text variant="body" tone="secondary">
+            {step === 'complete'
+              ? linkRecovery
+                ? passwordUpdated ? 'Parolanız güncellendi. Kurtarma oturumunu kapatın.' : 'Yeni parolanızı girin.'
+                : 'Kurtarma kodunu ve yeni parolanızı girin. Kod 15 dakika geçerlidir ve tek kullanımlıktır.'
+              : supportsCodeRecovery
+                ? 'Kayıtlı e-posta adresinizi girin; size özel tek kullanımlık bir kurtarma kodu oluşturulur.'
+                : 'Kayıtlı e-posta adresinizi girin. Uygun hesaplar için sıfırlama bağlantısı gönderilir.'}
+          </Text>
+
+          {!linkRecovery ? <TextField
+            label="E-posta"
+            accessibilityLabel="E-posta"
+            placeholder="ornek@beun.edu.tr"
+            value={email}
+            onChangeText={setEmail}
+            editable={step === 'request'}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            textContentType="emailAddress"
+          /> : null}
+
+          {step === 'complete' && !passwordUpdated ? (
+            <>
+              {devCode ? (
+                <View
+                  accessibilityLiveRegion="polite"
+                  style={[
+                    styles.noticeBox,
+                    { backgroundColor: colors.accent.subtle, borderColor: colors.accent.primary, borderRadius: RADIUS.md },
+                  ]}
+                >
+                  <Text variant="caption" tone="secondary">
+                    Doğrulama kodunuz:
+                  </Text>
+                  <Text variant="cardTitle" testID="reset-password-dev-code">
+                    {devCode}
+                  </Text>
+                </View>
+              ) : null}
+              {!linkRecovery ? <CodeInput
+                length={8}
+                columns={4}
+                value={code}
+                onChangeText={setCode}
+                label="Kurtarma kodu"
+                helperText="Size iletilen 8 karakterlik tek kullanımlık kod."
+                testID="reset-password-code-input"
+              /> : null}
+              <PasswordField
+                label="Yeni parola"
+                accessibilityLabel="Yeni parola"
+                placeholder="En az 8 karakter"
+                value={newPassword}
+                onChangeText={setNewPassword}
+                autoComplete="new-password"
+                textContentType="newPassword"
+              />
+              <PasswordField
+                label="Yeni parola (tekrar)"
+                accessibilityLabel="Yeni parola tekrarı"
+                placeholder="Parolayı yeniden girin"
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                autoComplete="new-password"
+                textContentType="newPassword"
+              />
+            </>
+          ) : null}
+
+          {errorMsg ? noticeBox('danger', errorMsg) : null}
+          {notice ? noticeBox('success', notice) : null}
+
+          <Button
+            label={
+              step === 'complete'
+                ? passwordUpdated ? 'Oturumu Kapat' : 'Parolayı Güncelle'
+                : supportsCodeRecovery
+                  ? 'Kurtarma Kodu Oluştur'
+                  : 'Sıfırlama Bağlantısı Gönder'
+            }
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={pending || resetMutation.isPending}
+            disabled={pending || resetMutation.isPending}
+            onPress={handleSubmit}
+            testID="reset-password-submit"
+          />
+
+          {!linkRecovery ? (
+            <Button
+              label="Giriş ekranına dön"
+              variant="ghost"
+              size="md"
+              fullWidth
+              onPress={() => router.replace('/(auth)/login')}
+              testID="reset-password-login-link"
+            />
+          ) : null}
+        </>
+      )}
+    </AuthLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  logoStage: { alignItems: 'center', paddingTop: SPACING.sm },
-  container: {
-    gap: SPACING.lg,
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingVertical: SPACING.xxl,
-  },
-  card: {
-    gap: SPACING.md,
-  },
   noticeBox: {
     borderWidth: 1,
     padding: SPACING.md,

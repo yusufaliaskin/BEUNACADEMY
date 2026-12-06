@@ -80,6 +80,7 @@ async function main() {
     await card.evaluate((element) => element.click());
     await page.waitForURL(/\/course\//, { timeout: 15000 });
     await page.waitForSelector('[data-testid="course-detail-screen"]', { timeout: 15000 });
+    await page.getByText(/Hakkında|Müfredat/).first().waitFor({ state: 'visible', timeout: 30000 }).catch(() => undefined);
     await page.waitForTimeout(900);
     const courseUrl = page.url();
     check('online-course-detail', /\/course\//.test(courseUrl), { courseUrl, cardId });
@@ -92,9 +93,9 @@ async function main() {
     await nav(page, '/my-learning', 1800);
     await page.waitForSelector('[data-testid="my-learning-segment"]', { timeout: 15000 });
     await page.waitForTimeout(700);
-    const inProgressOnline = await page.locator('[data-testid^="my-learning-course-"]').count();
+    const inProgressOnline = await page.locator('[data-testid^="my-learning-course-"]:not([data-testid$="-like"]):not([data-testid$="-cover-image"]):not([data-testid$="-cover-image-fallback"])').count();
     await selectSegment(page, 'Tamamlanan');
-    const completedOnline = await page.locator('[data-testid^="my-learning-course-"]').count();
+    const completedOnline = await page.locator('[data-testid^="my-learning-course-"]:not([data-testid$="-like"]):not([data-testid$="-cover-image"]):not([data-testid$="-cover-image-fallback"])').count();
     content.online = { inProgressRows: inProgressOnline, completedRows: completedOnline };
     check('online-my-learning-populated', completedOnline > 0, content.online);
     await shot(page, 'my-learning-completed-online');
@@ -124,9 +125,9 @@ async function main() {
 
     await nav(page, '/my-learning', 1600);
     const offlineState = await page.locator('[data-testid="my-learning-offline-state"]').count();
-    const inProgressOfflineRows = await page.locator('[data-testid^="my-learning-course-"]').count();
+    const inProgressOfflineRows = await page.locator('[data-testid^="my-learning-course-"]:not([data-testid$="-like"]):not([data-testid$="-cover-image"]):not([data-testid$="-cover-image-fallback"])').count();
     await selectSegment(page, 'Tamamlanan');
-    const completedTabRows = await page.locator('[data-testid^="my-learning-course-"]').count();
+    const completedTabRows = await page.locator('[data-testid^="my-learning-course-"]:not([data-testid$="-like"]):not([data-testid$="-cover-image"]):not([data-testid$="-cover-image-fallback"])').count();
     content.offline = { inProgressRows: inProgressOfflineRows, completedRows: completedTabRows, offlineError: offlineState };
     check('offline-my-learning-no-full-error', offlineState === 0 && completedTabRows > 0, content.offline);
     await shot(page, 'my-learning-completed-cached-offline');

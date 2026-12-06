@@ -474,7 +474,7 @@ describe('F3 — Discovery, Search, Course & Library UI', () => {
       expect(mockPush).toHaveBeenCalledWith('/course/course-1');
     });
 
-    it('renders ContinueCard, offline banner, and pending badge when provided', async () => {
+    it('renders ContinueCard and offline banner without the retired sync badge', async () => {
       const { catalogRepo, bookmarkRepo, profileRepo } = makeMockRepos();
 
       await renderWithProviders(
@@ -484,7 +484,6 @@ describe('F3 — Discovery, Search, Course & Library UI', () => {
           profileRepo={profileRepo}
           accountIdOverride="user-1"
           isOffline={true}
-          pendingSyncCount={2}
           continueLearning={{
             courseId: 'course-1',
             courseTitle: 'Algoritma ve Veri Yapıları',
@@ -500,7 +499,7 @@ describe('F3 — Discovery, Search, Course & Library UI', () => {
       await waitFor(() => {
         expect(screen.getByTestId('home-continue-card')).toBeTruthy();
         expect(screen.getByTestId('home-offline-banner')).toBeTruthy();
-        expect(screen.getByTestId('home-pending-badge')).toBeTruthy();
+        expect(screen.queryByTestId('home-pending-badge')).toBeNull();
       });
 
       await fireEvent.press(screen.getByText('Devam Et'));
@@ -1060,13 +1059,12 @@ describe('F3 — Discovery, Search, Course & Library UI', () => {
           catalogRepo={catalogRepo}
           accountIdOverride="user-1"
           learningEntries={entries}
-          pendingSyncCount={1}
         />,
       );
 
       await waitFor(() => {
         expect(screen.getByTestId('my-learning-course-course-1')).toBeTruthy();
-        expect(screen.getByTestId('my-learning-pending-badge')).toBeTruthy();
+        expect(screen.queryByTestId('my-learning-pending-badge')).toBeNull();
       });
 
       // Account 2's course must not appear for Account 1

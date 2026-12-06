@@ -60,7 +60,6 @@ export interface CourseDetailScreenProps {
   bookmarkRepo?: SupabaseBookmarkRepository;
   accountIdOverride?: UserId | null;
   isOffline?: boolean;
-  pendingSyncCount?: number;
 }
 
 type DetailTab = 'about' | 'curriculum';
@@ -71,7 +70,6 @@ function AuthenticatedCourseDetailScreen({
   bookmarkRepo,
   accountIdOverride,
   isOffline = false,
-  pendingSyncCount = 0,
 }: CourseDetailScreenProps) {
   const router = useRouter();
   const { session } = useAuthGate();
@@ -257,14 +255,6 @@ function AuthenticatedCourseDetailScreen({
 
       <OfflineBanner visible={showOfflineBanner} testID="course-offline-banner" />
 
-      {pendingSyncCount > 0 || enrollMutation.isPending ? (
-        <Badge
-          label={TR_STRINGS.common.storedSyncPending}
-          tone="warning"
-          icon="time-outline"
-          testID="course-pending-badge"
-        />
-      ) : null}
 
       {!online && !detail ? (
         <ErrorState

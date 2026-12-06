@@ -44,7 +44,6 @@ export interface CategoryDetailScreenProps {
   bookmarkRepo?: SupabaseBookmarkRepository;
   accountIdOverride?: UserId | null;
   isOffline?: boolean;
-  pendingSyncCount?: number;
 }
 
 const DEFAULT_FILTERS: CatalogFilterState = {
@@ -58,7 +57,6 @@ function RemoteCategoryDetailScreen({
   bookmarkRepo,
   accountIdOverride,
   isOffline = false,
-  pendingSyncCount = 0,
 }: CategoryDetailScreenProps) {
   const router = useRouter();
   const { columns } = useWindowSizeClass();
@@ -187,13 +185,6 @@ function RemoteCategoryDetailScreen({
         }
       />
       <OfflineBanner visible={showOfflineBanner} testID="category-offline-banner" />
-      {pendingSyncCount > 0 ? (
-        <Badge
-          label={TR_STRINGS.common.storedSyncPending}
-          tone="warning"
-          icon="time-outline"
-        />
-      ) : null}
       {filters.difficulty ? (
         <Badge label={DIFFICULTY_LABELS[filters.difficulty]} tone="accent" />
       ) : null}

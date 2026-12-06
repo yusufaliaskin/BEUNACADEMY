@@ -1,6 +1,16 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 const APP_ENV = process.env.EXPO_PUBLIC_APP_ENV ?? 'development';
+const DISTRIBUTION_CHANNEL =
+  process.env.EXPO_PUBLIC_DISTRIBUTION_CHANNEL === 'play'
+    ? 'play'
+    : process.env.EXPO_PUBLIC_DISTRIBUTION_CHANNEL === 'github'
+      ? 'github'
+      : 'development';
+// Google Play forbids self-updating binaries: the standalone APK installer permission
+// must not ship in a Play build. Development/GitHub standalone builds keep it.
+const ANDROID_PERMISSIONS =
+  DISTRIBUTION_CHANNEL === 'play' ? [] : ['REQUEST_INSTALL_PACKAGES'];
 
 // Expo inlines EXPO_PUBLIC_* variables. Reject invalid credentials before Metro
 // can embed them, including values in the legacy variable read by older setups.
@@ -52,7 +62,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: DEV_BUNDLE_IDENTIFIER,
-    permissions: ['REQUEST_INSTALL_PACKAGES'],
+    permissions: ANDROID_PERMISSIONS,
     blockedPermissions: ['android.permission.RECORD_AUDIO'],
     adaptiveIcon: {
       backgroundColor: '#FFFFFF',
@@ -102,6 +112,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   extra: {
     appEnv: APP_ENV,
+    distributionChannel: DISTRIBUTION_CHANNEL,
     defaultLocale: 'tr-TR',
   },
 });

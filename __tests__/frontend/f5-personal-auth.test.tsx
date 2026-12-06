@@ -600,7 +600,7 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
     } as never;
 
     await renderWithProviders(
-      <SettingsScreen authRepo={authRepo} profileRepo={profileRepo} accountId="user-1" pendingOutboxCount={2} />,
+      <SettingsScreen authRepo={authRepo} profileRepo={profileRepo} accountId="user-1" />,
     );
 
     await fireEvent.press(screen.getByRole('button', { name: 'Hesap Silme Talebi' }));

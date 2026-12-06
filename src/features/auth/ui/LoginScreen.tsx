@@ -10,16 +10,13 @@ import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { publishAuthenticatedSession, useAuthGate } from '@/providers/AuthGateContext';
 import { consumePendingProtectedPath } from '@/providers/AuthSceneBoundary';
 import { markOnboardingCompleted } from '@/features/onboarding/onboardingStorage';
-import { useTheme } from '@/providers/ThemeProvider';
-import { RADIUS, SPACING } from '@/design-system/tokens';
+import { SPACING } from '@/design-system/tokens';
 import { SocialAuthButtons } from './SocialAuthButtons';
+import { AuthLayout, AuthNotice } from './AuthLayout';
 import {
-  BrandLogo,
   Button,
   Card,
   PasswordField,
-  SafeKeyboardContainer,
-  Screen,
   Text,
   TextField,
 } from '@/design-system/primitives';
@@ -30,7 +27,6 @@ export interface LoginScreenProps {
 
 export function LoginScreen({ authRepo }: LoginScreenProps) {
   const router = useRouter();
-  const { colors } = useTheme();
   const { setSessionState, setRestoreError } = useAuthGate();
   const appServices = useOptionalAppServices();
   const repo = useMemo(() => authRepo ?? appServices?.auth ?? new SupabaseAuthRepository(), [authRepo, appServices]);
@@ -164,109 +160,73 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
   };
 
   return (
-    <SafeKeyboardContainer>
-      <Screen
-        scroll
-        edges={['top', 'right', 'bottom', 'left']}
-        maxWidth="auth"
-        contentStyle={styles.container}
-        testID="login-screen"
-      >
-        <View style={styles.brandHeader}>
-          <BrandLogo size={56} testID="login-brand-logo" />
-          <Text variant="pageTitle" align="center">
-            Giriş Yap
-          </Text>
-          <Text variant="body" tone="secondary" align="center">
-            Beün Academy hesabınızla devam edin.
-          </Text>
-        </View>
+    <>
+      <AuthLayout testID="login-screen" logoTestID="login-brand-logo" title="Giriş Yap">
+        <TextField
+          label="E-posta"
+          accessibilityLabel="E-posta"
+          placeholder="ornek@beun.edu.tr"
+          value={email}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="email"
+          textContentType="emailAddress"
+          returnKeyType="next"
+          onChangeText={(value) => {
+            setEmail(value);
+            setFormError(null);
+          }}
+        />
 
-        <View style={styles.form}>
-          <TextField
-            label="E-posta"
-            accessibilityLabel="E-posta"
-            placeholder="ornek@beun.edu.tr"
-            value={email}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="email"
-            textContentType="emailAddress"
-            returnKeyType="next"
-            inputWrapperStyle={[styles.ovalField, { backgroundColor: colors.surfaceMuted }]}
-            onChangeText={(value) => {
-              setEmail(value);
-              setFormError(null);
-            }}
-          />
+        <PasswordField
+          label="Parola"
+          accessibilityLabel="Parola"
+          placeholder="Parolanızı girin"
+          value={password}
+          autoComplete="password"
+          textContentType="password"
+          returnKeyType="done"
+          onChangeText={(value) => {
+            setPassword(value);
+            setFormError(null);
+          }}
+          onSubmitEditing={() => void handleSignIn()}
+        />
 
-          <PasswordField
-            label="Parola"
-            accessibilityLabel="Parola"
-            placeholder="Parolanızı girin"
-            value={password}
-            autoComplete="password"
-            textContentType="password"
-            returnKeyType="done"
-            inputWrapperStyle={[styles.ovalField, { backgroundColor: colors.surfaceMuted }]}
-            onChangeText={(value) => {
-              setPassword(value);
-              setFormError(null);
-            }}
-            onSubmitEditing={() => void handleSignIn()}
-          />
-
-          <View style={styles.recoveryRow}>
-              <Button
-                label="Şifremi unuttum"
-                variant="ghost"
-                size="md"
-                style={styles.textButton}
-                onPress={() => router.push('/(auth)/reset-password')}
-              />
-          </View>
-
-          {formError ? (
-            <View
-              accessibilityRole="alert"
-              style={[
-                styles.errorBox,
-                {
-                  backgroundColor: colors.dangerSubtle,
-                  borderColor: colors.danger,
-                  borderRadius: RADIUS.md,
-                },
-              ]}
-            >
-              <Text variant="caption" tone="danger">
-                {formError}
-              </Text>
-            </View>
-          ) : null}
-
+        <View style={styles.forgotRow}>
           <Button
-            label="Giriş Yap"
-            variant="primary"
-            size="lg"
-            fullWidth
-            loading={signInMutation.isPending}
-            disabled={isFormIncomplete || signInMutation.isPending}
-            onPress={() => void handleSignIn()}
-          />
-
-          <SocialAuthButtons
-            enabledProviders={providers}
-            pendingProvider={providerPending}
-            disabled={signInMutation.isPending}
-            onProviderPress={(provider) => void handleProviderSignIn(provider)}
-            testIDPrefix="login-provider"
+            label="Şifremi unuttum"
+            variant="ghost"
+            size="md"
+            style={styles.textButton}
+            onPress={() => router.push('/(auth)/reset-password')}
           />
         </View>
 
-        <View style={styles.footer}>
+        {formError ? <AuthNotice message={formError} /> : null}
+
+        <Button
+          label="Giriş Yap"
+          variant="primary"
+          size="lg"
+          fullWidth
+          loading={signInMutation.isPending}
+          disabled={isFormIncomplete || signInMutation.isPending}
+          onPress={() => void handleSignIn()}
+        />
+
+        <SocialAuthButtons
+          enabledProviders={providers}
+          pendingProvider={providerPending}
+          disabled={signInMutation.isPending}
+          onProviderPress={(provider) => void handleProviderSignIn(provider)}
+          testIDPrefix="login-provider"
+        />
+
+        <View style={styles.footerLinks}>
           <Text variant="body" tone="secondary">
-            Henüz hesabınız yok mu?
+            Hesabınız yok mu?
           </Text>
           <Button
             label="Hesap oluştur"
@@ -277,23 +237,18 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
           />
         </View>
 
-        <View style={styles.guestFooter}>
-          <Button
-            testID="login-guest-continue"
-            label="Misafir olarak devam et"
-            variant="secondary"
-            size="lg"
-            fullWidth
-            onPress={() => {
-              void markOnboardingCompleted();
-              router.replace('/(tabs)/home');
-            }}
-          />
-          <Text variant="caption" tone="muted" align="center">
-            Kursları ve önizlemeleri giriş yapmadan inceleyebilirsiniz.
-          </Text>
-        </View>
-      </Screen>
+        <Button
+          testID="login-guest-continue"
+          label="Misafir olarak devam et"
+          variant="ghost"
+          size="md"
+          fullWidth
+          onPress={() => {
+            void markOnboardingCompleted();
+            router.replace('/(tabs)/home');
+          }}
+        />
+      </AuthLayout>
 
       <Modal visible={Boolean(mfaFactorId)} transparent animationType="fade" onRequestClose={() => void handleMfaCancel()}>
         <View style={styles.mfaBackdrop}>
@@ -323,64 +278,26 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
           </Card>
         </View>
       </Modal>
-    </SafeKeyboardContainer>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    justifyContent: 'flex-start',
-    paddingTop: SPACING.xl,
-    paddingBottom: SPACING.xxxl,
-    gap: SPACING.xl,
-  },
-  brandHeader: {
-    alignItems: 'center',
-    overflow: 'visible',
-    gap: SPACING.xs,
-  },
-  form: {
-    gap: SPACING.md,
-  },
-  flexSpacer: {
-    flexGrow: 1,
-    minHeight: SPACING.xl,
-  },
-  ovalField: {
-    borderRadius: RADIUS.pill,
-  },
-  recoveryRow: {
+  forgotRow: {
     alignItems: 'flex-end',
-    marginTop: -SPACING.sm,
+    marginTop: -SPACING.xs,
   },
   textButton: {
     paddingHorizontal: SPACING.xs,
     paddingVertical: 0,
   },
-  providerGroup: {
-    gap: SPACING.sm,
-    marginTop: SPACING.xs,
-  },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-  },
-  dividerLine: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth * 2,
-  },
-  footer: {
+  footerLinks: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     flexWrap: 'wrap',
     gap: SPACING.xs,
-  },
-  guestFooter: {
-    gap: SPACING.xs,
-    paddingTop: SPACING.sm,
+    marginTop: SPACING.xs,
   },
   mfaBackdrop: {
     flex: 1,
@@ -390,10 +307,5 @@ const styles = StyleSheet.create({
   },
   mfaCard: {
     gap: SPACING.md,
-  },
-  errorBox: {
-    borderWidth: 1,
-    padding: SPACING.md,
-    borderCurve: 'continuous',
   },
 });

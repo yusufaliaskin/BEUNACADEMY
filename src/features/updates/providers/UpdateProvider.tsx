@@ -8,6 +8,7 @@ import { isNewerVersionCode } from '../domain/version';
 import { openApkInstaller, startApkDownload } from '../services/apkUpdateService';
 import { inspectApkBeforeInstall } from '../../../../modules/beun-apk-inspector/src';
 import { readUpdatePreferences, writeUpdatePreferences } from '../services/updateStorage';
+import { isInAppApkUpdateSupported } from '@/config/distribution';
 
 export type UpdatePhase =
   | 'IDLE'
@@ -59,7 +60,10 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
   const applicationId = Application.applicationId ?? '';
   const currentVersionName = Application.nativeApplicationVersion ?? '1.0.0';
   const currentVersionCode = Number(Application.nativeBuildVersion ?? '1') || 1;
-  const isSupported = Platform.OS === 'android' && applicationId === PRODUCTION_PACKAGE;
+  // Google Play builds never self-update: the store owns updates and the manifest
+  // must not carry REQUEST_INSTALL_PACKAGES.
+  const channelSupportsApkUpdates = isInAppApkUpdateSupported();
+  const isSupported = Platform.OS === 'android' && applicationId === PRODUCTION_PACKAGE && channelSupportsApkUpdates;
 
   const [phase, setPhase] = useState<UpdatePhase>('IDLE');
   const [candidate, setCandidate] = useState<UpdateCandidate | null>(null);
@@ -107,7 +111,11 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     }
     if (!isSupported) {
       if (manual) {
-        setError('Güncelleme kontrolü yalnızca üretim (imzalı) uygulamada kullanılabilir.');
+        setError(
+          channelSupportsApkUpdates
+            ? 'Güncelleme kontrolü yalnızca üretim (imzalı) uygulamada kullanılabilir.'
+            : 'Güncellemeler bu sürümde mağaza üzerinden yönetilir.',
+        );
         setPhase('ERROR');
       }
       return;
@@ -144,7 +152,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     } finally {
       busyRef.current = false;
     }
-  }, [applicationId, currentVersionCode, currentVersionName, deferredVersionCode, isSupported]);
+  }, [applicationId, channelSupportsApkUpdates, currentVersionCode, currentVersionName, deferredVersionCode, isSupported]);
 
   useEffect(() => {
     if (!isSupported && !PREVIEW_MODE) return;

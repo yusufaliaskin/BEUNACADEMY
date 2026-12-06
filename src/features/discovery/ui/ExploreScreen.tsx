@@ -48,7 +48,6 @@ export interface ExploreScreenProps {
   bookmarkRepo?: SupabaseBookmarkRepository;
   accountIdOverride?: UserId | null;
   isOffline?: boolean;
-  pendingSyncCount?: number;
 }
 
 const DEFAULT_FILTERS: CatalogFilterState = {
@@ -62,7 +61,6 @@ export function ExploreScreen({
   bookmarkRepo,
   accountIdOverride,
   isOffline = false,
-  pendingSyncCount = 0,
 }: ExploreScreenProps) {
   const router = useRouter();
   const routeParams = useLocalSearchParams<{ category?: string | string[]; difficulty?: string | string[]; sort?: string | string[] }>();
@@ -307,15 +305,6 @@ export function ExploreScreen({
             testID="explore-learning-paths-button"
           />
         </Card>
-      ) : null}
-
-      {pendingSyncCount > 0 ? (
-        <Badge
-          label={TR_STRINGS.common.storedSyncPending}
-          tone="warning"
-          icon="time-outline"
-          testID="explore-pending-badge"
-        />
       ) : null}
 
       <ScrollView

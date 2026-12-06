@@ -15,7 +15,6 @@ import { SPACING } from '@/design-system/tokens';
 import {
   Button,
   Card,
-  Dialog,
   Divider,
   Header,
   ListRow,
@@ -29,14 +28,12 @@ export interface SettingsScreenProps {
   readonly authRepo?: AuthRepository;
   readonly profileRepo?: SupabaseProfileRepository;
   readonly accountId?: UserId | null;
-  readonly pendingOutboxCount?: number;
 }
 
 export function SettingsScreen({
   authRepo,
   profileRepo,
   accountId: accountIdProp,
-  pendingOutboxCount = 0,
 }: SettingsScreenProps) {
   const router = useRouter();
   const { session, signOutLocal } = useAuthGate();
@@ -55,7 +52,6 @@ export function SettingsScreen({
   const signOutMutation = useSignOut(aRepo);
   const profileQuery = useProfile(pRepo, accountId);
 
-  const [logoutWarningVisible, setLogoutWarningVisible] = useState(false);
   const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -63,7 +59,6 @@ export function SettingsScreen({
 
 
   const performSignOut = async (clearPendingOnConfirm: boolean) => {
-    setLogoutWarningVisible(false);
     await signOutMutation.mutateAsync({ clearPendingOnConfirm });
     await appServices?.transitionAccount(null);
     clearPendingProtectedPath();
@@ -72,10 +67,6 @@ export function SettingsScreen({
   };
 
   const handleSignOutPress = () => {
-    if (pendingOutboxCount > 0) {
-      setLogoutWarningVisible(true);
-      return;
-    }
     void performSignOut(false);
   };
 
@@ -106,7 +97,7 @@ export function SettingsScreen({
         <View style={styles.accountHeader}>
           <UserAvatar accountId={accountId} profileRepo={pRepo} size={56} testID="settings-avatar" />
           <View style={styles.accountHeaderText}>
-            <Text variant="sectionTitle">
+            <Text variant="sectionTitle" testID="settings-account-name">
               {profileQuery.data?.displayName ?? profileQuery.data?.username ?? 'Öğrenci'}
             </Text>
             <Text variant="caption" tone="secondary" testID="settings-account-email">{session?.user.email ?? 'E-posta yok'}</Text>
@@ -151,7 +142,7 @@ export function SettingsScreen({
         <Divider />
         <ListRow title="Destek Taleplerim" subtitle="Yeni talep, geçmiş ve yanıtlar" onPress={() => router.push('/settings/support' as never)} testID="settings-support-row" />
         <Divider />
-        <ListRow title="Uygulama Hakkında" subtitle="Sürüm, geliştirme geçmişi ve lisanslar" onPress={() => router.push('/settings/about' as never)} testID="settings-about-row" />
+        <ListRow title="Uygulama Hakkında" subtitle="Sürüm ve açık kaynak lisansları" onPress={() => router.push('/settings/about' as never)} testID="settings-about-row" />
       </Card>
 
       {deleteNotice ? <Text variant="caption" tone="success">{deleteNotice}</Text> : null}
@@ -162,16 +153,6 @@ export function SettingsScreen({
         fullWidth
         loading={signOutMutation.isPending}
         onPress={handleSignOutPress}
-      />
-
-      <Dialog
-        visible={logoutWarningVisible}
-        title="Bekleyen Senkronizasyon"
-        message={`Cihazınızda henüz sunucuya gönderilmemiş ${pendingOutboxCount} işlem bulunuyor. Çıkış yaparsanız bu işlemler temizlenebilir.`}
-        confirmLabel="Yine de Çıkış Yap"
-        destructive
-        onConfirm={() => void performSignOut(true)}
-        onCancel={() => setLogoutWarningVisible(false)}
       />
 
       <DeleteAccountDialog
