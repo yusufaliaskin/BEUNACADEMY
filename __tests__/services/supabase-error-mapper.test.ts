@@ -50,6 +50,13 @@ describe('mapSupabaseError — Postgres/PostgREST contract', () => {
     expect(error.causeCode).toBe('429');
   });
 
+  it('maps database RATE_LIMITED trigger errors to RATE_LIMIT', () => {
+    const error = mapSupabaseError({ code: 'P0001', message: 'RATE_LIMITED', status: 400 });
+
+    expect(error.code).toBe('RATE_LIMIT');
+    expect(error.safeMessage).toContain('bekleyin');
+  });
+
   it('maps transport failures to NETWORK', () => {
     const fromMessage = mapSupabaseError(new TypeError('Network request failed'));
     expect(fromMessage.code).toBe('NETWORK');

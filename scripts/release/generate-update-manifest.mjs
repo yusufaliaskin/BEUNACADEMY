@@ -25,6 +25,20 @@ const aaptDir = process.platform === 'win32'
   : path.join(buildToolsRoot, readdirSync(buildToolsRoot).sort().at(-1));
 const aapt = path.join(aaptDir, process.platform === 'win32' ? 'aapt.exe' : 'aapt');
 
+const apksigner = process.platform === 'win32'
+  ? path.join(aaptDir, 'apksigner.bat')
+  : path.join(aaptDir, 'apksigner');
+if (!existsSync(apksigner)) {
+  console.error('apksigner is required to record the signing certificate fingerprint.');
+  process.exit(1);
+}
+const signerCerts = execFileSync(apksigner, ['verify', '--print-certs', apkPath], { encoding: 'utf8' });
+const signingCertSha256 = signerCerts.match(/certificate SHA-256 digest:\s*([a-f0-9]{64})/i)?.[1]?.toLowerCase();
+if (!signingCertSha256) {
+  console.error('Could not read the APK signing certificate SHA-256 digest; refusing to emit a release manifest.');
+  process.exit(1);
+}
+
 const badging = execFileSync(aapt, ['dump', 'badging', apkPath], { encoding: 'utf8' });
 const pick = (pattern) => badging.match(pattern)?.[1] ?? null;
 const packageName = pick(/package: name='([^']+)'/);
@@ -63,6 +77,7 @@ const manifest = {
   channel: 'stable',
   apkFileName,
   sha256,
+  signingCertSha256,
   sizeBytes: statSync(apkPath).size,
   minSdk,
   supportedAbis: abis,
@@ -73,4 +88,4 @@ const manifest = {
 writeFileSync(path.join(outDir, 'update-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 writeFileSync(path.join(outDir, 'SHA256SUMS.txt'), `${sha256} *${apkFileName}\n`);
 console.log(`Manifest written: ${path.join(outDir, 'update-manifest.json')}`);
-console.log(`APK ${manifest.sizeBytes} bytes, SHA-256 ${sha256}`);
+console.log(`APK ${manifest.sizeBytes} bytes, SHA-256 ${sha256}, signer ${signingCertSha256}`);

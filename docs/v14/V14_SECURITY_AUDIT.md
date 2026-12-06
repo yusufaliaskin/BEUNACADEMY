@@ -77,6 +77,20 @@ Controlled test (rolled back): 6 support inserts as QA student → **5 inserted,
 - **NOT_RUN:** native keyboard, real device backup/restore, merged release manifest, native FPS/GPU/MASVS.
 - **BLOCKED_EXTERNAL:** SMTP/recovery email, Google/Apple provider credentials, Cloudflare WAF/Turnstile, public deletion URL/legal approval.
 
+## V14F → v1.0.0 rate-limit atomicity (A1)
+
+- Hosted function previously performed COUNT then INSERT with no serialization at READ COMMITTED. Fixed by a transaction-scoped advisory lock keyed on `bucket:profile`, bounded by 20 × 50 ms retries (≤1 s), then prune/COUNT/INSERT under the lock. Different users/buckets have different keys; no global lock.
+- Idempotent paths: rate triggers moved to **AFTER INSERT** so `ON CONFLICT DO NOTHING` no-ops (repeat like/enroll/attempt intent) do not consume quota; likes gained a `course_unlikes` AFTER DELETE bucket. Submission limits stay BEFORE UPDATE on the completed transition.
+- Global retention is bounded: per-key window prune plus ~1/101-key chance of deleting at most 500 rows older than 7 days using the `created_at` index; it is not a full-table delete on every write.
+- Trigger functions revoked from PUBLIC; only `postgres` owns EXECUTE. Admin bypass is `is_admin()` from the authenticated JWT; service-role storage operations without `auth.uid` are not user-limited.
+- Real concurrency proof (authorized QA, no stress): 8 parallel PostgREST support inserts → **5 accepted, 3 `RATE_LIMITED`, 0 server errors**; double concurrent unlike/like calls produced one state change each and ledger deltas of exactly 2 likes/2 unlikes (no double-count). All QA rows/events removed afterwards.
+- Enrollment and assessment intent retries were exercised in a rolled-back transaction: repeated `enroll_course_self` produced no insert/quota; repeated `api_quiz_start` with the same client attempt produced one attempt and one quota event.
+- Client error mapping now maps both `P0001 RATE_LIMITED` and text variants to `RATE_LIMIT` with the existing “Çok fazla deneme…” message.
+
+## V14F → v1.0.0 lesson request regression
+
+Course Detail and Lesson resolved different default repositories, so the same course context was fetched twice. A process-wide 15 s memo plus in-flight promise dedupe (keyed by account+course) now makes both surfaces share one request. Measured SPA navigation: **19 REST GET, 0 duplicates** (previously 27/4); lesson 1→2→1 also hits the memo.
+
 ## Residual risks
 
 - Independent adversarial verification was not performed (single-agent constraint).

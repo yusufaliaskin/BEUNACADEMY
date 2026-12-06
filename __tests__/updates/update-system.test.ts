@@ -44,6 +44,12 @@ describe('release manifest', () => {
     expect(ReleaseManifestSchema.safeParse({ ...validManifest, apkFileName: 'app.apk' }).success).toBe(false);
   });
 
+  it('accepts an optional signing certificate fingerprint and rejects malformed values', () => {
+    const signer = 'b'.repeat(64);
+    expect(parseReleaseManifest({ ...validManifest, signingCertSha256: signer }).signingCertSha256).toBe(signer);
+    expect(ReleaseManifestSchema.safeParse({ ...validManifest, signingCertSha256: 'not-a-hash' }).success).toBe(false);
+  });
+
   it('only trusts https github release download urls', () => {
     const base = `https://github.com/${UPDATE_REPOSITORY.owner}/${UPDATE_REPOSITORY.repo}/releases/download/v1.1.0/update-manifest.json`;
     expect(isTrustedGithubDownloadUrl(base)).toBe(true);

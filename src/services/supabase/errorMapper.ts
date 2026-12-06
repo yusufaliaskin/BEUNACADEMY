@@ -134,7 +134,7 @@ function resolveCodeFromMessage(message: string | undefined): AppErrorCode | nul
   ) {
     return 'NETWORK';
   }
-  if (lower.includes('rate limit') || lower.includes('too many requests')) {
+  if (lower.includes('rate limit') || lower.includes('rate_limited') || lower.includes('too many requests')) {
     return 'RATE_LIMIT';
   }
   if (lower.includes('jwt expired') || lower.includes('refresh_token_not_found')) {

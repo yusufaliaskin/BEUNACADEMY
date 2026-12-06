@@ -9,6 +9,8 @@ export const ReleaseManifestSchema = z.object({
   channel: z.literal('stable'),
   apkFileName: z.string().regex(/^BEUN-Academy-v\d+\.\d+\.\d+\.apk$/),
   sha256: z.string().regex(SHA256),
+  /** SHA-256 of the signing certificate, for display/web asset metadata (optional for old manifests). */
+  signingCertSha256: z.string().regex(SHA256).optional(),
   sizeBytes: z.number().int().positive(),
   minSdk: z.number().int().positive(),
   supportedAbis: z.array(z.enum(['arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'])).min(1),
