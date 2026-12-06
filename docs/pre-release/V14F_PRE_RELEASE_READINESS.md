@@ -16,7 +16,7 @@ No APK/AAB/Gradle/EAS/Dev Client build, keystore, signing, push, release or DNS/
 
 - Latest screen set preserved (AuthLayout, compact ContinueCourseCard, real Light/Dark, reader palette).
 - Active offline proven with a temporary QA enrollment created through the real course CTA, then removed: Active tab online 1 → offline 1 with no full-screen error → Home active carousel offline 1 → online recovered 1.
-- Lesson context duplicates eliminated: **19 REST GET / 0 duplicates**, including 1→2→1 navigation.
+- Lesson context duplicates eliminated: **21 REST GET / 0 duplicates**, including 1→2→1 navigation.
 - Home covers remain 3×320 WebP, 23,438 B vs 5,033,510 B originals (99.53%); no 960 prefetch.
 - Native device checks: **NOT_RUN_DEVICE** (ADB unavailable). Manual checklist: `docs/pre-release/MANUAL_DEVICE_TEST_CHECKLIST.md`.
 

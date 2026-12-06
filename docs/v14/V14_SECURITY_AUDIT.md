@@ -89,7 +89,7 @@ Controlled test (rolled back): 6 support inserts as QA student → **5 inserted,
 
 ## V14F → v1.0.0 lesson request regression
 
-Course Detail and Lesson resolved different default repositories, so the same course context was fetched twice. A process-wide 15 s memo plus in-flight promise dedupe (keyed by account+course) now makes both surfaces share one request. Measured SPA navigation: **19 REST GET, 0 duplicates** (previously 27/4); lesson 1→2→1 also hits the memo.
+Course Detail and Lesson resolved different default repositories, so the same course context was fetched twice. A process-wide 15 s memo plus in-flight promise dedupe (keyed by account+course) now makes both surfaces share one request. Measured SPA navigation: **21 REST GET, 0 duplicates** (previously 27/4); lesson 1→2→1 also hits the memo.
 
 ## Residual risks
 
