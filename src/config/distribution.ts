@@ -1,24 +1,31 @@
-/**
- * Distribution channel is a build-time decision, not a user setting.
- *
- * - development: Expo dev client / local builds.
- * - github: standalone release distributed through GitHub Releases (in-app APK update).
- * - play: Google Play build. Store policy forbids self-updating binaries, so the
- *   GitHub release check, download and APK installer must stay disabled and the
- *   REQUEST_INSTALL_PACKAGES permission must be excluded at build time.
- */
-export type DistributionChannel = 'development' | 'github' | 'play';
+import {
+  assertChannelMatchesAppEnv,
+  isInAppApkUpdateSupported as supportsApkUpdates,
+  isUpdatePreviewAllowed,
+  resolveDistributionChannel,
+  type AppEnvironment,
+  type DistributionChannel,
+} from './distributionCore';
 
-export function resolveDistributionChannel(raw?: string): DistributionChannel {
-  if (raw === 'github' || raw === 'play') return raw;
-  return 'development';
-}
+export type { DistributionChannel } from './distributionCore';
+export { resolveDistributionChannel } from './distributionCore';
+
+const isDevelopmentBuild =
+  typeof __DEV__ !== 'undefined' ? Boolean(__DEV__) : process.env.NODE_ENV !== 'production';
 
 export const DISTRIBUTION_CHANNEL: DistributionChannel = resolveDistributionChannel(
   process.env.EXPO_PUBLIC_DISTRIBUTION_CHANNEL,
+  isDevelopmentBuild,
 );
 
-/** Only development and GitHub standalone builds may self-install an APK update. */
+const appEnv = (process.env.EXPO_PUBLIC_APP_ENV ?? (isDevelopmentBuild ? 'development' : 'production')) as AppEnvironment;
+assertChannelMatchesAppEnv(DISTRIBUTION_CHANNEL, appEnv);
+
 export function isInAppApkUpdateSupported(channel: DistributionChannel = DISTRIBUTION_CHANNEL): boolean {
-  return channel === 'development' || channel === 'github';
+  return supportsApkUpdates(channel);
 }
+
+export const UPDATE_PREVIEW_ALLOWED = isUpdatePreviewAllowed(
+  typeof __DEV__ !== 'undefined' ? Boolean(__DEV__) : isDevelopmentBuild,
+  DISTRIBUTION_CHANNEL,
+);

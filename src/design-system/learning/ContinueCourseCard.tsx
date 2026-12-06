@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Animated as RNAnimated, Pressable, StyleSheet, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { useTheme } from '@/providers/ThemeProvider';
+import { useLanguage } from '@/localization/languageStore';
+import { getLearningStrings } from '@/localization/learningStrings';
 import { ELEVATION, RADIUS, SPACING } from '@/design-system/tokens';
 import { usePressMotion } from '@/design-system/motion';
 import { Progress } from '@/design-system/primitives/Progress';
@@ -28,11 +30,6 @@ export interface ContinueCourseCardProps {
 const BASE_HEIGHT = 142;
 const BASE_WIDTH = 268;
 
-function ctaLabel(completed: boolean, progressPercent: number): string {
-  if (completed) return 'İncele';
-  return progressPercent > 0 ? 'Devam Et' : 'Başla';
-}
-
 /**
  * Compact enrolled-course card for the Home carousel.
  *
@@ -57,18 +54,26 @@ export function ContinueCourseCard({
   testID,
 }: ContinueCourseCardProps) {
   const { colors, fontScale } = useTheme();
+  const language = useLanguage();
+  const strings = getLearningStrings(language);
+  const reduceMotion = useReducedMotion();
   const pressMotion = usePressMotion({ disabled: false });
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const [imageOpacity] = useState(() => new RNAnimated.Value(0));
   const resolvedCoverUrl = courseCoverVariant(coverUrl, 320);
   const showCoverImage = Boolean(resolvedCoverUrl && failedCoverUrl !== resolvedCoverUrl);
   const subject = getSubjectVisual(categorySlug ?? categoryName ?? title);
-  const action = ctaLabel(completed, progressPercent);
+  const action = completed
+    ? strings.review
+    : progressPercent > 0
+      ? strings.continue
+      : strings.start;
   const height = Math.min(220, Math.round(BASE_HEIGHT + Math.max(0, fontScale - 1) * 48));
   const lessonProgress =
     typeof totalLessons === 'number' && totalLessons > 0 && typeof completedLessons === 'number'
-      ? `${completedLessons}/${totalLessons} ders`
+      ? strings.lessonsProgress(completedLessons, totalLessons)
       : null;
+  const secondaryLine = completed ? strings.completedCourse : lessonTitle;
 
   useEffect(() => {
     imageOpacity.setValue(0);
@@ -82,7 +87,7 @@ export function ContinueCourseCard({
         onPressIn={pressMotion.onPressIn}
         onPressOut={pressMotion.onPressOut}
         accessibilityRole="button"
-        accessibilityLabel={`${title}, ${action}, %${progressPercent}`}
+        accessibilityLabel={strings.cardAccessibility(title, action, progressPercent)}
         style={({ pressed }) => [
           styles.card,
           ELEVATION.subtle,
@@ -101,7 +106,13 @@ export function ContinueCourseCard({
               source={{ uri: resolvedCoverUrl }}
               style={[styles.coverImage, { opacity: imageOpacity }]}
               resizeMode="cover"
-              onLoad={() => RNAnimated.timing(imageOpacity, { toValue: 1, duration: 200, useNativeDriver: true }).start()}
+              onLoad={() => {
+                if (reduceMotion) {
+                  imageOpacity.setValue(1);
+                  return;
+                }
+                RNAnimated.timing(imageOpacity, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+              }}
               onError={() => { imageOpacity.setValue(0); setFailedCoverUrl(resolvedCoverUrl); }}
             />
           ) : null}
@@ -111,19 +122,23 @@ export function ContinueCourseCard({
           <Text variant="cardTitle" numberOfLines={2}>
             {title}
           </Text>
-          {lessonTitle ? (
+          {secondaryLine ? (
             <Text variant="caption" tone="secondary" numberOfLines={1}>
-              {lessonTitle}
+              {secondaryLine}
             </Text>
           ) : null}
 
           <View style={styles.progressBlock}>
             <View style={styles.progressRow}>
-              <Text variant="caption" tone="secondary" tabular numberOfLines={1}>
-                {lessonProgress ?? '%0 tamamlandı'}
-              </Text>
+              {lessonProgress ? (
+                <Text variant="caption" tone="secondary" tabular numberOfLines={1}>
+                  {lessonProgress}
+                </Text>
+              ) : (
+                <View />
+              )}
               <Text variant="caption" tone="accent" tabular>
-                %{progressPercent}
+                {strings.percent(progressPercent)}
               </Text>
             </View>
             <Progress value={progressPercent} showPercent={false} height={4} />

@@ -61,6 +61,8 @@ import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { ThemeProvider, useTheme } from '@/providers/ThemeProvider';
+import type { ThemeColors } from '@/design-system/tokens';
+import { readingProviderPreference as readingProviderPreferenceFor, resolveReadingMode } from '@/features/learning/readingTheme';
 
 const HIGHLIGHTABLE_TYPES = new Set([
   'heading', 'paragraph', 'markdown', 'callout', 'key_concept', 'warning', 'quote',
@@ -112,7 +114,7 @@ function LessonScreenContent({
 }: LessonScreenProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors, themePreference } = useTheme();
+  const { resolvedMode } = useTheme();
   const { session } = useAuthGate();
   const online = useOnlineStatus();
   const accountId =
@@ -306,10 +308,10 @@ function LessonScreenContent({
   const detail = lessonDetailOverride ?? detailQuery.data ?? null;
   useStudySessionTracker({ lessonId: lessonId ?? null, enabled: Boolean(accountId && detail) });
   const readingPreference = preferencesQuery.data?.readingTheme ?? 'system';
-  const readingMode = readingPreference === 'system'
-    ? (themePreference === 'dark' ? 'dark' : themePreference === 'light' ? 'light' : 'light')
-    : readingPreference;
-  const readingProviderPreference: 'light' | 'dark' = readingPreference === 'sepia' || readingMode !== 'dark' ? 'light' : 'dark';
+  // 'system' follows the actually resolved app mode. Reading the raw preference here made a
+  // dark system fall back to a light reader surface with dark chrome tokens mixed in.
+  const readingMode = resolveReadingMode(readingPreference, resolvedMode);
+  const readingProviderPreference = readingProviderPreferenceFor(readingMode);
   const readingOverrides = readingPreference === 'sepia'
     ? {
         canvas: '#F4ECD8',
@@ -481,7 +483,12 @@ function LessonScreenContent({
         : 'Tamamla';
 
   return (
-    <ThemeProvider initialPreference={readingProviderPreference} colorOverrides={readingOverrides as never}>
+    <LessonThemeSurface
+      preference={readingProviderPreference}
+      overrides={readingOverrides}
+      modeKey={`${readingPreference}:${readingProviderPreference}`}
+    >
+    {(colors) => (
     <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="lesson-screen">
       <Screen
         scroll
@@ -875,8 +882,37 @@ function LessonScreenContent({
         onAction={() => setSnackbarMessage(null)}
       />
     </View>
+    )}
+    </LessonThemeSurface>
+  );
+}
+
+/**
+ * Scopes the reading palette to the reader surface. The render prop is evaluated
+ * inside the nested ThemeProvider, so inline chrome colors and child primitives
+ * resolve from the same reading theme (global dark / reading light / sepia).
+ */
+function LessonThemeSurface({
+  preference,
+  overrides,
+  modeKey,
+  children,
+}: {
+  readonly preference: 'light' | 'dark';
+  readonly overrides: Partial<ThemeColors> | undefined;
+  readonly modeKey: string;
+  readonly children: (colors: ThemeColors) => React.ReactNode;
+}) {
+  return (
+    <ThemeProvider key={modeKey} initialPreference={preference} colorOverrides={overrides}>
+      <LessonThemeConsumer>{children}</LessonThemeConsumer>
     </ThemeProvider>
   );
+}
+
+function LessonThemeConsumer({ children }: { readonly children: (colors: ThemeColors) => React.ReactNode }) {
+  const { colors } = useTheme();
+  return <>{children(colors)}</>;
 }
 
 const styles = StyleSheet.create({

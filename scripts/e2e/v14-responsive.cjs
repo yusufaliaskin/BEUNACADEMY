@@ -7,7 +7,7 @@ const { chromium } = require(process.env.PW_PATH || 'playwright');
 
 const WEB = 'http://localhost:18082';
 const ROOT = path.join(__dirname, '..', '..');
-const OUT = path.join(ROOT, 'artifacts', 'frontend-visual-review', 'v14');
+const OUT = process.env.V14_OUT ? path.resolve(process.env.V14_OUT) : path.join(ROOT, 'artifacts', 'frontend-visual-review', 'v14');
 const WIDTHS = [320, 360, 375, 390, 412, 430, 768];
 const checks = [];
 

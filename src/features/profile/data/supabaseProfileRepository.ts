@@ -4,6 +4,7 @@ import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type { DeleteAccountInput, UpdatePreferencesInput, UpdateProfileInput, UserPreferences, UserProfile } from '@/contracts/models';
 import type { Database } from '@/data/supabase/database.types';
 import { sanitizePreferencesUpdate, sanitizeProfileUpdate, validateAvatarStoragePath } from '@/features/profile/domain/profileValidation';
+import { sniffImageMime } from './imageContent';
 import { accountAbortedResult, AccountScopeManager, defaultAccountScopeManager } from '@/services/auth/accountScope';
 import { getSupabaseClient } from '@/services/supabase/client';
 import { createPrivacyRequest } from '@/features/privacy/data/privacyRepository';
@@ -204,9 +205,6 @@ export class SupabaseProfileRepository {
     input: { readonly uri: string; readonly mimeType: string },
     expectedId?: string | null,
   ): Promise<Result<UserProfile>> {
-    const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
-    const mimeType = allowedTypes.has(input.mimeType) ? input.mimeType : 'image/jpeg';
-    const extension = mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg';
     return this.forAccount(expectedId, async (client, id, signal) => {
       const response = await fetch(input.uri);
       if (!response.ok) {
@@ -234,6 +232,17 @@ export class SupabaseProfileRepository {
           causeCode: 'AVATAR_TOO_LARGE',
         });
       }
+      const sniffedMime = sniffImageMime(new Uint8Array(buffer));
+      if (!sniffedMime) {
+        throw new AppError({
+          code: 'VALIDATION',
+          messageKey: 'profile.avatarInvalidType',
+          safeMessage: 'Seçilen dosya geçerli bir JPEG, PNG veya WebP görseli değil.',
+          causeCode: 'AVATAR_INVALID_TYPE',
+        });
+      }
+      const extension = sniffedMime === 'image/png' ? 'png' : sniffedMime === 'image/webp' ? 'webp' : 'jpg';
+      const mimeType = sniffedMime;
       const path = `${id}/avatar-${Date.now()}.${extension}`;
       const upload = await client.storage
         .from('avatars')

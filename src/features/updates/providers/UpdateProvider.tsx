@@ -8,7 +8,7 @@ import { isNewerVersionCode } from '../domain/version';
 import { openApkInstaller, startApkDownload } from '../services/apkUpdateService';
 import { inspectApkBeforeInstall } from '../../../../modules/beun-apk-inspector/src';
 import { readUpdatePreferences, writeUpdatePreferences } from '../services/updateStorage';
-import { isInAppApkUpdateSupported } from '@/config/distribution';
+import { isInAppApkUpdateSupported, UPDATE_PREVIEW_ALLOWED } from '@/config/distribution';
 
 export type UpdatePhase =
   | 'IDLE'
@@ -54,7 +54,7 @@ const UpdateContext = createContext<UpdateContextValue | null>(null);
 const PRODUCTION_PACKAGE = 'dev.beun.academy';
 const AUTO_CHECK_DELAY_MS = 1800;
 const CHECK_CACHE_MS = 6 * 60 * 60 * 1000;
-const PREVIEW_MODE = __DEV__ && process.env.EXPO_PUBLIC_UPDATE_PREVIEW === '1';
+const PREVIEW_MODE = UPDATE_PREVIEW_ALLOWED && process.env.EXPO_PUBLIC_UPDATE_PREVIEW === '1';
 
 export function UpdateProvider({ children }: { children: React.ReactNode }) {
   const applicationId = Application.applicationId ?? '';

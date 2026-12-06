@@ -1107,4 +1107,6 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   "Sürüm ve açık kaynak lisansları": "Version and open-source licenses",
   "Yalnızca @beun.edu.tr e-posta adresleriyle kayıt yapılabilir.": "Registration is available only with @beun.edu.tr email addresses.",
   "Yeni parolanızla giriş yapabilirsiniz.": "You can sign in with your new password.",
+  "Güncellemeler Google Play üzerinden yönetilir. Bu ekranda APK indirme veya kurulum yapılmaz.": "Updates are managed through Google Play. This screen does not download or install APKs.",
+  "Güncellemeler bu sürümde mağaza üzerinden yönetilir.": "Updates are managed by the store for this build.",
 };

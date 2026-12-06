@@ -4,6 +4,7 @@ import * as Crypto from 'expo-crypto';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { getContentUriAsync } from 'expo-file-system/legacy';
 import type { UpdateCandidate } from '../data/githubReleaseRepository';
+import { isInAppApkUpdateSupported } from '@/config/distribution';
 
 export interface DownloadController {
   readonly promise: Promise<{ fileUri: string }>;
@@ -18,6 +19,7 @@ export function startApkDownload(
   candidate: UpdateCandidate,
   onProgress: (received: number, total: number) => void,
 ): DownloadController {
+  if (!isInAppApkUpdateSupported()) throw new Error('APK_UPDATE_UNAVAILABLE');
   const directory = new Directory(Paths.cache, 'updates');
   if (!directory.exists) directory.create({ intermediates: true, idempotent: true });
   const file = new File(directory, candidate.manifest.apkFileName);
@@ -58,6 +60,7 @@ export function startApkDownload(
 }
 
 export async function openApkInstaller(fileUri: string): Promise<void> {
+  if (!isInAppApkUpdateSupported()) throw new Error('APK_UPDATE_UNAVAILABLE');
   if (Platform.OS !== 'android') {
     throw new Error('INSTALL_UNSUPPORTED_PLATFORM');
   }

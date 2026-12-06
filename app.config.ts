@@ -1,16 +1,21 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
+import {
+  assertChannelMatchesAppEnv,
+  resolveAndroidPermissions,
+  resolveBlockedAndroidPermissions,
+  resolveDistributionChannel,
+} from './src/config/distributionCore';
 
-const APP_ENV = process.env.EXPO_PUBLIC_APP_ENV ?? 'development';
-const DISTRIBUTION_CHANNEL =
-  process.env.EXPO_PUBLIC_DISTRIBUTION_CHANNEL === 'play'
-    ? 'play'
-    : process.env.EXPO_PUBLIC_DISTRIBUTION_CHANNEL === 'github'
-      ? 'github'
-      : 'development';
-// Google Play forbids self-updating binaries: the standalone APK installer permission
-// must not ship in a Play build. Development/GitHub standalone builds keep it.
-const ANDROID_PERMISSIONS =
-  DISTRIBUTION_CHANNEL === 'play' ? [] : ['REQUEST_INSTALL_PACKAGES'];
+const APP_ENV = process.env.EXPO_PUBLIC_APP_ENV === 'production' ? 'production' : 'development';
+const DISTRIBUTION_CHANNEL = resolveDistributionChannel(
+  process.env.EXPO_PUBLIC_DISTRIBUTION_CHANNEL,
+  APP_ENV !== 'production',
+);
+assertChannelMatchesAppEnv(DISTRIBUTION_CHANNEL, APP_ENV);
+// Google Play forbids self-updating binaries: the installer permission is removed
+// explicitly through blockedPermissions as well as omitted from permissions.
+const ANDROID_PERMISSIONS = resolveAndroidPermissions(DISTRIBUTION_CHANNEL);
+const BLOCKED_ANDROID_PERMISSIONS = resolveBlockedAndroidPermissions(DISTRIBUTION_CHANNEL);
 
 // Expo inlines EXPO_PUBLIC_* variables. Reject invalid credentials before Metro
 // can embed them, including values in the legacy variable read by older setups.
@@ -63,7 +68,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: DEV_BUNDLE_IDENTIFIER,
     permissions: ANDROID_PERMISSIONS,
-    blockedPermissions: ['android.permission.RECORD_AUDIO'],
+    blockedPermissions: BLOCKED_ANDROID_PERMISSIONS,
     adaptiveIcon: {
       backgroundColor: '#FFFFFF',
       foregroundImage: './assets/brand/kurumsallogo-tr.png',
@@ -99,6 +104,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     }],
     'expo-font',
     'expo-secure-store',
+    './plugins/with-secure-store-backup.js',
     ['expo-image-picker', {
       photosPermission: 'Profil fotoğrafınızı seçmek için galeri erişimi kullanılır.',
     }],

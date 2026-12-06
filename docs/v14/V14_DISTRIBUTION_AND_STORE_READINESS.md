@@ -6,15 +6,18 @@ No APK/AAB/Gradle/EAS build, signing, push or store submission was performed.
 
 | Channel | Build env | In-app APK update | REQUEST_INSTALL_PACKAGES |
 |---------|-----------|-------------------|--------------------------|
-| Development | `EXPO_PUBLIC_DISTRIBUTION_CHANNEL=development` | Yes (dev preview only) | Yes |
-| GitHub standalone | `EXPO_PUBLIC_DISTRIBUTION_CHANNEL=github` | Yes (signed release, SHA-256, package/version checks) | Yes |
-| Google Play | `EXPO_PUBLIC_DISTRIBUTION_CHANNEL=play` | No — store owns updates | No (excluded by `app.config.ts`) |
+| Development | `EXPO_PUBLIC_DISTRIBUTION_CHANNEL=development` (dev build only) | Yes (dev preview only) | Yes |
+| GitHub standalone | `EXPO_PUBLIC_APP_ENV=production` + channel `github` | Yes (signed release, SHA-256, package/version checks) | Yes |
+| Google Play | `EXPO_PUBLIC_APP_ENV=production` + channel `play` | No — store owns updates | No: omitted from `permissions` **and** listed in `blockedPermissions` |
+
+Resolution fails closed: production requires an explicit `github` or `play`; `development`/unknown/missing values throw at config and runtime. Update preview fixtures require a development build on a development/GitHub channel. GitHub checks, APK download, APK installer and the update settings UI all reject Play independently of the provider boolean.
 
 Implementation:
 - `src/config/distribution.ts` resolves the channel at build time.
 - `UpdateProvider` disables GitHub release checks, download and installation for `play`, even if called manually.
 - `app.config.ts` omits `REQUEST_INSTALL_PACKAGES` for `play` and records `extra.distributionChannel`.
-- The checked-in `android/app/src/main/AndroidManifest.xml` still targets the standalone/dev channel. A Play build must be produced from the conditional Expo config (prebuild/config plugin), not from that manifest as-is. This is **not verified by a real build**.
+- The checked-in `android/app/src/main/AndroidManifest.xml` still targets the standalone/dev channel. A Play build must be produced from the conditional Expo config (prebuild/config plugin), not from that manifest as-is. The merged Play manifest is **PENDING_NATIVE_BUILD** and is not claimed as verified.
+- SecureStore backup exclusion XML resources were added under `android/app/src/main/res/xml/`; device backup/restore remains `NOT_RUN`.
 
 ## Account deletion readiness
 

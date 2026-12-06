@@ -30,8 +30,56 @@ Android client · Expo Web · Supabase Auth · PostgREST/RPC · PostgreSQL RLS �
 | 11 | BLOCKED_EXTERNAL | — | Cloudflare WAF/rate-limiting/Turnstile cannot protect the direct `*.supabase.co` origin without a proxy, and no Cloudflare account/credentials were provided. | Documented; no DNS/WAF change made. RLS/RPC authorization remains the enforcement layer. |
 | 12 | VERIFIED | — | No `.env` file is tracked (`.env.example` only, placeholders). No service-role key, private key or production secret in tracked source. | `git ls-files` + secret-pattern grep; filenames only reviewed. |
 
+## V14F follow-up
+
+### Catalog view role regression (controlled SQL, rolled back)
+
+Inside one transaction `course-beun-cybersec-101` was unpublished and the view queried as three roles. Rollback restored it.
+
+| Role | Visible | Draft | Modules | Lessons | Minutes | Enrollments | Likes | Categories | Search | Page 1 → Page 2 |
+|------|---------|-------|---------|---------|---------|-------------|-------|------------|--------|-----------------|
+| anon | 2 | 0 | 10 | 30 | 293 | 4 | 1 | 2 | 1 | linux,network → null |
+| student | 2 | 0 | 10 | 30 | 293 | 4 | 1 | 2 | 1 | linux,network → null |
+| admin | 3 | 1 | 15 | 45 | 442 | 5 | 1 | 3 | 1 | linux,network → cybersec |
+
+Most-liked order: `network (1), linux (0), cybersec (0)`; admin sees the draft last. Pagination is stable. No private table grant was widened.
+
+### Server-side rate limits (`v14_rate_limits.sql`)
+
+Reuses `app_private.enforce_write_rate_limit`; trigger-enforced in the DB transaction, admins bypass, ledger pruned after 7 days.
+
+| Action | Limit |
+|--------|-------|
+| Course likes | 60/min |
+| Support request | 5/hour |
+| Content report | 10/hour |
+| Enrollment | 30/min |
+| Quiz/final start | 10/min |
+| Assessment submit | 20/min |
+| Avatar upload | 10/hour |
+
+Controlled test (rolled back): 6 support inserts as QA student → **5 inserted, 6th `RATE_LIMITED`**; 6 as admin → **6 inserted**.
+
+### Avatar privacy
+
+`avatars` bucket remains public-read for product compatibility (profile photos are displayed in lists to other users). Object paths are `<auth.uid()>/avatar-<timestamp>.<ext>`; Storage policies restrict writes to the owner folder; bucket limit 2 MB; MIME allowlist; the client now sniffs magic bytes and rejects non-JPEG/PNG/WebP content instead of trusting picker metadata. If the institution requires private avatars, migrate to a private bucket plus short-lived signed URLs or an authenticated proxy; that is a product decision and was not changed here.
+
+### Dependency advisory detail
+
+- `cross-spawn` fixed to **7.1.2**. Advisories: GHSA-3xgq-45jj-v275 / CVE-2024-21538 (<7.0.5), GHSA-ghv9-86vm-4v8m / CVE-2026-137199 (<7.1.0), GHSA-w3gc-668g-rf8f / CVE-2026-137197 (<7.1.1). Path: eslint / @expo/cli transitive build tooling.
+- Current audit: 0 critical, 0 high; 20 moderate in production tree are Expo CLI/Jest tooling (`@expo/fingerprint`, `minimatch`, `glob`); full audit 22 moderate. `npm audit fix --force` would downgrade Expo to 52 and was not run.
+
+### Evidence classification
+
+- **Source-reviewed:** RLS/policies, SECURITY DEFINER search paths, grants, Storage policies, Android manifest/config, client validation, logging.
+- **Controlled-query-tested:** view role matrix, draft isolation, pagination/sorting, rate-limit triggers.
+- **Real E2E (Expo Web):** login, session restore, logout, account switch, saved/system theme, invalid recovery callback, admin real light/dark, reader dark consistency.
+- **NOT_RUN:** native keyboard, real device backup/restore, merged release manifest, native FPS/GPU/MASVS.
+- **BLOCKED_EXTERNAL:** SMTP/recovery email, Google/Apple provider credentials, Cloudflare WAF/Turnstile, public deletion URL/legal approval.
+
 ## Residual risks
 
 - Independent adversarial verification was not performed (single-agent constraint).
-- Backend rate limiting relies on Supabase platform quotas; per-user abuse protection for likes/support is application-level only.
+- Rate limits are database-level; volumetric DDoS protection still depends on Supabase/Cloudflare infrastructure.
+- Public avatar URLs remain accessible to anyone who knows them; documented institutional decision required for private mode.
 - Native binary hardening (MASVS-RESILIENCE) is not verified without a built device binary; no claim is made.

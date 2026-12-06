@@ -50,9 +50,11 @@ export function AuthLayout({
         contentStyle={styles.container}
         testID={testID}
       >
-        <View style={styles.topRow}>
-          {showBack ? <BackButton onPress={onBack} testID={backTestID} /> : <View style={styles.backSlot} />}
-        </View>
+        {showBack ? (
+          <View style={styles.backOverlay}>
+            <BackButton onPress={onBack} testID={backTestID} />
+          </View>
+        ) : null}
 
         <View style={styles.header}>
           <BrandLogo size={logoSize} testID={logoTestID} />
@@ -105,17 +107,15 @@ export function AuthNotice({ tone = 'danger', message, testID }: AuthNoticeProps
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
-    justifyContent: 'center',
-    paddingTop: SPACING.xl,
+    justifyContent: 'flex-start',
+    paddingTop: SPACING.xxl,
     paddingBottom: SPACING.xxxl,
     gap: SPACING.xl,
   },
-  topRow: {
-    minHeight: 44,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-  },
-  backSlot: {
+  backOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
     width: 44,
     height: 44,
   },

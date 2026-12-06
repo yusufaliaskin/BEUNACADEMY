@@ -5,6 +5,7 @@ import * as Application from 'expo-application';
 import { SPACING } from '@/design-system/tokens';
 import { Badge, Button, Card, Header, Screen, Text } from '@/design-system/primitives';
 import { useOptionalAppUpdate } from '../providers/UpdateProvider';
+import { isInAppApkUpdateSupported } from '@/config/distribution';
 
 const PHASE_LABELS: Record<string, string> = {
   IDLE: 'Henüz kontrol edilmedi',
@@ -30,6 +31,18 @@ function formatCheckedAt(value: number | null): string {
 export function UpdateSettingsScreen() {
   const router = useRouter();
   const update = useOptionalAppUpdate();
+  if (!isInAppApkUpdateSupported()) {
+    return (
+      <Screen contentStyle={styles.container} testID="update-settings-store-managed">
+        <Header title="Yazılım Güncelleme" showBack onBack={() => router.back()} />
+        <Card style={styles.card}>
+          <Text variant="body" tone="secondary">
+            Güncellemeler Google Play üzerinden yönetilir. Bu ekranda APK indirme veya kurulum yapılmaz.
+          </Text>
+        </Card>
+      </Screen>
+    );
+  }
   if (!update) {
     return (
       <Screen contentStyle={styles.container}>

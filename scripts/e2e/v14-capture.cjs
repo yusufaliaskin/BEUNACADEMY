@@ -12,7 +12,7 @@ const { chromium } = require(process.env.PW_PATH || 'playwright');
 
 const WEB = 'http://localhost:18082';
 const ROOT = path.join(__dirname, '..', '..');
-const OUT = path.join(ROOT, 'artifacts', 'frontend-visual-review', 'v14');
+const OUT = process.env.V14_OUT ? path.resolve(process.env.V14_OUT) : path.join(ROOT, 'artifacts', 'frontend-visual-review', 'v14');
 const VIDEO_DIR = path.join(OUT, 'video');
 const checks = [];
 
@@ -209,8 +209,12 @@ async function captureThemeAndHome(mode, video) {
     await shot(page, `course-detail-${mode}`);
     await nav(page, '/lesson/lesson-beun-linux-m1-l1?courseId=course-beun-linux-101', 2200);
     const lessonOk = await page.waitForSelector('[data-testid="lesson-screen"]', { timeout: 25000 }).then(() => 1).catch(() => 0);
+    await page.waitForTimeout(700);
+    const readerBg = lessonOk ? await backgroundColor(page, 'lesson-screen') : null;
+    const readerExpected = mode === 'light' ? 'rgb(255, 255, 255)' : 'rgb(11, 15, 23)';
+    const objectiveBg = lessonOk ? await page.locator('[data-testid="lesson-objective-card"]').evaluate((el) => getComputedStyle(el).backgroundColor).catch(() => null) : null;
     await shot(page, `lesson-reader-${mode}`);
-    check(`reader-${mode}`, lessonOk > 0, { lessonOk });
+    check(`reader-${mode}`, lessonOk > 0 && readerBg === readerExpected && (mode !== 'dark' || objectiveBg !== 'rgb(255, 255, 255)'), { lessonOk, readerBg, readerExpected, objectiveBg });
 
     await nav(page, '/profile', 1800);
     const profileOk = await page.locator('[data-testid="profile-screen"]').count();
@@ -237,25 +241,57 @@ async function captureThemeAndHome(mode, video) {
   return videoPath;
 }
 
-async function captureAdmin(mode) {
+async function captureAdmin() {
   const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: mode });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light' });
   context.setDefaultNavigationTimeout(120000);
   await context.addInitScript({ content: MASK });
   const page = await context.newPage();
+  const hashes = {};
   try {
     await adminLogin(page);
-    await nav(page, '/studio/course-beun-linux-101', 2500);
-    const editor = await page.waitForSelector('[data-testid="studio-course-editor"]', { timeout: 30000 }).then(() => 1).catch(() => 0);
-    const loadingText = await page.locator('text=/Kurs yükleniyor/i').count();
-    await shot(page, `admin-editor-${mode}`);
-    check(`admin-editor-${mode}`, editor > 0 && loadingText === 0, { editor, loadingText });
+    // Admin QA account has an explicit saved dark preference; drive the real
+    // Settings control so the light capture is a real resolved theme, not just
+    // a browser colorScheme override.
+    await nav(page, '/settings/appearance', 1600);
+    await page.waitForSelector('[data-testid="settings-appearance-screen"]', { timeout: 20000 });
+    await page.getByRole('tab', { name: 'Açık', exact: true }).first().click();
+    await page.waitForTimeout(900);
 
-    await nav(page, '/studio/manage', 2000);
-    const manage = await page.locator('[data-testid="studio-manage-screen"]').count();
-    await page.waitForTimeout(1600);
-    await shot(page, `admin-manage-${mode}`);
-    check(`admin-manage-${mode}`, manage > 0, { manage });
+    for (const mode of ['light', 'dark']) {
+      if (mode === 'dark') {
+        await nav(page, '/settings/appearance', 1200);
+        await page.getByRole('tab', { name: 'Koyu', exact: true }).first().click();
+        await page.waitForTimeout(900);
+      }
+      await nav(page, '/studio/course-beun-linux-101', 2200);
+      const editor = await page.waitForSelector('[data-testid="studio-course-editor"]', { timeout: 30000 }).then(() => 1).catch(() => 0);
+      await page.waitForTimeout(800);
+      const editorBg = await backgroundColor(page, 'studio-course-editor');
+      const loadingText = await page.locator('text=/Kurs yükleniyor/i').count();
+      const expected = mode === 'light' ? 'rgb(255, 255, 255)' : 'rgb(11, 15, 23)';
+      const editorPath = path.join(OUT, `admin-editor-${mode}.png`);
+      await page.screenshot({ path: editorPath });
+      hashes[`editor-${mode}`] = fs.readFileSync(editorPath).toString('base64').slice(0, 120);
+      check(`admin-editor-${mode}`, editor > 0 && loadingText === 0 && editorBg === expected, { editor, loadingText, editorBg, expected });
+
+      await nav(page, '/studio/manage', 1800);
+      const manage = await page.locator('[data-testid="studio-manage-screen"]').count();
+      await page.waitForTimeout(1600);
+      const manageBg = await backgroundColor(page, 'studio-manage-screen');
+      const managePath = path.join(OUT, `admin-manage-${mode}.png`);
+      await page.screenshot({ path: managePath });
+      hashes[`manage-${mode}`] = fs.readFileSync(managePath).toString('base64').slice(0, 120);
+      check(`admin-manage-${mode}`, manage > 0 && manageBg === expected, { manage, manageBg, expected });
+    }
+    check('admin-theme-pair-distinct',
+      hashes['editor-light'] !== hashes['editor-dark'] && hashes['manage-light'] !== hashes['manage-dark'],
+      { editorDistinct: hashes['editor-light'] !== hashes['editor-dark'], manageDistinct: hashes['manage-light'] !== hashes['manage-dark'] });
+
+    // Restore the QA admin account's original saved preference.
+    await nav(page, '/settings/appearance', 1400);
+    await page.getByRole('tab', { name: 'Koyu', exact: true }).first().click();
+    await page.waitForTimeout(700);
   } finally {
     await context.close();
     await browser.close();
@@ -272,8 +308,7 @@ async function main() {
   const darkErrors = await captureAuth('dark');
   const videoPath = await captureThemeAndHome('dark', true);
   await captureThemeAndHome('light', false);
-  await captureAdmin('light');
-  await captureAdmin('dark');
+  await captureAdmin();
 
   const result = {
     generatedAt: new Date().toISOString(),

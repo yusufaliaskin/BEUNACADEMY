@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { ContinueCourseCard } from '@/design-system/learning/ContinueCourseCard';
+import { getLearningStrings } from '@/localization/learningStrings';
 
 async function renderCard(overrides: Partial<React.ComponentProps<typeof ContinueCourseCard>> = {}) {
   const onPress = jest.fn();
@@ -37,14 +38,34 @@ describe('ContinueCourseCard', () => {
     expect(screen.getByText('Başla')).toBeTruthy();
   });
 
-  it('uses Review for a completed course', async () => {
+  it('uses Review and a completion line for a completed course', async () => {
     await renderCard({ progressPercent: 100, completed: true, testID: 'done-card' });
     expect(screen.getByText('İncele')).toBeTruthy();
+    expect(screen.getByText('Kurs tamamlandı')).toBeTruthy();
+  });
+
+  it('does not invent a lesson count when counts are missing', async () => {
+    await renderCard({ completedLessons: null, totalLessons: null });
+    expect(screen.queryByText(/0 tamamlandı/)).toBeNull();
+    expect(screen.getByText('%40')).toBeTruthy();
   });
 
   it('keeps a single press target for navigation', async () => {
     const { onPress } = await renderCard();
     fireEvent.press(screen.getByTestId('continue-card'));
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('localizes CTA, lesson progress, percent and accessibility for English', () => {
+    const en = getLearningStrings('en');
+    expect(en.continue).toBe('Continue');
+    expect(en.start).toBe('Start');
+    expect(en.review).toBe('Review');
+    expect(en.lessonsProgress(6, 15)).toBe('6/15 lessons');
+    expect(en.percent(40)).toBe('40%');
+    expect(en.cardAccessibility('Linux', 'Continue', 40)).toContain('40% complete');
+    const tr = getLearningStrings('tr');
+    expect(tr.lessonsProgress(6, 15)).toBe('6/15 ders');
+    expect(tr.percent(40)).toBe('%40');
   });
 });

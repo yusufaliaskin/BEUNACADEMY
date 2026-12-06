@@ -1,4 +1,5 @@
 import { isTrustedGithubDownloadUrl, parseReleaseManifest, type ReleaseManifest } from '../domain/releaseManifest';
+import { isInAppApkUpdateSupported } from '@/config/distribution';
 
 export const UPDATE_REPOSITORY = { owner: 'yusufaliaskin', repo: 'BEUNACADEMY' } as const;
 const LATEST_RELEASE_URL = `https://api.github.com/repos/${UPDATE_REPOSITORY.owner}/${UPDATE_REPOSITORY.repo}/releases/latest`;
@@ -30,6 +31,9 @@ interface GitHubReleaseResponse {
 }
 
 export async function fetchLatestStableRelease(signal?: AbortSignal): Promise<ReleaseCheckResult> {
+  if (!isInAppApkUpdateSupported()) {
+    return { kind: 'error', message: 'Güncellemeler bu sürümde mağaza üzerinden yönetilir.', retryable: false };
+  }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12_000);
   const abortSignal = signal ?? controller.signal;
