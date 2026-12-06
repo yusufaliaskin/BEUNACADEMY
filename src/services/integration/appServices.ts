@@ -21,7 +21,7 @@ import {
   type ExtendedAccessPolicyMode,
 } from '@/features/auth/data/supabaseAuthRepository';
 import { SupabaseBookmarkRepository } from '@/features/bookmarks/data/supabaseBookmarkRepository';
-import { SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
+import { clearLessonCourseContextCache, SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
 import type { PublicCatalogRepository } from '@/features/courses/data/publicCatalogRepository';
 import { SharedPublicCatalogRepository } from '@/features/courses/data/sharedPublicCatalogRepository';
 import { SupabaseLearningRepository } from '@/features/learning/data/supabaseLearningRepository';
@@ -241,6 +241,7 @@ export function createAppServices(options: CreateAppServicesOptions = {}): AppSe
     draftPort,
     async transitionAccount(nextAccountId) {
       accountScope.transitionAccount(nextAccountId, queryClient);
+      clearLessonCourseContextCache();
     },
     async signInWithPassword(input) {
       return auth.signInWithPassword(input);

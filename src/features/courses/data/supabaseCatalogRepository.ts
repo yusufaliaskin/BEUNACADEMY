@@ -416,14 +416,37 @@ const LESSON_COURSE_MEMO_LIMIT = 12;
  * enrollments/course_progress/lesson_progress/course_bookmarks reads were issued
  * once by Course Detail and again by the reader.
  */
-const lessonCourseContextMemo = new Map<
-  string,
-  { readonly at: number; readonly result: Result<CourseDetail> }
->();
-const lessonCourseInFlight = new Map<string, Promise<Result<CourseDetail>>>();
+interface LessonCourseMemoEntry {
+  readonly at: number;
+  readonly accountId: string;
+  readonly epoch: number;
+  readonly generation: number;
+  readonly result: Result<CourseDetail>;
+}
+const lessonCourseContextMemo = new Map<string, LessonCourseMemoEntry>();
+const lessonCourseInFlight = new Map<string, { readonly generation: number; readonly promise: Promise<Result<CourseDetail>> }>();
+let lessonCourseGeneration = 0;
 
-function lessonCourseKey(accountId: string, courseId: string): string {
-  return `${accountId}::${courseId}`;
+function lessonCourseKey(accountId: string, epoch: number, courseId: string): string {
+  return `${accountId}::${epoch}::${courseId}`;
+}
+
+/** Called after mutations that change course detail (enroll, progress, bookmark). */
+export function invalidateLessonCourseContext(courseId?: string): void {
+  lessonCourseGeneration += 1;
+  for (const key of [...lessonCourseContextMemo.keys()]) {
+    if (!courseId || key.endsWith(`::${courseId}`)) lessonCourseContextMemo.delete(key);
+  }
+  for (const key of [...lessonCourseInFlight.keys()]) {
+    if (!courseId || key.endsWith(`::${courseId}`)) lessonCourseInFlight.delete(key);
+  }
+}
+
+/** Called on logout/account switch so no private course context survives the session. */
+export function clearLessonCourseContextCache(): void {
+  lessonCourseGeneration += 1;
+  lessonCourseContextMemo.clear();
+  lessonCourseInFlight.clear();
 }
 
 /**
@@ -470,16 +493,29 @@ export class SupabaseCatalogRepository implements CatalogRepository {
     );
   }
 
-  private rememberLessonCourseContext(courseId: string, detail: CourseDetail): void {
-    const accountId = this.accountScope.getAccountId();
-    if (!accountId) return;
-    const key = lessonCourseKey(accountId, courseId);
+  private rememberLessonCourseContext(
+    courseId: string,
+    detail: CourseDetail,
+    context: { accountId: string; epoch: number; generation: number },
+  ): void {
+    if (
+      context.accountId !== this.accountScope.getAccountId() ||
+      context.epoch !== this.accountScope.getEpoch() ||
+      context.generation !== lessonCourseGeneration
+    ) return;
+    const key = lessonCourseKey(context.accountId, context.epoch, courseId);
     lessonCourseContextMemo.delete(key);
     if (lessonCourseContextMemo.size >= LESSON_COURSE_MEMO_LIMIT) {
       const oldest = lessonCourseContextMemo.keys().next().value;
       if (oldest !== undefined) lessonCourseContextMemo.delete(oldest);
     }
-    lessonCourseContextMemo.set(key, { at: Date.now(), result: ok(detail) });
+    lessonCourseContextMemo.set(key, {
+      at: Date.now(),
+      accountId: context.accountId,
+      epoch: context.epoch,
+      generation: context.generation,
+      result: ok(detail),
+    });
   }
 
   async listLearnerCourses(accountId: string, cursor: number, completed: boolean, resumeOnly = false): Promise<Result<PaginatedResult<LearnerCourseEntry>>> {
@@ -827,23 +863,30 @@ export class SupabaseCatalogRepository implements CatalogRepository {
    */
   async getCourse(courseIdOrSlug: string): Promise<Result<CourseDetail>> {
     const accountId = this.accountScope.getAccountId();
-    const key = accountId ? lessonCourseKey(accountId, courseIdOrSlug) : null;
+    const epoch = this.accountScope.getEpoch();
+    const generation = lessonCourseGeneration;
+    const key = accountId ? lessonCourseKey(accountId, epoch, courseIdOrSlug) : null;
     if (key) {
       const existing = lessonCourseInFlight.get(key);
-      if (existing) return existing;
+      if (existing && existing.generation === generation) return existing.promise;
     }
-    const promise = this.loadCourse(courseIdOrSlug);
+    const context = accountId ? { accountId, epoch, generation } : undefined;
+    const promise = this.loadCourse(courseIdOrSlug, context);
     if (key) {
-      lessonCourseInFlight.set(key, promise);
+      const entry = { generation, promise };
+      lessonCourseInFlight.set(key, entry);
       void promise.then(
-        () => { if (lessonCourseInFlight.get(key) === promise) lessonCourseInFlight.delete(key); },
-        () => { if (lessonCourseInFlight.get(key) === promise) lessonCourseInFlight.delete(key); },
+        () => { if (lessonCourseInFlight.get(key) === entry) lessonCourseInFlight.delete(key); },
+        () => { if (lessonCourseInFlight.get(key) === entry) lessonCourseInFlight.delete(key); },
       );
     }
     return promise;
   }
 
-  private async loadCourse(courseIdOrSlug: string): Promise<Result<CourseDetail>> {
+  private async loadCourse(
+    courseIdOrSlug: string,
+    memoContext?: { accountId: string; epoch: number; generation: number },
+  ): Promise<Result<CourseDetail>> {
     if (!courseIdOrSlug.trim()) {
       return err(
         new AppError({
@@ -1004,7 +1047,7 @@ export class SupabaseCatalogRepository implements CatalogRepository {
           completedLessonIds,
           bookmarked,
         };
-        this.rememberLessonCourseContext(courseRow.id, detail);
+        if (memoContext) this.rememberLessonCourseContext(courseRow.id, detail, memoContext);
         return ok(detail);
       } catch (caught) {
         const mapped = mapSupabaseError(caught);
@@ -1030,19 +1073,23 @@ export class SupabaseCatalogRepository implements CatalogRepository {
 
     const fetchNetwork = async (): Promise<Result<LessonDetail>> => {
       const accountId = this.accountScope.getAccountId() ?? 'anonymous';
-      const memoKey = lessonCourseKey(accountId, courseId);
+      const contextEpoch = this.accountScope.getEpoch();
+      const generation = lessonCourseGeneration;
+      const memoKey = lessonCourseKey(accountId, contextEpoch, courseId);
       const memo = lessonCourseContextMemo.get(memoKey);
-      const memoFresh = Boolean(memo && Date.now() - memo.at < LESSON_COURSE_MEMO_MS);
+      const memoFresh = Boolean(
+        memo &&
+        memo.accountId === accountId &&
+        memo.epoch === contextEpoch &&
+        memo.generation === generation &&
+        Date.now() - memo.at < LESSON_COURSE_MEMO_MS,
+      );
       const inFlight = lessonCourseInFlight.get(memoKey);
+      const reusableInFlight = inFlight && inFlight.generation === generation ? inFlight.promise : undefined;
       const courseDetailRes = memoFresh && memo
         ? memo.result
-        : await (inFlight ?? this.getCourse(courseId));
-      if (!courseDetailRes.ok) {
-        return courseDetailRes;
-      }
-      if (!memo || Date.now() - memo.at >= LESSON_COURSE_MEMO_MS) {
-        this.rememberLessonCourseContext(courseId, courseDetailRes.data);
-      }
+        : await (reusableInFlight ?? this.getCourse(courseId));
+      if (!courseDetailRes.ok) return courseDetailRes;
 
       const courseDetail = courseDetailRes.data;
       const orderedLessons: { module: CourseModule; lesson: LessonSummary }[] = [];
@@ -1223,6 +1270,7 @@ export class SupabaseCatalogRepository implements CatalogRepository {
         if (this.isStale(epoch, signal)) return this.abortedResult();
         const enrollment = mapEnrollmentRow(row);
         this.completedEnrollments.set(dedupKey, { payloadHash, data: enrollment });
+        invalidateLessonCourseContext(input.courseId);
         return ok(enrollment);
       } catch (caught) {
         const mapped = mapSupabaseError(caught);

@@ -134,6 +134,12 @@ async function main() {
     await login(page, process.env.BEUN_QA_ADMIN_EMAIL, process.env.BEUN_QA_ADMIN_PASSWORD);
     await page.waitForTimeout(1800);
     const adminBg = await bg(page, 'tab-slot-home');
+    // Cross-user isolation: student completed Linux; admin has no enrollment. The shared
+    // course-context cache must not leak the previous account's progress.
+    await nav(page, '/course/linux-sistem-yonetimi', 2200);
+    await page.getByText(/Hakkında|Müfredat/).first().waitFor({ state: 'visible', timeout: 30000 }).catch(() => undefined);
+    const adminCta = (await page.locator('[data-testid="course-primary-cta"]').first().innerText().catch(() => '')).slice(0, 60);
+    check('account-switch-course-context-isolation', /Kursa Başla|Kaydol|Katıl/i.test(adminCta) && !/Tekrar İncele|Devam Et/i.test(adminCta), { adminCta });
     await nav(page, '/settings', 1600);
     const adminRole = await page.getByText('Yönetici', { exact: true }).count();
     check('account-switch-admin-theme', adminBg === 'rgb(11, 15, 23)', { adminBg, adminRole });

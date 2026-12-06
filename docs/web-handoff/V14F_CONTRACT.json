@@ -26,22 +26,51 @@
     "20261205234901 v13f_course_catalog_like_count",
     "20261206101657 v14_secure_catalog_views",
     "20261206112254 v14_rate_limits",
-    "20261206120938 v14f_rate_limit_atomicity"
+    "20261206120938 v14f_rate_limit_atomicity",
+    "20261206131629 v14f_advisor_like_totals",
+    "20261206131739 v14f_advisor_anon_access",
+    "20261206131828 v14f_advisor_rls_initplan",
+    "20261206131914 v14f_advisor_policy_consolidation",
+    "20261206131945 v14f_advisor_fk_indexes_and_prune",
+    "20261206132044 v14f_advisor_anon_admin_and_support_cleanup"
   ],
   "views": {
-    "v_course_catalog": { "security": "invoker", "visibility": "RLS: anon/student published only; admin drafts", "order": ["like_count desc", "published_at desc", "id asc"] },
-    "course_like_counts": { "security": "owner aggregate", "visibility": "published courses only", "fields": ["course_id", "like_count"] }
+    "v_course_catalog": {
+      "security": "invoker",
+      "visibility": "RLS: anon/student published only; admin drafts",
+      "order": [
+        "like_count desc",
+        "published_at desc",
+        "id asc"
+      ]
+    },
+    "course_like_counts": {
+      "security": "invoker over app_private.course_like_totals",
+      "visibility": "published courses only",
+      "fields": [
+        "course_id",
+        "like_count"
+      ]
+    }
   },
   "storage": {
-    "buckets": ["avatars", "course-covers", "lesson-images"],
+    "buckets": [
+      "avatars",
+      "course-covers",
+      "lesson-images"
+    ],
     "publicRead": true,
     "maxBytes": 2097152,
-    "mime": ["image/png", "image/jpeg", "image/webp"],
+    "mime": [
+      "image/png",
+      "image/jpeg",
+      "image/webp"
+    ],
     "avatarPath": "avatars/<auth.uid()>/...",
     "avatarRateLimit": "10/hour"
   },
   "rateLimits": {
-    "atomicity": "advisory xact lock per user+bucket, 1s bounded retry",
+    "atomicity": "advisory xact lock per user+bucket, 1s bounded retry, AFTER-INSERT idempotent triggers",
     "course_likes": "60/min",
     "course_unlikes": "60/min",
     "support_requests": "5/hour",
@@ -58,7 +87,20 @@
     "assetName": "BEUN-Academy-v<versionName>.apk",
     "packageName": "dev.beun.academy",
     "channel": "stable",
-    "fields": ["versionName", "versionCode", "packageName", "channel", "apkFileName", "sha256", "signingCertSha256", "sizeBytes", "minSdk", "supportedAbis", "publishedAt", "releaseNotes"],
+    "fields": [
+      "versionName",
+      "versionCode",
+      "packageName",
+      "channel",
+      "apkFileName",
+      "sha256",
+      "signingCertSha256",
+      "sizeBytes",
+      "minSdk",
+      "supportedAbis",
+      "publishedAt",
+      "releaseNotes"
+    ],
     "workflowDefault": "draft; latest requires publish=true"
   },
   "webIntegration": "PENDING_WEB_INTEGRATION"

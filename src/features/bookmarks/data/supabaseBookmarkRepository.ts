@@ -9,6 +9,7 @@ import {
 } from '@/services/auth/accountScope';
 import { getSupabaseClient } from '@/services/supabase/client';
 import { logSafeError, mapSupabaseError } from '@/services/supabase/errorMapper';
+import { invalidateLessonCourseContext } from '@/features/courses/data/supabaseCatalogRepository';
 
 export interface SupabaseBookmarkRepositoryOptions {
   readonly client?: SupabaseClient<Database>;
@@ -175,6 +176,7 @@ export class SupabaseBookmarkRepository {
           updatedAt: new Date().toISOString(),
         };
         this.completedOps.set(dedupKey, item);
+        if (input.itemType === 'course') invalidateLessonCourseContext(input.itemId);
         return ok(item);
       } catch (caught) {
         if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();

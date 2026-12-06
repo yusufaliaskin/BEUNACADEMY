@@ -11,10 +11,11 @@ Apply nothing automatically. Read `V14F_SHARED_BACKEND_HANDOFF.md` and diff the 
 2. **`v14_rate_limits`** (migration `20261206112254`): first server-side limits and 7-day ledger pruning.
 3. **`v14_secure_catalog_views`** (migration `20261206101657`): `v_course_catalog` is `security_invoker`; anon/student cannot read drafts; admin can. `course_like_counts` remains published-only aggregate.
 4. Release manifest now includes `signingCertSha256`; release workflow creates a draft unless `publish=true`.
+5. Advisor remediation migrations `20261206131629`–`20261206132044`: like totals move to an internal table with invoker view; anon cannot execute `is_admin`; authenticated RLS policies use scalar-subquery `auth.uid()`; admin ALL policies are split; six FK indexes added; global prune sampling varies per transaction.
 
 ## No change
 
-Tables, columns, RPC signatures, RLS policies, storage buckets, auth flow, catalog sorting and error codes other than `RATE_LIMITED` behavior are unchanged. No Web source code was modified.
+No table/column/RPC signature changes. RLS behavior is equivalent for authorized users; anon draft access stays denied and anon `is_admin` execution is revoked. Like totals remain public for published courses. No Web source code was modified.
 
 ## Web actions required
 

@@ -49,7 +49,7 @@ async function main() {
   };
 
   // Keep docs in the package even though they are also committed in the repo.
-  for (const doc of ['V14_SECURITY_AUDIT.md', 'V14_MOBILE_SECURITY.md', 'V14_ACCOUNT_DELETION_CONTRACT.md', 'V14_DISTRIBUTION_AND_STORE_READINESS.md', 'V14_BACKEND_AND_PERFORMANCE.md']) {
+  for (const doc of ['V14_SECURITY_AUDIT.md', 'V14_MOBILE_SECURITY.md', 'V14_ACCOUNT_DELETION_CONTRACT.md', 'V14_DISTRIBUTION_AND_STORE_READINESS.md', 'V14_BACKEND_AND_PERFORMANCE.md', 'SUPABASE_ADVISOR_ROLLBACK.md']) {
     copy(path.join(ROOT, 'docs', 'v14', doc), path.join(OUT, 'docs', 'v14', doc));
   }
   copy(path.join(ROOT, 'docs', 'pre-release'), path.join(OUT, 'docs', 'pre-release'));
@@ -74,14 +74,35 @@ async function main() {
     execFileSync('git', ['diff', PARENT, COMMIT, '--', '.', ':!artifacts'], { cwd: ROOT, maxBuffer: 8 * 1024 * 1024 }).toString(),
   );
 
+  const readJson = (name) => {
+    const file = path.join(OUT, name);
+    if (!fs.existsSync(file)) throw new Error(`FAIL_CLOSED: missing evidence ${name}`);
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  };
+  const fail = (message) => { throw new Error(`FAIL_CLOSED: ${message}`); };
+  const verification = readJson('verification.json');
+  const concurrency = readJson('v14f-rate-limit-concurrency.json');
+  const active = readJson('v14f-active-offline.json');
+  const cache = readJson('cache-measurement.json');
+  const production = readJson('production-config.json');
+
+  if (verification.typescript?.exit !== 0) fail('typescript did not exit 0');
+  if (verification.eslint?.exit !== 0) fail('eslint did not exit 0');
+  if (!(verification.jest?.tests > 0) || verification.jest?.failed !== 0) fail('jest not green');
+  if (concurrency.status !== 'PASS' || !concurrency.checks?.every((c) => c.pass)) fail('rate-limit concurrency evidence failed');
+  if (active.status !== 'PASS' || !active.checks?.every((c) => c.pass)) fail('active offline evidence failed');
+  const lessonScenario = (cache.scenarios || []).find((s) => s.name === 'lesson-1-lesson-2-lesson-1');
+  if (!lessonScenario || lessonScenario.duplicateCount !== 0) fail('lesson duplicate evidence missing or non-zero');
+  if (production.channel !== 'github' || production.package !== 'dev.beun.academy') fail('production config is not github/dev.beun.academy');
+
   const includeFiles = [];
   const walk = (dir, base = '') => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === '_stage' || entry.name.endsWith('.zip')) continue;
+      if (['_stage', 'manifest.json'].includes(entry.name) || entry.name.endsWith('.zip') || entry.name.endsWith('.log')) continue;
       const rel = path.join(base, entry.name);
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(full, rel);
-      else includeFiles.push({ file: rel.replace(/\\/g, '/'), bytes: size(full), sha256: sha256(full) });
+      else includeFiles.push({ file: rel.split(path.sep).join('/'), bytes: size(full), sha256: sha256(full) });
     }
   };
   walk(OUT);
@@ -92,19 +113,36 @@ async function main() {
     parent: PARENT,
     generatedAt: new Date().toISOString(),
     status: 'READY_FOR_SIGNING_APPROVAL',
+    evidenceCommit: verification.commit,
     gates: {
-      typescript: 'PASS (exit 0)',
-      eslint: 'PASS (exit 0, 5 pre-existing warnings)',
-      jest: { suites: 70, tests: 424, passed: 424, failed: 0 },
-      rateLimitConcurrency: { attempted: 8, accepted: 5, limited: 3, serverErrors: 0 },
-      activeOffline: 'PASS (6/6)',
-      lessonRequests: { total: 21, duplicates: 0 },
-      productionConfig: 'github / dev.beun.academy / beunacademy / 1.0.0',
+      typescript: { exit: verification.typescript.exit },
+      eslint: { exit: verification.eslint.exit, summary: verification.eslint.summary ?? null },
+      jest: {
+        suites: verification.jest.suites,
+        tests: verification.jest.tests,
+        passed: verification.jest.passed,
+        failed: verification.jest.failed,
+      },
+      rateLimitConcurrency: {
+        status: concurrency.status,
+        attempted: concurrency.support?.attempted,
+        accepted: concurrency.support?.success,
+        limited: concurrency.support?.rateLimited,
+        serverErrors: concurrency.support?.serverErrors,
+      },
+      activeOffline: { status: active.status, checks: active.checks.length },
+      lessonRequests: { total: lessonScenario.requests.length, duplicates: lessonScenario.duplicateCount },
+      productionConfig: {
+        channel: production.channel,
+        package: production.package,
+        scheme: production.scheme,
+        version: production.version,
+      },
     },
     externalBlockers: [
       'signing strategy/owner approval',
       'institutional name/logo/legal/retention approval',
-      'production SMTP and real email tests',
+      'production SMTP inbox verification and real email tests',
       'public account deletion URL',
       'Supabase backup/monitoring plan',
       'web integration PENDING_WEB_INTEGRATION',
@@ -120,6 +158,15 @@ async function main() {
     if (entry === '_stage' || entry.endsWith('.zip')) continue;
     fs.cpSync(path.join(OUT, entry), path.join(STAGE, entry), { recursive: true });
   }
+  // Verify the manifest list against the clean staging area, including the manifest itself by exclusion.
+  if (includeFiles.some((f) => f.file === 'manifest.json')) fail('manifest must not hash itself');
+  for (const entry of includeFiles) {
+    const staged = path.join(STAGE, entry.file);
+    if (!fs.existsSync(staged) || size(staged) !== entry.bytes || sha256(staged) !== entry.sha256) {
+      fail(`staged hash mismatch for ${entry.file}`);
+    }
+  }
+  if (!fs.existsSync(path.join(STAGE, 'manifest.json'))) fail('manifest missing from stage');
 
   const zipPath = path.join(OUT, 'BEUN-Academy-PreRelease-Readiness.zip');
   fs.rmSync(zipPath, { force: true });

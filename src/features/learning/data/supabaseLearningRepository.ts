@@ -16,6 +16,7 @@ import { AccountScopeManager, defaultAccountScopeManager } from '@/services/auth
 import { getSupabaseClient } from '@/services/supabase/client';
 import { logSafeError, mapSupabaseError } from '@/services/supabase/errorMapper';
 import { completeSharedLesson, enrollSharedCourse, type SharedEnrollmentRow } from './sharedLearning';
+import { invalidateLessonCourseContext } from '@/features/courses/data/supabaseCatalogRepository';
 
 export interface SupabaseLearningRepositoryOptions {
   readonly client?: SupabaseClient<Database>;
@@ -267,7 +268,9 @@ export class SupabaseLearningRepository implements LearningRepository {
     return this.runIdempotent(userRes.data, input.operationId, payloadHash, async () => {
       try {
         const completed = await completeSharedLesson(client, userRes.data, input.lessonId, signal);
-        return this.isStale(epoch, signal) ? this.abortedResult() : ok(completed);
+        if (this.isStale(epoch, signal)) return this.abortedResult();
+        invalidateLessonCourseContext(input.courseId);
+        return ok(completed);
       } catch (caught) {
         const mapped = mapSupabaseError(caught);
         logSafeError(mapped);
