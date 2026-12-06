@@ -1,21 +1,39 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
-import {
-  assertChannelMatchesAppEnv,
-  resolveAndroidPermissions,
-  resolveBlockedAndroidPermissions,
-  resolveDistributionChannel,
-} from './src/config/distributionCore';
+
+// Duplicated intentionally: Expo transpiles only this entry file, so a relative
+// TypeScript import would fail at config load time. The runtime counterpart is
+// src/config/distributionCore.ts and the same cases are covered by tests.
+type DistributionChannel = 'development' | 'github' | 'play';
+
+function resolveDistributionChannel(raw: string | undefined, isDevelopmentBuild: boolean): DistributionChannel {
+  if (raw === 'github' || raw === 'play') return raw;
+  if (raw === 'development') {
+    if (!isDevelopmentBuild) throw new Error('EXPO_PUBLIC_DISTRIBUTION_CHANNEL=development is not allowed in a production build.');
+    return 'development';
+  }
+  if (isDevelopmentBuild) return 'development';
+  throw new Error('EXPO_PUBLIC_DISTRIBUTION_CHANNEL must be explicitly set to github or play in a production build.');
+}
+
+function isApkUpdateSupported(channel: DistributionChannel): boolean {
+  return channel === 'development' || channel === 'github';
+}
 
 const APP_ENV = process.env.EXPO_PUBLIC_APP_ENV === 'production' ? 'production' : 'development';
 const DISTRIBUTION_CHANNEL = resolveDistributionChannel(
   process.env.EXPO_PUBLIC_DISTRIBUTION_CHANNEL,
   APP_ENV !== 'production',
 );
-assertChannelMatchesAppEnv(DISTRIBUTION_CHANNEL, APP_ENV);
+if (APP_ENV === 'production' && DISTRIBUTION_CHANNEL === 'development') {
+  throw new Error('APP_ENV=production requires a github or play distribution channel.');
+}
 // Google Play forbids self-updating binaries: the installer permission is removed
 // explicitly through blockedPermissions as well as omitted from permissions.
-const ANDROID_PERMISSIONS = resolveAndroidPermissions(DISTRIBUTION_CHANNEL);
-const BLOCKED_ANDROID_PERMISSIONS = resolveBlockedAndroidPermissions(DISTRIBUTION_CHANNEL);
+const ANDROID_PERMISSIONS = isApkUpdateSupported(DISTRIBUTION_CHANNEL) ? ['REQUEST_INSTALL_PACKAGES'] : [];
+const BLOCKED_ANDROID_PERMISSIONS = [
+  'android.permission.RECORD_AUDIO',
+  ...(isApkUpdateSupported(DISTRIBUTION_CHANNEL) ? [] : ['android.permission.REQUEST_INSTALL_PACKAGES']),
+];
 
 // Expo inlines EXPO_PUBLIC_* variables. Reject invalid credentials before Metro
 // can embed them, including values in the legacy variable read by older setups.
