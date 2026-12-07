@@ -47,7 +47,7 @@ export function QuizHistoryDetailScreen({ attemptId, quizId, courseId, lessonId,
         <Header title="Sınav Sonucu" centerTitle showBack onBack={() => router.back()} />
         <ErrorState
           title="Sonuç bulunamadı"
-          message={query.error?.message ?? 'Bu deneme kaydına ulaşılamadı.'}
+          message={(query.error as { safeMessage?: string } | null)?.safeMessage ?? query.error?.message ?? 'Bu deneme kaydına ulaşılamadı.'}
           onRetry={() => void query.refetch()}
         />
       </Screen>

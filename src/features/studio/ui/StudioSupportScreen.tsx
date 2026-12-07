@@ -17,6 +17,7 @@ import {
   ErrorState,
   Header,
   Icon,
+  SafeKeyboardContainer,
   Screen,
   SearchField,
   Segment,
@@ -238,7 +239,8 @@ export function StudioSupportScreen() {
   }
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="admin-support-screen">
+    <SafeKeyboardContainer>
+      <Screen scroll contentStyle={styles.container} testID="admin-support-screen">
       <Header
         title="Destek Yönetimi"
         showBack
@@ -605,7 +607,8 @@ export function StudioSupportScreen() {
         }}
         onCancel={() => setConfirmCloseTarget(null)}
       />
-    </Screen>
+      </Screen>
+    </SafeKeyboardContainer>
   );
 }
 

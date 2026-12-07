@@ -248,9 +248,35 @@ export function SearchScreen({
     setDifficultyFilter('all');
   };
 
+  const resultKeyExtractor = useCallback((item: CourseSummary | PublicCatalogCourseSummary) => item.id, []);
+
+  const renderSearchResult = useCallback(
+    ({ item }: { item: CourseSummary | PublicCatalogCourseSummary }) => (
+      <CourseCard
+        courseId={item.id}
+        variant="list"
+        title={item.title}
+        categoryName={getDistinctCategoryLabel(item.category?.name, item.title)}
+        categorySlug={item.category?.slug ?? item.category?.name}
+        difficultyLabel={DIFFICULTY_LABELS[item.difficulty]}
+        coverUrl={item.coverUrl}
+        lessonCount={'lessonCount' in item ? item.lessonCount : null}
+        estimatedMinutes={item.estimatedMinutes}
+        bookmarked={bookmarkLookup.has(item.id)}
+        onPress={() => router.push(`/course/${activePublicCatalogRepo ? item.slug : item.id}`)}
+        onBookmarkPress={accountId && !activePublicCatalogRepo ? () => handleBookmarkPress(item) : undefined}
+        style={styles.resultCard}
+        testID={`search-result-${item.id}`}
+      />
+    ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [accountId, activePublicCatalogRepo, bookmarkLookup, router],
+  );
+
   return (
     <Screen
       scroll={false}
+      bottomInset="none"
       testID="tab-slot-search"
     >
       <View style={styles.topBlock}>
@@ -424,8 +450,11 @@ export function SearchScreen({
       ) : (
         <FlatList
           data={results}
-          keyExtractor={(item) => item.id}
+          keyExtractor={resultKeyExtractor}
           keyboardShouldPersistTaps="handled"
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={5}
           ListHeaderComponent={
             <Text variant="metadata" tone="secondary" tabular style={styles.resultsCount}>
               {results.length} sonuç
@@ -435,24 +464,7 @@ export function SearchScreen({
             styles.resultsList,
             { paddingBottom: scrollBottomPadding },
           ]}
-          renderItem={({ item }) => (
-            <CourseCard
-              courseId={item.id}
-              variant="list"
-              title={item.title}
-              categoryName={getDistinctCategoryLabel(item.category?.name, item.title)}
-              categorySlug={item.category?.slug ?? item.category?.name}
-              difficultyLabel={DIFFICULTY_LABELS[item.difficulty]}
-              coverUrl={item.coverUrl}
-              lessonCount={'lessonCount' in item ? item.lessonCount : null}
-              estimatedMinutes={item.estimatedMinutes}
-              bookmarked={bookmarkLookup.has(item.id)}
-              onPress={() => router.push(`/course/${activePublicCatalogRepo ? item.slug : item.id}`)}
-              onBookmarkPress={accountId && !activePublicCatalogRepo ? () => handleBookmarkPress(item) : undefined}
-              style={styles.resultCard}
-              testID={`search-result-${item.id}`}
-            />
-          )}
+          renderItem={renderSearchResult}
         />
       )}
 
@@ -486,7 +498,9 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.xs / 2,
   },
   inlineAction: {
-    minHeight: 36,
+    minHeight: 44,
+    minWidth: 44,
+    alignItems: 'flex-end',
     justifyContent: 'center',
     paddingHorizontal: SPACING.xs,
   },

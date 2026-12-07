@@ -106,6 +106,10 @@ describe('mapSupabaseError — Postgres/PostgREST contract', () => {
   it('maps aborts and 401/403/404/409/5xx statuses', () => {
     expect(mapSupabaseError({ name: 'AbortError' }).code).toBe('NETWORK');
     expect(mapSupabaseError({ name: 'AbortError' }).retryable).toBe(false);
+    expect(mapSupabaseError('account_switched').code).toBe('NETWORK');
+    expect(mapSupabaseError('account_switched').causeCode).toBe('ABORT_ERR');
+    expect(mapSupabaseError('account_switched').retryable).toBe(false);
+    expect(mapSupabaseError({ name: 'TimeoutError' }).code).toBe('NETWORK');
     expect(mapSupabaseError({ status: 401 }).code).toBe('AUTH_REQUIRED');
     expect(mapSupabaseError({ status: 403 }).code).toBe('FORBIDDEN');
     expect(mapSupabaseError({ status: 404 }).code).toBe('NOT_FOUND');

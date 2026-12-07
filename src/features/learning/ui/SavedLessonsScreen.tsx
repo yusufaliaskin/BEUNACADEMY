@@ -15,6 +15,7 @@ export function SavedLessonsScreen() {
   const [items, setItems] = useState<SavedLesson[]>([]);
   const [loading, setLoading] = useState(Boolean(userId));
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!userId) return;
@@ -24,7 +25,13 @@ export function SavedLessonsScreen() {
       .catch(() => { if (active) setError('Kaydedilen dersler yüklenemedi.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, reloadKey]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setError(null);
+    setReloadKey((k) => k + 1);
+  };
 
   return (
     <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} contentStyle={styles.container} testID="saved-lessons-screen">
@@ -34,7 +41,7 @@ export function SavedLessonsScreen() {
           <Skeleton height={84} radius={RADIUS.card} />
           <Skeleton height={84} radius={RADIUS.card} />
         </View>
-      ) : error ? <ErrorState message={error} /> : items.length === 0 ? (
+      ) : error ? <ErrorState message={error} onRetry={handleRetry} /> : items.length === 0 ? (
         <EmptyState title="Kaydedilen ders yok" description="Ders okuyucudaki Kaydet düğmesiyle dersleri buraya ekleyin." icon="bookmark-outline" />
       ) : items.map((item) => (
         <Card key={item.lessonId} style={styles.card}>

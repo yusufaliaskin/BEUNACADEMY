@@ -77,6 +77,7 @@ describe('SupabaseAuthRepository signOut widget isolation', () => {
     const result = await repo.signOut();
 
     expect(result.ok).toBe(false);
+    expect(mockClearCachedSession).toHaveBeenCalledTimes(1);
     expect(mockClearWidgets).toHaveBeenCalledTimes(1);
   });
 

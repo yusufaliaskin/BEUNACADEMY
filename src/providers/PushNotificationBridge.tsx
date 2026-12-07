@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
@@ -58,8 +59,14 @@ export function PushNotificationBridge() {
 
   const accountId = session?.user.id ?? null;
   useEffect(() => {
-    if (!services || !accountId) return;
+    if (!services || !accountId) return undefined;
     void syncPushRegistration(services);
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void syncPushRegistration(services);
+      }
+    });
+    return () => subscription.remove();
   }, [accountId, services]);
 
   return null;

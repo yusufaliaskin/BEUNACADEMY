@@ -1,6 +1,7 @@
 const { withAppBuildGradle, withDangerousMod } = require('expo/config-plugins');
 const { mkdir, writeFile } = require('node:fs/promises');
 const path = require('node:path');
+const { buildShortcutsXml } = require('./with-native-product');
 
 const MARKER = 'BEUN standalone QA identity';
 
@@ -60,6 +61,18 @@ module.exports = function withInternalQa(config) {
     const directory = path.join(cfg.modRequest.platformProjectRoot, 'app', 'src', 'internal');
     await mkdir(directory, { recursive: true });
     await writeFile(path.join(directory, 'AndroidManifest.xml'), MANIFEST);
+
+    const basePackage = cfg.android?.package || 'dev.beun.academy';
+    const shortcutsDir = path.join(directory, 'res', 'xml');
+    await mkdir(shortcutsDir, { recursive: true });
+    await writeFile(
+      path.join(shortcutsDir, 'shortcuts.xml'),
+      buildShortcutsXml({
+        targetPackage: `${basePackage}.qa`,
+        targetClass: `${basePackage}.MainActivity`,
+        scheme: 'beunacademy-qa',
+      }),
+    );
     return cfg;
   }]);
 };

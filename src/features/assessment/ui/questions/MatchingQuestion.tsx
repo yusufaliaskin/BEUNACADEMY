@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import type { OptionId, PublicQuestionDto, QuizAnswerPayload } from '@/contracts/models';
+import { usePressMotion } from '@/design-system/motion';
 import { Badge, Card, IconButton, Text } from '@/design-system/primitives';
-import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import { BORDER_WIDTH, LAYOUT_SPACING, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
 import { useTheme } from '@/providers/ThemeProvider';
 
 export interface MatchingQuestionProps {
@@ -10,6 +12,53 @@ export interface MatchingQuestionProps {
   value: Extract<QuizAnswerPayload, { type: 'matching' }> | undefined;
   onChange: (answer: Extract<QuizAnswerPayload, { type: 'matching' }>) => void;
   disabled?: boolean;
+}
+
+function MatchingTargetChip({
+  targetLabel,
+  activePromptSelected,
+  usedCount,
+  disabled,
+  minTarget,
+  onPress,
+}: {
+  targetLabel: string;
+  activePromptSelected: boolean;
+  usedCount: number;
+  disabled: boolean;
+  minTarget: number;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const press = usePressMotion({ disabled });
+
+  return (
+    <Animated.View style={press.animatedStyle}>
+      <Pressable
+        testID={`matching-target-${targetLabel}`}
+        disabled={disabled}
+        onPress={onPress}
+        onPressIn={press.onPressIn}
+        onPressOut={press.onPressOut}
+        accessibilityRole="button"
+        accessibilityLabel={`Hedef: ${targetLabel}`}
+        accessibilityState={{ disabled }}
+        style={[
+          styles.targetBtn,
+          {
+            minHeight: minTarget,
+            borderRadius: RADIUS.control,
+            borderColor: activePromptSelected ? colors.accent.primary : colors.border.strong,
+            backgroundColor: usedCount > 0 ? colors.accent.subtle : colors.surface,
+          },
+        ]}
+      >
+        <Text variant="label" tone={usedCount > 0 ? 'accent' : 'primary'}>
+          {targetLabel}
+        </Text>
+      </Pressable>
+    </Animated.View>
+  );
 }
 
 /**
@@ -97,6 +146,7 @@ export function MatchingQuestion({
                         ? colors.success
                         : colors.border.subtle,
                     borderWidth: isActive ? BORDER_WIDTH.focus : BORDER_WIDTH.thin,
+                    padding: isActive ? LAYOUT_SPACING.cardPadding - 1 : LAYOUT_SPACING.cardPadding,
                     backgroundColor: isActive ? colors.accent.subtle : colors.surface,
                   },
                 ]}
@@ -139,28 +189,15 @@ export function MatchingQuestion({
           {question.targetLabels.map((targetLabel) => {
             const usedCount = Object.values(pairs).filter((val) => val === targetLabel).length;
             return (
-              <Pressable
+              <MatchingTargetChip
                 key={targetLabel}
-                testID={`matching-target-${targetLabel}`}
+                targetLabel={targetLabel}
+                activePromptSelected={Boolean(activePromptId)}
+                usedCount={usedCount}
                 disabled={disabled}
+                minTarget={minTarget}
                 onPress={() => handleSelectTarget(targetLabel)}
-                accessibilityRole="button"
-                accessibilityLabel={`Hedef: ${targetLabel}`}
-                style={({ pressed }) => [
-                  styles.targetBtn,
-                  {
-                    minHeight: minTarget,
-                    borderRadius: RADIUS.control,
-                    borderColor: activePromptId ? colors.accent.primary : colors.border.strong,
-                    backgroundColor: usedCount > 0 ? colors.accent.subtle : colors.surface,
-                    opacity: pressed && !disabled ? 0.84 : 1,
-                  },
-                ]}
-              >
-                <Text variant="label" tone={usedCount > 0 ? 'accent' : 'primary'}>
-                  {targetLabel}
-                </Text>
-              </Pressable>
+              />
             );
           })}
         </View>

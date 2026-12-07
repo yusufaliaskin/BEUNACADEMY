@@ -26,6 +26,7 @@ import {
   ErrorState,
   Header,
   ListRow,
+  SafeKeyboardContainer,
   Screen,
   SearchField,
   Segment,
@@ -227,6 +228,23 @@ export function StudioManageScreen() {
   const [projectMessage, setProjectMessage] = useState<string | null>(null);
   const [projectMessageTone, setProjectMessageTone] = useState<'info' | 'success' | 'danger'>('info');
 
+  const resetProjectForm = () => {
+    setEditingProjectId(null);
+    setProjectTitle('');
+    setProjectSlug('');
+    setProjectMinutes('60');
+    setProjectDescription('');
+    setProjectGoals('');
+    setProjectRequirements('');
+    setProjectSteps('');
+    setProjectHints('');
+    setProjectExpected('');
+    setProjectSolution('');
+    setProjectChecklist('');
+    setProjectStarter('');
+    setProjectPublished(false);
+  };
+
   const saveProject = async () => {
     if (projectBusy) return;
     const checklist = projectChecklist.split('\n').map((line) => line.trim()).filter(Boolean);
@@ -238,6 +256,15 @@ export function StudioManageScreen() {
     setProjectBusy(true);
     setProjectMessage(null);
     try {
+      const steps = projectSteps
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+          const [stepTitle = '', stepDesc = ''] = line.split('|').map((part) => part.trim());
+          return { title: stepTitle, description: stepDesc };
+        })
+        .filter((step) => step.title || step.description);
       const result = await repo!.saveProject({
         ...(editingProjectId ? { projectId: editingProjectId } : {}),
         courseId: projectCourseId,
@@ -247,6 +274,11 @@ export function StudioManageScreen() {
         level: 'beginner',
         estimatedMinutes: Math.max(5, Math.min(2400, Number.parseInt(projectMinutes, 10) || 60)),
         goals: projectGoals.split('\n').map((line) => line.trim()).filter(Boolean),
+        requirements: projectRequirements.split('\n').map((line) => line.trim()).filter(Boolean),
+        steps,
+        hints: projectHints.split('\n').map((line) => line.trim()).filter(Boolean),
+        expectedOutput: projectExpected.trim(),
+        solutionCode: projectSolution,
         checklist,
         starterCode: projectStarter,
         starterLanguage: 'text',
@@ -259,19 +291,7 @@ export function StudioManageScreen() {
       }
       setProjectMessage(editingProjectId ? 'Mini proje güncellendi.' : 'Mini proje kaydedildi.');
       setProjectMessageTone('success');
-      setEditingProjectId(null);
-      setProjectTitle('');
-      setProjectSlug('');
-      setProjectDescription('');
-      setProjectGoals('');
-      setProjectRequirements('');
-      setProjectSteps('');
-      setProjectHints('');
-      setProjectExpected('');
-      setProjectSolution('');
-      setProjectChecklist('');
-      setProjectStarter('');
-      setProjectPublished(false);
+      resetProjectForm();
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['studio', 'projects'] }),
         queryClient.invalidateQueries({ queryKey: ['mini-projects'] }),
@@ -310,14 +330,17 @@ export function StudioManageScreen() {
     },
   });
   const [reportBusyId, setReportBusyId] = useState<string | null>(null);
+  const [reportMessage, setReportMessage] = useState<string | null>(null);
+  const [reportMessageTone, setReportMessageTone] = useState<'info' | 'success' | 'danger'>('info');
   const resolveReport = async (reportId: string, status: 'resolved' | 'dismissed') => {
     if (reportBusyId) return;
     setReportBusyId(reportId);
+    setReportMessage(null);
     try {
       const result = await repo!.updateReport(reportId, status);
       if (!result.ok) {
-        setMessage(result.error.safeMessage);
-        setMessageTone('danger');
+        setReportMessage(result.error.safeMessage);
+        setReportMessageTone('danger');
         return;
       }
       await Promise.all([
@@ -418,7 +441,8 @@ export function StudioManageScreen() {
   };
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="studio-manage-screen">
+    <SafeKeyboardContainer>
+      <Screen scroll contentStyle={styles.container} testID="studio-manage-screen">
       {header}
 
       {/* Compact single-row scrollable pill tab bar (replaces 2x3 giant Button wall) */}
@@ -902,7 +926,7 @@ export function StudioManageScreen() {
                   variant="ghost"
                   size="md"
                   fullWidth
-                  onPress={() => setEditingProjectId(null)}
+                  onPress={resetProjectForm}
                 />
               ) : null}
             </View>
@@ -931,7 +955,7 @@ export function StudioManageScreen() {
                       tone={project.published ? 'success' : 'warning'}
                     />
                   </View>
-                  <View style={styles.actionRow}>
+                  <View style={[styles.actionRow, isNarrow ? styles.actionColumn : null]}>
                     <Button
                       label="Düzenle"
                       variant="secondary"
@@ -984,6 +1008,9 @@ export function StudioManageScreen() {
           <ErrorState message={reports.error.safeMessage} onRetry={() => void reports.refetch()} />
         ) : reports.data && reports.data.length > 0 ? (
           <View style={styles.listStack}>
+            {reportMessage ? (
+              <StudioStatusBanner message={reportMessage} tone={reportMessageTone} />
+            ) : null}
             {reports.data.map((report) => {
               const badge = reportStatusBadge(report.status);
               const isActionable = report.status === 'open' || report.status === 'reviewing';
@@ -1142,7 +1169,8 @@ export function StudioManageScreen() {
         }}
         onCancel={() => setConfirmReportDismiss(null)}
       />
-    </Screen>
+      </Screen>
+    </SafeKeyboardContainer>
   );
 }
 

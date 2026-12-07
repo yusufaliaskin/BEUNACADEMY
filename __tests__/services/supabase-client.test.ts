@@ -435,4 +435,53 @@ describe('singleton contract', () => {
     expect(removed).toBe(1);
     mod.setSupabaseAppStateSource(null);
   });
+
+  it('syncs TanStack focusManager, clears stale native offline state on active, and rotates transport epoch on reset', () => {
+    const previous = ENV_KEYS.map((key) => [key, process.env[key]] as const);
+    let mod!: ClientModule;
+    let focusManager!: typeof import('@tanstack/react-query').focusManager;
+    let netMod!: typeof import('@/services/supabase/networkStatus');
+    const envOverride: Partial<Record<EnvKey, string | undefined>> = envValues;
+    jest.isolateModules(() => {
+      for (const key of ENV_KEYS) {
+        const next = envOverride[key];
+        if (typeof next === 'string') process.env[key] = next;
+        else delete process.env[key];
+      }
+      mod = jest.requireActual<ClientModule>('@/services/supabase/client');
+      focusManager = jest.requireActual<typeof import('@tanstack/react-query')>('@tanstack/react-query').focusManager;
+      netMod = jest.requireActual<typeof import('@/services/supabase/networkStatus')>('@/services/supabase/networkStatus');
+    });
+    for (const [key, value] of previous) {
+      if (typeof value === 'string') process.env[key] = value;
+      else delete process.env[key];
+    }
+
+    const listeners: ((state: string) => void)[] = [];
+    mod.setSupabaseAppStateSource({
+      currentState: 'active',
+      addEventListener: (_type, listener) => {
+        listeners.push(listener);
+        return { remove: jest.fn() };
+      },
+    });
+
+    const epochBefore = mod.getSupabaseTransportEpoch();
+    const res = mod.getSupabaseClient();
+    expect(res.ok).toBe(true);
+    expect(focusManager.isFocused()).toBe(true);
+
+    netMod.recordNetworkFailure();
+    listeners[0]?.('background');
+    expect(focusManager.isFocused()).toBe(false);
+
+    listeners[0]?.('active');
+    expect(focusManager.isFocused()).toBe(true);
+    expect(netMod.isNetworkOnline()).toBe(true);
+
+    mod.resetSupabaseClientCache();
+    expect(mod.getSupabaseTransportEpoch()).toBeGreaterThan(epochBefore);
+    mod.setSupabaseAppStateSource(null);
+    netMod.resetNetworkStatusForTests();
+  });
 });

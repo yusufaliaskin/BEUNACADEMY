@@ -35,6 +35,11 @@ export function accountQueryKeys(accountId: UserId | null) {
   };
 }
 
+export type AccountTransitionListener = (
+  nextAccountId: UserId | null,
+  queryClient?: QueryClient,
+) => void;
+
 /**
  * Coordinates account transitions by aborting in-flight requests from the previous
  * account epoch and clearing private QueryClient cache entries.
@@ -43,6 +48,15 @@ export class AccountScopeManager {
   private currentAccountId: UserId | null = null;
   private epoch = 0;
   private abortController = new AbortController();
+  private readonly transitionListeners = new Set<AccountTransitionListener>();
+
+  /** Registers a listener invoked atomically whenever `transitionAccount` changes the active account. */
+  onTransition(listener: AccountTransitionListener): () => void {
+    this.transitionListeners.add(listener);
+    return () => {
+      this.transitionListeners.delete(listener);
+    };
+  }
 
   getAccountId(): UserId | null {
     return this.currentAccountId;
@@ -89,6 +103,10 @@ export class AccountScopeManager {
       };
       void queryClient.cancelQueries({ predicate: isPreviousAccountQuery });
       queryClient.removeQueries({ predicate: isPreviousAccountQuery });
+    }
+
+    for (const listener of this.transitionListeners) {
+      listener(nextAccountId, queryClient);
     }
 
     return true;

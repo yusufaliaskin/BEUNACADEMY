@@ -2,7 +2,15 @@ const { withAndroidManifest, withDangerousMod } = require('expo/config-plugins')
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SHORTCUTS = `<?xml version="1.0" encoding="utf-8"?>
+const DEFAULT_PACKAGE = 'dev.beun.academy';
+const DEFAULT_SCHEME = 'beunacademy';
+
+function buildShortcutsXml({
+  targetPackage = DEFAULT_PACKAGE,
+  targetClass = `${DEFAULT_PACKAGE}.MainActivity`,
+  scheme = DEFAULT_SCHEME,
+} = {}) {
+  return `<?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
   <shortcut
     android:shortcutId="explore"
@@ -12,8 +20,9 @@ const SHORTCUTS = `<?xml version="1.0" encoding="utf-8"?>
     android:shortcutLongLabel="@string/shortcut_explore">
     <intent
       android:action="android.intent.action.VIEW"
-      android:targetClass="dev.beun.academy.MainActivity"
-      android:data="beunacademy:///explore" />
+      android:targetPackage="${targetPackage}"
+      android:targetClass="${targetClass}"
+      android:data="${scheme}:///explore" />
   </shortcut>
   <shortcut
     android:shortcutId="continue"
@@ -23,8 +32,9 @@ const SHORTCUTS = `<?xml version="1.0" encoding="utf-8"?>
     android:shortcutLongLabel="@string/shortcut_continue">
     <intent
       android:action="android.intent.action.VIEW"
-      android:targetClass="dev.beun.academy.MainActivity"
-      android:data="beunacademy:///home" />
+      android:targetPackage="${targetPackage}"
+      android:targetClass="${targetClass}"
+      android:data="${scheme}:///home" />
   </shortcut>
   <shortcut
     android:shortcutId="my-learning"
@@ -34,8 +44,9 @@ const SHORTCUTS = `<?xml version="1.0" encoding="utf-8"?>
     android:shortcutLongLabel="@string/shortcut_learning">
     <intent
       android:action="android.intent.action.VIEW"
-      android:targetClass="dev.beun.academy.MainActivity"
-      android:data="beunacademy:///my-learning" />
+      android:targetPackage="${targetPackage}"
+      android:targetClass="${targetClass}"
+      android:data="${scheme}:///my-learning" />
   </shortcut>
   <shortcut
     android:shortcutId="saved"
@@ -45,11 +56,13 @@ const SHORTCUTS = `<?xml version="1.0" encoding="utf-8"?>
     android:shortcutLongLabel="@string/shortcut_saved">
     <intent
       android:action="android.intent.action.VIEW"
-      android:targetClass="dev.beun.academy.MainActivity"
-      android:data="beunacademy:///saved" />
+      android:targetPackage="${targetPackage}"
+      android:targetClass="${targetClass}"
+      android:data="${scheme}:///saved" />
   </shortcut>
 </shortcuts>
 `;
+}
 
 const STRINGS = `  <string name="shortcut_explore">Keşfet</string>
   <string name="shortcut_continue">Devam et</string>
@@ -61,7 +74,12 @@ const STRINGS = `  <string name="shortcut_explore">Keşfet</string>
  * Registers launcher shortcuts, the stable widget deep-link scheme and shortcut
  * labels so every `expo prebuild` keeps them (android/ is generated).
  */
-module.exports = function withNativeProduct(config) {
+function withNativeProduct(config) {
+  const activeScheme =
+    typeof config.scheme === 'string' && config.scheme.trim()
+      ? config.scheme.trim()
+      : DEFAULT_SCHEME;
+
   const withManifest = withAndroidManifest(config, (cfg) => {
     const application = cfg.modResults.manifest.application?.[0];
     if (application) {
@@ -87,8 +105,10 @@ module.exports = function withNativeProduct(config) {
       );
       if (viewFilter) {
         viewFilter.data = viewFilter.data ?? [];
-        if (!viewFilter.data.some((data) => data.$['android:scheme'] === 'beunacademy')) {
-          viewFilter.data.push({ $: { 'android:scheme': 'beunacademy' } });
+        for (const scheme of [DEFAULT_SCHEME, activeScheme]) {
+          if (!viewFilter.data.some((data) => data.$['android:scheme'] === scheme)) {
+            viewFilter.data.push({ $: { 'android:scheme': scheme } });
+          }
         }
       }
     }
@@ -99,9 +119,27 @@ module.exports = function withNativeProduct(config) {
     'android',
     async (cfg) => {
       const root = cfg.modRequest.platformProjectRoot;
-      const xmlDir = path.join(root, 'app', 'src', 'main', 'res', 'xml');
-      fs.mkdirSync(xmlDir, { recursive: true });
-      fs.writeFileSync(path.join(xmlDir, 'shortcuts.xml'), SHORTCUTS);
+      const basePackage = cfg.android?.package || DEFAULT_PACKAGE;
+      const targetClass = `${basePackage}.MainActivity`;
+
+      const mainXmlDir = path.join(root, 'app', 'src', 'main', 'res', 'xml');
+      fs.mkdirSync(mainXmlDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(mainXmlDir, 'shortcuts.xml'),
+        buildShortcutsXml({ targetPackage: basePackage, targetClass, scheme: activeScheme }),
+      );
+
+      // Debug builds apply `.dev` applicationIdSuffix via with-dev-application-id.js.
+      const debugXmlDir = path.join(root, 'app', 'src', 'debug', 'res', 'xml');
+      fs.mkdirSync(debugXmlDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(debugXmlDir, 'shortcuts.xml'),
+        buildShortcutsXml({
+          targetPackage: `${basePackage}.dev`,
+          targetClass,
+          scheme: 'beunacademy-dev',
+        }),
+      );
 
       const stringsPath = path.join(root, 'app', 'src', 'main', 'res', 'values', 'strings.xml');
       let strings = fs.readFileSync(stringsPath, 'utf8');
@@ -119,4 +157,7 @@ module.exports = function withNativeProduct(config) {
       return cfg;
     },
   ]);
-};
+}
+
+withNativeProduct.buildShortcutsXml = buildShortcutsXml;
+module.exports = withNativeProduct;

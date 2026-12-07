@@ -1,10 +1,11 @@
 import React, { useContext } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useMotionConfig } from '@/design-system/motion';
-import { BORDER_WIDTH, RADIUS, SPACING, getElevationStyle } from '@/design-system/tokens';
+import { BORDER_WIDTH, MOTION_DURATION, RADIUS, SPACING, getElevationStyle } from '@/design-system/tokens';
 import { Button, Icon, Text } from '@/design-system/primitives';
 import { useAppUpdate } from '../providers/UpdateProvider';
 
@@ -12,6 +13,11 @@ function formatMegabytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/**
+ * Presents available app updates, download progress, and install prompts.
+ * Retains Modal for dynamic non-dismissible busy states (DOWNLOADING/VERIFYING/INSTALLING)
+ * while matching Dialog tokens, safe-area insets, and Reanimated entrance motion.
+ */
 export function UpdateAvailableModal() {
   const { colors, resolvedMode } = useTheme();
   const { reduceMotion } = useMotionConfig();
@@ -54,7 +60,7 @@ export function UpdateAvailableModal() {
     <Modal
       visible
       transparent
-      animationType={reduceMotion ? 'none' : 'fade'}
+      animationType="none"
       onRequestClose={busy ? () => undefined : closeModal}
     >
       <View
@@ -68,7 +74,8 @@ export function UpdateAvailableModal() {
           },
         ]}
       >
-        <View
+        <Animated.View
+          entering={reduceMotion ? undefined : FadeIn.duration(MOTION_DURATION.standard.default)}
           accessibilityViewIsModal
           testID="update-modal"
           style={[
@@ -168,7 +175,7 @@ export function UpdateAvailableModal() {
               </>
             )}
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

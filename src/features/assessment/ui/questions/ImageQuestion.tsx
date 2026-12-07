@@ -184,6 +184,7 @@ export function ImageQuestion({
 
             {question.selectionMode === 'point' && selectedPoint ? (
               <View
+                pointerEvents="none"
                 testID="image-point-marker"
                 style={[
                   styles.pointMarker,

@@ -1,15 +1,20 @@
 import React, { useContext } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useMotionConfig } from '@/design-system/motion';
-import { BORDER_WIDTH, RADIUS, SPACING, getElevationStyle } from '@/design-system/tokens';
+import { BORDER_WIDTH, MOTION_DURATION, RADIUS, SPACING, getElevationStyle } from '@/design-system/tokens';
 import { Button, Divider, Icon, Text } from '@/design-system/primitives';
 import { useLegalConsent } from '../hooks/useLegal';
 
-/** Blocks the app only while published legal documents await explicit acceptance. */
+/**
+ * Blocks the app only while published legal documents await explicit acceptance.
+ * Uses a non-dismissible Modal (Dialog/BottomSheet always expose cancel/backdrop
+ * dismiss) styled with Dialog tokens, safe-area insets and Reanimated entrance.
+ */
 export function LegalConsentGate() {
   const { session } = useAuthGate();
   const { colors, resolvedMode } = useTheme();
@@ -26,7 +31,7 @@ export function LegalConsentGate() {
   );
 
   return (
-    <Modal visible transparent animationType={reduceMotion ? 'none' : 'fade'}>
+    <Modal visible transparent animationType="none" onRequestClose={() => undefined}>
       <View
         style={[
           styles.backdrop,
@@ -38,7 +43,8 @@ export function LegalConsentGate() {
           },
         ]}
       >
-        <View
+        <Animated.View
+          entering={reduceMotion ? undefined : FadeIn.duration(MOTION_DURATION.standard.default)}
           accessibilityViewIsModal
           testID="legal-consent-gate"
           style={[
@@ -84,7 +90,7 @@ export function LegalConsentGate() {
             disabled={accepting}
             onPress={() => void acceptMissing()}
           />
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

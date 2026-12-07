@@ -22,6 +22,7 @@ import {
   ErrorState,
   Header,
   ListRow,
+  SafeKeyboardContainer,
   Screen,
   Skeleton,
   Switch,
@@ -35,6 +36,7 @@ import {
   StudioHorizontalTabs,
   StudioSectionHeader,
   StudioStatusBanner,
+  StudioSubCard,
   type StudioHorizontalTabOption,
 } from '@/features/studio/ui/StudioPrimitives';
 
@@ -97,7 +99,7 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
     title: string;
   } | null>(null);
   const [restoreVersionTarget, setRestoreVersionTarget] = useState<StudioVersion | null>(null);
-  const initialized = useRef(false);
+  const initializedCourseIdRef = useRef<string | null>(null);
 
   const versionsQuery = useQuery<readonly StudioVersion[], Error>({
     queryKey: ['studio', 'versions', courseId],
@@ -111,8 +113,8 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
 
   useEffect(() => {
     if (!detail.data) return;
-    if (!initialized.current) {
-      initialized.current = true;
+    if (initializedCourseIdRef.current !== detail.data.course.id) {
+      initializedCourseIdRef.current = detail.data.course.id;
       setCourseTitle(detail.data.course.title);
       setCourseSubtitle(detail.data.course.subtitle ?? '');
       setCourseDescription(detail.data.course.description ?? '');
@@ -194,11 +196,18 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
   const showCurriculum = section === 'all' || section === 'curriculum';
   const showVersions = section === 'all' || section === 'versions';
 
-  const updateLessonDraft = (lessonId: string, patch: Partial<LessonDraft>) => {
-    setLessonDrafts((previous) => ({
-      ...previous,
-      [lessonId]: { ...previous[lessonId]!, ...patch },
-    }));
+  const updateLessonDraft = (lesson: StudioLesson, patch: Partial<LessonDraft>) => {
+    setLessonDrafts((previous) => {
+      const base = previous[lesson.id] ?? {
+        title: lesson.title,
+        body: lesson.body,
+        youtubeUrl: lesson.youtubeUrl ?? '',
+      };
+      return {
+        ...previous,
+        [lesson.id]: { ...base, ...patch },
+      };
+    });
   };
 
   const selectQuizLesson = (lesson: StudioLesson) => {
@@ -224,7 +233,8 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
   };
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="studio-course-editor">
+    <SafeKeyboardContainer>
+      <Screen scroll contentStyle={styles.container} testID="studio-course-editor">
       <Header title={course.title} showBack onBack={() => router.back()} />
 
       <View style={styles.metaStrip}>
@@ -335,16 +345,20 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
               size="md"
               loading={busy}
               onPress={() =>
-                void run(
-                  () =>
-                    repo.updateCoursePolicy({
-                      courseId,
-                      requiresProjects: policyRequiresProjects,
-                      requiresFinal: policyRequiresFinal,
-                      minQuizPercent: Math.max(0, Math.min(100, Number.parseInt(policyMinQuiz, 10) || 70)),
-                    }),
-                  'Tamamlanma politikası kaydedildi.',
-                )
+                  void run(
+                    () => {
+                      const parsedMinQuiz = Number.parseInt(policyMinQuiz, 10);
+                      return repo.updateCoursePolicy({
+                        courseId,
+                        requiresProjects: policyRequiresProjects,
+                        requiresFinal: policyRequiresFinal,
+                        minQuizPercent: Number.isFinite(parsedMinQuiz)
+                          ? Math.max(0, Math.min(100, parsedMinQuiz))
+                          : 70,
+                      });
+                    },
+                    'Tamamlanma politikası kaydedildi.',
+                  )
               }
             />
           </Card>
@@ -413,7 +427,7 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
                 };
                 const isBlocksOpen = blocksEditorLessonId === lesson.id;
                 return (
-                  <Card key={lesson.id} style={styles.lessonCard}>
+                  <StudioSubCard key={lesson.id} style={styles.lessonCard}>
                     <View style={[styles.lessonHeader, isNarrow ? styles.lessonHeaderCompact : null]}>
                       <Text variant="label" style={styles.flex1}>
                         Ders {lessonIndex + 1} · {lesson.title}
@@ -422,14 +436,14 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
                         <Button
                           label={isBlocksOpen ? 'Editörü Kapat' : 'İçerik Editörü'}
                           variant={isBlocksOpen ? 'primary' : 'secondary'}
-                          size="sm"
+                          size="md"
                           onPress={() => setBlocksEditorLessonId(isBlocksOpen ? null : lesson.id)}
                           testID={`studio-blocks-open-${lesson.id}`}
                         />
                         <Button
                           label="Sınav"
                           variant={activeLessonId === lesson.id ? 'primary' : 'secondary'}
-                          size="sm"
+                          size="md"
                           onPress={() => selectQuizLesson(lesson)}
                         />
                       </View>
@@ -447,12 +461,12 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
                     <TextField
                       label="Ders başlığı"
                       value={draft.title}
-                      onChangeText={(value) => updateLessonDraft(lesson.id, { title: value })}
+                      onChangeText={(value) => updateLessonDraft(lesson, { title: value })}
                     />
                     <TextField
                       label="Ders metni"
                       value={draft.body}
-                      onChangeText={(value) => updateLessonDraft(lesson.id, { body: value })}
+                      onChangeText={(value) => updateLessonDraft(lesson, { body: value })}
                       multiline
                       numberOfLines={5}
                       textAlignVertical="top"
@@ -461,7 +475,7 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
                     <TextField
                       label="YouTube bağlantısı"
                       value={draft.youtubeUrl}
-                      onChangeText={(value) => updateLessonDraft(lesson.id, { youtubeUrl: value })}
+                      onChangeText={(value) => updateLessonDraft(lesson, { youtubeUrl: value })}
                       autoCapitalize="none"
                     />
                     <Button
@@ -499,7 +513,7 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
                             <Button
                               label="Sil"
                               variant="ghost"
-                              size="sm"
+                              size="md"
                               onPress={() =>
                                 setDeleteMaterialTarget({
                                   lessonId: lesson.id,
@@ -565,7 +579,7 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
                         }, 'Materyal eklendi.')
                       }
                     />
-                  </Card>
+                  </StudioSubCard>
                 );
               })}
 
@@ -641,7 +655,7 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
                     <Button
                       label="Geri Yükle"
                       variant="secondary"
-                      size="sm"
+                      size="md"
                       loading={busy}
                       onPress={() => setRestoreVersionTarget(version)}
                     />
@@ -715,12 +729,20 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
           const target = restoreVersionTarget;
           setRestoreVersionTarget(null);
           if (target) {
-            void run(() => repo.restoreVersion(courseId, target.id), `v${target.version} geri yüklendi.`);
+            void run(async () => {
+              const result = await repo.restoreVersion(courseId, target.id);
+              if (result.ok) {
+                initializedCourseIdRef.current = null;
+                setLessonDrafts({});
+              }
+              return result;
+            }, `v${target.version} geri yüklendi.`);
           }
         }}
         onCancel={() => setRestoreVersionTarget(null)}
       />
-    </Screen>
+      </Screen>
+    </SafeKeyboardContainer>
   );
 }
 

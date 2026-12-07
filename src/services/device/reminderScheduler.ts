@@ -1,5 +1,10 @@
 import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo-modules-core';
+import {
+  ensureNotificationChannels,
+  getPermissionSnapshot,
+  requestAppPermission,
+} from '@/services/device/permissions';
 
 export type ReminderScheduleStatus = 'scheduled' | 'disabled' | 'unsupported' | 'denied' | 'failed';
 
@@ -58,7 +63,8 @@ async function writeScheduledIds(accountId: string, ids: string[]): Promise<void
 }
 
 async function loadNotifications() {
-  return import('expo-notifications');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('expo-notifications') as typeof import('expo-notifications');
 }
 
 async function cancelAll(accountId: string): Promise<void> {
@@ -101,20 +107,15 @@ export async function syncReminderSchedule({
     await cancelAll(accountId);
     if (!enabled || days.length === 0) return 'disabled';
 
-    const current = await Notifications.getPermissionsAsync();
-    let granted = current.granted;
-    if (!granted) {
-      const requested = await Notifications.requestPermissionsAsync();
-      granted = requested.granted;
+    const current = await getPermissionSnapshot('notifications');
+    let granted = current.state === 'GRANTED';
+    if (!granted && current.state !== 'BLOCKED' && current.state !== 'RESTRICTED') {
+      const requested = await requestAppPermission('notifications');
+      granted = requested.state === 'GRANTED';
     }
     if (!granted) return 'denied';
 
-    if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync(NOTIFICATION_CHANNEL, {
-        name: 'Study reminders',
-        importance: Notifications.AndroidImportance.DEFAULT,
-      });
-    }
+    await ensureNotificationChannels();
 
     const selectedDays = [...new Set(days.filter((day) => day >= 1 && day <= 7))];
     const ids: string[] = [];

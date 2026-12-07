@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
@@ -69,8 +69,39 @@ export function CategoriesScreen({
   const error = browse.categoriesQuery.error ?? browse.coursesQuery.error;
   const isLoading = browse.categoriesQuery.isLoading || browse.coursesQuery.isLoading;
 
+  const gridKeyExtractor = useCallback(
+    (cell: (typeof gridData)[number]) => (isGridSpacerCell(cell) ? cell.key : cell.slug),
+    [],
+  );
+
+  const renderCategoryItem = useCallback(
+    ({ item }: { item: (typeof gridData)[number] }) => {
+      if (isGridSpacerCell(item)) {
+        return (
+          <View
+            style={styles.spacer}
+            pointerEvents="none"
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+          />
+        );
+      }
+      return (
+        <View style={numColumns > 1 ? styles.item : undefined}>
+          <CategoryCard
+            title={item.name}
+            courseCount={courseCounts.get(item.slug) ?? 0}
+            onPress={() => router.push(`/category/${item.slug}`)}
+            testID={`categories-item-${item.slug}`}
+          />
+        </View>
+      );
+    },
+    [numColumns, courseCounts, router],
+  );
+
   return (
-    <Screen scroll={false} testID="categories-screen">
+    <Screen scroll={false} bottomInset="none" testID="categories-screen">
       <Header title="Kategoriler" subtitle="Tüm öğrenme alanları" showBack onBack={() => router.back()} />
       {isLoading ? (
         <View testID="categories-loading" style={[styles.list, { paddingBottom: scrollBottomPadding }]}>
@@ -90,32 +121,14 @@ export function CategoriesScreen({
         <FlatList
           key={`categories-${numColumns}`}
           data={gridData}
-          keyExtractor={(cell) => (isGridSpacerCell(cell) ? cell.key : cell.slug)}
+          keyExtractor={gridKeyExtractor}
           numColumns={numColumns}
           columnWrapperStyle={numColumns > 1 ? styles.columnGap : undefined}
           contentContainerStyle={[styles.list, { paddingBottom: scrollBottomPadding }]}
-          renderItem={({ item }) => {
-            if (isGridSpacerCell(item)) {
-              return (
-                <View
-                  style={styles.spacer}
-                  pointerEvents="none"
-                  accessible={false}
-                  importantForAccessibility="no-hide-descendants"
-                />
-              );
-            }
-            return (
-              <View style={numColumns > 1 ? styles.item : undefined}>
-                <CategoryCard
-                  title={item.name}
-                  courseCount={courseCounts.get(item.slug) ?? 0}
-                  onPress={() => router.push(`/category/${item.slug}`)}
-                  testID={`categories-item-${item.slug}`}
-                />
-              </View>
-            );
-          }}
+          initialNumToRender={10}
+          maxToRenderPerBatch={10}
+          windowSize={5}
+          renderItem={renderCategoryItem}
           ListEmptyComponent={
             <EmptyState
               title="Kategori bulunamadı"

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { FadeInLeft, FadeInRight, FadeOutLeft, FadeOutRight } from 'react-native-reanimated';
 import { getLanguage, localeTag } from '@/localization/languageStore';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -34,8 +35,9 @@ import {
   Skeleton,
   Text,
 } from '@/design-system/primitives';
-import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import { BORDER_WIDTH, MOTION_DURATION, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
+import { useMotionConfig } from '@/design-system/motion';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -67,6 +69,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
   const router = useRouter();
   const safeBottomInset = useSafeBottomInset();
   const metrics = useWindowSizeClass();
+  const { reduceMotion } = useMotionConfig();
   const { colors } = useTheme();
   const queryClient = useQueryClient();
   const services = useOptionalAppServices();
@@ -77,6 +80,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
   const [phase, setPhase] = useState<Phase>('start');
   const [answers, setAnswers] = useState<Record<string, QuizAnswerPayload>>({});
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [questionDirection, setQuestionDirection] = useState<1 | -1>(1);
   const [receipt, setReceipt] = useState<FinalAttemptReceiptDto | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -439,27 +443,45 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
                   </Text>
                 </View>
                 <Progress value={Math.round(progress * 100)} label="Final ilerlemesi" />
-                {message ? <Text variant="caption" tone="danger">{message}</Text> : null}
+                {message ? <Text variant="caption" tone="danger" accessibilityRole="alert">{message}</Text> : null}
               </Card>
 
-              <Card elevated testID={`final-question-${currentQuestion.id}`} style={styles.cardStack}>
-                <View style={styles.badgeRow}>
-                  <Badge label={`${currentQuestion.points} puan`} tone="accent" />
-                  {answered ? <Badge label="Yanıtlandı" tone="success" /> : <Badge label="Yanıt bekliyor" tone="warning" />}
-                </View>
-                <Text variant="sectionTitle">{currentQuestion.prompt}</Text>
-                {renderDynamicQuestion(
-                  currentQuestion,
-                  answer,
-                  (payload) => setAnswers((previous) => ({ ...previous, [currentQuestion.id]: payload })),
-                  () => setAnswers((previous) => {
-                    const next = { ...previous };
-                    delete next[currentQuestion.id];
-                    return next;
-                  }),
-                  submitMutation.isPending,
-                )}
-              </Card>
+              <Animated.View
+                key={currentQuestion.id}
+                entering={
+                  reduceMotion
+                    ? undefined
+                    : (questionDirection === 1 ? FadeInRight : FadeInLeft).duration(
+                        MOTION_DURATION.contentReveal.default,
+                      )
+                }
+                exiting={
+                  reduceMotion
+                    ? undefined
+                    : (questionDirection === 1 ? FadeOutLeft : FadeOutRight).duration(
+                        MOTION_DURATION.press.max,
+                      )
+                }
+              >
+                <Card elevated testID={`final-question-${currentQuestion.id}`} style={styles.cardStack}>
+                  <View style={styles.badgeRow}>
+                    <Badge label={`${currentQuestion.points} puan`} tone="accent" />
+                    {answered ? <Badge label="Yanıtlandı" tone="success" /> : <Badge label="Yanıt bekliyor" tone="warning" />}
+                  </View>
+                  <Text variant="sectionTitle">{currentQuestion.prompt}</Text>
+                  {renderDynamicQuestion(
+                    currentQuestion,
+                    answer,
+                    (payload) => setAnswers((previous) => ({ ...previous, [currentQuestion.id]: payload })),
+                    () => setAnswers((previous) => {
+                      const next = { ...previous };
+                      delete next[currentQuestion.id];
+                      return next;
+                    }),
+                    submitMutation.isPending,
+                  )}
+                </Card>
+              </Animated.View>
 
               {!allAnswered ? (
                 <Text variant="caption" tone="secondary">
@@ -487,7 +509,10 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
                 size="md"
                 leadingIcon={isCompactPhone ? undefined : 'chevron-back'}
                 disabled={currentIndex === 0}
-                onPress={() => setCurrentIndex((index) => Math.max(0, index - 1))}
+                onPress={() => {
+                  setQuestionDirection(-1);
+                  setCurrentIndex((index) => Math.max(0, index - 1));
+                }}
                 testID="final-prev-btn"
               />
               {currentIndex < questions.length - 1 ? (
@@ -497,7 +522,10 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
                   size="md"
                   trailingIcon={isCompactPhone ? undefined : 'chevron-forward'}
                   disabled={!answered}
-                  onPress={() => setCurrentIndex((index) => Math.min(questions.length - 1, index + 1))}
+                  onPress={() => {
+                    setQuestionDirection(1);
+                    setCurrentIndex((index) => Math.min(questions.length - 1, index + 1));
+                  }}
                   testID="final-next-btn"
                   style={styles.flex1}
                 />
@@ -588,7 +616,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
             </View>
           ) : null}
 
-          {message ? <Text variant="caption" tone="danger">{message}</Text> : null}
+          {message ? <Text variant="caption" tone="danger" accessibilityRole="alert">{message}</Text> : null}
 
           <View style={styles.heroCtaWrap}>
             <Button

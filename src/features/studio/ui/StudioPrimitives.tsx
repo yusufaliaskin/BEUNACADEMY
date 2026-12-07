@@ -217,6 +217,34 @@ export function StudioKpiTile({
   );
 }
 
+export function StudioSubCard({
+  children,
+  style,
+  testID,
+}: {
+  readonly children: React.ReactNode;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly testID?: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View
+      testID={testID}
+      style={[
+        styles.subCard,
+        {
+          backgroundColor: colors.surfaceMuted,
+          borderColor: colors.border.subtle,
+          borderRadius: RADIUS.row,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
 export interface StudioStatusBannerProps {
   readonly message: string;
   readonly tone?: 'info' | 'success' | 'danger';
@@ -322,6 +350,11 @@ const styles = StyleSheet.create({
   },
   kpiValue: {
     minWidth: 0,
+  },
+  subCard: {
+    padding: SPACING.md,
+    borderWidth: BORDER_WIDTH.hairline,
+    gap: SPACING.sm,
   },
   statusBanner: {
     flexDirection: 'row',

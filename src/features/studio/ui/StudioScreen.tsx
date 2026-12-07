@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppError } from '@/contracts/errors';
@@ -19,7 +19,7 @@ import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useWindowSizeClass } from '@/design-system/layout';
-import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import {
   Badge,
   BottomSheet,
@@ -30,10 +30,10 @@ import {
   EmptyState,
   ErrorState,
   Header,
-  Icon,
   IconButton,
   ListRow,
   Progress,
+  SafeKeyboardContainer,
   Screen,
   Skeleton,
   Text,
@@ -267,75 +267,61 @@ export function StudioScreen({
       : 0;
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="studio-screen">
-      <Header title="İçerik Stüdyosu" showBack onBack={() => router.back()} />
+    <SafeKeyboardContainer>
+      <Screen scroll contentStyle={styles.container} testID="studio-screen">
+        <Header title="İçerik Stüdyosu" showBack onBack={() => router.back()} />
 
-      <View style={[styles.primaryActionRow, isMediumOrLarger ? styles.primaryActionRowWide : null]}>
-        <Button
-          label="Yeni Taslak"
-          variant="primary"
-          size="lg"
-          leadingIcon="add"
-          fullWidth={!isMediumOrLarger}
-          onPress={() => setDraftSheetVisible(true)}
-          testID="studio-new-draft"
-          style={isMediumOrLarger ? styles.flexAction : undefined}
-        />
-        {repo ? (
-          <View
-            style={[
-              styles.quickGovRow,
-              isNarrow ? styles.quickGovColumn : null,
-              isMediumOrLarger ? styles.quickGovWide : null,
-            ]}
-            testID="studio-governance-card"
-          >
-            {(
-              [
-                {
-                  testID: 'studio-open-manage',
-                  label: 'Stüdyo Yönetimi',
-                  icon: 'people-outline' as IconName,
-                  route: '/studio/manage',
-                },
-                {
-                  testID: 'studio-open-support',
-                  label: 'Destek Talepleri',
-                  icon: 'chatbubbles-outline' as IconName,
-                  route: '/studio/support',
-                },
-              ] as const
-            ).map((item) => (
-              <Pressable
-                key={item.testID}
-                testID={item.testID}
-                accessibilityRole="button"
-                accessibilityLabel={item.label}
-                onPress={() => router.push(item.route as never)}
-                style={({ pressed }) => [
-                  !isNarrow ? styles.flexAction : null,
-                  styles.govButton,
+        <View style={[styles.primaryActionRow, isMediumOrLarger ? styles.primaryActionRowWide : null]}>
+          <Button
+            label="Yeni Taslak"
+            variant="primary"
+            size="lg"
+            leadingIcon="add"
+            fullWidth={!isMediumOrLarger}
+            onPress={() => setDraftSheetVisible(true)}
+            testID="studio-new-draft"
+            style={isMediumOrLarger ? styles.flexAction : undefined}
+          />
+          {repo ? (
+            <View
+              style={[
+                styles.quickGovRow,
+                isNarrow ? styles.quickGovColumn : null,
+                isMediumOrLarger ? styles.quickGovWide : null,
+              ]}
+              testID="studio-governance-card"
+            >
+              {(
+                [
                   {
-                    minHeight: Math.max(44, getMinTouchTarget()),
-                    backgroundColor: colors.surface,
-                    borderColor: colors.accent.secondary,
-                    opacity: pressed ? 0.78 : 1,
+                    testID: 'studio-open-manage',
+                    label: 'Stüdyo Yönetimi',
+                    icon: 'people-outline' as IconName,
+                    route: '/studio/manage',
                   },
-                ]}
-              >
-                <Icon name={item.icon} size={18} color={colors.accent.secondary} />
-                <Text
-                  variant="button"
-                  numberOfLines={1}
-                  style={{ color: colors.accent.secondary, flexShrink: 1 }}
-                >
-                  {item.label}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
-      </View>
+                  {
+                    testID: 'studio-open-support',
+                    label: 'Destek Talepleri',
+                    icon: 'chatbubbles-outline' as IconName,
+                    route: '/studio/support',
+                  },
+                ] as const
+              ).map((item) => (
+                <Button
+                  key={item.testID}
+                  testID={item.testID}
+                  label={item.label}
+                  variant="secondary"
+                  size="lg"
+                  leadingIcon={item.icon}
+                  fullWidth={isNarrow}
+                  onPress={() => router.push(item.route as never)}
+                  style={!isNarrow ? styles.flexAction : undefined}
+                />
+              ))}
+            </View>
+          ) : null}
+        </View>
 
       {repo && supportsAnalytics ? (
         <View style={styles.analyticsSection} testID="studio-analytics-card">
@@ -641,7 +627,8 @@ export function StudioScreen({
           />
         </View>
       </BottomSheet>
-    </Screen>
+      </Screen>
+    </SafeKeyboardContainer>
   );
 }
 
@@ -670,16 +657,6 @@ const styles = StyleSheet.create({
   flexAction: {
     flex: 1,
     minWidth: 0,
-  },
-  govButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING.xs,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.control,
-    borderWidth: BORDER_WIDTH.thin,
   },
   analyticsSection: {
     gap: SPACING.md,

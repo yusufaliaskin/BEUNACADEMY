@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthGate } from '@/providers/AuthGateContext';
@@ -27,6 +27,44 @@ export function LikedCoursesScreen() {
   const variant = numColumns > 1 ? 'grid' : 'list';
   const gridData = useMemo(() => padGridItems(items, numColumns), [items, numColumns]);
 
+  const gridKeyExtractor = useCallback(
+    (cell: (typeof gridData)[number]) => (isGridSpacerCell(cell) ? cell.key : cell.id),
+    [],
+  );
+
+  const renderLikedItem = useCallback(
+    ({ item: course }: { item: (typeof gridData)[number] }) => {
+      if (isGridSpacerCell(course)) {
+        return (
+          <View
+            style={styles.gridSpacer}
+            pointerEvents="none"
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+          />
+        );
+      }
+      return (
+        <View style={numColumns > 1 ? styles.gridItem : undefined}>
+          <CourseCard
+            courseId={course.id}
+            variant={variant}
+            title={course.title}
+            categoryName={getDistinctCategoryLabel(course.categoryName, course.title)}
+            categorySlug={course.categoryName}
+            difficultyLabel={undefined}
+            coverUrl={course.coverUrl}
+            estimatedMinutes={course.estimatedMinutes}
+            onPress={() => router.push(`/course/${course.slug}`)}
+            style={variant === 'list' ? styles.listCard : styles.gridCard}
+            testID={`liked-course-${course.id}`}
+          />
+        </View>
+      );
+    },
+    [numColumns, variant, router],
+  );
+
   return (
     <Screen scroll={false} testID="liked-courses-screen">
       <Header title="Beğenilen Kurslar" showBack onBack={() => router.back()} />
@@ -54,38 +92,13 @@ export function LikedCoursesScreen() {
           key={`liked-${numColumns}`}
           data={gridData}
           numColumns={numColumns}
-          keyExtractor={(cell) => (isGridSpacerCell(cell) ? cell.key : cell.id)}
+          keyExtractor={gridKeyExtractor}
           columnWrapperStyle={numColumns > 1 ? styles.columnGap : undefined}
           contentContainerStyle={styles.list}
-          renderItem={({ item: course }) => {
-            if (isGridSpacerCell(course)) {
-              return (
-                <View
-                  style={styles.gridSpacer}
-                  pointerEvents="none"
-                  accessible={false}
-                  importantForAccessibility="no-hide-descendants"
-                />
-              );
-            }
-            return (
-              <View style={numColumns > 1 ? styles.gridItem : undefined}>
-                <CourseCard
-                  courseId={course.id}
-                  variant={variant}
-                  title={course.title}
-                  categoryName={getDistinctCategoryLabel(course.categoryName, course.title)}
-                  categorySlug={course.categoryName}
-                  difficultyLabel={undefined}
-                  coverUrl={course.coverUrl}
-                  estimatedMinutes={course.estimatedMinutes}
-                  onPress={() => router.push(`/course/${course.slug}`)}
-                  style={variant === 'list' ? styles.listCard : styles.gridCard}
-                  testID={`liked-course-${course.id}`}
-                />
-              </View>
-            );
-          }}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          renderItem={renderLikedItem}
         />
       )}
     </Screen>

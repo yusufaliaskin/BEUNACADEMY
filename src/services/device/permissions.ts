@@ -45,16 +45,29 @@ function mapExpoPermission(response: ExpoPermissionResponse): {
   }
 }
 
+function loadNotifications(): typeof import('expo-notifications') {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('expo-notifications');
+}
+
+function loadImagePicker(): typeof import('expo-image-picker') {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('expo-image-picker');
+}
+
+function loadLocalAuthentication(): typeof import('expo-local-authentication') {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('expo-local-authentication');
+}
+
 async function readExpoPermission(
   key: 'notifications' | 'photos',
 ): Promise<ExpoPermissionResponse | null> {
   if (Platform.OS === 'web') return null;
   if (key === 'notifications') {
-    const Notifications = await import('expo-notifications');
-    return Notifications.getPermissionsAsync();
+    return loadNotifications().getPermissionsAsync();
   }
-  const ImagePicker = await import('expo-image-picker');
-  return ImagePicker.getMediaLibraryPermissionsAsync();
+  return loadImagePicker().getMediaLibraryPermissionsAsync();
 }
 
 export async function getPermissionSnapshot(key: AppPermission): Promise<PermissionSnapshot> {
@@ -65,7 +78,7 @@ export async function getPermissionSnapshot(key: AppPermission): Promise<Permiss
   if (key === 'biometrics') {
     if (!hasBiometrics()) return { key, state: 'NOT_SUPPORTED', canAskAgain: false };
     try {
-      const LocalAuthentication = await import('expo-local-authentication');
+      const LocalAuthentication = loadLocalAuthentication();
       const hardware = await LocalAuthentication.hasHardwareAsync();
       if (!hardware) return { key, state: 'NOT_SUPPORTED', canAskAgain: false };
       const enrolled = await LocalAuthentication.isEnrolledAsync();
@@ -87,8 +100,9 @@ export async function getPermissionSnapshot(key: AppPermission): Promise<Permiss
 }
 
 /**
- * Requests a runtime permission only when the user asked for the feature. A blocked
- * permission is never re-prompted; the caller should offer system settings instead.
+ * Requests a runtime permission only when the user asked for the feature.
+ * Already-granted and blocked permissions are never re-prompted; for blocked
+ * permissions the caller should offer system settings instead.
  */
 export async function requestAppPermission(key: AppPermission): Promise<PermissionSnapshot> {
   if (Platform.OS === 'web') {
@@ -98,14 +112,24 @@ export async function requestAppPermission(key: AppPermission): Promise<Permissi
     return getPermissionSnapshot('biometrics');
   }
 
+  const current = await getPermissionSnapshot(key);
+  if (
+    current.state === 'GRANTED' ||
+    current.state === 'BLOCKED' ||
+    current.state === 'RESTRICTED' ||
+    current.state === 'NOT_SUPPORTED'
+  ) {
+    return current;
+  }
+
   try {
     if (key === 'notifications') {
-      const Notifications = await import('expo-notifications');
+      const Notifications = loadNotifications();
       await ensureNotificationChannels();
       const response = await Notifications.requestPermissionsAsync();
       return { key, ...mapExpoPermission(response) };
     }
-    const ImagePicker = await import('expo-image-picker');
+    const ImagePicker = loadImagePicker();
     const response = await ImagePicker.requestMediaLibraryPermissionsAsync();
     return { key, ...mapExpoPermission(response) };
   } catch {
@@ -123,11 +147,15 @@ export const NOTIFICATION_CHANNELS = [
 
 let channelsReady = false;
 
+export function __resetNotificationChannelsCacheForTests(): void {
+  channelsReady = false;
+}
+
 /** Creates the product notification channels once per process. */
 export async function ensureNotificationChannels(): Promise<void> {
   if (Platform.OS !== 'android' || channelsReady) return;
   try {
-    const Notifications = await import('expo-notifications');
+    const Notifications = loadNotifications();
     const importance = {
       default: Notifications.AndroidImportance.DEFAULT,
       high: Notifications.AndroidImportance.HIGH,

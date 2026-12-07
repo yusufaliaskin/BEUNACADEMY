@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { BookmarkItem, CourseListQuery, CourseSummary, UserId } from '@/contracts/models';
@@ -166,11 +166,61 @@ export function SavedScreen({
     );
   };
 
+  const savedKeyExtractor = useCallback(
+    (cell: SavedGridCell) => (cell.kind === 'item' ? cell.item.bookmark.id : cell.id),
+    [],
+  );
+
+  const renderSavedItem = useCallback(
+    ({ item: cell }: { item: SavedGridCell }) => {
+      if (cell.kind === 'spacer') {
+        return (
+          <View
+            style={styles.gridCell}
+            pointerEvents="none"
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+          />
+        );
+      }
+      const item = cell.item;
+      return (
+        <View style={numColumns > 1 ? styles.gridCell : undefined}>
+          <CourseCard
+            courseId={item.course?.id ?? item.bookmark.itemId}
+            variant={numColumns > 1 ? 'grid' : 'list'}
+            title={item.course?.title ?? item.bookmark.itemId}
+            categoryName={item.course?.category?.name}
+            coverUrl={item.course?.coverUrl}
+            lessonCount={item.course?.lessonCount}
+            estimatedMinutes={item.course?.estimatedMinutes}
+            bookmarked={true}
+            onPress={() => {
+              if (item.bookmark.itemType === 'lesson') {
+                if (!accountId) { setSnackbarMessage('Dersi açmak için oturum açın.'); return; }
+                void resolvedCatalogRepo.resolveLessonCourse(accountId, item.bookmark.itemId).then((result) => {
+                  if (accountRef.current !== accountId) return;
+                  if (!result.ok) { setSnackbarMessage(result.error.safeMessage); return; }
+                  router.push({ pathname: '/lesson/[id]', params: { id: item.bookmark.itemId, courseId: result.data } });
+                }).catch(() => setSnackbarMessage('Ders açılamadı.'));
+              } else {
+                router.push(`/course/${item.bookmark.itemId}`);
+              }
+            }}
+            onBookmarkPress={() => handleRemoveBookmark(item)}
+            testID={`saved-item-${item.bookmark.itemId}`}
+          />
+        </View>
+      );
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [numColumns, accountId, resolvedCatalogRepo, router],
+  );
+
   return (
     <Screen
       scroll={false}
-      tabBarHeight={0}
-      safeBottomInset={0}
+      bottomInset="none"
       testID="tab-slot-saved"
     >
       <View style={styles.headerBlock}>
@@ -196,46 +246,16 @@ export function SavedScreen({
           key={`saved-cols-${numColumns}`}
           data={savedGridData}
           numColumns={numColumns}
-          keyExtractor={(cell) => (cell.kind === 'item' ? cell.item.bookmark.id : cell.id)}
+          keyExtractor={savedKeyExtractor}
           columnWrapperStyle={numColumns > 1 ? styles.columnRow : undefined}
           contentContainerStyle={[
             styles.listContent,
             { paddingBottom: scrollBottomPadding },
           ]}
-          renderItem={({ item: cell }) => {
-            if (cell.kind === 'spacer') {
-              return <View style={styles.gridCell} />;
-            }
-            const item = cell.item;
-            return (
-              <View style={numColumns > 1 ? styles.gridCell : undefined}>
-                <CourseCard
-                  courseId={item.course?.id ?? item.bookmark.itemId}
-                  variant={numColumns > 1 ? 'grid' : 'list'}
-                  title={item.course?.title ?? item.bookmark.itemId}
-                  categoryName={item.course?.category?.name}
-                  coverUrl={item.course?.coverUrl}
-                  lessonCount={item.course?.lessonCount}
-                  estimatedMinutes={item.course?.estimatedMinutes}
-                  bookmarked={true}
-                  onPress={() => {
-                    if (item.bookmark.itemType === 'lesson') {
-                      if (!accountId) { setSnackbarMessage('Dersi açmak için oturum açın.'); return; }
-                      void resolvedCatalogRepo.resolveLessonCourse(accountId, item.bookmark.itemId).then((result) => {
-                        if (accountRef.current !== accountId) return;
-                        if (!result.ok) { setSnackbarMessage(result.error.safeMessage); return; }
-                        router.push({ pathname: '/lesson/[id]', params: { id: item.bookmark.itemId, courseId: result.data } });
-                      }).catch(() => setSnackbarMessage('Ders açılamadı.'));
-                    } else {
-                      router.push(`/course/${item.bookmark.itemId}`);
-                    }
-                  }}
-                  onBookmarkPress={() => handleRemoveBookmark(item)}
-                  testID={`saved-item-${item.bookmark.itemId}`}
-                />
-              </View>
-            );
-          }}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          renderItem={renderSavedItem}
           ListEmptyComponent={
             <EmptyState
               title="Kaydedilen kurs yok"

@@ -24,6 +24,7 @@ import {
   STUDIO_MULTILINE_WRAPPER,
   StudioSectionHeader,
   StudioStatusBanner,
+  StudioSubCard,
 } from '@/features/studio/ui/StudioPrimitives';
 
 type AdminType = StudioQuizQuestionInput['type'];
@@ -305,11 +306,12 @@ export function QuizBuilder({
           return;
         }
         const minutes = Number.parseInt(timeLimitMinutes, 10);
+        const parsedPass = Number.parseInt(passPercent, 10);
         const result = await repo.saveFinal({
           courseId,
           title: title.trim() || 'Kurs Final Sınavı',
           description: description.trim() || null,
-          passPercent: Math.min(100, Math.max(0, Number.parseInt(passPercent, 10) || 70)),
+          passPercent: Number.isFinite(parsedPass) ? Math.min(100, Math.max(0, parsedPass)) : 70,
           timeLimitSeconds: Number.isFinite(minutes) && minutes > 0 ? Math.min(28800, Math.max(60, minutes * 60)) : null,
           questions: payload,
         });
@@ -329,10 +331,11 @@ export function QuizBuilder({
         setMessageTone('danger');
         return;
       }
+      const parsedPass = Number.parseInt(passPercent, 10);
       const result = await repo.saveQuizQuestions({
         lessonId,
         title: title.trim() || 'Değerlendirme Sınavı',
-        passPercent: Math.min(100, Math.max(0, Number.parseInt(passPercent, 10) || 70)),
+        passPercent: Number.isFinite(parsedPass) ? Math.min(100, Math.max(0, parsedPass)) : 70,
         questions: payload,
       });
       if (!result.ok) {
@@ -413,7 +416,7 @@ export function QuizBuilder({
           />
 
           {questions.map((question, index) => (
-            <Card key={question.key} style={styles.questionCard} testID={`studio-question-${index}`}>
+            <StudioSubCard key={question.key} style={styles.questionCard} testID={`studio-question-${index}`}>
               <View style={styles.stack}>
                 <View style={styles.rowBetween}>
                   <Text variant="label">Soru {index + 1}</Text>
@@ -577,7 +580,7 @@ export function QuizBuilder({
                       Bölgeler: x, y, genişlik, yükseklik 0–1 aralığında normalleştirilmiş değerlerdir.
                     </Text>
                     {question.regions.map((region, regionIndex) => (
-                      <Card key={region.key} style={styles.regionCard}>
+                      <StudioSubCard key={region.key} style={styles.regionCard}>
                         <View style={styles.stack}>
                           <TextField
                             label={`Bölge ${regionIndex + 1} etiketi`}
@@ -631,7 +634,7 @@ export function QuizBuilder({
                             />
                           ) : null}
                         </View>
-                      </Card>
+                      </StudioSubCard>
                     ))}
                     <Button
                       label="Bölge Ekle"
@@ -668,7 +671,7 @@ export function QuizBuilder({
                   inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.sm}
                 />
               </View>
-            </Card>
+            </StudioSubCard>
           ))}
 
           <Button

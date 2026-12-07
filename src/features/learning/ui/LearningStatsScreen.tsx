@@ -15,7 +15,7 @@ function StatCell({ label, value }: { label: string; value: string | number }) {
   const { colors } = useTheme();
   return (
     <View style={[styles.cell, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
-      <Text variant="pageTitle" tabular style={styles.value}>{value}</Text>
+      <Text variant="pageTitle" tabular>{value}</Text>
       <Text variant="caption" tone="secondary" align="center">{label}</Text>
     </View>
   );
@@ -33,6 +33,7 @@ export function LearningStatsScreen() {
   const [minutesByDay, setMinutesByDay] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(Boolean(userId));
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!userId) return;
@@ -51,7 +52,13 @@ export function LearningStatsScreen() {
       .catch(() => { if (active) setError('İstatistikler yüklenemedi.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, reloadKey]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setError(null);
+    setReloadKey((k) => k + 1);
+  };
 
   const last7Days = Array.from({ length: 7 }, (_, offset) => {
     const date = new Date();
@@ -71,7 +78,7 @@ export function LearningStatsScreen() {
       <Header title="Öğrenim İstatistikleri" centerTitle showBack onBack={() => router.back()} />
       {!userId ? <ErrorState message="İstatistikler için oturum açın." /> : loading ? (
         <StatisticsSkeleton />
-      ) : error || !stats ? <ErrorState message={error ?? 'İstatistikler yüklenemedi.'} /> : (
+      ) : error || !stats ? <ErrorState message={error ?? 'İstatistikler yüklenemedi.'} onRetry={handleRetry} /> : (
         <>
           <Card style={styles.card}>
             <Text variant="cardTitle">Kurslar</Text>
@@ -188,7 +195,6 @@ const styles = StyleSheet.create({
     borderWidth: BORDER_WIDTH.hairline,
     gap: SPACING.xs,
   },
-  value: { fontSize: 24, lineHeight: 30 },
   chartHeader: {
     flexDirection: 'row',
     alignItems: 'center',

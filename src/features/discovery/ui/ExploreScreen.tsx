@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
@@ -395,9 +395,51 @@ export function ExploreScreen({
     </View>
   );
 
+  const gridKeyExtractor = useCallback(
+    (cell: (typeof gridData)[number]) => (isGridSpacerCell(cell) ? cell.key : cell.id),
+    [],
+  );
+
+  const renderGridItem = useCallback(
+    ({ item }: { item: (typeof gridData)[number] }) => {
+      if (isGridSpacerCell(item)) {
+        return (
+          <View
+            style={styles.gridSpacer}
+            pointerEvents="none"
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+          />
+        );
+      }
+      return (
+        <View style={numColumns > 1 ? styles.gridItem : undefined}>
+          <CourseCard
+            courseId={item.id}
+            variant={viewMode}
+            title={item.title}
+            categoryName={getDistinctCategoryLabel(item.category?.name, item.title)}
+            categorySlug={item.category?.slug ?? item.category?.name}
+            difficultyLabel={DIFFICULTY_LABELS[item.difficulty]}
+            coverUrl={item.coverUrl}
+            estimatedMinutes={item.estimatedMinutes}
+            bookmarked={Boolean(accountId && !activePublicCatalogRepo && bookmarkLookup.has(item.id))}
+            onPress={() => router.push(`/course/${activePublicCatalogRepo ? item.slug : item.id}`)}
+            onBookmarkPress={accountId && !activePublicCatalogRepo ? () => handleBookmarkPress(item) : undefined}
+            style={viewMode === 'list' ? styles.listCard : styles.gridCard}
+            testID={`explore-course-${item.id}`}
+          />
+        </View>
+      );
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [numColumns, viewMode, accountId, activePublicCatalogRepo, bookmarkLookup, router],
+  );
+
   return (
     <Screen
       scroll={false}
+      bottomInset="none"
       testID="tab-slot-explore"
     >
       {!online && displayedItems.length === 0 ? (
@@ -432,44 +474,17 @@ export function ExploreScreen({
           key={`explore-${viewMode}-${numColumns}`}
           data={gridData}
           numColumns={numColumns}
-          keyExtractor={(cell) => (isGridSpacerCell(cell) ? cell.key : cell.id)}
+          keyExtractor={gridKeyExtractor}
           ListHeaderComponent={renderHeaderControls}
           columnWrapperStyle={numColumns > 1 ? styles.columnGap : undefined}
           contentContainerStyle={[
             styles.listContent,
             { paddingBottom: scrollBottomPadding },
           ]}
-          renderItem={({ item }) => {
-            if (isGridSpacerCell(item)) {
-              return (
-                <View
-                  style={styles.gridSpacer}
-                  pointerEvents="none"
-                  accessible={false}
-                  importantForAccessibility="no-hide-descendants"
-                />
-              );
-            }
-            return (
-              <View style={numColumns > 1 ? styles.gridItem : undefined}>
-                <CourseCard
-                  courseId={item.id}
-                  variant={viewMode}
-                  title={item.title}
-                  categoryName={getDistinctCategoryLabel(item.category?.name, item.title)}
-                  categorySlug={item.category?.slug ?? item.category?.name}
-                  difficultyLabel={DIFFICULTY_LABELS[item.difficulty]}
-                  coverUrl={item.coverUrl}
-                  estimatedMinutes={item.estimatedMinutes}
-                  bookmarked={Boolean(accountId && !activePublicCatalogRepo && bookmarkLookup.has(item.id))}
-                  onPress={() => router.push(`/course/${activePublicCatalogRepo ? item.slug : item.id}`)}
-                  onBookmarkPress={accountId && !activePublicCatalogRepo ? () => handleBookmarkPress(item) : undefined}
-                  style={viewMode === 'list' ? styles.listCard : styles.gridCard}
-                  testID={`explore-course-${item.id}`}
-                />
-              </View>
-            );
-          }}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          renderItem={renderGridItem}
           ListEmptyComponent={
             <EmptyState
               title={hasActiveFilters ? 'Uygun kurs bulunamadı' : 'Henüz kurs bulunmuyor'}
@@ -653,8 +668,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   filterCountText: {
-    fontSize: 11,
-    lineHeight: 14,
     fontWeight: '700',
   },
   chipsRow: {

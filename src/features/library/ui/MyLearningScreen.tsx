@@ -110,6 +110,7 @@ export function MyLearningScreen({
       scroll={false}
       tabBarHeight={0}
       safeBottomInset={0}
+      bottomInset="none"
       testID="tab-slot-my-learning"
     >
       <View style={styles.headerBlock}>

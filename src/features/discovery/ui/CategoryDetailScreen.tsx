@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -209,6 +209,48 @@ function RemoteCategoryDetailScreen({
     </View>
   );
 
+  const gridKeyExtractor = useCallback(
+    (cell: (typeof gridData)[number]) => (isGridSpacerCell(cell) ? cell.key : cell.id),
+    [],
+  );
+
+  const renderGridItem = useCallback(
+    ({ item }: { item: (typeof gridData)[number] }) => {
+      if (isGridSpacerCell(item)) {
+        return (
+          <View
+            style={styles.gridSpacer}
+            pointerEvents="none"
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+          />
+        );
+      }
+      return (
+        <View style={numColumns > 1 ? styles.gridItem : undefined}>
+          <CourseCard
+            courseId={item.id}
+            variant={viewMode}
+            title={item.title}
+            categoryName={getDistinctCategoryLabel(item.category?.name, item.title)}
+            categorySlug={item.category?.slug ?? item.category?.name}
+            difficultyLabel={DIFFICULTY_LABELS[item.difficulty]}
+            coverUrl={item.coverUrl}
+            lessonCount={item.lessonCount}
+            estimatedMinutes={item.estimatedMinutes}
+            bookmarked={bookmarkLookup.has(item.id)}
+            onPress={() => router.push(`/course/${item.id}`)}
+            onBookmarkPress={() => handleBookmarkPress(item)}
+            style={viewMode === 'list' ? styles.listCard : styles.gridCard}
+            testID={`category-course-${item.id}`}
+          />
+        </View>
+      );
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [numColumns, viewMode, bookmarkLookup, router],
+  );
+
   return (
     <Screen scroll={false} testID="category-detail-screen">
       {coursesQuery.isLoading && displayedItems.length === 0 ? (
@@ -233,42 +275,14 @@ function RemoteCategoryDetailScreen({
           key={`cat-${viewMode}-${numColumns}`}
           data={gridData}
           numColumns={numColumns}
-          keyExtractor={(cell) => (isGridSpacerCell(cell) ? cell.key : cell.id)}
+          keyExtractor={gridKeyExtractor}
           ListHeaderComponent={renderHeader}
           columnWrapperStyle={numColumns > 1 ? styles.columnGap : undefined}
           contentContainerStyle={styles.listContent}
-          renderItem={({ item }) => {
-            if (isGridSpacerCell(item)) {
-              return (
-                <View
-                  style={styles.gridSpacer}
-                  pointerEvents="none"
-                  accessible={false}
-                  importantForAccessibility="no-hide-descendants"
-                />
-              );
-            }
-            return (
-              <View style={numColumns > 1 ? styles.gridItem : undefined}>
-                <CourseCard
-                  courseId={item.id}
-                  variant={viewMode}
-                  title={item.title}
-                  categoryName={getDistinctCategoryLabel(item.category?.name, item.title)}
-                  categorySlug={item.category?.slug ?? item.category?.name}
-                  difficultyLabel={DIFFICULTY_LABELS[item.difficulty]}
-                  coverUrl={item.coverUrl}
-                  lessonCount={item.lessonCount}
-                  estimatedMinutes={item.estimatedMinutes}
-                  bookmarked={bookmarkLookup.has(item.id)}
-                  onPress={() => router.push(`/course/${item.id}`)}
-                  onBookmarkPress={() => handleBookmarkPress(item)}
-                  style={viewMode === 'list' ? styles.listCard : styles.gridCard}
-                  testID={`category-course-${item.id}`}
-                />
-              </View>
-            );
-          }}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          renderItem={renderGridItem}
           ListEmptyComponent={
             <EmptyState
               title="Bu kategoride kurs bulunamadı"
@@ -357,6 +371,45 @@ function LocalCategoryDetailScreen({ categoryId, repo }: { categoryId: string; r
   const items = useMemo(() => courses.data?.pages.flatMap((page) => page.items) ?? [], [courses.data?.pages]);
   const gridData = useMemo(() => padGridItems(items, numColumns), [items, numColumns]);
   const category = categories.data?.find((item) => item.slug === categoryId);
+
+  const localKeyExtractor = useCallback(
+    (cell: (typeof gridData)[number]) => (isGridSpacerCell(cell) ? cell.key : cell.id),
+    [],
+  );
+
+  const renderLocalItem = useCallback(
+    ({ item }: { item: (typeof gridData)[number] }) => {
+      if (isGridSpacerCell(item)) {
+        return (
+          <View
+            style={styles.gridSpacer}
+            pointerEvents="none"
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+          />
+        );
+      }
+      return (
+        <View style={numColumns > 1 ? styles.gridItem : undefined}>
+          <CourseCard
+            courseId={item.id}
+            variant={viewMode}
+            title={item.title}
+            categoryName={getDistinctCategoryLabel(item.category?.name, item.title)}
+            categorySlug={item.category?.slug ?? item.category?.name}
+            difficultyLabel={DIFFICULTY_LABELS[item.difficulty]}
+            coverUrl={item.coverUrl}
+            estimatedMinutes={item.estimatedMinutes}
+            onPress={() => router.push(`/course/${item.slug}`)}
+            style={viewMode === 'list' ? styles.listCard : styles.gridCard}
+            testID={`category-course-${item.id}`}
+          />
+        </View>
+      );
+    },
+    [numColumns, viewMode, router],
+  );
+
   return (
     <Screen scroll={false} testID="category-detail-screen">
       <View style={styles.headerBlock}>
@@ -406,38 +459,13 @@ function LocalCategoryDetailScreen({ categoryId, repo }: { categoryId: string; r
           key={`local-category-${viewMode}-${numColumns}`}
           data={gridData}
           numColumns={numColumns}
-          keyExtractor={(cell) => (isGridSpacerCell(cell) ? cell.key : cell.id)}
+          keyExtractor={localKeyExtractor}
           columnWrapperStyle={numColumns > 1 ? styles.columnGap : undefined}
           contentContainerStyle={styles.listContent}
-          renderItem={({ item }) => {
-            if (isGridSpacerCell(item)) {
-              return (
-                <View
-                  style={styles.gridSpacer}
-                  pointerEvents="none"
-                  accessible={false}
-                  importantForAccessibility="no-hide-descendants"
-                />
-              );
-            }
-            return (
-              <View style={numColumns > 1 ? styles.gridItem : undefined}>
-                <CourseCard
-                  courseId={item.id}
-                  variant={viewMode}
-                  title={item.title}
-                  categoryName={getDistinctCategoryLabel(item.category?.name, item.title)}
-                  categorySlug={item.category?.slug ?? item.category?.name}
-                  difficultyLabel={DIFFICULTY_LABELS[item.difficulty]}
-                  coverUrl={item.coverUrl}
-                  estimatedMinutes={item.estimatedMinutes}
-                  onPress={() => router.push(`/course/${item.slug}`)}
-                  style={viewMode === 'list' ? styles.listCard : styles.gridCard}
-                  testID={`category-course-${item.id}`}
-                />
-              </View>
-            );
-          }}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          renderItem={renderLocalItem}
           ListEmptyComponent={
             <EmptyState
               title="Bu kategoride kurs bulunamadı"

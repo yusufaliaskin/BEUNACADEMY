@@ -25,6 +25,7 @@ export function StudyCalendarScreen() {
   const [loading, setLoading] = useState(Boolean(userId));
   const [error, setError] = useState<string | null>(null);
   const [monthOffset, setMonthOffset] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!userId) return;
@@ -39,7 +40,13 @@ export function StudyCalendarScreen() {
       .catch(() => { if (active) setError('Takvim verileri yüklenemedi.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, reloadKey]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setError(null);
+    setReloadKey((k) => k + 1);
+  };
 
   const now = new Date();
   const monthDate = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
@@ -71,7 +78,7 @@ export function StudyCalendarScreen() {
       <Header title="Öğrenim Takvimi" centerTitle showBack onBack={() => router.back()} />
       {!userId ? <ErrorState message="Takvim için oturum açın." /> : loading ? (
         <Card style={styles.card}><Skeleton height={280} /></Card>
-      ) : error ? <ErrorState message={error} /> : (
+      ) : error ? <ErrorState message={error} onRetry={handleRetry} /> : (
         <>
           <Card style={styles.card}>
             <View style={styles.monthRow}>

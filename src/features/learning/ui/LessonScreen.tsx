@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -373,6 +373,16 @@ function LessonScreenContent({
     );
   }, [detail, markStartedMutation]);
 
+  const autoNextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (autoNextTimerRef.current) {
+        clearTimeout(autoNextTimerRef.current);
+        autoNextTimerRef.current = null;
+      }
+    };
+  }, []);
+
   const handleCompleteOrQuiz = useCallback(() => {
     if (!detail) return;
     if (detail.lesson.completionRule === 'quiz_pass') {
@@ -397,7 +407,11 @@ function LessonScreenContent({
           const autoNext = preferencesQuery.data?.autoNextLesson;
           const nextLesson = detail.nextLesson;
           if (autoNext && nextLesson && detail.lesson.completionRule !== 'quiz_pass') {
-            setTimeout(() => navigateToLesson(nextLesson.id), 650);
+            if (autoNextTimerRef.current) clearTimeout(autoNextTimerRef.current);
+            autoNextTimerRef.current = setTimeout(() => {
+              autoNextTimerRef.current = null;
+              navigateToLesson(nextLesson.id);
+            }, 650);
           }
         },
         onError: (err) => {

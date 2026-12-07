@@ -1,4 +1,5 @@
 import { AppState, Platform } from 'react-native';
+import { focusManager } from '@tanstack/react-query';
 import * as SecureStore from 'expo-secure-store';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -9,6 +10,7 @@ import {
 } from '@/config/env';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type { Database } from '@/data/supabase/database.types';
+import { handleNetworkAppStateChange } from './networkStatus';
 import { createTimedFetch } from './timedFetch';
 
 /**
@@ -35,6 +37,8 @@ export interface SecureStoreLike {
   deleteItemAsync(key: string): Promise<void>;
 }
 
+const WEB_MEMORY_STORAGE_LIMIT = 64;
+
 function createWebStorageAdapter(): StorageAdapter {
   const memory = new Map<string, string>();
   const storage = (): Storage | null => {
@@ -51,8 +55,15 @@ function createWebStorageAdapter(): StorageAdapter {
     },
     async setItem(key, value) {
       const store = storage();
-      if (store) store.setItem(key, value);
-      else memory.set(key, value);
+      if (store) {
+        store.setItem(key, value);
+        return;
+      }
+      if (!memory.has(key) && memory.size >= WEB_MEMORY_STORAGE_LIMIT) {
+        const oldest = memory.keys().next().value;
+        if (oldest !== undefined) memory.delete(oldest);
+      }
+      memory.set(key, value);
     },
     async removeItem(key) {
       const store = storage();
@@ -266,6 +277,18 @@ function configError(
 let cachedClient: SupabaseClient<Database> | null = null;
 let cachedSignature: string | null = null;
 let autoRefreshSubscription: { remove(): void } | null = null;
+let transportEpoch = 0;
+
+/** Current transport epoch used to isolate in-flight coalesced reads across account changes. */
+export function getSupabaseTransportEpoch(): number {
+  return transportEpoch;
+}
+
+/** Increments the transport epoch on account switch, logout, or client reset. */
+export function bumpSupabaseTransportEpoch(): number {
+  transportEpoch += 1;
+  return transportEpoch;
+}
 
 function removeAutoRefreshSubscription(): void {
   autoRefreshSubscription?.remove();
@@ -281,9 +304,12 @@ function attachAutoRefresh(client: SupabaseClient<Database>): void {
   removeAutoRefreshSubscription();
   const apply = (state: string) => {
     if (state === 'background' || state === 'inactive' || state === 'extension') {
+      focusManager.setFocused(false);
       void client.auth.stopAutoRefresh().catch(() => undefined);
       return;
     }
+    focusManager.setFocused(true);
+    handleNetworkAppStateChange(state);
     void client.auth.startAutoRefresh().catch(() => undefined);
   };
   apply(appStateSource.currentState ?? 'active');
@@ -355,7 +381,14 @@ export function getSupabaseClient(
   const storage = config?.storage ??
     (Platform.OS === 'web' ? createWebStorageAdapter() : createChunkedSecureStoreAdapter());
   const client = createClient<Database>(url, publicKey, {
-    global: { fetch: createTimedFetch(30_000) },
+    global: {
+      fetch: createTimedFetch(30_000, undefined, {
+        coalesceGets: true,
+        maxGetRetries: 1,
+        trackConnectivity: true,
+        getEpoch: getSupabaseTransportEpoch,
+      }),
+    },
     auth: {
       storage,
       autoRefreshToken: true,
@@ -383,6 +416,8 @@ export function getSupabaseClient(
 /** Resets the memoized client (tests/HMR) and releases its background resources. */
 export function resetSupabaseClientCache(): void {
   removeAutoRefreshSubscription();
+  bumpSupabaseTransportEpoch();
+  focusManager.setFocused(undefined);
   const previous = cachedClient;
   cachedClient = null;
   cachedSignature = null;

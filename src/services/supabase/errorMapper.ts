@@ -157,7 +157,12 @@ export function mapSupabaseError(
 
   const { code: rawCode, status, message, name } = extractRawFields(raw);
 
-  if (name === 'AbortError' || (rawCode && rawCode === 'ABORT_ERR')) {
+  if (
+    name === 'AbortError' ||
+    rawCode === 'ABORT_ERR' ||
+    raw === 'account_switched' ||
+    message === 'account_switched'
+  ) {
     return new AppError({
       code: 'NETWORK',
       messageKey: 'error.aborted',
@@ -165,6 +170,17 @@ export function mapSupabaseError(
       retryable: false,
       correlationId,
       causeCode: 'ABORT_ERR',
+    });
+  }
+
+  if (name === 'TimeoutError') {
+    return new AppError({
+      code: 'NETWORK',
+      messageKey: DEFAULT_MESSAGES.NETWORK.messageKey,
+      safeMessage: DEFAULT_MESSAGES.NETWORK.safeMessage,
+      retryable: true,
+      correlationId,
+      causeCode: 'TIMEOUT',
     });
   }
 

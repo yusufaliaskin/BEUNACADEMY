@@ -8,6 +8,36 @@ import { ensureNotificationChannels, getPermissionSnapshot } from '@/services/de
 const INSTALLATION_KEY = 'beun.push.installation_id.v1';
 
 let cachedInstallationId: string | null = null;
+let lastRegistered: {
+  readonly accountId: string | null;
+  readonly installationId: string;
+  readonly token: string;
+  readonly appVersion: string | null;
+} | null = null;
+
+export function __resetPushRegistrationStateForTests(): void {
+  cachedInstallationId = null;
+  lastRegistered = null;
+}
+
+function loadNotifications(): typeof import('expo-notifications') {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('expo-notifications');
+}
+
+function loadSecureStore(): typeof import('expo-secure-store') {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('expo-secure-store');
+}
+
+function loadCrypto(): typeof import('expo-crypto') {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('expo-crypto');
+}
+
+function isValidPushToken(token: string): boolean {
+  return token.length >= 8 && token.length <= 4096;
+}
 
 async function readInstallationId(): Promise<string | null> {
   if (cachedInstallationId) return cachedInstallationId;
@@ -16,7 +46,7 @@ async function readInstallationId(): Promise<string | null> {
       cachedInstallationId = globalThis.localStorage?.getItem(INSTALLATION_KEY) ?? null;
       return cachedInstallationId;
     }
-    const SecureStore = await import('expo-secure-store');
+    const SecureStore = loadSecureStore();
     cachedInstallationId = await SecureStore.getItemAsync(INSTALLATION_KEY);
     return cachedInstallationId;
   } catch {
@@ -28,12 +58,12 @@ export async function getInstallationId(): Promise<string | null> {
   const existing = await readInstallationId();
   if (existing) return existing;
   try {
-    const Crypto = await import('expo-crypto');
+    const Crypto = loadCrypto();
     const next = Crypto.randomUUID();
     if (Platform.OS === 'web') {
       globalThis.localStorage?.setItem(INSTALLATION_KEY, next);
     } else {
-      const SecureStore = await import('expo-secure-store');
+      const SecureStore = loadSecureStore();
       await SecureStore.setItemAsync(INSTALLATION_KEY, next);
     }
     cachedInstallationId = next;
@@ -65,12 +95,24 @@ export type PushSyncStatus =
 
 /**
  * Registers the device only when the user has already granted notification
- * permission. It never prompts on startup.
+ * permission. It never prompts on startup. If permission was revoked in OS
+ * settings after registration, it best-effort revokes the stale device token.
  */
 export async function syncPushRegistration(services: AppServices): Promise<PushSyncStatus> {
   if (Platform.OS === 'web') return 'unsupported';
   const permission = await getPermissionSnapshot('notifications');
-  if (permission.state !== 'GRANTED') return 'permission_required';
+  if (permission.state !== 'GRANTED') {
+    if (lastRegistered) {
+      const staleInstallationId = lastRegistered.installationId;
+      lastRegistered = null;
+      try {
+        await services.notifications.unregisterDeviceToken(staleInstallationId);
+      } catch {
+        // Best-effort cleanup when OS notification permission is revoked.
+      }
+    }
+    return 'permission_required';
+  }
   const projectId = resolveExpoProjectId();
   if (!projectId) return 'not_configured';
   const installationId = await getInstallationId();
@@ -78,15 +120,31 @@ export async function syncPushRegistration(services: AppServices): Promise<PushS
 
   try {
     await ensureNotificationChannels();
-    const Notifications = await import('expo-notifications');
+    const Notifications = loadNotifications();
     const token = await Notifications.getExpoPushTokenAsync({ projectId });
+    const tokenValue = typeof token?.data === 'string' ? token.data.trim() : '';
+    if (!isValidPushToken(tokenValue)) {
+      return 'failed';
+    }
+    const accountId = services.accountScope?.getAccountId() ?? null;
+    const appVersion = Constants.expoConfig?.version ?? null;
+    if (
+      lastRegistered &&
+      lastRegistered.accountId === accountId &&
+      lastRegistered.installationId === installationId &&
+      lastRegistered.token === tokenValue &&
+      lastRegistered.appVersion === appVersion
+    ) {
+      return 'registered';
+    }
     await services.registerPushToken({
-      token: token.data,
+      token: tokenValue,
       platform: Platform.OS === 'ios' ? 'ios' : 'android',
       installationId,
       provider: 'expo',
-      appVersion: Constants.expoConfig?.version ?? null,
+      appVersion,
     });
+    lastRegistered = { accountId, installationId, token: tokenValue, appVersion };
     return 'registered';
   } catch {
     return 'failed';
@@ -97,6 +155,7 @@ export async function syncPushRegistration(services: AppServices): Promise<PushS
 export async function revokePushRegistration(
   client: SupabaseClient<Database>,
 ): Promise<void> {
+  lastRegistered = null;
   if (Platform.OS === 'web') return;
   const installationId = await getInstallationId();
   if (!installationId) return;
@@ -115,6 +174,18 @@ export interface PushNavigationTarget {
   readonly href: string | null;
 }
 
+function extractRouteFromPayload(data: unknown): string | null {
+  if (!data || typeof data !== 'object') return null;
+  const record = data as Record<string, unknown>;
+  for (const key of ['href', 'screen_route', 'screenRoute']) {
+    const candidate = record[key];
+    if (typeof candidate === 'string' && candidate.trim()) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
 /**
  * Configures foreground presentation and tap handling. Returns a cleanup function.
  * The route is validated by the caller before navigation.
@@ -125,7 +196,7 @@ export async function configurePushNotifications(
   if (Platform.OS === 'web') return () => undefined;
   try {
     await ensureNotificationChannels();
-    const Notifications = await import('expo-notifications');
+    const Notifications = loadNotifications();
     Notifications.setNotificationHandler({
       handleNotification: async () => ({
         shouldShowBanner: true,
@@ -137,11 +208,7 @@ export async function configurePushNotifications(
     });
     const emit = (response: { notification?: { request?: { content?: { data?: unknown } } } } | null) => {
       const data = response?.notification?.request?.content?.data;
-      const href =
-        data && typeof data === 'object' && 'href' in data
-          ? (data as { href?: unknown }).href
-          : undefined;
-      onOpen({ href: typeof href === 'string' ? href : null });
+      onOpen({ href: extractRouteFromPayload(data) });
     };
     const subscription = Notifications.addNotificationResponseReceivedListener(emit);
     const last = await Notifications.getLastNotificationResponseAsync();

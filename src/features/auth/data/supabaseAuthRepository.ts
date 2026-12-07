@@ -826,6 +826,11 @@ export class SupabaseAuthRepository implements AuthRepository {
   async signOut(_options?: { readonly clearPendingOnConfirm?: boolean }): Promise<Result<void>> {
     const clientRes = this.resolveClient();
     if (!clientRes.ok) {
+      try {
+        await clearCachedSession();
+      } catch {
+        // Best effort.
+      }
       clearWidgetsBestEffort();
       this.accountScope.transitionAccount(null, this.queryClient);
       return clientRes;
@@ -840,7 +845,6 @@ export class SupabaseAuthRepository implements AuthRepository {
         // Best effort.
       }
       const { error } = await clientRes.data.auth.signOut();
-      await clearCachedSession();
       this.accountScope.transitionAccount(null, this.queryClient);
 
       if (error) {
@@ -855,6 +859,11 @@ export class SupabaseAuthRepository implements AuthRepository {
       logSafeError(mapped);
       return err(mapped);
     } finally {
+      try {
+        await clearCachedSession();
+      } catch {
+        // Best effort cleanup so offline cached identity is never retained on logout failure.
+      }
       clearWidgetsBestEffort();
     }
   }

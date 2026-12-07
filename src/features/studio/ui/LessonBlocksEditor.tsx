@@ -23,6 +23,7 @@ import {
   STUDIO_MULTILINE_WRAPPER,
   StudioSectionHeader,
   StudioStatusBanner,
+  StudioSubCard,
 } from '@/features/studio/ui/StudioPrimitives';
 
 type BlockType =
@@ -254,7 +255,7 @@ export function LessonBlocksEditor({ repo, lessonId }: { repo: StudioAdminReposi
       ) : null}
 
       {blocks.map((block, index) => (
-        <Card key={`${block.id ?? 'new'}-${index}`} style={styles.blockCard}>
+        <StudioSubCard key={`${block.id ?? 'new'}-${index}`} style={styles.blockCard}>
           <View style={styles.rowBetween}>
             <Text variant="label" style={styles.flex1}>
               {index + 1}. {BLOCK_LABELS.get(block.type as BlockType) ?? block.type}
@@ -705,7 +706,7 @@ export function LessonBlocksEditor({ repo, lessonId }: { repo: StudioAdminReposi
               />
             </>
           ) : null}
-        </Card>
+        </StudioSubCard>
       ))}
 
       <View style={styles.addBlockSection}>
@@ -740,7 +741,7 @@ export function LessonBlocksEditor({ repo, lessonId }: { repo: StudioAdminReposi
       </View>
 
       {preview ? (
-        <Card style={styles.stack} testID="lesson-blocks-preview-pane">
+        <StudioSubCard style={styles.stack} testID="lesson-blocks-preview-pane">
           <StudioSectionHeader title="Öğrenci Görünümü" />
           {previewBlocks.length === 0 ? (
             <Text variant="caption" tone="secondary">
@@ -754,7 +755,7 @@ export function LessonBlocksEditor({ repo, lessonId }: { repo: StudioAdminReposi
               onOpenQuiz={() => undefined}
             />
           ))}
-        </Card>
+        </StudioSubCard>
       ) : null}
 
       <Dialog

@@ -17,6 +17,7 @@ export function LearningHistoryScreen() {
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState(Boolean(userId));
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!userId) return;
@@ -26,7 +27,13 @@ export function LearningHistoryScreen() {
       .catch(() => { if (active) setError('Öğrenim geçmişi yüklenemedi.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, reloadKey]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setError(null);
+    setReloadKey((k) => k + 1);
+  };
 
   return (
     <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} contentStyle={styles.container} testID="learning-history-screen">
@@ -36,7 +43,7 @@ export function LearningHistoryScreen() {
           <Skeleton height={88} radius={RADIUS.card} />
           <Skeleton height={88} radius={RADIUS.card} />
         </View>
-      ) : error ? <ErrorState message={error} /> : items.length === 0 ? (
+      ) : error ? <ErrorState message={error} onRetry={handleRetry} /> : items.length === 0 ? (
         <EmptyState title="Henüz geçmiş yok" description="Bir derse başladığınızda etkinlikler burada listelenir." icon="time-outline" />
       ) : items.map((item) => (
         <Card key={`${item.lessonId}-${item.updatedAt}`} style={styles.card}>

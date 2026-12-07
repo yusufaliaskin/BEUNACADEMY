@@ -31,10 +31,13 @@ class BeunWidgetsModule : Module() {
       val activity = appContext.currentActivity ?: return@Function false
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return@Function false
       val provider = WidgetRenderer.providerFor(kind) ?: return@Function false
+      val manager = AppWidgetManager.getInstance(context)
+      if (!manager.isRequestPinAppWidgetSupported) return@Function false
       activity.runOnUiThread {
-        val manager = AppWidgetManager.getInstance(context)
-        if (manager.isRequestPinAppWidgetSupported) {
+        try {
           manager.requestPinAppWidget(ComponentName(context, provider), null, null)
+        } catch (_: Exception) {
+          // Some launchers reject pin requests despite advertising support.
         }
       }
       true

@@ -10,7 +10,7 @@
     android:layout_height="wrap_content"
     android:layout_marginStart="4dp"
     android:text="HIZLI ERİŞİM"
-    android:textColor="@color/widget_muted"
+    android:textColor="@color/widget_text_muted"
     android:textSize="10sp"
     android:letterSpacing="0.12" />
 
@@ -27,7 +27,7 @@
       android:layout_weight="1"
       android:gravity="center"
       android:text="Keşfet"
-      android:textColor="@color/widget_white"
+      android:textColor="@color/widget_text_primary"
       android:textSize="13sp"
       android:textStyle="bold" />
 
@@ -38,7 +38,7 @@
       android:layout_weight="1"
       android:gravity="center"
       android:text="Öğrenimlerim"
-      android:textColor="@color/widget_white"
+      android:textColor="@color/widget_text_primary"
       android:textSize="13sp"
       android:textStyle="bold" />
   </LinearLayout>
@@ -56,7 +56,7 @@
       android:layout_weight="1"
       android:gravity="center"
       android:text="Devam et"
-      android:textColor="@color/widget_white"
+      android:textColor="@color/widget_text_primary"
       android:textSize="13sp"
       android:textStyle="bold" />
 
@@ -67,7 +67,7 @@
       android:layout_weight="1"
       android:gravity="center"
       android:text="Yer imleri"
-      android:textColor="@color/widget_white"
+      android:textColor="@color/widget_text_primary"
       android:textSize="13sp"
       android:textStyle="bold" />
   </LinearLayout>

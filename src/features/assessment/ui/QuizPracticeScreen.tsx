@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { FadeInLeft, FadeInRight, FadeOutLeft, FadeOutRight } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
@@ -13,8 +14,9 @@ import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { createUiOperationId } from '@/features/discovery/ui/catalogUiHelpers';
 import { Badge, Button, Card, Divider, EmptyState, ErrorState, Header, Icon, Progress, SafeKeyboardContainer, Screen, Skeleton, Text } from '@/design-system/primitives';
-import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import { BORDER_WIDTH, MOTION_DURATION, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
+import { useMotionConfig } from '@/design-system/motion';
 
 /**
  * Counts valid practice answers so the submit gate and its hint share one rule:
@@ -36,6 +38,7 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
   const router = useRouter();
   const safeBottomInset = useSafeBottomInset();
   const metrics = useWindowSizeClass();
+  const { reduceMotion } = useMotionConfig();
   const { colors } = useTheme();
   const services = useOptionalAppServices();
   const { session } = useAuthGate();
@@ -51,6 +54,7 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
   }, [services, attemptId]);
   const [answers, setAnswers] = useState<Record<string, QuizAnswerPayload>>({});
   const [index, setIndex] = useState(0);
+  const [questionDirection, setQuestionDirection] = useState<1 | -1>(1);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [result, setResult] = useState<{
@@ -289,20 +293,39 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
               </Card>
             ) : null}
             <Progress value={((safeIndex + 1) / practiceQuestions.length) * 100} label={`Soru ${safeIndex + 1} / ${practiceQuestions.length}`} />
-            <Card elevated style={styles.notice}>
-              <Text variant="sectionTitle">{question.prompt}</Text>
-            </Card>
-            {renderDynamicQuestion(
-              question,
-              currentAnswer,
-              (payload) => setAnswers((previous) => ({ ...previous, [question.id]: payload })),
-              () => setAnswers((previous) => {
-                const next = { ...previous };
-                delete next[question.id];
-                return next;
-              }),
-              submitting,
-            )}
+            <Animated.View
+              key={question.id}
+              style={styles.questionBlock}
+              entering={
+                reduceMotion
+                  ? undefined
+                  : (questionDirection === 1 ? FadeInRight : FadeInLeft).duration(
+                      MOTION_DURATION.contentReveal.default,
+                    )
+              }
+              exiting={
+                reduceMotion
+                  ? undefined
+                  : (questionDirection === 1 ? FadeOutLeft : FadeOutRight).duration(
+                      MOTION_DURATION.press.max,
+                    )
+              }
+            >
+              <Card elevated style={styles.notice}>
+                <Text variant="sectionTitle">{question.prompt}</Text>
+              </Card>
+              {renderDynamicQuestion(
+                question,
+                currentAnswer,
+                (payload) => setAnswers((previous) => ({ ...previous, [question.id]: payload })),
+                () => setAnswers((previous) => {
+                  const next = { ...previous };
+                  delete next[question.id];
+                  return next;
+                }),
+                submitting,
+              )}
+            </Animated.View>
             {!currentValidation.ok && currentAnswer !== undefined ? (
               <Text variant="caption" tone="warning">{currentValidation.error.safeMessage}</Text>
             ) : null}
@@ -333,7 +356,10 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
               size="md"
               leadingIcon={isCompactPhone ? undefined : 'chevron-back'}
               disabled={safeIndex === 0 || submitting}
-              onPress={() => setIndex((value) => Math.max(0, value - 1))}
+              onPress={() => {
+                setQuestionDirection(-1);
+                setIndex((value) => Math.max(0, value - 1));
+              }}
             />
             {safeIndex < practiceQuestions.length - 1 ? (
               <Button
@@ -341,7 +367,10 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
                 size="md"
                 trailingIcon={isCompactPhone ? undefined : 'chevron-forward'}
                 style={styles.flex1}
-                onPress={() => setIndex((value) => Math.min(practiceQuestions.length - 1, value + 1))}
+                onPress={() => {
+                  setQuestionDirection(1);
+                  setIndex((value) => Math.min(practiceQuestions.length - 1, value + 1));
+                }}
               />
             ) : null}
             <Button
@@ -365,6 +394,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   scrollRegion: { flex: 1, minHeight: 0, overflow: 'hidden' },
   notice: { gap: SPACING.sm },
+  questionBlock: { gap: SPACING.md },
   outcomeCard: { gap: SPACING.sm },
   statRow: { flexDirection: 'row', gap: SPACING.sm },
   stat: {

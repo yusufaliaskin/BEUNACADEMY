@@ -10,7 +10,11 @@ import android.net.Uri
 import android.widget.RemoteViews
 
 object WidgetRenderer {
-  private const val SCHEME = "beunacademy"
+  internal fun resolveScheme(packageName: String): String = when {
+    packageName.endsWith(".qa") -> "beunacademy-qa"
+    packageName.endsWith(".dev") -> "beunacademy-dev"
+    else -> "beunacademy"
+  }
 
   fun providers(context: Context): List<Class<out AppWidgetProvider>> = listOf(
     ContinueLearningWidget::class.java,
@@ -70,8 +74,11 @@ object WidgetRenderer {
       )
       views.setProgressBar(R.id.widget_progress, 100, snapshot.progressPercent, false)
       views.setTextViewText(R.id.widget_progress_label, "%${snapshot.progressPercent} tamamlandı")
-      val path = if (snapshot.lessonId != null) "/lesson/${snapshot.lessonId}"
-      else "/course-preview/${snapshot.courseId}"
+      val path = when {
+        snapshot.lessonId != null -> "/lesson/${snapshot.lessonId}"
+        snapshot.courseId != null -> "/course-preview/${snapshot.courseId}"
+        else -> "/explore"
+      }
       views.setOnClickPendingIntent(R.id.widget_root, deepLink(context, path, 101))
     } else {
       views.setTextViewText(R.id.widget_course_title, "BEÜN Academy")
@@ -85,15 +92,21 @@ object WidgetRenderer {
 
   private fun statsViews(context: Context, snapshot: WidgetSnapshot): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.widget_stats)
-    views.setTextViewText(R.id.widget_active_courses, snapshot.activeCourses.toString())
-    views.setTextViewText(R.id.widget_completed_lessons, snapshot.completedLessons.toString())
-    views.setOnClickPendingIntent(R.id.widget_root, deepLink(context, "/my-learning", 102))
+    if (snapshot.authed) {
+      views.setTextViewText(R.id.widget_active_courses, snapshot.activeCourses.toString())
+      views.setTextViewText(R.id.widget_completed_lessons, snapshot.completedLessons.toString())
+      views.setOnClickPendingIntent(R.id.widget_root, deepLink(context, "/my-learning", 102))
+    } else {
+      views.setTextViewText(R.id.widget_active_courses, "0")
+      views.setTextViewText(R.id.widget_completed_lessons, "0")
+      views.setOnClickPendingIntent(R.id.widget_root, deepLink(context, "/explore", 102))
+    }
     return views
   }
 
   private fun dailyViews(context: Context, snapshot: WidgetSnapshot): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.widget_daily)
-    if (snapshot.dailyGoalMinutes > 0) {
+    if (snapshot.authed && snapshot.dailyGoalMinutes > 0) {
       views.setTextViewText(
         R.id.widget_daily_value,
         "${snapshot.todayMinutes} / ${snapshot.dailyGoalMinutes} dk",
@@ -107,7 +120,8 @@ object WidgetRenderer {
       views.setTextViewText(R.id.widget_daily_value, "Hedef belirleyin")
       views.setTextViewText(R.id.widget_daily_hint, "Günlük öğrenme hedefi için dokunun")
     }
-    views.setOnClickPendingIntent(R.id.widget_root, deepLink(context, "/settings/learning", 103))
+    val targetPath = if (snapshot.authed) "/settings/learning" else "/explore"
+    views.setOnClickPendingIntent(R.id.widget_root, deepLink(context, targetPath, 103))
     return views
   }
 
@@ -128,7 +142,9 @@ object WidgetRenderer {
   }
 
   private fun deepLink(context: Context, path: String, requestCode: Int): PendingIntent {
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("$SCHEME://$path")).apply {
+    val scheme = resolveScheme(context.packageName)
+    val normalizedPath = if (path.startsWith("/")) path else "/$path"
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("$scheme://$normalizedPath")).apply {
       setPackage(context.packageName)
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     }

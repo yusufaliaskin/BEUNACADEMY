@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -225,6 +225,66 @@ export function HomeScreen({
   const featuredCardWidth = isMediumOrLarger ? 264 : 240;
   const featuredCardMinHeight = isMediumOrLarger ? 264 : 248;
 
+  const enrolledKeyExtractor = useCallback((item: (typeof enrolledEntries)[number]) => item.course.id, []);
+  const categoryKeyExtractor = useCallback((item: (typeof categories)[number]) => item.slug, []);
+  const courseKeyExtractor = useCallback((item: PublicCatalogCourseSummary) => item.id, []);
+
+  const renderEnrolledItem = useCallback(
+    ({ item }: { item: (typeof enrolledEntries)[number] }) => (
+      <ContinueCourseCard
+        width={continueCardWidth}
+        title={item.course.title}
+        lessonTitle={item.lastLessonTitle}
+        categoryName={item.course.category?.name}
+        categorySlug={item.course.category?.slug}
+        coverUrl={item.course.coverUrl}
+        progressPercent={item.progress.percent}
+        completedLessons={item.progress.completedLessons}
+        totalLessons={item.progress.totalLessons}
+        completed={Boolean(item.progress.completedAt)}
+        onPress={() => handleOpenEnrolled(item)}
+        testID={`home-enrolled-${item.course.id}`}
+      />
+    ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [continueCardWidth],
+  );
+
+  const renderCategoryItem = useCallback(
+    ({ item }: { item: (typeof categories)[number] }) => (
+      <View style={styles.categoryItem}>
+        <CategoryCard
+          title={item.name}
+          onPress={() => router.push({ pathname: '/(tabs)/explore', params: { category: item.slug } })}
+          testID={`home-category-${item.slug}`}
+        />
+      </View>
+    ),
+    [router],
+  );
+
+  const renderCourseItem = useCallback(
+    ({ item }: { item: PublicCatalogCourseSummary }) => (
+      <CourseCard
+        courseId={item.id}
+        variant="rail"
+        title={item.title}
+        categoryName={getDistinctCategoryLabel(item.category?.name, item.title)}
+        categorySlug={item.category?.slug ?? item.category?.name}
+        difficultyLabel={DIFFICULTY_LABELS[item.difficulty]}
+        coverUrl={item.coverUrl}
+        estimatedMinutes={item.estimatedMinutes}
+        bookmarked={Boolean(accountId && !activePublicCatalogRepo && bookmarkLookup.has(item.id))}
+        onPress={() => router.push(`/course/${activePublicCatalogRepo ? item.slug : item.id}`)}
+        onBookmarkPress={accountId && !activePublicCatalogRepo ? () => handleBookmarkPress(item) : undefined}
+        style={{ width: featuredCardWidth, minHeight: featuredCardMinHeight }}
+        testID={`home-course-${item.id}`}
+      />
+    ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [accountId, activePublicCatalogRepo, bookmarkLookup, featuredCardWidth, featuredCardMinHeight, router],
+  );
+
   return (
     <Screen
       scroll
@@ -357,27 +417,15 @@ export function HomeScreen({
                 <FlatList
                   horizontal
                   data={enrolledEntries}
-                  keyExtractor={(item) => item.course.id}
+                  keyExtractor={enrolledKeyExtractor}
                   showsHorizontalScrollIndicator={false}
                   snapToInterval={continueCardWidth + SPACING.md}
                   decelerationRate="fast"
+                  initialNumToRender={5}
+                  maxToRenderPerBatch={5}
+                  windowSize={3}
                   contentContainerStyle={[styles.railContent, { paddingRight: gutter }]}
-                  renderItem={({ item }) => (
-                    <ContinueCourseCard
-                      width={continueCardWidth}
-                      title={item.course.title}
-                      lessonTitle={item.lastLessonTitle}
-                      categoryName={item.course.category?.name}
-                      categorySlug={item.course.category?.slug}
-                      coverUrl={item.course.coverUrl}
-                      progressPercent={item.progress.percent}
-                      completedLessons={item.progress.completedLessons}
-                      totalLessons={item.progress.totalLessons}
-                      completed={Boolean(item.progress.completedAt)}
-                      onPress={() => handleOpenEnrolled(item)}
-                      testID={`home-enrolled-${item.course.id}`}
-                    />
-                  )}
+                  renderItem={renderEnrolledItem}
                 />
               </View>
             ) : !accountId && continueLearningOverride === undefined ? (
@@ -426,18 +474,13 @@ export function HomeScreen({
               <FlatList
                 horizontal
                 data={categories}
-                keyExtractor={(item) => item.slug}
+                keyExtractor={categoryKeyExtractor}
                 showsHorizontalScrollIndicator={false}
+                initialNumToRender={5}
+                maxToRenderPerBatch={5}
+                windowSize={3}
                 contentContainerStyle={[styles.railContent, { paddingRight: gutter }]}
-                renderItem={({ item }) => (
-                  <View style={styles.categoryItem}>
-                    <CategoryCard
-                      title={item.name}
-                      onPress={() => router.push({ pathname: '/(tabs)/explore', params: { category: item.slug } })}
-                      testID={`home-category-${item.slug}`}
-                    />
-                  </View>
-                )}
+                renderItem={renderCategoryItem}
               />
             </View>
           ) : null}
@@ -460,26 +503,13 @@ export function HomeScreen({
               <FlatList
                 horizontal
                 data={courses}
-                keyExtractor={(item) => item.id}
+                keyExtractor={courseKeyExtractor}
                 showsHorizontalScrollIndicator={false}
+                initialNumToRender={5}
+                maxToRenderPerBatch={5}
+                windowSize={3}
                 contentContainerStyle={[styles.railContent, { paddingRight: gutter }]}
-                renderItem={({ item }) => (
-                  <CourseCard
-                    courseId={item.id}
-                    variant="rail"
-                    title={item.title}
-                    categoryName={getDistinctCategoryLabel(item.category?.name, item.title)}
-                    categorySlug={item.category?.slug ?? item.category?.name}
-                    difficultyLabel={DIFFICULTY_LABELS[item.difficulty]}
-                    coverUrl={item.coverUrl}
-                    estimatedMinutes={item.estimatedMinutes}
-                    bookmarked={Boolean(accountId && !activePublicCatalogRepo && bookmarkLookup.has(item.id))}
-                    onPress={() => router.push(`/course/${activePublicCatalogRepo ? item.slug : item.id}`)}
-                    onBookmarkPress={accountId && !activePublicCatalogRepo ? () => handleBookmarkPress(item) : undefined}
-                    style={{ width: featuredCardWidth, minHeight: featuredCardMinHeight }}
-                    testID={`home-course-${item.id}`}
-                  />
-                )}
+                renderItem={renderCourseItem}
               />
             </View>
           ) : null}

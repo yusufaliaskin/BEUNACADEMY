@@ -102,7 +102,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   // development client and the standalone app. Standalone builds set APP_ENV=production.
   scheme: IS_INTERNAL_QA ? 'beunacademy-qa' : APP_ENV === 'production' ? 'beunacademy' : 'beunacademy-dev',
   icon: './assets/brand/app-icon.png',
-  orientation: 'portrait',
+  orientation: 'default',
   userInterfaceStyle: 'automatic',
   backgroundColor: '#0B1530',
   ios: {

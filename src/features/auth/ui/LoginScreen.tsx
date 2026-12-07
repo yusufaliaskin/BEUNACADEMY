@@ -1,6 +1,5 @@
-import React, { useContext, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import React, { useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import type { AuthProviderId } from '@/contracts/models';
@@ -12,17 +11,15 @@ import { publishAuthenticatedSession, useAuthGate } from '@/providers/AuthGateCo
 import { consumePendingProtectedPath } from '@/providers/AuthSceneBoundary';
 import { useTheme } from '@/providers/ThemeProvider';
 import { markOnboardingCompleted } from '@/features/onboarding/onboardingStorage';
-import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
-import { useMotionConfig } from '@/design-system/motion';
-import { BORDER_WIDTH, RADIUS, SPACING, getElevationStyle } from '@/design-system/tokens';
+import { RADIUS, SPACING } from '@/design-system/tokens';
 import { SocialAuthButtons } from './SocialAuthButtons';
 import { AuthLayout, AuthNotice } from './AuthLayout';
 import {
+  BottomSheet,
   Button,
   CodeInput,
   Icon,
   PasswordField,
-  SafeKeyboardContainer,
   Text,
   TextField,
 } from '@/design-system/primitives';
@@ -33,10 +30,7 @@ export interface LoginScreenProps {
 
 export function LoginScreen({ authRepo }: LoginScreenProps) {
   const router = useRouter();
-  const { colors, resolvedMode } = useTheme();
-  const { reduceMotion } = useMotionConfig();
-  const { dialogMaxWidth, height, isShortLandscape } = useWindowSizeClass();
-  const insets = useContext(SafeAreaInsetsContext) ?? { top: 0, right: 0, bottom: 0, left: 0 };
+  const { colors } = useTheme();
   const { setSessionState, setRestoreError } = useAuthGate();
   const appServices = useOptionalAppServices();
   const repo = useMemo(() => authRepo ?? appServices?.auth ?? new SupabaseAuthRepository(), [authRepo, appServices]);
@@ -268,71 +262,38 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
         />
       </AuthLayout>
 
-      <Modal
+      <BottomSheet
         visible={Boolean(mfaFactorId)}
-        transparent
-        animationType={reduceMotion ? 'none' : 'fade'}
-        onRequestClose={() => void handleMfaCancel()}
+        title="İki Aşamalı Doğrulama"
+        onClose={() => void handleMfaCancel()}
+        testID="login-mfa-modal"
       >
-        <SafeKeyboardContainer>
-          <View
-            style={[
-              styles.mfaBackdrop,
-              {
-                backgroundColor: colors.scrim,
-                paddingTop: Math.max(insets.top, isShortLandscape ? SPACING.md : SPACING.xl),
-                paddingBottom: Math.max(insets.bottom, isShortLandscape ? SPACING.md : SPACING.xl),
-                paddingHorizontal: isShortLandscape ? SPACING.md : SPACING.xl,
-              },
-            ]}
-          >
-            <View
-              accessibilityViewIsModal
-              testID="login-mfa-modal"
-              style={[
-                styles.mfaDialog,
-                getElevationStyle('elevated', resolvedMode),
-                {
-                  maxWidth: dialogMaxWidth,
-                  maxHeight: Math.max(260, height - Math.max(insets.top + insets.bottom, SPACING.xxxl * 2)),
-                  backgroundColor: colors.surfaceElevated,
-                  borderColor: colors.border.subtle,
-                  borderRadius: RADIUS.dialog,
-                },
-              ]}
-            >
-              <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.mfaCard}>
-                <View style={[styles.mfaIconBadge, { backgroundColor: colors.brand.soft }]}>
-                  <Icon name="shield-checkmark-outline" size={24} color={colors.brand.primary} />
-                </View>
-                <Text variant="sectionTitle" align="center">İki Aşamalı Doğrulama</Text>
-                <Text variant="body" tone="secondary" align="center">
-                  Kimlik doğrulayıcı uygulamanızdaki 6 haneli kodu girin.
-                </Text>
-                <CodeInput
-                  length={6}
-                  label="Doğrulama kodu"
-                  value={mfaCode}
-                  onChangeText={setMfaCode}
-                  error={mfaError}
-                  reserveMessageSpace
-                  testID="login-mfa-code-input"
-                />
-                <Button
-                  label="Doğrula"
-                  variant="primary"
-                  size="lg"
-                  fullWidth
-                  loading={mfaBusy}
-                  disabled={mfaBusy || mfaCode.trim().length < 6}
-                  onPress={() => void handleMfaVerify()}
-                />
-                <Button label="Vazgeç" variant="ghost" size="md" fullWidth onPress={() => void handleMfaCancel()} />
-              </ScrollView>
-            </View>
-          </View>
-        </SafeKeyboardContainer>
-      </Modal>
+        <View style={[styles.mfaIconBadge, { backgroundColor: colors.brand.soft }]}>
+          <Icon name="shield-checkmark-outline" size={24} color={colors.brand.primary} />
+        </View>
+        <Text variant="body" tone="secondary" align="center">
+          Kimlik doğrulayıcı uygulamanızdaki 6 haneli kodu girin.
+        </Text>
+        <CodeInput
+          length={6}
+          label="Doğrulama kodu"
+          value={mfaCode}
+          onChangeText={setMfaCode}
+          error={mfaError}
+          reserveMessageSpace
+          testID="login-mfa-code-input"
+        />
+        <Button
+          label="Doğrula"
+          variant="primary"
+          size="lg"
+          fullWidth
+          loading={mfaBusy}
+          disabled={mfaBusy || mfaCode.trim().length < 6}
+          onPress={() => void handleMfaVerify()}
+        />
+        <Button label="Vazgeç" variant="ghost" size="md" fullWidth onPress={() => void handleMfaCancel()} />
+      </BottomSheet>
     </>
   );
 }
@@ -354,19 +315,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: SPACING.xs,
     marginTop: SPACING.xs,
-  },
-  mfaBackdrop: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mfaDialog: {
-    width: '100%',
-    borderWidth: BORDER_WIDTH.thin,
-    padding: SPACING.xl,
-  },
-  mfaCard: {
-    gap: SPACING.md,
   },
   mfaIconBadge: {
     width: 48,

@@ -20,13 +20,22 @@ export default function StudioLayout() {
   const profile = useProfile(repo, session?.user.id ?? null);
 
   if (profile.isLoading) {
-    return <Screen contentStyle={styles.center}><Skeleton height={120} /></Screen>;
+    return (
+      <Screen contentStyle={styles.center}>
+        <Header title="Yönetim" showBack onBack={() => router.back()} />
+        <Skeleton height={56} />
+        <Skeleton height={120} />
+      </Screen>
+    );
   }
   if (profile.error || profile.data?.role !== 'admin') {
     return (
       <Screen contentStyle={styles.center}>
         <Header title="Yönetim" showBack onBack={() => router.back()} />
-        <ErrorState message="Bu alan yalnızca yetkili yöneticilere açıktır." />
+        <ErrorState
+          message="Bu alan yalnızca yetkili yöneticilere açıktır."
+          onRetry={profile.error ? () => void profile.refetch() : undefined}
+        />
       </Screen>
     );
   }

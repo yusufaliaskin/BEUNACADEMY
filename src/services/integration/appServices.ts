@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from '@/config/env';
+import { AppError } from '@/contracts/errors';
 import type {
   AuthSession,
   DeviceTokenRegistration,
@@ -31,6 +32,7 @@ import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfi
 import type { StudioAdminRepository } from '@/features/studio/data/studioAdminRepository';
 import { SupabaseStudioRepository } from '@/features/studio/data/supabaseStudioRepository';
 import { AccountScopeManager } from '@/services/auth/accountScope';
+import { bumpSupabaseTransportEpoch } from '@/services/supabase/client';
 import { generateCorrelationId, mapSupabaseError } from '@/services/supabase/errorMapper';
 
 export interface StructuredLogEntry {
@@ -173,7 +175,15 @@ export function createAppServices(options: CreateAppServicesOptions = {}): AppSe
     options.queryClient ??
     new QueryClient({
       defaultOptions: {
-        queries: { retry: 1, staleTime: 30_000 },
+        queries: {
+          retry: (failureCount, error) => {
+            if (failureCount >= 1) return false;
+            if (error instanceof AppError && !error.retryable) return false;
+            return true;
+          },
+          staleTime: 30_000,
+          gcTime: 5 * 60_000,
+        },
       },
     });
 
@@ -220,6 +230,35 @@ export function createAppServices(options: CreateAppServicesOptions = {}): AppSe
   const profile = new SupabaseProfileRepository({ client: options.client, accountScope, queryClient });
   const studio = new SupabaseStudioRepository({ client: options.client, accountScope });
 
+  const evictPrivateNonAccountQueries = (targetClient: QueryClient) => {
+    bumpSupabaseTransportEpoch();
+    clearLessonCourseContextCache();
+    // Evict private/role-scoped non-['account', ...] queries so account switches
+    // and logouts never replay User A's studio, quiz, or progress state to User B.
+    const isPrivateNonAccountQuery = (query: { queryKey: readonly unknown[] }) => {
+      const [root, second] = query.queryKey;
+      if (
+        root === 'studio' ||
+        root === 'quiz-history' ||
+        root === 'quiz-practice' ||
+        root === 'learning-paths' ||
+        root === 'mini-projects' ||
+        root === 'announcements'
+      ) {
+        return true;
+      }
+      return root === 'catalog-browse' && second === 'supabase';
+    };
+    void targetClient.cancelQueries({ predicate: isPrivateNonAccountQuery });
+    targetClient.removeQueries({ predicate: isPrivateNonAccountQuery });
+  };
+
+  // Register on AccountScopeManager so direct transitions from SupabaseAuthRepository
+  // atomically bump the transport epoch and evict private non-account queries too.
+  const unsubscribeTransition = accountScope.onTransition((_nextAccountId, targetClient) => {
+    evictPrivateNonAccountQueries(targetClient ?? queryClient);
+  });
+
   return {
     accountScope,
     queryClient,
@@ -250,7 +289,11 @@ export function createAppServices(options: CreateAppServicesOptions = {}): AppSe
       await notifications.registerDeviceToken(registration);
     },
     async dispose() {
+      unsubscribeTransition();
+      void queryClient.cancelQueries();
       queryClient.clear();
+      clearLessonCourseContextCache();
+      bumpSupabaseTransportEpoch();
     },
   };
 }
