@@ -16,7 +16,7 @@ Canonical product version. Tek ürün, tek repository.
 
 ### Changed
 - Görünen ad her yerde `BEÜN Academy`; internal test yalnız paket kimliğinde (`.qa`).
-- Sürüm tek kaynaktan 0.1.2; Android versionCode 4 (Waves 1–7 UI/a11y, çevrimdışı önbellek, dinamik widget/kısayol ve güvenlik sertleştirmeleriyle yeniden derlendi).
+- Sürüm tek kaynaktan 0.1.2; Android versionCode 5 (gerçek cihaz P0/P1 düzeltmeleri: `BeunLiquidGlassView.kt` yerleşim düzeltmesi, `BeunTabBar.android.tsx` statik yüzey, `timedFetch` / `AuthGateContext` giriş donması düzeltmesi, misafir veri izolasyonu ve `#0032A0` kurumsal mavi kök tokenları ile yeniden derlendi).
 - Splash/intro katmanı sınırlı JS temizliği ve watchdog ile kapanır.
 - Android tab bar klavye olaylarında unmount edilmez; güvenli alan insetlerini kullanır.
 - İzin seti küçültüldü: kamera, mikrofon, geniş depolama, overlay ve badge izinleri kaldırıldı.

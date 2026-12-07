@@ -1,6 +1,6 @@
 # Project Status
 
-Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 4
+Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 5
 
 ## Gates
 
@@ -8,7 +8,7 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 4
 |---|---|---|
 | G0 Existing project preserved | PASS | Previous commits preserved; source consolidated, nothing reset |
 | G1 Repository clean/organized | PASS (canonical artifacts) | `artifacts/release/` + `artifacts/verification/` updated; `artifacts/v15/` removed; APKs/ZIPs stay out of Git |
-| G2 Version 0.1.2 consistent | PASS | package/app config/Android/About normalized (`versionCode: 4`) |
+| G2 Version 0.1.2 consistent | PASS | package/app config/Android/About normalized (`versionCode: 5`) |
 | G3 Branding | PASS (source) | BEÜN Academy label, safe-zone icons; launcher masks NOT_RUN_DEVICE |
 | G4 Secure persistent session | SOURCE PASS | unit tests; native lifecycle NOT_RUN_DEVICE |
 | G5 Splash/startup | SOURCE PASS | watchdog + bounded intro; device NOT_RUN_DEVICE |
@@ -26,7 +26,7 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 4
 | G17 Security regression | PASS | Jest/contracts, manifest review |
 | G18 Performance measured | NOT_RUN_DEVICE | no release-device baseline |
 | G19 Memory/battery | NOT_RUN_DEVICE | no device profiling |
-| G20 Standalone APK | PASS (internal) | fresh `versionCode: 4` APK + embedded Hermes bundle verified via `verify-apk.cjs` |
+| G20 Standalone APK | PASS (internal) | fresh `versionCode: 5` APK + embedded Hermes bundle verified via `verify-apk.cjs` (14/14) |
 | G21 Production signing | BLOCKED_EXTERNAL | needs user-approved keystore |
 | G22 GitHub update pipeline | PARTIAL | workflow exists; signing secrets pending |
 | G23 Physical Android QA | NOT_RUN_DEVICE | no ADB device |
@@ -34,16 +34,18 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 4
 
 ## Current automated baseline
 
-- TypeScript 0 errors; ESLint 0 errors; Jest 520 tests PASS (Wave 7 baseline) + config/native plugin tests (10/10 PASS after `versionCode: 4` bump).
+- TypeScript 0 errors; ESLint 0 errors; Jest 89/89 suites, 553/553 tests PASS (Wave 2 remediation baseline) + config/native plugin tests (`__tests__/native/native-plugins-and-config.test.ts` 6/6 PASS after `versionCode: 5` bump).
+- P0/P1 real-device remediations included in this build: Kotlin `BeunLiquidGlassView.kt` layout fix, `BeunTabBar.android.tsx` static surface, `timedFetch` / `AuthGateContext` login-freeze fix, Guest Data Isolation, and `#0032A0` corporate blue root tokens.
 - Web responsive & accessibility audit: 0 responsive overflows, 0 missing input labels, 0 `<44dp` touch targets.
-- 0.1.2 internal APK: `artifacts/release/BEUN-Academy.apk`, 39,070,276 bytes,
-  SHA-256 `b40d35b6604d5cffd725416f047f771d7728e6e6310340c74d18695aff1f3a81`,
-  package `dev.beun.academy.qa` (internal test), versionCode 4, label `BEÜN Academy`,
+- 0.1.2 internal APK: `artifacts/release/BEUN-Academy.apk`, 39,090,100 bytes,
+  SHA-256 `b631a18a9293c97318d7da594d2e8ccba6c82968f886b2eaf03fe49e330d4dd1`,
+  package `dev.beun.academy.qa` (internal test), versionCode 5, label `BEÜN Academy`,
   debug certificate `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`,
   arm64-v8a, minSdk 24 / targetSdk 36, `debuggable: false`,
-  embedded Hermes bundle (`6,631,244` bytes, magic `C6-1F-BC-03-C1-03-19-1F`), 4 widget receivers + `shortcuts.xml`.
+  embedded Hermes bundle (`6,651,068` bytes), 4 widget receivers + `shortcuts.xml` + `Ionicons.ttf`.
 - Verification: `artifacts/verification/verification.json` + `report.md` (`verify-apk.cjs` 14/14 fail-closed checks PASS; legacy `verify-internal-qa.ps1` still expects superseded `Academy QA` label).
-- Update manifest: `artifacts/release/update-manifest.json` (channel `internal-test`, `versionCode: 4`) + `artifacts/release/SHA256SUMS.txt`.
+- Physical device re-verification: `NOT_RUN_DEVICE` (`adb devices -l` empty). External blockers (`BLOCKED_EXTERNAL`): Firebase/EAS credentials, hosted `push_devices` migration approval, production keystore, and public release.
+- Update manifest: `artifacts/release/update-manifest.json` (channel `internal-test`, `versionCode: 5`) + `artifacts/release/SHA256SUMS.txt`.
 
 ## Repository consolidation
 

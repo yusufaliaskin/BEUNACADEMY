@@ -116,7 +116,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: DEV_BUNDLE_IDENTIFIER,
-    versionCode: 4,
+    versionCode: 5,
     permissions: ANDROID_PERMISSIONS,
     blockedPermissions: BLOCKED_ANDROID_PERMISSIONS,
     adaptiveIcon: {
