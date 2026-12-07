@@ -13,7 +13,7 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 3
 | G4 Secure persistent session | SOURCE PASS | unit tests; native lifecycle NOT_RUN_DEVICE |
 | G5 Splash/startup | SOURCE PASS | watchdog + bounded intro; device NOT_RUN_DEVICE |
 | G6 Navbar/navigation | SOURCE PASS | persistent tab bar; device NOT_RUN_DEVICE |
-| G7 All screens reviewed | PARTIAL | P0 chrome/new surfaces; full native visual pass NOT_RUN_DEVICE |
+| G7 All screens reviewed | PARTIAL | source inventory in SCREEN_COVERAGE (78 routes); responsive harness started but produced no result (BLOCKED_ENVIRONMENT); native visual pass NOT_RUN_DEVICE |
 | G8 Light/dark | NOT_RUN_DEVICE | tokens in place |
 | G9 Responsive/safe area | NOT_RUN_DEVICE | token/safe-area contracts in place |
 | G10 Motion | PARTIAL | existing presets; device NOT_RUN_DEVICE |
