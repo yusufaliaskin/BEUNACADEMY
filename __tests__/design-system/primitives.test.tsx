@@ -39,8 +39,8 @@ import {
 } from '@/design-system/primitives';
 
 jest.mock('react-native-reanimated', () => {
-  const View = jest.requireActual<typeof import('react-native')>('react-native').View;
-  return { __esModule: true, default: { View, createAnimatedComponent: (component: unknown) => component }, useAnimatedStyle: (fn: () => unknown) => fn(),
+  const { View, Image } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { __esModule: true, default: { View, Image, createAnimatedComponent: (component: unknown) => component }, useAnimatedStyle: (fn: () => unknown) => fn(),
     useSharedValue: (value: number) => ({ value, set: jest.fn() }), useReducedMotion: () => false,
     withTiming: (value: number) => value, withSpring: (value: number) => value, cancelAnimation: jest.fn(),
     FadeIn: { duration: () => ({}) }, FadeOut: { duration: () => ({}) }, FadeInDown: { duration: () => ({}) },

@@ -3,12 +3,14 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { fillLogin, loadEnv, navigate, resolvePlaywright } = require('./v15-hosted-smoke.cjs');
+const { fillLogin, loadEnv, navigate } = require('./v15-hosted-smoke.cjs');
+const { resolvePlaywright } = require('./playwright-resolver.cjs');
 
 const WEB = new URL(process.env.QA_WEB_ORIGIN || 'http://localhost:18082').origin;
+const SMOKE_ONLY = process.env.QA_SMOKE_ONLY === '1';
 const OUTPUT = path.resolve(__dirname, '../../artifacts/v15/audit');
-const WIDTHS = [320, 360, 375, 390, 393, 412, 430, 480, 768, 1024];
-const THEMES = ['light', 'dark'];
+const WIDTHS = SMOKE_ONLY ? [390, 768] : [320, 360, 375, 390, 393, 412, 430, 480, 768, 1024];
+const THEMES = SMOKE_ONLY ? ['light'] : ['light', 'dark'];
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const PUBLIC_ROUTES = [
   ['home', '/home', '[data-testid="tab-slot-home"]', '[data-testid^="home-course-"]'],
@@ -416,8 +418,22 @@ async function auditAxe(AxeBuilder, page) {
     incomplete: rules(result.incomplete), passedRules: result.passes.length, inapplicableRules: result.inapplicable.length };
 }
 
+async function checkOriginReachable(origin) {
+  try {
+    const response = await fetch(origin, { method: 'GET', signal: AbortSignal.timeout(3500) });
+    if (response.status >= 500) {
+      return { ok: false, reason: `HTTP ${response.status}` };
+    }
+    return { ok: true, status: response.status };
+  } catch (error) {
+    const code = error?.cause?.code || error?.code || error?.name || 'UNREACHABLE';
+    return { ok: false, reason: String(code) };
+  }
+}
+
 async function runMatrix(browser, AxeBuilder, responsive, accessibility) {
-  for (const [role, routes] of Object.entries(ROUTES)) {
+  const activeRoles = SMOKE_ONLY ? [['guest', ROUTES.guest]] : Object.entries(ROUTES);
+  for (const [role, routes] of activeRoles) {
     const context = await browser.newContext({
       viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, colorScheme: 'light', reducedMotion: 'reduce',
     });
@@ -469,23 +485,41 @@ async function main() {
   fs.mkdirSync(OUTPUT, { recursive: true });
   const responsive = [];
   const accessibility = [];
-  const meta = { generatedAt: new Date().toISOString(), platform: 'Expo Web / Chromium',
-    origin: WEB, widths: WIDTHS, themes: THEMES, expectedCases: Object.values(ROUTES).flat().length * WIDTHS.length * THEMES.length,
-    themeControl: 'Chromium color scheme and browser-only user_settings GET theme override' };
+  const activeRoutes = SMOKE_ONLY ? ROUTES.guest : Object.values(ROUTES).flat();
+  const meta = {
+    generatedAt: new Date().toISOString(),
+    platform: 'Expo Web / Chromium (Web Responsive/A11y helper evidence — not native Android proof)',
+    evidenceScope: 'WEB_RESPONSIVE_A11Y_HELPER',
+    smokeOnly: SMOKE_ONLY,
+    origin: WEB,
+    widths: WIDTHS,
+    themes: THEMES,
+    expectedCases: activeRoutes.length * WIDTHS.length * THEMES.length,
+    themeControl: 'Chromium color scheme and browser-only user_settings GET theme override',
+  };
   let selectedEngine = null;
   let fatal = null;
-  try {
-    const AxeBuilder = findAxe();
-    selectedEngine = AxeBuilder ? '@axe-core/playwright' : 'dom-fallback';
-    const { chromium } = resolvePlaywright();
-    const browser = await chromium.launch({ headless: true, channel: process.env.PW_CHANNEL || undefined });
+  const preflight = await checkOriginReachable(WEB);
+  if (!preflight.ok) {
+    fatal = 'QA_WEB_ORIGIN_UNREACHABLE';
+    console.error(
+      `[responsiveness/a11y] Preflight failed: ${WEB} is unreachable (${preflight.reason}). ` +
+      `Start Expo Web on ${WEB} (e.g. npx expo start --web --port 18082) or set QA_WEB_ORIGIN before running.`,
+    );
+  } else {
     try {
-      await runMatrix(browser, AxeBuilder, responsive, accessibility);
-    } finally {
-      await browser.close();
+      const AxeBuilder = findAxe();
+      selectedEngine = AxeBuilder ? '@axe-core/playwright' : 'dom-fallback';
+      const { chromium } = resolvePlaywright();
+      const browser = await chromium.launch({ headless: true, channel: process.env.PW_CHANNEL || undefined });
+      try {
+        await runMatrix(browser, AxeBuilder, responsive, accessibility);
+      } finally {
+        await browser.close();
+      }
+    } catch {
+      fatal = 'BROWSER_OR_HARNESS_FAILURE';
     }
-  } catch {
-    fatal = 'BROWSER_OR_HARNESS_FAILURE';
   }
   const write = (file, data) => {
     fs.writeFileSync(path.join(OUTPUT, file), `${JSON.stringify(data, null, 2)}\n`);

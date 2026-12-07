@@ -27,4 +27,5 @@ export {
   type UseAccordionMotionOptions,
   type UseProgressMotionOptions,
 } from './usePresetMotions';
+export { useFadeInMotion } from './useFadeInMotion';
 export { AnimatedPresence, type AnimatedPresenceProps } from './AnimatedPresence';

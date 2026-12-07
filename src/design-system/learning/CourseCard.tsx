@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Animated as RNAnimated, PixelRatio, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import React, { useState } from 'react';
+import { PixelRatio, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
@@ -11,7 +11,7 @@ import {
   SPACING,
   getElevationStyle,
 } from '@/design-system/tokens';
-import { useMotionConfig, usePressMotion } from '@/design-system/motion';
+import { useFadeInMotion, usePressMotion } from '@/design-system/motion';
 import { IconButton } from '@/design-system/primitives/IconButton';
 import { Progress } from '@/design-system/primitives/Progress';
 import { Text } from '@/design-system/primitives/Text';
@@ -85,10 +85,8 @@ export function CourseCard({
   style,
 }: CourseCardProps) {
   const { colors, resolvedMode } = useTheme();
-  const { reduceMotion, durationFor } = useMotionConfig();
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const pressMotion = usePressMotion({ disabled: !onPress });
-  const [imageOpacity] = useState(() => new RNAnimated.Value(0));
   const pixelRatio = PixelRatio.get();
   const coverWidth: 320 | 640 | 960 = variant === 'list'
     ? 320
@@ -98,24 +96,8 @@ export function CourseCard({
         ? 640
         : 320;
   const resolvedCoverUrl = courseCoverVariant(coverUrl, coverWidth);
-  useEffect(() => {
-    imageOpacity.setValue(0);
-    return () => {
-      imageOpacity.stopAnimation();
-    };
-  }, [resolvedCoverUrl, imageOpacity]);
-
-  const fadeInCover = () => {
-    if (reduceMotion) {
-      imageOpacity.setValue(1);
-      return;
-    }
-    RNAnimated.timing(imageOpacity, {
-      toValue: 1,
-      duration: durationFor('contentReveal'),
-      useNativeDriver: true,
-    }).start();
-  };
+  const coverFade = useFadeInMotion(resolvedCoverUrl);
+  const fadeInCover = coverFade.reveal;
 
   const showCoverImage = Boolean(resolvedCoverUrl && failedCoverUrl !== resolvedCoverUrl);
   const coverTestID = testID ? `${testID}-cover-image` : 'course-card-cover-image';
@@ -154,13 +136,13 @@ export function CourseCard({
           <View aria-hidden={Platform.OS === 'web' ? true : undefined} style={styles.listThumb}>
             <CourseCover aspectRatio={1} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} compact testID={`${coverTestID}-fallback`} />
             {showCoverImage && resolvedCoverUrl ? (
-              <RNAnimated.Image
+              <Animated.Image
                 testID={coverTestID}
                 source={{ uri: resolvedCoverUrl }}
-                style={[styles.coverFill, { borderRadius: RADIUS.md, opacity: imageOpacity }]}
+                style={[styles.coverFill, { borderRadius: RADIUS.md }, coverFade.animatedStyle]}
                 resizeMode="cover"
                 onLoad={fadeInCover}
-                onError={() => { imageOpacity.setValue(0); setFailedCoverUrl(resolvedCoverUrl); }}
+                onError={() => { coverFade.hide(); setFailedCoverUrl(resolvedCoverUrl); }}
               />
             ) : null}
           </View>
@@ -258,13 +240,13 @@ export function CourseCard({
           <View style={styles.coverInner}>
             <CourseCover aspectRatio={16 / 9} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} testID={`${coverTestID}-fallback`} />
             {showCoverImage && resolvedCoverUrl ? (
-              <RNAnimated.Image
+              <Animated.Image
                 testID={coverTestID}
                 source={{ uri: resolvedCoverUrl }}
-                style={[styles.coverFill, { borderRadius: RADIUS.md, opacity: imageOpacity }]}
+                style={[styles.coverFill, { borderRadius: RADIUS.md }, coverFade.animatedStyle]}
                 resizeMode="cover"
                 onLoad={fadeInCover}
-                onError={() => { imageOpacity.setValue(0); setFailedCoverUrl(resolvedCoverUrl); }}
+                onError={() => { coverFade.hide(); setFailedCoverUrl(resolvedCoverUrl); }}
               />
             ) : null}
           </View>

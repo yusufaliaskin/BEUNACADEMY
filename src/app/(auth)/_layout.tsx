@@ -2,7 +2,7 @@ import React from 'react';
 import { Stack } from 'expo-router';
 import { useTheme } from '@/providers/ThemeProvider';
 
-export default function AuthLayout() {
+export default function AuthRouteLayout() {
   const { colors } = useTheme();
   return (
     <Stack

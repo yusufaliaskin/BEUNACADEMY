@@ -1,5 +1,15 @@
 import React, { useEffect, useId, useState } from 'react';
-import { Animated, AppState, Easing, StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
+import { AppState, StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  interpolate,
+  makeMutable,
+  useAnimatedStyle,
+  withRepeat,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useMotionConfig } from '@/design-system/motion';
@@ -17,9 +27,18 @@ export interface SkeletonProps {
 }
 
 // One shared driver keeps every visible skeleton in phase and avoids per-element timers.
-const shimmer = new Animated.Value(0);
+function createShimmerValue(): SharedValue<number> {
+  if (typeof makeMutable === 'function') return makeMutable(0);
+  // Minimal stand-in for environments with a partial Reanimated mock (never used on device).
+  const fallback = { value: 0, get: () => fallback.value, set: (next: unknown) => { if (typeof next === 'number') fallback.value = next; } };
+  return fallback as unknown as SharedValue<number>;
+}
+
+// UI-thread, time-based (frame-rate independent) 0..1..0 pulse.
+const shimmer = createShimmerValue();
+const SHIMMER_HALF_CYCLE_MS = 750;
 let subscribers = 0;
-let loop: Animated.CompositeAnimation | null = null;
+let loop = false;
 
 function publishDriverState() {
   if (process.env.NODE_ENV === 'production' || typeof globalThis === 'undefined') return;
@@ -31,24 +50,24 @@ function publishDriverState() {
 
 function startLoop() {
   if (loop) return;
-  shimmer.setValue(0);
-  loop = Animated.loop(
-    Animated.timing(shimmer, {
-      toValue: 1,
-      duration: 1500,
-      easing: Easing.inOut(Easing.ease),
-      useNativeDriver: true,
-    }),
+  loop = true;
+  cancelAnimation(shimmer);
+  shimmer.set(0);
+  shimmer.set(
+    withRepeat(
+      withTiming(1, { duration: SHIMMER_HALF_CYCLE_MS, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      true,
+    ),
   );
-  loop.start();
   publishDriverState();
 }
 
 function stopLoop() {
   if (!loop) return;
-  loop.stop();
-  loop = null;
-  shimmer.setValue(0);
+  loop = false;
+  cancelAnimation(shimmer);
+  shimmer.set(0);
   publishDriverState();
 }
 
@@ -114,7 +133,9 @@ export function Skeleton({
     return subscribeShimmer();
   }, [isShimmerActive]);
 
-  const opacity = shimmer.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.12, 0.5, 0.12] });
+  const pulseStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(shimmer.value, [0, 1], [0.12, 0.5]),
+  }));
 
   return (
     <View
@@ -145,7 +166,7 @@ export function Skeleton({
         <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gradientId})`} />
       </Svg>
       {isShimmerActive ? (
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.pulse, { opacity, backgroundColor: colors.surfaceElevated }]} />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.pulse, { backgroundColor: colors.surfaceElevated }, pulseStyle]} />
       ) : null}
     </View>
   );

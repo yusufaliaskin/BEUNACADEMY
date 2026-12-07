@@ -3,7 +3,7 @@
 /** V12.5 responsive audit for student/guest/admin routes. */
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require(process.env.PW_PATH || 'playwright');
+const { chromium } = require('./playwright-resolver.cjs').resolvePlaywright();
 
 const WEB = (process.env.QA_WEB_ORIGIN || 'http://localhost:18082').replace(/\/$/, '');
 const OUT = path.join(__dirname, '..', '..', 'artifacts', 'frontend-visual-review', 'v13f', 'responsive');

@@ -1,12 +1,13 @@
 import React from 'react';
 import {
+  Platform,
   ScrollView,
   StyleSheet,
   View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { getScrollBottomPadding, SPACING } from '@/design-system/tokens';
@@ -21,9 +22,30 @@ export interface ScreenProps {
   maxWidth?: ScreenMaxWidthPreset | number;
   tabBarHeight?: number;
   safeBottomInset?: number;
+  /**
+   * 'auto' (default): on Android edge-to-edge, stack screens that neither include the
+   * 'bottom' edge nor pass explicit clearance (tabBarHeight/safeBottomInset) reserve the
+   * system navigation bar inset. Tab screens that pass tabBarHeight are never double-padded.
+   * 'none' opts out entirely.
+   */
+  bottomInset?: 'auto' | 'none';
   contentStyle?: StyleProp<ViewStyle>;
   style?: StyleProp<ViewStyle>;
   testID?: string;
+}
+
+export function resolveAutoBottomInset(input: {
+  mode: 'auto' | 'none';
+  os: string;
+  edges: readonly Edge[];
+  tabBarHeight: number;
+  safeBottomInset: number;
+  systemBottom: number;
+}): number {
+  if (input.mode === 'none' || input.os !== 'android') return 0;
+  if (input.edges.includes('bottom')) return 0;
+  if (input.tabBarHeight > 0 || input.safeBottomInset > 0) return 0;
+  return Math.max(0, input.systemBottom);
 }
 
 export function Screen({
@@ -34,12 +56,15 @@ export function Screen({
   maxWidth = 'content',
   tabBarHeight = 0,
   safeBottomInset = 0,
+  bottomInset = 'auto',
   contentStyle,
   style,
   testID,
 }: ScreenProps) {
   const { colors } = useTheme();
   const metrics = useWindowSizeClass();
+  // Context read (not the throwing hook) keeps Screen usable outside a SafeAreaProvider.
+  const insets = React.useContext(SafeAreaInsetsContext);
   const padX = horizontalPadding ? metrics.gutter : 0;
 
   const resolvedMaxWidth =
@@ -64,9 +89,18 @@ export function Screen({
     : undefined;
 
   const sectionGap = metrics.isShortLandscape ? SPACING.md : SPACING.lg;
-  const hasExplicitBottomClearance = tabBarHeight > 0 || safeBottomInset > 0;
+  const autoBottomInset = resolveAutoBottomInset({
+    mode: bottomInset,
+    os: Platform.OS,
+    edges,
+    tabBarHeight,
+    safeBottomInset,
+    systemBottom: insets?.bottom ?? 0,
+  });
+  const effectiveSafeBottom = safeBottomInset + autoBottomInset;
+  const hasExplicitBottomClearance = tabBarHeight > 0 || effectiveSafeBottom > 0;
   const nonScrollBottomPadding = hasExplicitBottomClearance
-    ? getScrollBottomPadding(tabBarHeight, safeBottomInset)
+    ? getScrollBottomPadding(tabBarHeight, effectiveSafeBottom)
     : 0;
 
   return (
@@ -83,7 +117,7 @@ export function Screen({
             styles.scrollContent,
             {
               paddingHorizontal: padX,
-              paddingBottom: getScrollBottomPadding(tabBarHeight, safeBottomInset),
+              paddingBottom: getScrollBottomPadding(tabBarHeight, effectiveSafeBottom),
               gap: sectionGap,
             },
             adaptiveContainerStyle,

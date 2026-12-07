@@ -3,7 +3,7 @@
 /** V14 responsive checks for the redesigned auth screens and compact Home carousel. */
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require(process.env.PW_PATH || 'playwright');
+const { chromium } = require('./playwright-resolver.cjs').resolvePlaywright();
 
 const WEB = 'http://localhost:18082';
 const ROOT = path.join(__dirname, '..', '..');

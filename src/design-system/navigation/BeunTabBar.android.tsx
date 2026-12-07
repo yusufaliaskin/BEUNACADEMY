@@ -9,6 +9,8 @@ import { isNativeGlassAvailable } from '../../../modules/beun-liquid-glass/src';
  */
 export function BeunTabBar(props: BottomTabBarProps) {
   const { liquidGlassMode } = useTheme();
-  const glassEnabled = liquidGlassMode !== 'flat' && isNativeGlassAvailable();
+  // Native AGSL refraction stays opt-in (REFRACTION_DEVICE_PENDING): only 'full' mode enables it.
+  // 'flat' and 'reduced' use the lightweight JS fallback (no extra overdraw layers).
+  const glassEnabled = liquidGlassMode === 'full' && isNativeGlassAvailable();
   return <FloatingCapsuleTabBar {...props} glassEnabled={glassEnabled} />;
 }

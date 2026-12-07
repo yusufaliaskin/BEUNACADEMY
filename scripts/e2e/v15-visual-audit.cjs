@@ -13,24 +13,8 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const os = require('node:os');
 const { execSync } = require('node:child_process');
-
-function resolvePlaywright() {
-  if (process.env.PW_PATH) return require(process.env.PW_PATH);
-  try {
-    return require('playwright');
-  } catch (_) {
-    const npxDir = path.join(os.homedir(), 'AppData', 'Local', 'npm-cache', '_npx');
-    if (fs.existsSync(npxDir)) {
-      for (const entry of fs.readdirSync(npxDir)) {
-        const candidate = path.join(npxDir, entry, 'node_modules', 'playwright');
-        if (fs.existsSync(candidate)) return require(candidate);
-      }
-    }
-    throw new Error('Playwright module not found. Set PW_PATH env var.');
-  }
-}
+const { resolvePlaywright } = require('./playwright-resolver.cjs');
 
 const { chromium } = resolvePlaywright();
 

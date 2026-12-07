@@ -21,6 +21,8 @@ import { AccountScopeManager, defaultAccountScopeManager } from '@/services/auth
 import { clearCachedSession, readCachedSession, writeCachedSession } from '@/services/auth/sessionCache';
 import { authCallbackUrl, PkceReplayTracker, validateAuthRedirectUrl, validatePkceCallback } from '@/services/auth/pkce';
 import { getSupabaseClient } from '@/services/supabase/client';
+import { revokePushRegistration } from '@/services/device/pushRegistration';
+import { clearWidgetsForSignedOut } from '@/services/device/widgetSync';
 import {
   generateCorrelationId,
   logSafeError,
@@ -80,6 +82,14 @@ function isNetworkFailure(caught: unknown): boolean {
   }
   const mapped = mapSupabaseError(caught);
   return mapped.code === 'NETWORK';
+}
+
+function clearWidgetsBestEffort(): void {
+  try {
+    clearWidgetsForSignedOut();
+  } catch {
+    // Widget cleanup is best effort and must never block logout.
+  }
 }
 
 /** Refresh a little before expiry so a cold start does not race the expiry boundary. */
@@ -816,6 +826,7 @@ export class SupabaseAuthRepository implements AuthRepository {
   async signOut(_options?: { readonly clearPendingOnConfirm?: boolean }): Promise<Result<void>> {
     const clientRes = this.resolveClient();
     if (!clientRes.ok) {
+      clearWidgetsBestEffort();
       this.accountScope.transitionAccount(null, this.queryClient);
       return clientRes;
     }
@@ -824,7 +835,6 @@ export class SupabaseAuthRepository implements AuthRepository {
       // Revoke while the JWT is still valid so a signed-out device stops receiving
       // pushes for this account immediately. Failure here must never block logout.
       try {
-        const { revokePushRegistration } = await import('@/services/device/pushRegistration');
         await revokePushRegistration(clientRes.data);
       } catch {
         // Best effort.
@@ -844,6 +854,8 @@ export class SupabaseAuthRepository implements AuthRepository {
       const mapped = mapSupabaseError(caught);
       logSafeError(mapped);
       return err(mapped);
+    } finally {
+      clearWidgetsBestEffort();
     }
   }
 

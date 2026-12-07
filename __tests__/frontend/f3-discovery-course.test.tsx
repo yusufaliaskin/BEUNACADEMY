@@ -51,6 +51,7 @@ jest.mock('react-native-reanimated', () => {
     __esModule: true,
     default: {
       View: actualView,
+      Image: jest.requireActual<typeof import('react-native')>('react-native').Image,
       createAnimatedComponent: (Comp: React.ComponentType<unknown>) => Comp,
     },
     useSharedValue: (initial: number) => ({

@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Animated as RNAnimated, Platform, Pressable, StyleSheet, View } from 'react-native';
+import React, { useState } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useLanguage } from '@/localization/languageStore';
@@ -11,7 +11,7 @@ import {
   SPACING,
   getElevationStyle,
 } from '@/design-system/tokens';
-import { useMotionConfig, usePressMotion } from '@/design-system/motion';
+import { useFadeInMotion, usePressMotion } from '@/design-system/motion';
 import { Progress } from '@/design-system/primitives/Progress';
 import { Text } from '@/design-system/primitives/Text';
 import { CourseCover } from './CourseCover';
@@ -62,11 +62,10 @@ export function ContinueCourseCard({
   const { colors, resolvedMode, fontScale } = useTheme();
   const language = useLanguage();
   const strings = getLearningStrings(language);
-  const { reduceMotion, durationFor } = useMotionConfig();
   const pressMotion = usePressMotion({ disabled: false });
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
-  const [imageOpacity] = useState(() => new RNAnimated.Value(0));
   const resolvedCoverUrl = courseCoverVariant(coverUrl, 320);
+  const coverFade = useFadeInMotion(resolvedCoverUrl);
   const showCoverImage = Boolean(resolvedCoverUrl && failedCoverUrl !== resolvedCoverUrl);
   const subject = getSubjectVisual(categorySlug ?? categoryName ?? title);
   const action = completed
@@ -80,13 +79,6 @@ export function ContinueCourseCard({
       ? strings.lessonsProgress(completedLessons, totalLessons)
       : null;
   const secondaryLine = completed ? strings.completedCourse : lessonTitle;
-
-  useEffect(() => {
-    imageOpacity.setValue(0);
-    return () => {
-      imageOpacity.stopAnimation();
-    };
-  }, [resolvedCoverUrl, imageOpacity]);
 
   return (
     <Animated.View style={[pressMotion.animatedStyle, { width }]}>
@@ -110,22 +102,12 @@ export function ContinueCourseCard({
         <View aria-hidden={Platform.OS === 'web' ? true : undefined} style={styles.cover}>
           <CourseCover aspectRatio={1} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} compact />
           {showCoverImage && resolvedCoverUrl ? (
-            <RNAnimated.Image
+            <Animated.Image
               source={{ uri: resolvedCoverUrl }}
-              style={[styles.coverImage, { opacity: imageOpacity }]}
+              style={[styles.coverImage, coverFade.animatedStyle]}
               resizeMode="cover"
-              onLoad={() => {
-                if (reduceMotion) {
-                  imageOpacity.setValue(1);
-                  return;
-                }
-                RNAnimated.timing(imageOpacity, {
-                  toValue: 1,
-                  duration: durationFor('contentReveal'),
-                  useNativeDriver: true,
-                }).start();
-              }}
-              onError={() => { imageOpacity.setValue(0); setFailedCoverUrl(resolvedCoverUrl); }}
+              onLoad={coverFade.reveal}
+              onError={() => { coverFade.hide(); setFailedCoverUrl(resolvedCoverUrl); }}
             />
           ) : null}
         </View>

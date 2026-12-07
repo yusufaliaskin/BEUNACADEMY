@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { Animated as RNAnimated, Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { triggerLightHaptic } from '@/services/device/deviceCapabilities';
 import { useTheme } from '@/providers/ThemeProvider';
-import { useMotionConfig } from '@/design-system/motion';
+import { SPRING_PRESETS, createTimingConfig, useMotionConfig } from '@/design-system/motion';
 import { Icon } from '../primitives/Icon';
 import { Text } from '../primitives/Text';
 import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '../tokens';
@@ -18,24 +19,23 @@ export interface CourseLikeButtonProps {
 
 export function CourseLikeButton({ liked, count, onPress, busy = false, disabled = false, testID }: CourseLikeButtonProps) {
   const { colors } = useTheme();
-  const { reduceMotion, durationFor } = useMotionConfig();
+  const { reduceMotion } = useMotionConfig();
   const minTarget = getMinTouchTarget();
-  const [scale] = useState(() => new RNAnimated.Value(1));
+  const scale = useSharedValue(1);
+  const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   useEffect(() => {
-    return () => {
-      scale.stopAnimation();
-    };
+    return () => cancelAnimation(scale);
   }, [scale]);
 
   const handlePress = () => {
     if (disabled) return;
     if (!reduceMotion) {
-      scale.stopAnimation();
-      RNAnimated.sequence([
-        RNAnimated.timing(scale, { toValue: 1.16, duration: durationFor('press'), useNativeDriver: true }),
-        RNAnimated.spring(scale, { toValue: 1, friction: 6, tension: 180, useNativeDriver: true }),
-      ]).start();
+      cancelAnimation(scale);
+      scale.set(withSequence(
+        withTiming(1.16, createTimingConfig('press', 'decelerate')),
+        withSpring(1, SPRING_PRESETS.button),
+      ));
     }
     void triggerLightHaptic();
     onPress();
@@ -67,13 +67,13 @@ export function CourseLikeButton({ liked, count, onPress, busy = false, disabled
           },
         ]}
       >
-        <RNAnimated.View style={{ transform: [{ scale }] }}>
+        <Animated.View style={iconStyle}>
           <Icon
             name={liked ? 'heart' : 'heart-outline'}
             size={14}
             color={liked ? colors.accent.primary : colors.text.secondary}
           />
-        </RNAnimated.View>
+        </Animated.View>
         <View style={styles.countWrap}>
           <Text variant="metadata" tone={liked ? 'accent' : 'secondary'} tabular>{count}</Text>
         </View>

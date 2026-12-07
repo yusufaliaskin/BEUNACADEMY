@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { useTheme } from '@/providers/ThemeProvider';
 import {
   getOnboardingCompletedSync,
   readOnboardingCompleted,
@@ -22,6 +22,7 @@ export interface IndexScreenProps {
 export default function IndexScreen({ onboardingCompleted = false }: IndexScreenProps) {
   const { status, restoreError, retrySessionRestore } = useAuthGate();
   const services = useOptionalAppServices();
+  const { colors } = useTheme();
   const router = useRouter();
   const hasNavigatedRef = useRef(false);
   const [completed, setCompleted] = useState(() => onboardingCompleted || getOnboardingCompletedSync());
@@ -64,12 +65,11 @@ export default function IndexScreen({ onboardingCompleted = false }: IndexScreen
   }, [completed, restoreError, router, services?.publicCatalog, status]);
 
   return (
-    <View style={styles.container} testID="splash-auth-gate">
-      <StatusBar style="light" />
+    <View style={[styles.container, { backgroundColor: colors.canvas }]} testID="splash-auth-gate">
       <BrandLogo size={160} testID="splash-brand-logo" />
       {restoreError || restoreSlow ? (
         <View style={styles.errorBlock}>
-          <Text variant="body" style={styles.errorText} align="center">
+          <Text variant="body" style={{ color: colors.text.primary }} align="center">
             {restoreError ?? 'Oturum denetimi beklenenden uzun sürüyor.'}
           </Text>
           <Button
@@ -102,10 +102,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: SPACING.xl,
-    backgroundColor: '#0B1530',
-  },
-  errorText: {
-    color: '#F7F9FC',
   },
   errorBlock: {
     alignItems: 'center',
