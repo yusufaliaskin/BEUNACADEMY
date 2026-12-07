@@ -61,7 +61,7 @@ jobs:
       - name: Verify signature
         run: |
           BT=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -1)
-          "$BT/apksigner" verify --print-certs artifacts/release/BEUN-Academy-v*.apk
+          "$BT/apksigner" verify --print-certs artifacts/release/BEUN-Academy.apk
       - name: Verify release contract
         run: |
           node -e "const m=require('./artifacts/release/update-manifest.json'); if(m.packageName!=='dev.beun.academy'){throw new Error('unexpected package '+m.packageName)}; if(!m.signingCertSha256){throw new Error('missing signing fingerprint')}; if(m.channel!=='stable'){throw new Error('unexpected channel')}; console.log('manifest contract ok', m.versionName, m.versionCode);"
@@ -71,7 +71,7 @@ jobs:
         run: |
           VERSION=$(node -p "require('./artifacts/release/update-manifest.json').versionName")
           if [ "${{ inputs.publish }}" = "true" ]; then
-            gh release create "v$VERSION"               "artifacts/release/BEUN-Academy-v$VERSION.apk"               artifacts/release/update-manifest.json               artifacts/release/SHA256SUMS.txt               --title "BEÜN Academy v$VERSION"               --notes-file "${{ inputs.release_notes_file }}"               --latest
+            gh release create "v$VERSION"               "artifacts/release/BEUN-Academy.apk"               artifacts/release/update-manifest.json               artifacts/release/SHA256SUMS.txt               --title "BEÜN Academy $VERSION"               --notes-file "${{ inputs.release_notes_file }}"               --latest
           else
-            gh release create "v$VERSION"               "artifacts/release/BEUN-Academy-v$VERSION.apk"               artifacts/release/update-manifest.json               artifacts/release/SHA256SUMS.txt               --title "BEÜN Academy v$VERSION (DRAFT)"               --notes-file "${{ inputs.release_notes_file }}"               --draft
+            gh release create "v$VERSION"               "artifacts/release/BEUN-Academy.apk"               artifacts/release/update-manifest.json               artifacts/release/SHA256SUMS.txt               --title "BEÜN Academy $VERSION (DRAFT)"               --notes-file "${{ inputs.release_notes_file }}"               --draft
           fi

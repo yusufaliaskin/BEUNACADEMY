@@ -58,7 +58,7 @@ const PREVIEW_MODE = UPDATE_PREVIEW_ALLOWED && process.env.EXPO_PUBLIC_UPDATE_PR
 
 export function UpdateProvider({ children }: { children: React.ReactNode }) {
   const applicationId = Application.applicationId ?? '';
-  const currentVersionName = Application.nativeApplicationVersion ?? '1.0.0';
+  const currentVersionName = Application.nativeApplicationVersion ?? '0.1.2';
   const currentVersionCode = Number(Application.nativeBuildVersion ?? '1') || 1;
   // Google Play builds never self-update: the store owns updates and the manifest
   // must not carry REQUEST_INSTALL_PACKAGES.

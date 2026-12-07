@@ -8,7 +8,7 @@ import { SPACING } from '@/design-system/tokens';
 
 export function AboutScreen() {
   const router = useRouter();
-  const version = Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '1.0.0';
+  const version = Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '0.1.2';
   const build = Application.nativeBuildVersion ?? Constants.expoConfig?.android?.versionCode ?? null;
 
   return (

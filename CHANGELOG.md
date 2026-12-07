@@ -1,23 +1,26 @@
 # Changelog
 
-## [1.0.0] — 2026-12-03
+## [0.1.2] — 2026-12-07
+
+Canonical product version. Tek ürün, tek repository.
 
 ### Added
-- Hosted Supabase entegrasyonu: auth, katalog, quiz/practice/final, ders tamamlama, mini projeler, öğrenim yolları, içerik raporları, bildirimler, Admin Studio.
-- 49 Expo Router rotası; beş sekmeli navigasyon; light/dark/system tema; Liquid Glass ve Apple tarzı motion.
-- MCP ile üretilen hosted TypeScript tipleri (`hosted.types.ts`).
-- Hosted kabul ve E2E doğrulama script'leri (`artifacts/supabase-manual/verify/`).
+- Kalıcı oturum: proaktif token yenileme, token içermeyen çevrimdışı kimlik anlık görüntüsü,
+  foreground yeniden doğrulama, yalnız gerçek iptalde logout.
+- Merkezi izin yöneticisi (8 durum) ve Ayarlar → İzinler ve Cihaz.
+- Expo Push kanalları, foreground gösterimi, allowlist'li tap yönlendirmesi, sessiz cihaz kaydı,
+  logout iptali; `push_devices` migration'ı hazır (uygulanmadı).
+- Dört gerçek Android AppWidget + pin isteği + olay güdümlü veri köprüsü.
+- Launcher kısayolları ve sabit `beunacademy://` bağlantı şeması.
+- Adaptive/legacy/round/monochrome launcher ikonları, bildirim ikonu ve splashe uyumlu kimlik.
 
 ### Changed
-- Tek veri kaynağı hosted Supabase; tüm sorgular ortak şemaya ve RPC sözleşmelerine taşındı.
-- Bookmark `course_bookmarks`, bildirim okuma `notification_reads` üzerinde.
-- Erişilebilirlik: switch/radio/checkbox `aria-checked`, scroll bölgeleri klavye erişimi.
+- Görünen ad her yerde `BEÜN Academy`; internal test yalnız paket kimliğinde (`.qa`).
+- Sürüm tek kaynaktan 0.1.2; Android versionCode 3.
+- Splash/intro katmanı sınırlı JS temizliği ve watchdog ile kapanır.
+- Android tab bar klavye olaylarında unmount edilmez; güvenli alan insetlerini kullanır.
+- İzin seti küçültüldü: kamera, mikrofon, geniş depolama, overlay ve badge izinleri kaldırıldı.
 
-### Removed
-- SQLite veritabanı, local authority, local auth/API, Metro proxy, outbox/sync, offline cache, download/package manager.
-- Legacy repository/adapter/provider'lar, demo seed ve PGlite dev test harness'ı.
-- `expo-sqlite`, `expo-file-system`, `expo-network` bağımlılıkları.
-
-### Security
-- 42 SECURITY DEFINER fonksiyonun tamamı explicit `search_path`; public/anon erişimleri kısıtlı.
-- 40 FK index eksiği kapatıldı (0 kaldı); RLS politikaları sahiplik bazlı.
+### Repository
+- Eski V-numaralı artifact ve dokümanlar repository dışına arşivlendi.
+- Canonical doküman seti `docs/` altında toplandı.

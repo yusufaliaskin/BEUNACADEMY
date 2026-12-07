@@ -23,7 +23,7 @@ const buildToolsRoot = path.join(sdkRoot, 'build-tools');
 const aaptDir = process.platform === 'win32'
   ? execFileSync('powershell', ['-NoProfile', '-Command', `(Get-ChildItem '${buildToolsRoot}' | Sort-Object Name -Descending | Select-Object -First 1).FullName`], { encoding: 'utf8' }).trim()
   : path.join(buildToolsRoot, readdirSync(buildToolsRoot).sort().at(-1));
-const aapt = path.join(aaptDir, process.platform === 'win32' ? 'aapt.exe' : 'aapt');
+const aapt = path.join(aaptDir, process.platform === 'win32' ? 'aapt2.exe' : 'aapt2');
 
 const apksigner = process.platform === 'win32'
   ? path.join(aaptDir, 'apksigner.bat')
@@ -32,7 +32,7 @@ if (!existsSync(apksigner)) {
   console.error('apksigner is required to record the signing certificate fingerprint.');
   process.exit(1);
 }
-const signerCerts = execFileSync(apksigner, ['verify', '--print-certs', apkPath], { encoding: 'utf8' });
+const signerCerts = execFileSync(apksigner, ['verify', '--print-certs', apkPath], { encoding: 'utf8', shell: true });
 const signingCertSha256 = signerCerts.match(/certificate SHA-256 digest:\s*([a-f0-9]{64})/i)?.[1]?.toLowerCase();
 if (!signingCertSha256) {
   console.error('Could not read the APK signing certificate SHA-256 digest; refusing to emit a release manifest.');
@@ -44,7 +44,7 @@ const pick = (pattern) => badging.match(pattern)?.[1] ?? null;
 const packageName = pick(/package: name='([^']+)'/);
 const versionCode = Number(pick(/versionCode='(\d+)'/));
 const versionName = pick(/versionName='([^']+)'/);
-const minSdk = Number(pick(/sdkVersion:'(\d+)'/));
+const minSdk = Number(pick(/minSdkVersion:'(\d+)'/));
 const abis = [...badging.matchAll(/native-code: '([^']+)'/g)].flatMap((match) => match[1].split(' '));
 
 if (!packageName || !versionCode || !versionName || !minSdk || abis.length === 0) {
@@ -67,14 +67,19 @@ const releaseNotes = notesFile && existsSync(notesFile)
 
 const outDir = arg('out', 'artifacts/release');
 mkdirSync(outDir, { recursive: true });
-const apkFileName = `BEUN-Academy-v${versionName}.apk`;
+const expectedVersion = JSON.parse(readFileSync('package.json', 'utf8')).version;
+if (versionName !== expectedVersion) {
+  console.error(`APK versionName ${versionName} does not match package.json ${expectedVersion}.`);
+  process.exit(1);
+}
+const apkFileName = 'BEUN-Academy.apk';
 copyFileSync(apkPath, path.join(outDir, apkFileName));
 
 const manifest = {
   versionName,
   versionCode,
   packageName,
-  channel: 'stable',
+  channel: packageName.endsWith('.qa') ? 'internal-test' : 'stable',
   apkFileName,
   sha256,
   signingCertSha256,
@@ -83,6 +88,9 @@ const manifest = {
   supportedAbis: abis,
   publishedAt: new Date().toISOString(),
   releaseNotes,
+  releaseNotesUrl: `https://github.com/yusufaliaskin/BEUNACADEMY/releases/tag/v${versionName}`,
+  apkUrl: `https://github.com/yusufaliaskin/BEUNACADEMY/releases/download/v${versionName}/${apkFileName}`,
+  internalTestPackage: packageName.endsWith('.qa'),
 };
 
 writeFileSync(path.join(outDir, 'update-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);

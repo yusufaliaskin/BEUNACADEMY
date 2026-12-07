@@ -97,7 +97,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'BEÜN Academy',
   slug: 'beun-academy',
-  version: '1.1.0',
+  version: '0.1.2',
   // Separate deep-link schemes prevent OAuth callbacks from crossing between the
   // development client and the standalone app. Standalone builds set APP_ENV=production.
   scheme: IS_INTERNAL_QA ? 'beunacademy-qa' : APP_ENV === 'production' ? 'beunacademy' : 'beunacademy-dev',
@@ -116,7 +116,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: DEV_BUNDLE_IDENTIFIER,
-    versionCode: 2,
+    versionCode: 3,
     permissions: ANDROID_PERMISSIONS,
     blockedPermissions: BLOCKED_ANDROID_PERMISSIONS,
     adaptiveIcon: {

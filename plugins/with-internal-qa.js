@@ -9,7 +9,7 @@ const PATCH = `
 androidComponents.finalizeDsl { android ->
     def internal = android.buildTypes.getByName("internal")
     internal.applicationIdSuffix = ".qa"
-    internal.versionNameSuffix = "-qa.v16"
+    internal.versionNameSuffix = ""
 }
 
 gradle.taskGraph.whenReady { graph ->
