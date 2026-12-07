@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppError, Result } from '@/contracts/errors';
 import type { BookmarkItem, SetBookmarkInput, UserId } from '@/contracts/models';
 import type { SupabaseBookmarkRepository } from '@/features/bookmarks/data/supabaseBookmarkRepository';
+import { usePersonalQueryEnabled } from '@/features/learning/hooks/useAccountQueryScope';
 
 export function bookmarkQueryKeys(accountId: UserId | null) {
   const scope = accountId ?? 'anonymous';
@@ -17,10 +18,11 @@ function unwrapResult<T>(result: Result<T>): T {
 
 /** Fetches the active account's bookmarked items. */
 export function useBookmarks(repo: SupabaseBookmarkRepository, accountId: UserId | null) {
+  const queryEnabled = usePersonalQueryEnabled(accountId);
   return useQuery<readonly BookmarkItem[], AppError>({
     queryKey: bookmarkQueryKeys(accountId).list,
     queryFn: async () => unwrapResult(await repo.listBookmarks()),
-    enabled: Boolean(accountId),
+    enabled: queryEnabled,
   });
 }
 

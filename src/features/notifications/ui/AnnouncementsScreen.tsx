@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { listAnnouncements } from '../data/announcementsRepository';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { Card, Divider, EmptyState, ErrorState, Header, Icon, OfflineBanner, Screen, Skeleton, Text } from '@/design-system/primitives';
@@ -12,16 +13,31 @@ export function AnnouncementsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const online = useOnlineStatus();
+  const { accountId, isBootstrapping, canAccessPersonalData } = usePersonalAccountScope();
   const query = useQuery({
-    queryKey: ['announcements', 'screen'],
+    queryKey: ['account', accountId ?? 'anonymous', 'announcements', 'screen'],
     queryFn: listAnnouncements,
+    enabled: canAccessPersonalData && Boolean(accountId),
     staleTime: 60_000,
   });
-  const items = query.data ?? [];
+  const items = canAccessPersonalData ? (query.data ?? []) : [];
 
   return (
     <Screen scroll contentStyle={styles.container} testID="announcements-screen">
       <Header title="Duyurular" showBack onBack={() => router.back()} />
+      {isBootstrapping ? (
+        <Card style={styles.card}><Skeleton height={80} /><Skeleton height={80} /></Card>
+      ) : !canAccessPersonalData || !accountId ? (
+        <EmptyState
+          title="Devam etmek için giriş yapın"
+          description="Bu içeriği açmak, kursa katılmak ve ilerlemenizi kaydetmek için Beün Academy hesabınızla giriş yapın."
+          icon="megaphone-outline"
+          actionLabel="Giriş Yap"
+          onAction={() => router.push('/(auth)/login')}
+          testID="announcements-guest-state"
+        />
+      ) : (
+        <>
       <OfflineBanner visible={!online} />
       {query.isLoading ? (
         <Card style={styles.card}><Skeleton height={80} /><Skeleton height={80} /></Card>
@@ -53,6 +69,8 @@ export function AnnouncementsScreen() {
             </View>
           ))}
         </Card>
+      )}
+        </>
       )}
     </Screen>
   );

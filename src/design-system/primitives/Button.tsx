@@ -75,7 +75,7 @@ export function Button({
       : variant === 'danger'
         ? colors.accent.onPrimary
         : variant === 'secondary'
-          ? colors.accent.secondary
+          ? colors.accent.primary
           : colors.text.primary;
   const spinnerColor =
     variant === 'primary'
@@ -121,7 +121,7 @@ export function Button({
               : isDisabled
                 ? colors.disabled.border
                 : variant === 'secondary'
-                  ? colors.accent.secondary
+                  ? colors.accent.primary
                   : 'transparent',
             borderWidth: focused
               ? BORDER_WIDTH.focus

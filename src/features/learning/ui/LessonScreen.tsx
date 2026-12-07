@@ -60,6 +60,7 @@ import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { TR_STRINGS } from '@/localization';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { ThemeProvider, useTheme } from '@/providers/ThemeProvider';
 import type { ThemeColors } from '@/design-system/tokens';
@@ -122,9 +123,8 @@ function LessonScreenContent({
   const metrics = useWindowSizeClass();
   const { resolvedMode } = useTheme();
   const { session } = useAuthGate();
+  const { accountId, isOfflineCached } = usePersonalAccountScope(accountIdOverride);
   const online = useOnlineStatus();
-  const accountId =
-    accountIdOverride !== undefined ? accountIdOverride : (session?.user.id ?? null);
 
   const appServices = useOptionalAppServices();
   const accountScope = appServices?.accountScope;
@@ -330,7 +330,7 @@ function LessonScreenContent({
   const readingOverrides = readingPreference === 'sepia' ? SEPIA_READING_PALETTE : undefined;
   const showOfflineBanner = !online
     ? Boolean(detail)
-    : isOffline || Boolean(session?.isOfflineCached) || isNetworkOrPendingError(detailQuery.error);
+    : isOffline || Boolean(session?.isOfflineCached || isOfflineCached) || isNetworkOrPendingError(detailQuery.error);
 
   const navigateToQuiz = useCallback(
     (quizId: QuizId) => {

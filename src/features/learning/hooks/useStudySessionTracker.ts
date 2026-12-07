@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import * as ExpoRouter from 'expo-router';
-import { useAuthGate } from '@/providers/AuthGateContext';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import {
   getStudyProgress,
   recordStudyMinutes,
@@ -26,8 +26,8 @@ interface StudySessionTrackerOptions {
  * same operation id is reused after a failed flush so retries cannot double count.
  */
 export function useStudySessionTracker({ lessonId, enabled = true }: StudySessionTrackerOptions) {
-  const { session } = useAuthGate();
-  const userId = session?.user.id ?? null;
+  const { accountId, canAccessPersonalData } = usePersonalAccountScope();
+  const userId = canAccessPersonalData ? accountId : null;
   const [focused, setFocused] = useState(!routerFocusEffect);
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   const [progress, setProgress] = useState<StudyProgress | null>(null);

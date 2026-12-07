@@ -5,7 +5,13 @@ import { ok } from '@/contracts/errors';
 import { CourseCompletionScreen } from '@/features/learning/ui/CourseCompletionScreen';
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }) }));
-jest.mock('@/providers/AuthGateContext', () => ({ useAuthGate: () => ({ session: { user: { id: 'student-a' } } }) }));
+jest.mock('@/providers/AuthGateContext', () => ({
+  useAuthGate: () => ({
+    status: 'authenticated',
+    isAuthenticated: true,
+    session: { user: { id: 'student-a' } },
+  }),
+}));
 
 const mockLearning = { getCourseCompletion: jest.fn() };
 jest.mock('@/providers/AppServicesProvider', () => ({

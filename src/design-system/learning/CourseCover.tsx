@@ -32,8 +32,8 @@ export function CourseCover({
   testID,
 }: CourseCoverProps) {
   const { colors } = useTheme();
-  const accentColor = tone === 'red' ? colors.accent.primary : colors.accent.secondary;
-  const backgroundColor = tone === 'red' ? colors.dangerSubtle : colors.accent.subtle;
+  const accentColor = tone === 'red' ? colors.info : colors.accent.primary;
+  const backgroundColor = tone === 'red' ? colors.infoSubtle : colors.accent.subtle;
 
   return (
     <View

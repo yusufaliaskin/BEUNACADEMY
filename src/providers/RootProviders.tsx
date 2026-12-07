@@ -40,9 +40,9 @@ interface RootProvidersProps {
  */
 function SmartPrefetchBridge() {
   const services = useOptionalAppServices();
-  const { session } = useAuthGate();
+  const { session, isAuthenticated } = useAuthGate();
   const queryClient = useQueryClient();
-  const accountId = session?.user.id ?? null;
+  const accountId = isAuthenticated ? (session?.user.id ?? null) : null;
 
   useEffect(() => {
     if (!accountId || !services?.catalog || !services.profile) return undefined;
@@ -69,9 +69,9 @@ function SmartPrefetchBridge() {
 }
 
 function WidgetSyncBridge() {
-  const { session, status } = useAuthGate();
+  const { session, status, isAuthenticated } = useAuthGate();
   const queryClient = useQueryClient();
-  const accountId = session?.user.id ?? null;
+  const accountId = isAuthenticated ? (session?.user.id ?? null) : null;
 
   useEffect(() => {
     if (status === 'loading' || !widgetsAvailable()) return undefined;

@@ -8,6 +8,7 @@ import type {
   UserProfile,
 } from '@/contracts/models';
 import type { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
+import { usePersonalQueryEnabled } from '@/features/learning/hooks/useAccountQueryScope';
 
 export function profileQueryKeys(accountId: UserId | null) {
   const scope = accountId ?? 'anonymous';
@@ -23,10 +24,11 @@ function unwrapResult<T>(result: Result<T>): T {
 }
 
 export function useProfile(repo: SupabaseProfileRepository, accountId: UserId | null) {
+  const queryEnabled = usePersonalQueryEnabled(accountId);
   return useQuery<UserProfile, AppError>({
     queryKey: profileQueryKeys(accountId).profile,
     queryFn: async () => unwrapResult(await repo.getProfile(accountId)),
-    enabled: Boolean(accountId),
+    enabled: queryEnabled,
     staleTime: 3 * 60_000,
   });
 }
@@ -43,10 +45,11 @@ export function useUpdateProfile(repo: SupabaseProfileRepository, accountId: Use
 }
 
 export function usePreferences(repo: SupabaseProfileRepository, accountId: UserId | null) {
+  const queryEnabled = usePersonalQueryEnabled(accountId);
   return useQuery<UserPreferences, AppError>({
     queryKey: profileQueryKeys(accountId).preferences,
     queryFn: async () => unwrapResult(await repo.getPreferences(accountId)),
-    enabled: Boolean(accountId),
+    enabled: queryEnabled,
     staleTime: 5 * 60_000,
   });
 }

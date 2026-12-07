@@ -108,6 +108,8 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
+    zIndex: 0,
+    elevation: 0,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderLeftWidth: 0,
     borderRightWidth: 0,

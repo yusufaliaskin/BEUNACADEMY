@@ -103,6 +103,9 @@ export function Screen({
     ? getScrollBottomPadding(tabBarHeight, effectiveSafeBottom)
     : 0;
 
+  const scrollBottomPadding = getScrollBottomPadding(tabBarHeight, effectiveSafeBottom);
+  const scrollIndicatorBottom = tabBarHeight + effectiveSafeBottom;
+
   return (
     <SafeAreaView
       testID={testID}
@@ -113,11 +116,14 @@ export function Screen({
         <ScrollView
           tabIndex={0}
           keyboardShouldPersistTaps="handled"
+          scrollIndicatorInsets={
+            scrollIndicatorBottom > 0 ? { bottom: scrollIndicatorBottom } : undefined
+          }
           contentContainerStyle={[
             styles.scrollContent,
             {
               paddingHorizontal: padX,
-              paddingBottom: getScrollBottomPadding(tabBarHeight, effectiveSafeBottom),
+              paddingBottom: scrollBottomPadding,
               gap: sectionGap,
             },
             adaptiveContainerStyle,

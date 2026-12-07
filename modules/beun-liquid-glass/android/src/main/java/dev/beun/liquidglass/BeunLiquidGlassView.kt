@@ -140,10 +140,24 @@ class BeunLiquidGlassView(
     clipToOutline = true
     outlineProvider = object : ViewOutlineProvider() {
       override fun getOutline(view: View, outline: Outline) {
-        val radiusPx = cornerRadiusDp * resources.displayMetrics.density
+        val maxRadius = minOf(view.width, view.height) * 0.5f
+        val radiusPx = (cornerRadiusDp * resources.displayMetrics.density).coerceIn(0f, maxRadius)
         outline.setRoundRect(0, 0, view.width, view.height, radiusPx)
       }
     }
+  }
+
+  override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+    setMeasuredDimension(
+      MeasureSpec.getSize(widthMeasureSpec),
+      MeasureSpec.getSize(heightMeasureSpec)
+    )
+  }
+
+  override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+    // No-op: React Native Yoga/Fabric lays out child views directly.
+    // Delegating to LinearLayout.onLayout would displace overlaid RN children
+    // horizontally and clip them outside clipToOutline bounds.
   }
 
   fun setTintColorString(raw: String?) {
@@ -309,7 +323,8 @@ class BeunLiquidGlassView(
   }
 
   private fun drawOpaqueFallback(canvas: Canvas) {
-    val radiusPx = cornerRadiusDp * resources.displayMetrics.density
+    val maxRadius = minOf(width, height) * 0.5f
+    val radiusPx = (cornerRadiusDp * resources.displayMetrics.density).coerceIn(0f, maxRadius)
     val halfStroke = fallbackStrokePaint.strokeWidth * 0.5f
     canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), radiusPx, radiusPx, fallbackFillPaint)
     canvas.drawRoundRect(

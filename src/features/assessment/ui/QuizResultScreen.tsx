@@ -29,7 +29,7 @@ import {
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { TR_STRINGS } from '@/localization';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
-import { useAuthGate } from '@/providers/AuthGateContext';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useTheme } from '@/providers/ThemeProvider';
 
 export interface QuizResultScreenProps {
@@ -82,7 +82,7 @@ export function QuizResultScreen({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const { session } = useAuthGate();
+  const { accountId, canAccessPersonalData } = usePersonalAccountScope();
 
   const appServices = useOptionalAppServices();
   const resolvedRepo = useMemo(
@@ -94,7 +94,7 @@ export function QuizResultScreen({
   const [standaloneChecking, setStandaloneChecking] = useState(false);
   const [standaloneError, setStandaloneError] = useState<string | null>(null);
   const [standaloneLoading, setStandaloneLoading] = useState(
-    Boolean(!state && clientAttemptId && session?.user.id),
+    Boolean(!state && clientAttemptId && canAccessPersonalData && accountId),
   );
 
   const checkStandaloneReceipt = async () => {

@@ -148,7 +148,7 @@ export function CourseCard({
           </View>
           <View style={styles.listBody}>
             {categoryName ? (
-              <Text variant="caption" numberOfLines={1} ellipsizeMode="tail" style={{ color: colors.accent.secondary }}>
+              <Text variant="caption" numberOfLines={1} ellipsizeMode="tail" style={{ color: colors.accent.primary }}>
                 {categoryName}
               </Text>
             ) : null}
@@ -253,7 +253,7 @@ export function CourseCard({
         </View>
         <View style={styles.cardBody}>
           {categoryName ? (
-            <Text variant="caption" numberOfLines={1} ellipsizeMode="tail" style={{ color: colors.accent.secondary }}>
+            <Text variant="caption" numberOfLines={1} ellipsizeMode="tail" style={{ color: colors.accent.primary }}>
               {categoryName}
             </Text>
           ) : null}

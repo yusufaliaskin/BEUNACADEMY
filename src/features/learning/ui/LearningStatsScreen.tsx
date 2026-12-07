@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
-import { useAuthGate } from '@/providers/AuthGateContext';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useTheme } from '@/providers/ThemeProvider';
 import { localeTag, useLanguage } from '@/localization/languageStore';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
@@ -24,10 +24,10 @@ function StatCell({ label, value }: { label: string; value: string | number }) {
 export function LearningStatsScreen() {
   const router = useRouter();
   const safeBottomInset = useSafeBottomInset();
-  const { session } = useAuthGate();
+  const { accountId, canAccessPersonalData } = usePersonalAccountScope();
   const { colors } = useTheme();
   const language = useLanguage();
-  const userId = session?.user.id ?? null;
+  const userId = canAccessPersonalData ? accountId : null;
   const [stats, setStats] = useState<LearningStats | null>(null);
   const [study, setStudy] = useState<StudyProgress | null>(null);
   const [minutesByDay, setMinutesByDay] = useState<Record<string, number>>({});

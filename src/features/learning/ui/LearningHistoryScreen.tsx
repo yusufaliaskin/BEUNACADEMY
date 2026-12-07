@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
-import { useAuthGate } from '@/providers/AuthGateContext';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { Badge, Button, Card, EmptyState, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { getLearningHistory, type HistoryItem } from '../data/learningInsightsRepository';
@@ -12,8 +12,8 @@ const STATUS_LABELS: Record<string, string> = { completed: 'Tamamlandı', in_pro
 export function LearningHistoryScreen() {
   const router = useRouter();
   const safeBottomInset = useSafeBottomInset();
-  const { session } = useAuthGate();
-  const userId = session?.user.id ?? null;
+  const { accountId, canAccessPersonalData } = usePersonalAccountScope();
+  const userId = canAccessPersonalData ? accountId : null;
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState(Boolean(userId));
   const [error, setError] = useState<string | null>(null);

@@ -126,13 +126,15 @@ describe('F1 Design Tokens — WCAG 2.2 AA Contrast Matrix', () => {
 });
 
 describe('F1 Design Tokens — Spacing, Responsive Layout, Typography & Motion', () => {
-  it('enforces V2 White-First light palette (#FFFFFF canvas, #F6F7F8 muted, #171A1C ink, #E5E7EA divider)', () => {
-    expect(LIGHT_COLORS.canvas).toBe('#FFFFFF');
+  it('enforces Light canvas-vs-surface separation (#F6F8FB canvas, #FFFFFF surface, #EEF2F7 muted, #171A1C ink, #0032A0 corporate blue)', () => {
+    expect(LIGHT_COLORS.canvas).toBe('#F6F8FB');
     expect(LIGHT_COLORS.surface).toBe('#FFFFFF');
-    expect(LIGHT_COLORS.surfaceMuted).toBe('#F6F7F8');
+    expect(LIGHT_COLORS.surfaceMuted).toBe('#EEF2F7');
     expect(LIGHT_COLORS.text.primary).toBe('#171A1C');
-    expect(LIGHT_COLORS.divider).toBe('#E5E7EA');
-    expect(LIGHT_COLORS.border.subtle).toBe('#E5E7EA');
+    expect(LIGHT_COLORS.divider).toBe('#E5E9F0');
+    expect(LIGHT_COLORS.border.subtle).toBe('rgba(15, 23, 42, 0.08)');
+    expect(LIGHT_COLORS.accent.primary).toBe('#0032A0');
+    expect(LIGHT_COLORS.primaryAction.background).toBe('#0032A0');
   });
 
   it('computes responsive horizontal padding for 320/360/375/390/430/600/840dp viewports', () => {

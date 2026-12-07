@@ -44,7 +44,7 @@ import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useMotionConfig } from '@/design-system/motion';
 import { TR_STRINGS } from '@/localization';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
-import { useAuthGate } from '@/providers/AuthGateContext';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useTheme } from '@/providers/ThemeProvider';
 
 export interface QuizScreenProps {
@@ -148,9 +148,7 @@ export function QuizScreen({
   const metrics = useWindowSizeClass();
   const { reduceMotion } = useMotionConfig();
   const { colors } = useTheme();
-  const { session } = useAuthGate();
-  const accountId =
-    accountIdOverride !== undefined ? accountIdOverride : (session?.user.id ?? null);
+  const { accountId } = usePersonalAccountScope(accountIdOverride);
 
   const appServices = useOptionalAppServices();
   const resolvedRepo = useMemo(

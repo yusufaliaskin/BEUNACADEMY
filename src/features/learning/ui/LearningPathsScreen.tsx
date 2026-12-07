@@ -6,7 +6,7 @@ import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { AppError } from '@/contracts/errors';
 import type { LearningPathSummary, MyLearningPath } from '@/features/learning/domain/studentExtrasTypes';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
-import { useAuthGate } from '@/providers/AuthGateContext';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { Badge, Button, Card, Divider, EmptyState, ErrorState, Header, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
@@ -28,7 +28,7 @@ export function LearningPathsScreen() {
   const safeBottomInset = useSafeBottomInset();
   const metrics = useWindowSizeClass();
   const services = useOptionalAppServices();
-  const { session } = useAuthGate();
+  const { accountId, canAccessPersonalData } = usePersonalAccountScope();
   const repo = services?.learningPaths ?? null;
   const isTablet = metrics.sizeClass !== 'compact';
   const isCompactPhone = metrics.width < 360;
@@ -43,8 +43,8 @@ export function LearningPathsScreen() {
     },
   });
   const mineQuery = useQuery<readonly MyLearningPath[], AppError>({
-    queryKey: ['learning-paths', 'mine', session?.user.id ?? null],
-    enabled: Boolean(repo && session),
+    queryKey: ['account', accountId ?? 'anonymous', 'learning-paths', 'mine'],
+    enabled: Boolean(repo && canAccessPersonalData && accountId),
     queryFn: async () => {
       const result = await repo!.listMine();
       if (!result.ok) throw result.error;

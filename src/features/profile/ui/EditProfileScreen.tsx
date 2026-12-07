@@ -8,14 +8,15 @@ import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfi
 import { sanitizeProfileUpdate } from '@/features/profile/domain/profileValidation';
 import { useProfile, useRemoveAvatar, useUpdateProfile, useUploadAvatar } from '@/features/profile/hooks/useProfile';
 import { UserAvatar } from './UserAvatar';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
-import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import {
   Button,
   Card,
   Dialog,
+  EmptyState,
   ErrorState,
   Header,
   SafeKeyboardContainer,
@@ -32,9 +33,28 @@ export interface EditProfileScreenProps {
 }
 
 export function EditProfileScreen(props: EditProfileScreenProps) {
-  const { session } = useAuthGate();
-  const accountId = props.accountId !== undefined ? props.accountId : session?.user.id ?? null;
-  return <ProfileForm key={accountId ?? 'anonymous'} accountId={accountId} profileRepo={props.profileRepo} />;
+  const { accountId, canAccessPersonalData } = usePersonalAccountScope(props.accountId);
+  const scopedId = canAccessPersonalData ? accountId : null;
+  if (!canAccessPersonalData || !scopedId) {
+    return <GuestEditProfileView />;
+  }
+  return <ProfileForm key={scopedId} accountId={scopedId} profileRepo={props.profileRepo} />;
+}
+
+function GuestEditProfileView() {
+  const router = useRouter();
+  return (
+    <Screen scroll contentStyle={styles.container} testID="edit-profile-guest-state">
+      <Header title="Profili Düzenle" showBack onBack={() => router.back()} />
+      <EmptyState
+        title="Giriş gerekli"
+        description="Bu içeriği açmak, kursa katılmak ve ilerlemenizi kaydetmek için Beün Academy hesabınızla giriş yapın."
+        icon="person-outline"
+        actionLabel="Giriş Yap"
+        onAction={() => router.push('/(auth)/login')}
+      />
+    </Screen>
+  );
 }
 
 function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) {

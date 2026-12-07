@@ -12,9 +12,17 @@ export interface IconProps {
   tone?: TextColorTone;
   color?: string;
   accessibilityLabel?: string;
+  testID?: string;
 }
 
-export function Icon({ name, size = 20, tone = 'primary', color, accessibilityLabel }: IconProps) {
+export function Icon({
+  name,
+  size = 20,
+  tone = 'primary',
+  color,
+  accessibilityLabel,
+  testID,
+}: IconProps) {
   const { colors } = useTheme();
 
   const colorMap: Record<TextColorTone, string> = {
@@ -33,6 +41,7 @@ export function Icon({ name, size = 20, tone = 'primary', color, accessibilityLa
 
   return (
     <Ionicons
+      testID={testID}
       name={name}
       size={size}
       color={color ?? colorMap[tone]}

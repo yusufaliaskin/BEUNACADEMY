@@ -14,6 +14,7 @@ import type {
   UserId,
 } from '@/contracts/models';
 import type { LearnerCourseEntry, SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
+import { usePersonalQueryEnabled } from '@/features/learning/hooks/useAccountQueryScope';
 import { accountQueryKeys } from '@/services/auth/accountScope';
 
 function unwrapResult<T>(result: Result<T>): T {
@@ -24,12 +25,13 @@ function unwrapResult<T>(result: Result<T>): T {
 }
 
 export function useLearnerCourses(repo: SupabaseCatalogRepository, accountId: UserId | null, completed: boolean, enabled = true, resumeOnly = false) {
+  const queryEnabled = usePersonalQueryEnabled(accountId, enabled);
   return useInfiniteQuery<PaginatedResult<LearnerCourseEntry>, AppError, InfiniteData<PaginatedResult<LearnerCourseEntry>>, readonly unknown[], number>({
     queryKey: ['account', accountId ?? 'anonymous', 'learner-courses', completed, resumeOnly],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => unwrapResult(await repo.listLearnerCourses(accountId!, pageParam, completed, resumeOnly)),
     getNextPageParam: (page) => page.nextCursor === null ? undefined : Number(page.nextCursor),
-    enabled: Boolean(accountId) && enabled,
+    enabled: queryEnabled,
   });
 }
 
@@ -47,10 +49,12 @@ export function useCourses(
   repo: SupabaseCatalogRepository,
   accountId: UserId | null,
   query: CourseListQuery = {},
+  enabled = true,
 ) {
   return useQuery<PaginatedResult<CourseSummary>, AppError>({
     queryKey: accountQueryKeys(accountId).courses(query),
     queryFn: async () => unwrapResult(await repo.listCourses(query)),
+    enabled,
     staleTime: 5 * 60_000,
   });
 }
@@ -77,10 +81,14 @@ export function useLessonDetail(
   courseId: CourseId,
   lessonId: LessonId,
 ) {
+  const queryEnabled = usePersonalQueryEnabled(
+    accountId,
+    courseId.trim().length > 0 && lessonId.trim().length > 0,
+  );
   return useQuery<LessonDetail, AppError>({
     queryKey: accountQueryKeys(accountId).lessonDetail(courseId, lessonId),
     queryFn: async () => unwrapResult(await repo.getLesson(courseId, lessonId)),
-    enabled: courseId.trim().length > 0 && lessonId.trim().length > 0,
+    enabled: queryEnabled,
     staleTime: 2 * 60_000,
   });
 }

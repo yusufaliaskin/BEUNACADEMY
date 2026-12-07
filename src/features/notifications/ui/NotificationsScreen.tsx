@@ -11,8 +11,8 @@ import {
   useMarkNotificationRead,
   useNotifications,
 } from '@/features/notifications/hooks/useNotifications';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
-import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
@@ -50,8 +50,9 @@ export function NotificationsScreen({
   const router = useRouter();
   const { colors } = useTheme();
   const online = useOnlineStatus();
-  const { session } = useAuthGate();
-  const accountId = accountIdProp !== undefined ? accountIdProp : (session?.user.id ?? null);
+  const { accountId: scopedAccountId, isBootstrapping, canAccessPersonalData } =
+    usePersonalAccountScope(accountIdProp);
+  const accountId = canAccessPersonalData ? scopedAccountId : null;
 
   const appServices = useOptionalAppServices();
   const repo = useMemo(
@@ -65,9 +66,9 @@ export function NotificationsScreen({
   const [filter, setFilter] = useState<NotificationFilter>('all');
   const [routeNotice, setRouteNotice] = useState<string | null>(null);
   const announcementsQuery = useQuery({
-    queryKey: ['announcements', 'feed', accountId],
+    queryKey: ['account', accountId ?? 'anonymous', 'announcements', 'feed'],
     queryFn: listAnnouncements,
-    enabled: Boolean(accountId),
+    enabled: canAccessPersonalData && Boolean(accountId),
   });
   const announcements = announcementsQuery.data ?? [];
 
@@ -112,7 +113,7 @@ export function NotificationsScreen({
         showBack
         onBack={() => router.back()}
         rightSlot={
-          unreadCount > 0 ? (
+          canAccessPersonalData && unreadCount > 0 ? (
             <Button
               label="Tümünü Oku"
               variant="ghost"
@@ -123,124 +124,158 @@ export function NotificationsScreen({
         }
       />
 
-      <OfflineBanner visible={!online} />
-
-      {!pushProviderAvailable ? (
-        <View
-          style={[
-            styles.infoBanner,
-            {
-              backgroundColor: colors.surfaceMuted,
-              borderColor: colors.border.subtle,
-              borderRadius: RADIUS.row,
-            },
-          ]}
-        >
-          <Icon name="information-circle-outline" size={18} tone="secondary" />
-          <Text variant="caption" tone="secondary" style={styles.flex1}>
-            Push bildirimleri bu cihazda etkin değil — bildirimler uygulama içinden güncellenir.
-          </Text>
-        </View>
-      ) : null}
-
-      {announcements.length > 0 ? (
-        <Card style={styles.card} testID="announcements-feed">
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleRow}>
-              <View style={[styles.iconBadge, { backgroundColor: colors.brand.soft }]}>
-                <Icon name="megaphone-outline" size={16} color={colors.brand.primary} />
-              </View>
-              <Text variant="sectionTitle">Duyurular</Text>
-            </View>
-            <Button label="Tümü" variant="ghost" size="sm" onPress={() => router.push('/announcements' as never)} />
-          </View>
-          {announcements.map((item, idx) => (
-            <View key={item.id}>
-              {idx > 0 ? <Divider /> : null}
-              <View style={styles.announcement}>
-                <Text variant="label">{item.title}</Text>
-                <Text variant="body" tone="secondary">{item.body}</Text>
-                <Text variant="caption" tone="muted">{item.createdAt.slice(0, 10)}</Text>
-              </View>
-            </View>
-          ))}
-        </Card>
-      ) : null}
-
-      {items.length > 0 ? (
-        <View style={styles.filterRow} testID="notifications-filter-row">
-          <Chip
-            label={`Tümü (${items.length})`}
-            selected={filter === 'all'}
-            onPress={() => setFilter('all')}
-          />
-          <Chip
-            label={`Okunmamış (${unreadCount})`}
-            selected={filter === 'unread'}
-            onPress={() => setFilter('unread')}
-          />
-        </View>
-      ) : null}
-
-      {notificationsQuery.isLoading ? (
+      {isBootstrapping ? (
         <NotificationListSkeleton />
-      ) : notificationsQuery.isError ? (
-        <ErrorState
-          message={notificationsQuery.error.safeMessage}
-          onRetry={() => void notificationsQuery.refetch()}
-        />
-      ) : items.length === 0 ? (
-        <EmptyState
-          title="Bildirim yok"
-          description="Yeni ders ve ilerleme bildirimleriniz burada listelenir."
-          icon="notifications-outline"
-        />
-      ) : filteredItems.length === 0 ? (
-        <EmptyState
-          title="Okunmamış bildirim yok"
-          description="Tüm bildirimlerinizi okudunuz."
-          icon="checkmark-circle-outline"
-          actionLabel="Tümünü Göster"
-          onAction={() => setFilter('all')}
-        />
+      ) : !canAccessPersonalData || !accountId ? (
+        <Card style={styles.guestCard} testID="notifications-guest-state">
+          <View style={[styles.guestIconBadge, { backgroundColor: colors.brand.soft }]}>
+            <Icon name="notifications-outline" size={28} color={colors.brand.primary} />
+          </View>
+          <Text variant="sectionTitle" align="center">Devam etmek için giriş yapın</Text>
+          <Text variant="body" tone="secondary" align="center">
+            Bu içeriği açmak, kursa katılmak ve ilerlemenizi kaydetmek için Beün Academy hesabınızla giriş yapın.
+          </Text>
+          <View style={styles.guestActions}>
+            <Button
+              label="Giriş Yap"
+              variant="primary"
+              size="lg"
+              fullWidth
+              onPress={() => router.push('/(auth)/login')}
+              testID="notifications-guest-signin"
+            />
+            <Button
+              label="Hesap Oluştur"
+              variant="secondary"
+              size="lg"
+              fullWidth
+              onPress={() => router.push('/(auth)/register')}
+              testID="notifications-guest-register"
+            />
+          </View>
+        </Card>
       ) : (
-        <Card style={styles.listCard}>
-          {filteredItems.map((item, idx) => (
-            <View key={item.id}>
-              {idx > 0 ? <Divider /> : null}
-              <ListRow
-                title={item.title}
-                subtitle={item.body ?? undefined}
-                leading={(
-                  <View
-                    style={[
-                      styles.iconBadge,
-                      { backgroundColor: item.read ? colors.surfaceMuted : colors.brand.soft },
-                    ]}
-                  >
-                    <Icon
-                      name={item.kind === 'course' ? 'book-outline' : 'notifications-outline'}
-                      size={18}
-                      color={item.read ? colors.text.secondary : colors.brand.primary}
-                    />
+        <>
+          <OfflineBanner visible={!online} />
+
+          {!pushProviderAvailable ? (
+            <View
+              style={[
+                styles.infoBanner,
+                {
+                  backgroundColor: colors.surfaceMuted,
+                  borderColor: colors.border.subtle,
+                  borderRadius: RADIUS.row,
+                },
+              ]}
+            >
+              <Icon name="information-circle-outline" size={18} tone="secondary" />
+              <Text variant="caption" tone="secondary" style={styles.flex1}>
+                Push bildirimleri bu cihazda etkin değil — bildirimler uygulama içinden güncellenir.
+              </Text>
+            </View>
+          ) : null}
+
+          {announcements.length > 0 ? (
+            <Card style={styles.card} testID="announcements-feed">
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionTitleRow}>
+                  <View style={[styles.iconBadge, { backgroundColor: colors.brand.soft }]}>
+                    <Icon name="megaphone-outline" size={16} color={colors.brand.primary} />
                   </View>
-                )}
-                trailing={
-                  <View style={styles.notificationMeta}>
-                    <Badge
-                      label={item.read ? 'Okundu' : 'Yeni'}
-                      tone={item.read ? 'neutral' : 'accent'}
-                    />
-                    <Text variant="caption" tone="muted">
-                      {item.createdAt ? new Date(item.createdAt).toLocaleDateString('tr-TR') : ''}
-                    </Text>
+                  <Text variant="sectionTitle">Duyurular</Text>
+                </View>
+                <Button label="Tümü" variant="ghost" size="sm" onPress={() => router.push('/announcements' as never)} />
+              </View>
+              {announcements.map((item, idx) => (
+                <View key={item.id}>
+                  {idx > 0 ? <Divider /> : null}
+                  <View style={styles.announcement}>
+                    <Text variant="label">{item.title}</Text>
+                    <Text variant="body" tone="secondary">{item.body}</Text>
+                    <Text variant="caption" tone="muted">{item.createdAt.slice(0, 10)}</Text>
                   </View>
-                }
-                onPress={() => void handlePressNotification(item)}
+                </View>
+              ))}
+            </Card>
+          ) : null}
+
+          {items.length > 0 ? (
+            <View style={styles.filterRow} testID="notifications-filter-row">
+              <Chip
+                label={`Tümü (${items.length})`}
+                selected={filter === 'all'}
+                onPress={() => setFilter('all')}
+              />
+              <Chip
+                label={`Okunmamış (${unreadCount})`}
+                selected={filter === 'unread'}
+                onPress={() => setFilter('unread')}
               />
             </View>
-          ))}
-        </Card>
+          ) : null}
+
+          {notificationsQuery.isLoading ? (
+            <NotificationListSkeleton />
+          ) : notificationsQuery.isError ? (
+            <ErrorState
+              message={notificationsQuery.error.safeMessage}
+              onRetry={() => void notificationsQuery.refetch()}
+            />
+          ) : items.length === 0 ? (
+            <EmptyState
+              title="Bildirim yok"
+              description="Yeni ders ve ilerleme bildirimleriniz burada listelenir."
+              icon="notifications-outline"
+            />
+          ) : filteredItems.length === 0 ? (
+            <EmptyState
+              title="Okunmamış bildirim yok"
+              description="Tüm bildirimlerinizi okudunuz."
+              icon="checkmark-circle-outline"
+              actionLabel="Tümünü Göster"
+              onAction={() => setFilter('all')}
+            />
+          ) : (
+            <Card style={styles.listCard}>
+              {filteredItems.map((item, idx) => (
+                <View key={item.id}>
+                  {idx > 0 ? <Divider /> : null}
+                  <ListRow
+                    title={item.title}
+                    subtitle={item.body ?? undefined}
+                    leading={(
+                      <View
+                        style={[
+                          styles.iconBadge,
+                          { backgroundColor: item.read ? colors.surfaceMuted : colors.brand.soft },
+                        ]}
+                      >
+                        <Icon
+                          name={item.kind === 'course' ? 'book-outline' : 'notifications-outline'}
+                          size={18}
+                          color={item.read ? colors.text.secondary : colors.brand.primary}
+                        />
+                      </View>
+                    )}
+                    trailing={
+                      <View style={styles.notificationMeta}>
+                        <Badge
+                          label={item.read ? 'Okundu' : 'Yeni'}
+                          tone={item.read ? 'neutral' : 'accent'}
+                        />
+                        <Text variant="caption" tone="muted">
+                          {item.createdAt ? new Date(item.createdAt).toLocaleDateString('tr-TR') : ''}
+                        </Text>
+                      </View>
+                    }
+                    onPress={() => void handlePressNotification(item)}
+                  />
+                </View>
+              ))}
+            </Card>
+          )}
+        </>
       )}
 
       <Snackbar visible={Boolean(routeNotice)} message={routeNotice ?? ''} tone="danger" />
@@ -294,5 +329,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
+  },
+  guestCard: {
+    alignItems: 'center',
+    gap: SPACING.md,
+    paddingVertical: SPACING.xl,
+  },
+  guestIconBadge: {
+    width: 60,
+    height: 60,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guestActions: {
+    alignSelf: 'stretch',
+    gap: SPACING.sm,
+    marginTop: SPACING.xs,
   },
 });

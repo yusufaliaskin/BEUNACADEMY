@@ -11,6 +11,7 @@ import type {
   VerifiedQuizReceipt,
 } from '@/contracts/models';
 import type { AssessmentRepository } from '@/contracts/repositories';
+import { usePersonalQueryEnabled } from '@/features/learning/hooks/useAccountQueryScope';
 import {
   applyPendingRemote,
   applySubmitFailure,
@@ -47,10 +48,11 @@ export function useQuiz(
   accountId: UserId | null,
   quizId: QuizId,
 ) {
+  const queryEnabled = usePersonalQueryEnabled(accountId, quizId.trim().length > 0);
   return useQuery<QuizDetailDto, AppError>({
     queryKey: assessmentQueryKeys(accountId).quiz(quizId),
     queryFn: async () => unwrapResult(await repo.getQuiz(quizId)),
-    enabled: quizId.trim().length > 0,
+    enabled: queryEnabled,
     staleTime: 60_000,
   });
 }

@@ -2,9 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import type { UserId, UserRole } from '@/contracts/models';
+import type { ThemePreference, UserId, UserRole } from '@/contracts/models';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { useProfile } from '@/features/profile/hooks/useProfile';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { getLearningStats } from '@/features/learning/data/learningInsightsRepository';
 import { getStudyProgress } from '@/features/learning/data/studySessionRepository';
 import { UserAvatar } from './UserAvatar';
@@ -12,12 +13,15 @@ import { GuestAuthSheet } from '@/components/GuestAuthSheet';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
+import { persistThemePreference } from '@/providers/themePreferenceStorage';
+import { setLanguage, useLanguage } from '@/localization/languageStore';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import {
   Badge,
   Button,
   Card,
+  Chip,
   Dialog,
   Divider,
   ErrorState,
@@ -87,9 +91,12 @@ export function ProfileScreen({
 }: ProfileScreenProps) {
   const router = useRouter();
   const { session, signOutLocal } = useAuthGate();
-  const { colors } = useTheme();
+  const { accountId: scopedAccountId, isBootstrapping, canAccessPersonalData } =
+    usePersonalAccountScope(accountIdProp);
+  const accountId = canAccessPersonalData ? scopedAccountId : null;
+  const { colors, themePreference, setThemePreference } = useTheme();
+  const language = useLanguage();
   const { width, fontScale } = useWindowSizeClass();
-  const accountId = accountIdProp !== undefined ? accountIdProp : (session?.user.id ?? null);
   const [gateVisible, setGateVisible] = useState(false);
   const [signOutDialogVisible, setSignOutDialogVisible] = useState(false);
 
@@ -101,12 +108,12 @@ export function ProfileScreen({
 
   // The local authority exposes session identity, not the remote profile table.
   const profileQuery = useProfile(pRepo, accountId);
-  const profile = profileQuery.data;
-  const canAccessStudio = profile ? STUDIO_ALLOWED_ROLES.includes(profile.role) : false;
-  const showMenu = Boolean(profile);
+  const profile = canAccessPersonalData ? profileQuery.data : undefined;
+  const canAccessStudio = canAccessPersonalData && profile ? STUDIO_ALLOWED_ROLES.includes(profile.role) : false;
+  const showMenu = canAccessPersonalData && Boolean(profile);
   const summaryQuery = useQuery({
-    queryKey: ['account', accountId, 'profile-learning-summary'],
-    enabled: Boolean(accountId),
+    queryKey: ['account', accountId ?? 'anonymous', 'profile-learning-summary'],
+    enabled: canAccessPersonalData && Boolean(accountId),
     staleTime: 60_000,
     queryFn: async () => {
       const [stats, study] = await Promise.all([
@@ -116,6 +123,11 @@ export function ProfileScreen({
       return { stats, study };
     },
   });
+
+  const handleGuestThemeChange = (preference: ThemePreference) => {
+    setThemePreference(preference);
+    void persistThemePreference(preference);
+  };
 
   const handleSignOut = async () => {
     try {
@@ -216,7 +228,7 @@ export function ProfileScreen({
         title="Profil"
         showBack
         onBack={() => router.back()}
-        rightSlot={(
+        rightSlot={canAccessPersonalData ? (
           <IconButton
             name="settings-outline"
             variant="surface"
@@ -224,10 +236,117 @@ export function ProfileScreen({
             onPress={() => router.push('/settings')}
             testID="profile-settings-shortcut"
           />
-        )}
+        ) : undefined}
       />
 
-      {profileQuery.isLoading ? (
+      {isBootstrapping ? (
+        <ProfileSkeleton />
+      ) : !canAccessPersonalData || !accountId ? (
+        <View style={styles.container} testID="profile-guest-view">
+          <Card style={styles.profileHeroCard} testID="profile-guest-hero">
+            <View style={[styles.guestAvatarBadge, { backgroundColor: colors.brand.soft }]}>
+              <Icon name="person-outline" size={32} color={colors.brand.primary} />
+            </View>
+            <View style={styles.identityCenter}>
+              <Text variant="pageTitle" align="center">Devam etmek için giriş yapın</Text>
+              <Text variant="body" tone="secondary" align="center">
+                Misafir olarak kursları ve önizlemeleri inceleyebilirsiniz.
+              </Text>
+            </View>
+            <View style={styles.guestCtaStack}>
+              <Button
+                label="Giriş Yap"
+                variant="primary"
+                size="lg"
+                fullWidth
+                onPress={() => router.push('/(auth)/login')}
+                testID="profile-guest-signin"
+              />
+              <Button
+                label="Hesap Oluştur"
+                variant="secondary"
+                size="lg"
+                fullWidth
+                onPress={() => router.push('/(auth)/register')}
+                testID="profile-guest-register"
+              />
+            </View>
+          </Card>
+
+          <Card style={styles.card} testID="profile-guest-preferences">
+            <View style={styles.prefGroup} testID="profile-guest-theme-selector">
+              <Text variant="label" tone="secondary">Uygulama teması</Text>
+              <View style={styles.chipRow}>
+                {([
+                  { value: 'system', label: 'Sistem' },
+                  { value: 'light', label: 'Açık' },
+                  { value: 'dark', label: 'Koyu' },
+                ] as const).map((option) => (
+                  <Chip
+                    key={option.value}
+                    label={option.label}
+                    selected={themePreference === option.value}
+                    onPress={() => handleGuestThemeChange(option.value)}
+                    testID={`profile-guest-theme-${option.value}`}
+                  />
+                ))}
+              </View>
+            </View>
+            <Divider />
+            <View style={styles.prefGroup} testID="profile-guest-language-selector">
+              <Text variant="label" tone="secondary">Dil</Text>
+              <View style={styles.chipRow}>
+                {([
+                  { value: 'tr', label: 'Türkçe' },
+                  { value: 'en', label: 'English' },
+                ] as const).map((option) => (
+                  <Chip
+                    key={option.value}
+                    label={option.label}
+                    selected={language === option.value}
+                    onPress={() => void setLanguage(option.value)}
+                    testID={`profile-guest-language-${option.value}`}
+                  />
+                ))}
+              </View>
+            </View>
+          </Card>
+
+          <Card style={styles.menuCard} testID="profile-guest-info">
+            <ListRow
+              title="Uygulama Hakkında"
+              subtitle="Sürüm ve açık kaynak lisansları"
+              leading={renderMenuIcon('information-circle-outline')}
+              onPress={() => router.push('/settings/about' as never)}
+              testID="profile-guest-about"
+            />
+            <Divider />
+            <ListRow
+              title="Gizlilik ve Verilerim"
+              subtitle="Koşullar ve veri işleme durumu"
+              leading={renderMenuIcon('shield-checkmark-outline')}
+              onPress={() => router.push('/settings/privacy' as never)}
+              testID="profile-guest-privacy"
+            />
+            <Divider />
+            <ListRow
+              title="Koşullar ve Gizlilik"
+              subtitle="Kullanım Koşulları"
+              leading={renderMenuIcon('document-text-outline')}
+              onPress={() => router.push('/settings/legal' as never)}
+              testID="profile-guest-legal"
+            />
+            <Divider />
+            <ListRow
+              title="Destek"
+              subtitle="Hesap, kurslar ve sık sorulan sorular"
+              leading={renderMenuIcon('help-circle-outline')}
+              onPress={() => router.push('/settings/support' as never)}
+              testID="profile-guest-support"
+            />
+          </Card>
+        </View>
+      ) : profileQuery.isLoading ? (
         <ProfileSkeleton />
       ) : profileQuery.isError ? (
         <ErrorState
@@ -422,6 +541,25 @@ const styles = StyleSheet.create({
   editButton: {
     alignSelf: 'stretch',
     marginTop: SPACING.xs,
+  },
+  guestAvatarBadge: {
+    width: 72,
+    height: 72,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guestCtaStack: {
+    alignSelf: 'stretch',
+    gap: SPACING.sm,
+  },
+  prefGroup: {
+    gap: SPACING.sm,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
   },
   toolsHeader: {
     flexDirection: 'row',

@@ -12,8 +12,8 @@ import { useLearnerCourses } from '@/features/courses/hooks/useCatalog';
 import { UserAvatar } from '@/features/profile/ui/UserAvatar';
 import { useOptionalAppUpdate } from '@/features/updates/providers/UpdateProvider';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
-import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
 import { translateText, useLanguage } from '@/localization/languageStore';
@@ -77,10 +77,17 @@ export function HomeScreen({
   isOffline = false,
 }: HomeScreenProps) {
   const router = useRouter();
-  const { session } = useAuthGate();
+  const {
+    accountId,
+    isAuthenticated,
+    isGuest,
+    isBootstrapping,
+    canAccessPersonalData,
+    isOfflineCached,
+  } = usePersonalAccountScope(accountIdOverride);
+  const personalAccountId = canAccessPersonalData ? accountId : null;
   const { colors } = useTheme();
   const appUpdate = useOptionalAppUpdate();
-  const accountId = accountIdOverride !== undefined ? accountIdOverride : (session?.user.id ?? null);
   const { tabBarHeight, safeBottomInset } = useTabBarInset();
   const { width: viewportWidth, gutter, isMediumOrLarger } = useWindowSizeClass();
 
@@ -95,7 +102,7 @@ export function HomeScreen({
     resolvedCatalogRepo,
     { sort: 'newest', limit: 10 },
     true,
-    accountId,
+    personalAccountId,
   );
   const resolvedProfileRepo = useMemo(
     () => profileRepo ?? appServices?.profile ?? new SupabaseProfileRepository(),
@@ -105,46 +112,60 @@ export function HomeScreen({
     () => bookmarkRepo ?? appServices?.bookmarks ?? getDefaultBookmarkRepo(),
     [bookmarkRepo, appServices],
   );
-  const learnerQuery = useLearnerCourses(resolvedCatalogRepo, accountId, false, continueLearningOverride === undefined, true);
-  const completedLearnerQuery = useLearnerCourses(resolvedCatalogRepo, accountId, true, Boolean(accountId) && continueLearningOverride === undefined, false);
+  const canQueryLearner = canAccessPersonalData && Boolean(personalAccountId) && continueLearningOverride === undefined;
+  const learnerQuery = useLearnerCourses(resolvedCatalogRepo, personalAccountId, false, canQueryLearner, true);
+  const completedLearnerQuery = useLearnerCourses(resolvedCatalogRepo, personalAccountId, true, canQueryLearner, false);
   useEffect(() => {
-    if (learnerQuery.hasNextPage && !learnerQuery.isFetchingNextPage) void learnerQuery.fetchNextPage();
-  }, [learnerQuery]);
+    if (canQueryLearner && learnerQuery.hasNextPage && !learnerQuery.isFetchingNextPage) {
+      void learnerQuery.fetchNextPage();
+    }
+  }, [canQueryLearner, learnerQuery]);
   useEffect(() => {
-    if (completedLearnerQuery.hasNextPage && !completedLearnerQuery.isFetchingNextPage) void completedLearnerQuery.fetchNextPage();
-  }, [completedLearnerQuery]);
-  const latest = learnerQuery.data?.pages.flatMap((page) => page.items)[0];
-  const completedLearnerCount = completedLearnerQuery.data?.pages.flatMap((page) => page.items).length ?? 0;
+    if (canQueryLearner && completedLearnerQuery.hasNextPage && !completedLearnerQuery.isFetchingNextPage) {
+      void completedLearnerQuery.fetchNextPage();
+    }
+  }, [canQueryLearner, completedLearnerQuery]);
   const enrolledEntries = useMemo(() => {
-    const active = learnerQuery.data?.pages.flatMap((page) => page.items) ?? [];
-    const completed = completedLearnerQuery.data?.pages.flatMap((page) => page.items) ?? [];
+    if (!canAccessPersonalData || !personalAccountId) return [];
+    const active = (learnerQuery.data?.pages.flatMap((page) => page.items) ?? [])
+      .filter((entry) => entry.progress.profileId === personalAccountId && !entry.progress.completedAt);
     const merged = new Map<string, (typeof active)[number]>();
-    for (const entry of [...active, ...completed]) {
+    for (const entry of active) {
       if (!merged.has(entry.course.id)) merged.set(entry.course.id, entry);
     }
-    return [...merged.values()].sort((a, b) => {
-      const aActive = a.progress.completedAt ? 1 : 0;
-      const bActive = b.progress.completedAt ? 1 : 0;
-      if (aActive !== bActive) return aActive - bActive;
-      return (b.progress.lastActivityAt ?? '').localeCompare(a.progress.lastActivityAt ?? '');
-    });
-  }, [learnerQuery.data, completedLearnerQuery.data]);
-  const continueLearning = continueLearningOverride !== undefined
+    return [...merged.values()].sort((a, b) =>
+      (b.progress.lastActivityAt ?? '').localeCompare(a.progress.lastActivityAt ?? ''),
+    );
+  }, [canAccessPersonalData, personalAccountId, learnerQuery.data]);
+  const completedLearnerCount = useMemo(() => {
+    if (!canAccessPersonalData || !personalAccountId) return 0;
+    return (completedLearnerQuery.data?.pages.flatMap((page) => page.items) ?? [])
+      .filter((entry) => entry.progress.profileId === personalAccountId)
+      .length;
+  }, [canAccessPersonalData, personalAccountId, completedLearnerQuery.data]);
+  const latest = enrolledEntries[0];
+  const canShowContinueLearning =
+    isAuthenticated &&
+    !isGuest &&
+    !isBootstrapping &&
+    Boolean(personalAccountId) &&
+    canAccessPersonalData;
+  const continueLearning = canShowContinueLearning && continueLearningOverride !== undefined
     ? continueLearningOverride
-    : latest
+    : canShowContinueLearning && latest
         ? {
             courseId: latest.course.id, courseTitle: latest.course.title,
             lessonId: latest.progress.lastLessonId, lessonTitle: latest.lastLessonTitle ?? 'Derse başla',
             categoryName: latest.course.category?.name, progressPercent: latest.progress.percent,
           }
         : null;
-  const bookmarksQuery = useBookmarks(resolvedBookmarkRepo, accountId);
-  const setBookmarkMutation = useSetBookmark(resolvedBookmarkRepo, accountId);
+  const bookmarksQuery = useBookmarks(resolvedBookmarkRepo, personalAccountId);
+  const setBookmarkMutation = useSetBookmark(resolvedBookmarkRepo, personalAccountId);
 
   const notificationsRepo = appServices?.notifications ?? null;
   const notificationsQuery = useQuery({
-    queryKey: ['account', accountId, 'notifications', 'home-inbox'],
-    enabled: Boolean(accountId && notificationsRepo),
+    queryKey: ['account', personalAccountId ?? 'anonymous', 'notifications', 'home-inbox'],
+    enabled: canAccessPersonalData && Boolean(personalAccountId && notificationsRepo),
     staleTime: 60_000,
     queryFn: async () => {
       const result = await notificationsRepo!.listNotifications({ limit: 50 });
@@ -170,7 +191,7 @@ export function HomeScreen({
   const showOfflineBanner =
     !online ||
     isOffline ||
-    Boolean(session?.isOfflineCached) ||
+    isOfflineCached ||
     isOfflineError(browse.categoriesQuery.error) ||
     isOfflineError(browse.coursesQuery.error);
 
@@ -274,15 +295,15 @@ export function HomeScreen({
         difficultyLabel={DIFFICULTY_LABELS[item.difficulty]}
         coverUrl={item.coverUrl}
         estimatedMinutes={item.estimatedMinutes}
-        bookmarked={Boolean(accountId && !activePublicCatalogRepo && bookmarkLookup.has(item.id))}
+        bookmarked={Boolean(canAccessPersonalData && personalAccountId && !activePublicCatalogRepo && bookmarkLookup.has(item.id))}
         onPress={() => router.push(`/course/${activePublicCatalogRepo ? item.slug : item.id}`)}
-        onBookmarkPress={accountId && !activePublicCatalogRepo ? () => handleBookmarkPress(item) : undefined}
+        onBookmarkPress={canAccessPersonalData && personalAccountId && !activePublicCatalogRepo ? () => handleBookmarkPress(item) : undefined}
         style={{ width: featuredCardWidth, minHeight: featuredCardMinHeight }}
         testID={`home-course-${item.id}`}
       />
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [accountId, activePublicCatalogRepo, bookmarkLookup, featuredCardWidth, featuredCardMinHeight, router],
+    [canAccessPersonalData, personalAccountId, activePublicCatalogRepo, bookmarkLookup, featuredCardWidth, featuredCardMinHeight, router],
   );
 
   return (
@@ -294,7 +315,19 @@ export function HomeScreen({
     >
       <View style={styles.headerRow}>
         <View style={styles.brandBlock}>
-          {viewportWidth < 768 ? <BrandLogo size={44} /> : null}
+          {viewportWidth < 768 ? (
+            <>
+              <BrandLogo size={38} />
+              <Text
+                variant="sectionTitle"
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                style={styles.brandTitle}
+              >
+                BEÜN Academy
+              </Text>
+            </>
+          ) : null}
         </View>
         <View style={styles.headerActions}>
           {appUpdate?.hasPendingUpdate ? (
@@ -316,7 +349,7 @@ export function HomeScreen({
               />
             </View>
           ) : null}
-          {accountId ? (
+          {canAccessPersonalData && personalAccountId ? (
             <View style={styles.actionBadgeWrap}>
               <IconButton
                 name="notifications-outline"
@@ -341,9 +374,9 @@ export function HomeScreen({
               ) : null}
             </View>
           ) : null}
-          {accountId ? (
+          {canAccessPersonalData && personalAccountId ? (
             <UserAvatar
-              accountId={accountId}
+              accountId={personalAccountId}
               profileRepo={resolvedProfileRepo}
               size={44}
               onPress={() => router.push('/profile')}
@@ -396,7 +429,7 @@ export function HomeScreen({
       ) : (
         <>
           <View style={styles.section}>
-            {continueLearningOverride !== undefined && continueLearning ? (
+            {canShowContinueLearning && continueLearningOverride !== undefined && continueLearning ? (
               <ContinueCard
                 courseTitle={continueLearning.courseTitle}
                 lessonTitle={continueLearning.lessonTitle}
@@ -406,7 +439,7 @@ export function HomeScreen({
                 onContinue={handleContinue}
                 testID="home-continue-card"
               />
-            ) : accountId && enrolledEntries.length > 0 ? (
+            ) : canShowContinueLearning && enrolledEntries.length > 0 ? (
               <View style={styles.enrolledSection} testID="home-enrolled-carousel">
                 <HomeSectionHeader
                   title="Öğrenmeye Devam Et"
@@ -428,16 +461,54 @@ export function HomeScreen({
                   renderItem={renderEnrolledItem}
                 />
               </View>
-            ) : !accountId && continueLearningOverride === undefined ? (
-              <HomeLearnerNotice
-                testID="home-guest-discovery"
-                icon="compass-outline"
-                title="Öğrenmeye başlayın"
-                description="Açık kursları keşfedin; ilerlemeniz hesabınıza bağlanır."
-                actionLabel={TR_STRINGS.learning.exploreCourses}
-                onAction={() => router.push('/(tabs)/explore')}
-              />
-            ) : (learnerQuery.isLoading || completedLearnerQuery.isLoading) && accountId && continueLearningOverride === undefined ? (
+            ) : isBootstrapping ? (
+              <Skeleton height={96} testID="home-bootstrap-skeleton" />
+            ) : !canShowContinueLearning ? (
+              <Card elevated testID="home-guest-discovery" style={styles.learnerNotice}>
+                <View style={styles.learnerNoticeRow}>
+                  <View style={[styles.noticeIconBadge, { backgroundColor: colors.brand.soft }]}>
+                    <Icon name="compass-outline" size={22} color={colors.brand.primary} />
+                  </View>
+                  <View style={styles.flex1}>
+                    <Text variant="cardTitle">Öğrenmeye başlayın</Text>
+                    <Text variant="bodySmall" tone="secondary">
+                      Açık kursları keşfedin; ilerlemeniz hesabınıza bağlanır.
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.guestActions}>
+                  <Button
+                    label={TR_STRINGS.learning.exploreCourses}
+                    variant="secondary"
+                    size="md"
+                    onPress={() => router.push('/(tabs)/explore')}
+                    testID="home-guest-explore"
+                  />
+                  <View style={styles.guestAuthRow}>
+                    <View style={styles.guestAuthCol}>
+                      <Button
+                        label="Giriş Yap"
+                        variant="primary"
+                        size="md"
+                        fullWidth
+                        onPress={() => router.push('/(auth)/login')}
+                        testID="home-guest-signin"
+                      />
+                    </View>
+                    <View style={styles.guestAuthCol}>
+                      <Button
+                        label="Hesap Oluştur"
+                        variant="secondary"
+                        size="md"
+                        fullWidth
+                        onPress={() => router.push('/(auth)/register')}
+                        testID="home-guest-register"
+                      />
+                    </View>
+                  </View>
+                </View>
+              </Card>
+            ) : (learnerQuery.isLoading || completedLearnerQuery.isLoading) && continueLearningOverride === undefined ? (
               <Skeleton height={96} />
             ) : completedLearnerCount > 0 && continueLearningOverride === undefined ? (
               <HomeLearnerNotice
@@ -619,9 +690,10 @@ function HomeLearnerNotice({
 
 const styles = StyleSheet.create({
   enrolledSection: {
-    gap: SPACING.md,
+    gap: SPACING.sm,
   },
   headerRow: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -630,7 +702,14 @@ const styles = StyleSheet.create({
   },
   brandBlock: {
     flex: 1,
-    gap: SPACING.xs,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  brandTitle: {
+    flexShrink: 1,
+    minWidth: 0,
   },
   headerActions: {
     flexDirection: 'row',
@@ -650,7 +729,7 @@ const styles = StyleSheet.create({
     borderWidth: BORDER_WIDTH.thin,
   },
   section: {
-    gap: SPACING.md,
+    gap: SPACING.sm,
   },
   sectionHeading: {
     minHeight: 44,
@@ -675,13 +754,25 @@ const styles = StyleSheet.create({
   },
   railContent: {
     gap: SPACING.md,
+    paddingLeft: 2,
     paddingVertical: SPACING.xs,
   },
   categoryItem: {
-    width: 148,
+    width: 138,
   },
   learnerNotice: {
     gap: SPACING.md,
+  },
+  guestActions: {
+    gap: SPACING.sm,
+  },
+  guestAuthRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  guestAuthCol: {
+    flex: 1,
+    minWidth: 0,
   },
   learnerNoticeRow: {
     flexDirection: 'row',

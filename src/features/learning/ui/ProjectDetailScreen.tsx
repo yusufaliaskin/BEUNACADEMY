@@ -6,7 +6,7 @@ import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { AppError } from '@/contracts/errors';
 import type { MiniProject } from '@/features/learning/domain/studentExtrasTypes';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
-import { useAuthGate } from '@/providers/AuthGateContext';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useTheme } from '@/providers/ThemeProvider';
 import { Badge, Button, Card, ErrorState, Header, Icon, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
@@ -30,7 +30,7 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
   const safeBottomInset = useSafeBottomInset();
   const queryClient = useQueryClient();
   const services = useOptionalAppServices();
-  const { session } = useAuthGate();
+  const { accountId, canAccessPersonalData } = usePersonalAccountScope();
   const { colors } = useTheme();
   const repo = services?.miniProjects ?? null;
   const [checkedOverride, setCheckedOverride] = useState<{ projectId: string; indexes: readonly number[] } | null>(null);
@@ -39,8 +39,8 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
   const [message, setMessage] = useState<string | null>(null);
 
   const query = useQuery<MiniProject, AppError>({
-    queryKey: ['mini-projects', 'detail', slug, session?.user.id ?? null],
-    enabled: Boolean(repo && slug),
+    queryKey: ['account', accountId ?? 'anonymous', 'mini-projects', 'detail', slug],
+    enabled: Boolean(repo && canAccessPersonalData && accountId && slug),
     queryFn: async () => {
       const result = await repo!.get(slug);
       if (!result.ok) throw result.error;
@@ -66,7 +66,7 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
 
   const header = <Header title="Mini Proje" centerTitle showBack onBack={() => router.back()} />;
 
-  if (!repo || !session) {
+  if (!repo || !canAccessPersonalData || !accountId) {
     return <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} testID="project-detail-screen">{header}<ErrorState message="Mini proje ilerlemesi için giriş yapmanız gerekiyor." /></Screen>;
   }
   if (query.isLoading) {

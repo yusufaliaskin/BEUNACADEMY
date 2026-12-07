@@ -20,7 +20,7 @@ export interface IndexScreenProps {
  * Waits for real session resolution without artificial delays or login flash.
  */
 export default function IndexScreen({ onboardingCompleted = false }: IndexScreenProps) {
-  const { status, restoreError, retrySessionRestore } = useAuthGate();
+  const { status, isAuthenticated, enterGuestMode, restoreError, retrySessionRestore } = useAuthGate();
   const services = useOptionalAppServices();
   const { colors } = useTheme();
   const router = useRouter();
@@ -50,6 +50,9 @@ export default function IndexScreen({ onboardingCompleted = false }: IndexScreen
     if (hasNavigatedRef.current) return;
     if (services?.publicCatalog) {
       hasNavigatedRef.current = true;
+      if (completed && !isAuthenticated && status !== 'loading') {
+        enterGuestMode();
+      }
       router.replace(completed ? '/(tabs)/home' : '/(auth)/onboarding');
       return;
     }
@@ -62,7 +65,7 @@ export default function IndexScreen({ onboardingCompleted = false }: IndexScreen
     }
 
     router.replace(completed ? '/(auth)/login' : '/(auth)/onboarding');
-  }, [completed, restoreError, router, services?.publicCatalog, status]);
+  }, [completed, enterGuestMode, isAuthenticated, restoreError, router, services?.publicCatalog, status]);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.canvas }]} testID="splash-auth-gate">

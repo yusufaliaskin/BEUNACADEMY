@@ -11,7 +11,7 @@ import { useMotionConfig } from '@/design-system/motion';
 import { Badge, Button, Card, EmptyState, ErrorState, Header, Icon, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { MOTION_DURATION, RADIUS, SPACING } from '@/design-system/tokens';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
-import { useAuthGate } from '@/providers/AuthGateContext';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useTheme } from '@/providers/ThemeProvider';
 
 interface CourseCompletionSource {
@@ -27,9 +27,8 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
   const safeBottomInset = useSafeBottomInset();
   const { colors } = useTheme();
   const services = useOptionalAppServices();
-  const { session } = useAuthGate();
-  const accountId = session?.user.id ?? null;
-  const repo = completionRepo ?? (services?.assessmentExtras && accountId
+  const { accountId, canAccessPersonalData } = usePersonalAccountScope();
+  const repo = completionRepo ?? (services?.assessmentExtras && canAccessPersonalData && accountId
     ? {
       getCourseCompletion: async (targetCourseId: string) => {
         const res = await services.assessmentExtras!.completionSummary(targetCourseId as never);
@@ -39,8 +38,8 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
   const { reduceMotion } = useMotionConfig();
 
   const completionQuery = useQuery({
-    queryKey: ['account', accountId, 'course-completion', courseId],
-    enabled: Boolean(accountId && repo && courseId),
+    queryKey: ['account', accountId ?? 'anonymous', 'course-completion', courseId],
+    enabled: canAccessPersonalData && Boolean(accountId && repo && courseId),
     queryFn: async () => {
       const result = await repo!.getCourseCompletion!(courseId);
       if (!result.ok) throw result.error;

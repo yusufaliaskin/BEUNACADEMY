@@ -78,6 +78,7 @@ export function NativeGlassSurfaceWrapper({
         pointerEvents="none"
         style={[
           StyleSheet.absoluteFill,
+          styles.fallbackLayer,
           {
             borderRadius: cornerRadius,
             backgroundColor: fallbackColor,
@@ -93,5 +94,9 @@ const styles = StyleSheet.create({
   container: {
     overflow: 'hidden',
     borderWidth: 1,
+  },
+  fallbackLayer: {
+    zIndex: 0,
+    elevation: 0,
   },
 });

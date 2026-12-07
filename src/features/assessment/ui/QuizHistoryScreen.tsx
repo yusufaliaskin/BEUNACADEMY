@@ -6,7 +6,7 @@ import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { AppError } from '@/contracts/errors';
 import type { QuizHistoryItem } from '@/features/assessment/data/supabaseQuizHistoryRepository';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
-import { useAuthGate } from '@/providers/AuthGateContext';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { getLanguage, localeTag } from '@/localization/languageStore';
 import { Badge, EmptyState, ErrorState, Header, ListRow, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { RADIUS, SPACING } from '@/design-system/tokens';
@@ -20,12 +20,12 @@ export function QuizHistoryScreen() {
   const router = useRouter();
   const safeBottomInset = useSafeBottomInset();
   const services = useOptionalAppServices();
-  const { session } = useAuthGate();
+  const { accountId, canAccessPersonalData } = usePersonalAccountScope();
   const repo = services?.quizHistory ?? null;
 
   const query = useQuery<readonly QuizHistoryItem[], AppError>({
-    queryKey: ['quiz-history', session?.user.id ?? null],
-    enabled: Boolean(repo && session),
+    queryKey: ['account', accountId ?? 'anonymous', 'quiz-history'],
+    enabled: Boolean(repo && canAccessPersonalData && accountId),
     queryFn: async () => {
       const result = await repo!.list();
       if (!result.ok) throw result.error;
@@ -35,7 +35,7 @@ export function QuizHistoryScreen() {
 
   const header = <Header title="Sınav Geçmişi" centerTitle showBack onBack={() => router.back()} />;
 
-  if (!repo || !session) {
+  if (!repo || !canAccessPersonalData || !accountId) {
     return (
       <Screen scroll maxWidth="quiz" safeBottomInset={safeBottomInset} testID="quiz-history-screen">
         {header}

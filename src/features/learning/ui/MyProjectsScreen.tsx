@@ -6,7 +6,7 @@ import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { AppError } from '@/contracts/errors';
 import type { MiniProject } from '@/features/learning/domain/studentExtrasTypes';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
-import { useAuthGate } from '@/providers/AuthGateContext';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { Badge, Card, EmptyState, ErrorState, Header, ListRow, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 
@@ -14,11 +14,11 @@ export function MyProjectsScreen() {
   const router = useRouter();
   const safeBottomInset = useSafeBottomInset();
   const services = useOptionalAppServices();
-  const { session } = useAuthGate();
+  const { accountId, canAccessPersonalData } = usePersonalAccountScope();
   const repo = services?.miniProjects ?? null;
   const query = useQuery<readonly MiniProject[], AppError>({
-    queryKey: ['mini-projects', 'mine', session?.user.id ?? null],
-    enabled: Boolean(repo && session),
+    queryKey: ['account', accountId ?? 'anonymous', 'mini-projects', 'mine'],
+    enabled: Boolean(repo && canAccessPersonalData && accountId),
     queryFn: async () => {
       const result = await repo!.listMine();
       if (!result.ok) throw result.error;
@@ -27,7 +27,7 @@ export function MyProjectsScreen() {
   });
 
   const header = <Header title="Mini Projelerim" centerTitle showBack onBack={() => router.back()} />;
-  if (!repo || !session) {
+  if (!repo || !canAccessPersonalData || !accountId) {
     return (
       <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} testID="my-projects-screen">
         {header}

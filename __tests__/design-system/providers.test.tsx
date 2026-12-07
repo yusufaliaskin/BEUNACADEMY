@@ -92,7 +92,7 @@ describe('F1 Localization & Providers', () => {
     );
 
     expect(screen.getByTestId('mode').props.children).toBe('light');
-    expect(screen.getByTestId('canvas').props.children).toBe('#FFFFFF');
+    expect(screen.getByTestId('canvas').props.children).toBe('#F6F8FB');
 
     await fireEvent.press(screen.getByTestId('to-dark'));
     expect(screen.getByTestId('mode').props.children).toBe('dark');

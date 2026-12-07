@@ -7,22 +7,27 @@ import type { SupabaseBookmarkRepository } from '@/features/bookmarks/data/supab
 import { useBookmarks, useSetBookmark } from '@/features/bookmarks/hooks/useBookmarks';
 import type { SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
 import { useCourses } from '@/features/courses/hooks/useCatalog';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
-import { useAuthGate } from '@/providers/AuthGateContext';
+import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
 import { useTabBarInset } from '@/design-system/navigation';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import {
+  Button,
+  Card,
   EmptyState,
   ErrorState,
   Header,
+  Icon,
   OfflineBanner,
   Screen,
   Skeleton,
   Snackbar,
+  Text,
 } from '@/design-system/primitives';
 import { CourseCard } from '@/design-system/learning';
-import { SPACING } from '@/design-system/tokens';
+import { RADIUS, SPACING } from '@/design-system/tokens';
 import {
   createUiOperationId,
   getDefaultBookmarkRepo,
@@ -77,8 +82,10 @@ export function SavedScreen({
   isOffline = false,
 }: SavedScreenProps) {
   const router = useRouter();
-  const { session } = useAuthGate();
-  const accountId = accountIdOverride !== undefined ? accountIdOverride : (session?.user.id ?? null);
+  const { colors } = useTheme();
+  const { accountId: scopedAccountId, isBootstrapping, canAccessPersonalData, isOfflineCached } =
+    usePersonalAccountScope(accountIdOverride);
+  const accountId = canAccessPersonalData ? scopedAccountId : null;
   const accountRef = useRef(accountId);
   useLayoutEffect(() => { accountRef.current = accountId; }, [accountId]);
   const { scrollBottomPadding } = useTabBarInset();
@@ -106,7 +113,7 @@ export function SavedScreen({
   );
 
   const bookmarksQuery = useBookmarks(resolvedBookmarkRepo, accountId);
-  const coursesQuery = useCourses(resolvedCatalogRepo, accountId, { limit: 50 });
+  const coursesQuery = useCourses(resolvedCatalogRepo, accountId, { limit: 50 }, canAccessPersonalData && Boolean(accountId));
   const setBookmarkMutation = useSetBookmark(resolvedBookmarkRepo, accountId);
 
   const [snackbarMessage, setSnackbarMessage] = useState<string | null>(null);
@@ -141,11 +148,12 @@ export function SavedScreen({
     return cells;
   }, [savedItems, numColumns]);
 
-  const showOfflineBanner =
+  const showOfflineBanner = canAccessPersonalData && (
     isOffline ||
-    Boolean(session?.isOfflineCached) ||
+    isOfflineCached ||
     isOfflineError(bookmarksQuery.error) ||
-    isOfflineError(coursesQuery.error);
+    isOfflineError(coursesQuery.error)
+  );
 
   const handleRemoveBookmark = (item: SavedDisplayItem) => {
     setBookmarkMutation.mutate(
@@ -228,7 +236,50 @@ export function SavedScreen({
         <OfflineBanner visible={showOfflineBanner} testID="saved-offline-banner" />
       </View>
 
-      {bookmarksQuery.isLoading ? (
+      {isBootstrapping ? (
+        <View style={styles.skeletonList} testID="saved-loading-skeleton">
+          <Skeleton height={88} />
+          <Skeleton height={88} />
+        </View>
+      ) : !canAccessPersonalData || !accountId ? (
+        <View style={styles.guestWrap} testID="saved-guest-state">
+          <Card style={styles.guestCard}>
+            <View style={[styles.guestIconBadge, { backgroundColor: colors.brand.soft }]}>
+              <Icon name="bookmark-outline" size={28} color={colors.brand.primary} />
+            </View>
+            <Text variant="sectionTitle" align="center">Devam etmek için giriş yapın</Text>
+            <Text variant="body" tone="secondary" align="center">
+              Bu içeriği açmak, kursa katılmak ve ilerlemenizi kaydetmek için Beün Academy hesabınızla giriş yapın.
+            </Text>
+            <View style={styles.guestActions}>
+              <Button
+                label="Giriş Yap"
+                variant="primary"
+                size="lg"
+                fullWidth
+                onPress={() => router.push('/(auth)/login')}
+                testID="saved-guest-signin"
+              />
+              <Button
+                label="Hesap Oluştur"
+                variant="secondary"
+                size="lg"
+                fullWidth
+                onPress={() => router.push('/(auth)/register')}
+                testID="saved-guest-register"
+              />
+              <Button
+                label={TR_STRINGS.learning.exploreCourses}
+                variant="ghost"
+                size="md"
+                fullWidth
+                onPress={() => router.push('/(tabs)/explore')}
+                testID="saved-guest-explore"
+              />
+            </View>
+          </Card>
+        </View>
+      ) : bookmarksQuery.isLoading ? (
         <View style={styles.skeletonList} testID="saved-loading-skeleton">
           <Skeleton height={88} />
           <Skeleton height={88} />
@@ -298,5 +349,26 @@ const styles = StyleSheet.create({
   listContent: {
     gap: SPACING.md,
     flexGrow: 1,
+  },
+  guestWrap: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  guestCard: {
+    alignItems: 'center',
+    gap: SPACING.md,
+    paddingVertical: SPACING.xl,
+  },
+  guestIconBadge: {
+    width: 60,
+    height: 60,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guestActions: {
+    alignSelf: 'stretch',
+    gap: SPACING.sm,
+    marginTop: SPACING.xs,
   },
 });

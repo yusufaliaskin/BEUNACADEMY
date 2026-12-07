@@ -173,11 +173,15 @@ export function mapSupabaseError(
     });
   }
 
-  if (name === 'TimeoutError') {
+  if (
+    name === 'TimeoutError' ||
+    rawCode === 'TIMEOUT' ||
+    (message !== undefined && /timed out|timeout/i.test(message))
+  ) {
     return new AppError({
       code: 'NETWORK',
-      messageKey: DEFAULT_MESSAGES.NETWORK.messageKey,
-      safeMessage: DEFAULT_MESSAGES.NETWORK.safeMessage,
+      messageKey: 'error.timeout',
+      safeMessage: 'Bağlantı zaman aşımına uğradı. Lütfen tekrar deneyin.',
       retryable: true,
       correlationId,
       causeCode: 'TIMEOUT',
@@ -241,8 +245,24 @@ export function normalizeAuthError(
     return raw;
   }
 
-  const { code: rawCode, status, message } = extractRawFields(raw);
+  const { code: rawCode, status, message, name } = extractRawFields(raw);
   const lower = (message ?? '').toLowerCase();
+
+  if (
+    name === 'StorageError' ||
+    rawCode === 'STORAGE_ERROR' ||
+    lower.includes('securestore') ||
+    lower.includes('keystore')
+  ) {
+    return new AppError({
+      code: 'UNKNOWN',
+      messageKey: 'auth.storageError',
+      safeMessage: 'Oturum cihazda kaydedilemedi. Lütfen tekrar deneyin.',
+      retryable: true,
+      correlationId,
+      causeCode: 'STORAGE_ERROR',
+    });
+  }
 
   if (
     status === 429 ||

@@ -7,7 +7,7 @@ import type { AppError } from '@/contracts/errors';
 import type { LearningPathDetail } from '@/features/learning/domain/studentExtrasTypes';
 import { GuestAuthSheet } from '@/components/GuestAuthSheet';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
-import { useAuthGate } from '@/providers/AuthGateContext';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { Badge, Button, Card, Divider, EmptyState, ErrorState, Header, ListRow, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 
@@ -16,13 +16,13 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
   const safeBottomInset = useSafeBottomInset();
   const queryClient = useQueryClient();
   const services = useOptionalAppServices();
-  const { session } = useAuthGate();
+  const { accountId, canAccessPersonalData } = usePersonalAccountScope();
   const repo = services?.learningPaths ?? null;
   const [gateVisible, setGateVisible] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   const query = useQuery<LearningPathDetail, AppError>({
-    queryKey: ['learning-paths', 'detail', pathId, session?.user.id ?? null],
+    queryKey: ['account', accountId ?? 'anonymous', 'learning-paths', 'detail', pathId],
     enabled: Boolean(repo && pathId),
     queryFn: async () => {
       const result = await repo!.get(pathId);
@@ -41,7 +41,7 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
       setMessage('Öğrenme yoluna katıldınız.');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['learning-paths'] }),
-        queryClient.invalidateQueries({ queryKey: ['account', session?.user.id ?? null, 'local', 'enrollments'] }),
+        queryClient.invalidateQueries({ queryKey: ['account', canAccessPersonalData ? accountId : 'anonymous', 'local', 'enrollments'] }),
       ]);
     },
     onError: (error: AppError) => setMessage(error.safeMessage),
@@ -69,7 +69,7 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
   const nextCourse = path.courses.find((course) => !course.completed) ?? path.courses[0] ?? null;
 
   const handlePrimary = () => {
-    if (!session) {
+    if (!canAccessPersonalData || !accountId) {
       setGateVisible(true);
       return;
     }
@@ -131,7 +131,7 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
         {message ? <Text variant="caption" tone="secondary" accessibilityLiveRegion="polite">{message}</Text> : null}
         <Button
           label={
-            !session
+            !canAccessPersonalData || !accountId
               ? 'Katılmak için giriş yap'
               : isEnrolled
                 ? nextCourse ? 'Kaldığın yerden devam et' : 'Tüm kurslar tamamlandı'

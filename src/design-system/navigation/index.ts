@@ -22,8 +22,11 @@ export {
 export {
   FLOATING_TAB_BAR_BOTTOM_OFFSET,
   FLOATING_TAB_BAR_HEIGHT,
+  FLOATING_TAB_BAR_SHORT_HEIGHT,
   IOS_STANDARD_TAB_BAR_HEIGHT,
+  getFloatingTabBarMetrics,
   useTabBarInset,
+  type FloatingTabBarGeometry,
   type TabBarInsetMetrics,
 } from './useTabBarInset';
 export {

@@ -35,11 +35,52 @@ function createAbortError(reason?: unknown): Error {
   return error;
 }
 
+function createTimeoutError(): Error {
+  const error = new Error('The network request timed out.');
+  error.name = 'TimeoutError';
+  return error;
+}
+
 function isAbortError(error: unknown): boolean {
   if (error === 'account_switched') return true;
   if (!error || typeof error !== 'object') return false;
   const record = error as { name?: unknown; code?: unknown };
   return record.name === 'AbortError' || record.code === 'ABORT_ERR';
+}
+
+function isTimeoutError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const record = error as { name?: unknown; code?: unknown };
+  return record.name === 'TimeoutError' || record.code === 'TIMEOUT';
+}
+
+function safeGetSignalReason(signal: AbortSignal | null | undefined): unknown {
+  if (!signal) return undefined;
+  try {
+    return 'reason' in signal ? signal.reason : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function safeAbortController(controller: AbortController, reason?: unknown): void {
+  try {
+    if (reason !== undefined) {
+      controller.abort(reason);
+      return;
+    }
+    controller.abort();
+  } catch {
+    try {
+      controller.abort();
+    } catch {
+      // Ignore polyfill/Hermes abort edge failures; timeout race still settles the caller.
+    }
+  }
+}
+
+function isAuthEndpoint(input: RequestInfo | URL): boolean {
+  return resolveUrlString(input).toLowerCase().includes('/auth/v1/');
 }
 
 function fnv1aFingerprint(input: string): string {
@@ -72,11 +113,38 @@ function resolveUrlString(input: RequestInfo | URL): string {
 
 function collectHeaders(input: RequestInfo | URL, init?: RequestInit): Headers {
   const headers = new Headers();
+  const appendEntries = (source: HeadersInit | Headers) => {
+    try {
+      new Headers(source).forEach((value, key) => headers.set(key, value));
+    } catch {
+      if (Array.isArray(source)) {
+        for (const entry of source) {
+          if (entry && entry.length >= 2) {
+            try {
+              headers.set(String(entry[0]), String(entry[1]));
+            } catch {
+              // Skip invalid header name/value on RN whatwg-fetch.
+            }
+          }
+        }
+      } else if (source && typeof source === 'object') {
+        for (const [key, value] of Object.entries(source as Record<string, unknown>)) {
+          if (value !== undefined && value !== null) {
+            try {
+              headers.set(key, String(value));
+            } catch {
+              // Skip invalid header name/value on RN whatwg-fetch.
+            }
+          }
+        }
+      }
+    }
+  };
   if (typeof Request !== 'undefined' && input instanceof Request) {
-    input.headers.forEach((value, key) => headers.set(key, value));
+    appendEntries(input.headers);
   }
   if (init?.headers) {
-    new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+    appendEntries(init.headers);
   }
   return headers;
 }
@@ -90,7 +158,7 @@ function buildCoalesceKey(
   if (method !== 'GET' && method !== 'HEAD') return null;
 
   const url = resolveUrlString(input);
-  if (url.toLowerCase().includes('/auth/v1/')) return null;
+  if (isAuthEndpoint(url)) return null;
 
   const headers = collectHeaders(input, init);
   const cacheControl = (headers.get('cache-control') ?? '').toLowerCase();
@@ -114,7 +182,11 @@ function buildCoalesceKey(
 
 function cloneResponse(response: Response): Response {
   if (typeof response.clone === 'function') {
-    return response.clone();
+    try {
+      return response.clone();
+    } catch {
+      return response;
+    }
   }
   return response;
 }
@@ -138,12 +210,12 @@ function isTransientNetworkFailure(error: unknown): boolean {
 
 function sleepWithSignal(delayMs: number, signal: AbortSignal | null): Promise<void> {
   if (signal?.aborted) {
-    return Promise.reject(createAbortError(signal.reason));
+    return Promise.reject(createAbortError(safeGetSignalReason(signal)));
   }
   return new Promise((resolve, reject) => {
     const onAbort = () => {
       clearTimeout(timer);
-      reject(createAbortError(signal?.reason));
+      reject(createAbortError(safeGetSignalReason(signal)));
     };
     const timer = setTimeout(() => {
       signal?.removeEventListener('abort', onAbort);
@@ -179,32 +251,66 @@ export function createTimedFetch(
 
   const inFlightGets = new Map<string, InFlightGetEntry>();
 
-  const executeAttempt = async (
+  const executeAttempt = (
     input: RequestInfo | URL,
     init: RequestInit | undefined,
     externalSignal: AbortSignal | null,
   ): Promise<{ readonly response: Response; readonly timedOut: boolean }> => {
     if (externalSignal?.aborted) {
-      throw createAbortError(externalSignal.reason);
+      return Promise.reject(createAbortError(safeGetSignalReason(externalSignal)));
     }
 
     const controller = new AbortController();
     let timedOut = false;
-    const onExternalAbort = () => controller.abort(externalSignal?.reason);
+    let settled = false;
+    const onExternalAbort = () => safeAbortController(controller, safeGetSignalReason(externalSignal));
     externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
 
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, effectiveTimeoutMs);
-
-    try {
-      const response = await fetchImpl(input, { ...init, signal: controller.signal });
-      return { response, timedOut };
-    } finally {
-      clearTimeout(timer);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const cleanup = () => {
+      settled = true;
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
       externalSignal?.removeEventListener('abort', onExternalAbort);
-    }
+    };
+
+    return new Promise((resolve, reject) => {
+      const settleResolve = (response: Response) => {
+        if (settled) return;
+        cleanup();
+        resolve({ response, timedOut });
+      };
+      const settleReject = (caught: unknown) => {
+        if (settled) return;
+        cleanup();
+        if (timedOut && !externalSignal?.aborted && (isAbortError(caught) || isTimeoutError(caught))) {
+          reject(createTimeoutError());
+          return;
+        }
+        reject(caught);
+      };
+
+      timer = setTimeout(() => {
+        timedOut = true;
+        safeAbortController(controller);
+        // Defer the hard timeout rejection by one microtask so synchronous abort
+        // listeners still propagate their error, while a stalled RN Android XHR
+        // that drops `onabort` can NEVER hang the caller indefinitely.
+        Promise.resolve().then(() => {
+          if (!settled) {
+            settleReject(createTimeoutError());
+          }
+        });
+      }, effectiveTimeoutMs);
+
+      try {
+        fetchImpl(input, { ...init, signal: controller.signal }).then(settleResolve, settleReject);
+      } catch (syncError) {
+        settleReject(syncError);
+      }
+    });
   };
 
   const executeWithRetry = async (
@@ -241,7 +347,7 @@ export function createTimedFetch(
           await sleepWithSignal(retryDelayMs, externalSignal);
           continue;
         }
-        if (trackConnectivity && !isAbortError(caught)) {
+        if (trackConnectivity && (isTimeoutError(caught) || !isAbortError(caught))) {
           recordNetworkFailure();
         } else if (trackConnectivity && isAbortError(caught) && !externalSignal?.aborted) {
           // Request timed out locally -> surface transport failure for native offline detection.
@@ -257,14 +363,17 @@ export function createTimedFetch(
   return async (input, init) => {
     const callerSignal = init?.signal ?? null;
     if (callerSignal?.aborted) {
-      throw createAbortError(callerSignal.reason);
+      throw createAbortError(safeGetSignalReason(callerSignal));
     }
 
     const requestEpoch = getEpoch();
+    const isAuthRequest = isAuthEndpoint(input);
     const coalesceKey = coalesceGets ? buildCoalesceKey(input, init, requestEpoch) : null;
     if (!coalesceKey) {
       const response = await executeWithRetry(input, init, callerSignal);
-      if (getEpoch() !== requestEpoch) {
+      // Auth endpoints own account transitions and must never be self-aborted by an
+      // overlapping epoch bump during login, MFA verification, or token refresh.
+      if (!isAuthRequest && getEpoch() !== requestEpoch) {
         throw createAbortError('account_switched');
       }
       return response;
@@ -274,7 +383,7 @@ export function createTimedFetch(
     if (!entry) {
       if (inFlightGets.size >= maxInFlightEntries) {
         const response = await executeWithRetry(input, init, callerSignal);
-        if (getEpoch() !== requestEpoch) {
+        if (!isAuthRequest && getEpoch() !== requestEpoch) {
           throw createAbortError('account_switched');
         }
         return response;
@@ -303,14 +412,14 @@ export function createTimedFetch(
         if (inFlightGets.get(coalesceKey) === entry) {
           inFlightGets.delete(coalesceKey);
         }
-        entry.upstreamController.abort();
+        safeAbortController(entry.upstreamController);
       }
     };
 
     return new Promise<Response>((resolve, reject) => {
       const onCallerAbort = () => {
         releaseWaiter();
-        reject(createAbortError(callerSignal?.reason));
+        reject(createAbortError(safeGetSignalReason(callerSignal)));
       };
       callerSignal?.addEventListener('abort', onCallerAbort, { once: true });
 
@@ -318,7 +427,7 @@ export function createTimedFetch(
         (response) => {
           callerSignal?.removeEventListener('abort', onCallerAbort);
           if (callerSignal?.aborted) {
-            reject(createAbortError(callerSignal.reason));
+            reject(createAbortError(safeGetSignalReason(callerSignal)));
             return;
           }
           if (getEpoch() !== requestEpoch) {

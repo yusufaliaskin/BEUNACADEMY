@@ -36,8 +36,9 @@ export function AppServicesProvider({
   sessionResolver,
   restoreSessionEnabled = false,
 }: AppServicesProviderProps) {
-  const { setSessionState, setRestoreError, restoreAttempt, session } = useAuthGate();
+  const { getAuthState, setSessionState, setRestoreError, restoreAttempt, session } = useAuthGate();
   const offlineRestored = session?.isOfflineCached === true;
+
   const services = useMemo(() => {
     if (providedServices) {
       return providedServices;
@@ -55,14 +56,22 @@ export function AppServicesProvider({
     let ready = false;
     let generation = 0;
     let eventRevision = 0;
-    const applySession = (session: AuthSession | null) => {
+    const applySession = (nextSession: AuthSession | null, event?: string) => {
       if (!mounted) return;
-      const nextAccountId = session?.user.id ?? null;
+      // When LoginScreen / RegisterScreen / MFA is actively orchestrating sign-in,
+      // do not hijack the transition or prematurely publish AUTHENTICATED before MFA completes.
+      const currentAuthState = getAuthState();
+      if (nextSession !== null && currentAuthState === 'AUTHENTICATING') {
+        accountId = nextSession.user.id;
+        return;
+      }
+      const nextAccountId = nextSession?.user.id ?? null;
       const sameAccount = nextAccountId === accountId && ready;
       if (!sameAccount) {
         ready = false;
-        if (restoreSessionEnabled) {
-          setSessionState({ status: 'loading', session: null });
+        // Only show bootstrapping state during initial restore, never flash 'loading' over an interactive screen.
+        if (restoreSessionEnabled && nextSession === null && event !== 'SIGNED_OUT' && currentAuthState === 'BOOTSTRAPPING') {
+          setSessionState({ status: 'loading', session: null, authState: 'BOOTSTRAPPING' });
         }
       }
       accountId = nextAccountId;
@@ -70,18 +79,31 @@ export function AppServicesProvider({
       void services.transitionAccount(nextAccountId).then(() => {
         if (!mounted || version !== generation) return;
         ready = true;
-        if (restoreSessionEnabled) {
+        if (!restoreSessionEnabled) return;
+        if (nextSession) {
           setSessionState({
-            status: session ? 'authenticated' : 'unauthenticated',
-            session,
+            status: 'authenticated',
+            session: nextSession,
+            authState: nextSession.isOfflineCached ? 'OFFLINE_RESTORED' : 'AUTHENTICATED',
           });
+          return;
         }
+        // Preserve explicit GUEST mode when a background null snapshot resolves without SIGNED_OUT.
+        if (event !== 'SIGNED_OUT' && getAuthState() === 'GUEST') {
+          setSessionState({ status: 'guest', session: null, authState: 'GUEST' });
+          return;
+        }
+        setSessionState({
+          status: 'unauthenticated',
+          session: null,
+          authState: 'UNAUTHENTICATED',
+        });
       }).catch((error: unknown) => {
         if (!mounted || version !== generation) return;
         ready = false;
         accountId = null;
         if (restoreSessionEnabled) {
-          setSessionState({ status: 'unauthenticated', session: null });
+          setSessionState({ status: 'unauthenticated', session: null, authState: 'RECOVERABLE_ERROR' });
           setRestoreError(
             error && typeof error === 'object' && 'safeMessage' in error
               ? String((error as { safeMessage: string }).safeMessage)
@@ -90,26 +112,26 @@ export function AppServicesProvider({
         }
       });
     };
-    const unsubscribe = services.auth.onAuthStateChange((session) => {
+    const unsubscribe = services.auth.onAuthStateChange((nextSession, event) => {
       // Defer runtime work until Supabase has left its auth callback lock.
       eventRevision += 1;
       const receivedRevision = eventRevision;
       Promise.resolve().then(() => {
-        if (mounted && receivedRevision === eventRevision) applySession(session);
+        if (mounted && receivedRevision === eventRevision) applySession(nextSession, event);
       });
     });
     const snapshotRevision = eventRevision;
     if (restoreSessionEnabled) void (async () => {
       try {
-        const session = sessionResolver
+        const restored = sessionResolver
           ? await sessionResolver()
           : services.auth.getSessionSnapshot
             ? unwrapAuthSnapshot(await services.auth.getSessionSnapshot())
             : (() => { throw new Error('Session snapshot is unavailable.'); })();
-        if (mounted && eventRevision === snapshotRevision) applySession(session);
+        if (mounted && eventRevision === snapshotRevision) applySession(restored);
       } catch (error) {
         if (!mounted || eventRevision !== snapshotRevision) return;
-        setSessionState({ status: 'unauthenticated', session: null });
+        setSessionState({ status: 'unauthenticated', session: null, authState: 'RECOVERABLE_ERROR' });
         setRestoreError(
           error && typeof error === 'object' && 'safeMessage' in error
             ? String((error as { safeMessage: string }).safeMessage)
@@ -122,7 +144,7 @@ export function AppServicesProvider({
       generation += 1;
       unsubscribe();
     };
-  }, [services, sessionResolver, restoreSessionEnabled, setSessionState, setRestoreError, restoreAttempt]);
+  }, [services, sessionResolver, restoreSessionEnabled, getAuthState, setSessionState, setRestoreError, restoreAttempt]);
 
   // An offline-restored identity is revalidated when the app returns to the
   // foreground; a successful refresh replaces it with a server-backed session.
@@ -132,7 +154,7 @@ export function AppServicesProvider({
       if (state !== 'active') return;
       void services.auth.getSessionSnapshot?.().then((result) => {
         if (result.ok && result.data && !result.data.isOfflineCached) {
-          setSessionState({ status: 'authenticated', session: result.data });
+          setSessionState({ status: 'authenticated', session: result.data, authState: 'AUTHENTICATED' });
         }
       }).catch(() => undefined);
     });

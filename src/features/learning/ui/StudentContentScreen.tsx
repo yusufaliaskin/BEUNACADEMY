@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { AppError } from '@/contracts/errors';
-import { useAuthGate } from '@/providers/AuthGateContext';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { Card, EmptyState, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { listStudentHighlights, listStudentNotes, type StudentHighlight, type StudentNote } from '../data/studentContentRepository';
@@ -12,18 +12,17 @@ import { listStudentHighlights, listStudentNotes, type StudentHighlight, type St
 export function StudentContentScreen({ mode }: { readonly mode: 'notes' | 'highlights' }) {
   const router = useRouter();
   const safeBottomInset = useSafeBottomInset();
-  const { session } = useAuthGate();
-  const accountId = session?.user.id ?? null;
+  const { accountId, canAccessPersonalData } = usePersonalAccountScope();
   const isNotes = mode === 'notes';
   const notesQuery = useQuery<readonly StudentNote[], AppError>({
-    queryKey: ['account', accountId, 'student-content', 'notes'],
-    enabled: Boolean(accountId) && isNotes,
+    queryKey: ['account', accountId ?? 'anonymous', 'student-content', 'notes'],
+    enabled: canAccessPersonalData && Boolean(accountId) && isNotes,
     staleTime: 30_000,
     queryFn: listStudentNotes,
   });
   const highlightsQuery = useQuery<readonly StudentHighlight[], AppError>({
-    queryKey: ['account', accountId, 'student-content', 'highlights'],
-    enabled: Boolean(accountId) && !isNotes,
+    queryKey: ['account', accountId ?? 'anonymous', 'student-content', 'highlights'],
+    enabled: canAccessPersonalData && Boolean(accountId) && !isNotes,
     staleTime: 30_000,
     queryFn: listStudentHighlights,
   });

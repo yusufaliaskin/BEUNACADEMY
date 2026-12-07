@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppError, Result } from '@/contracts/errors';
 import type { AppNotification, PaginatedResult, UserId } from '@/contracts/models';
 import type { SupabaseNotificationRepository } from '@/features/notifications/data/supabaseNotificationRepository';
+import { usePersonalQueryEnabled } from '@/features/learning/hooks/useAccountQueryScope';
 
 export function notificationQueryKeys(accountId: UserId | null) {
   const scope = accountId ?? 'anonymous';
@@ -22,10 +23,11 @@ export function useNotifications(
   accountId: UserId | null,
   cursor?: string | null,
 ) {
+  const queryEnabled = usePersonalQueryEnabled(accountId);
   return useQuery<PaginatedResult<AppNotification>, AppError>({
     queryKey: notificationQueryKeys(accountId).list(cursor),
     queryFn: async () => unwrapResult(await repo.listNotifications({ cursor })),
-    enabled: Boolean(accountId),
+    enabled: queryEnabled,
   });
 }
 

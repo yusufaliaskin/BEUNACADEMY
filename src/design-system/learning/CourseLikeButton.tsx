@@ -62,7 +62,7 @@ export function CourseLikeButton({ liked, count, onPress, busy = false, disabled
         style={[
           styles.pill,
           {
-            backgroundColor: liked ? colors.brand.redSoft : colors.surfaceElevated,
+            backgroundColor: liked ? colors.accent.subtle : colors.surfaceElevated,
             borderColor: liked ? colors.accent.primary : colors.border.subtle,
           },
         ]}

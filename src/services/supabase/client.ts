@@ -181,41 +181,54 @@ export function createChunkedSecureStoreAdapter(
 
   return {
     async getItem(key: string): Promise<string | null> {
-      const count = parseChunkManifest(await store.getItemAsync(manifestKey(key)));
-      if (count > 0) {
-        const parts: string[] = [];
-        for (let i = 0; i < count; i++) {
-          const part = await store.getItemAsync(chunkKey(key, i));
-          if (part === null || part === undefined) {
-            // Incomplete or torn write: behave as "no session" instead of resuming
-            // from a partial value.
-            return null;
+      try {
+        const count = parseChunkManifest(await store.getItemAsync(manifestKey(key)));
+        if (count > 0) {
+          const parts: string[] = [];
+          for (let i = 0; i < count; i++) {
+            const part = await store.getItemAsync(chunkKey(key, i));
+            if (part === null || part === undefined) {
+              // Incomplete or torn write: behave as "no session" instead of resuming
+              // from a partial value.
+              return null;
+            }
+            parts.push(part);
           }
-          parts.push(part);
+          return parts.join('');
         }
-        return parts.join('');
+        return await readValue(key);
+      } catch {
+        // Corrupt KeyStore entry or transient native read failure must not crash or hang startup.
+        return null;
       }
-      return readValue(key);
     },
 
     async setItem(key: string, value: string): Promise<void> {
-      const prevCount = parseChunkManifest(await store.getItemAsync(manifestKey(key)));
+      try {
+        const prevCount = parseChunkManifest(await store.getItemAsync(manifestKey(key)));
 
-      if (utf8ByteLength(value) <= MAX_CHUNK_BYTES) {
-        // Remove the chunked representation *before* writing the compact value so a
-        // crash cannot leave a manifest pointing at an older session.
-        await clearChunks(key, prevCount);
-        await store.setItemAsync(key, value);
-        return;
-      }
+        if (utf8ByteLength(value) <= MAX_CHUNK_BYTES) {
+          // Remove the chunked representation *before* writing the compact value so a
+          // crash cannot leave a manifest pointing at an older session.
+          await clearChunks(key, prevCount);
+          await store.setItemAsync(key, value);
+          return;
+        }
 
-      const chunks = splitUtf8Chunks(value, MAX_CHUNK_BYTES);
-      await store.deleteItemAsync(key);
-      await clearChunks(key, Math.max(prevCount, 0));
-      for (let i = 0; i < chunks.length; i++) {
-        await store.setItemAsync(chunkKey(key, i), chunks[i]!);
+        const chunks = splitUtf8Chunks(value, MAX_CHUNK_BYTES);
+        await store.deleteItemAsync(key);
+        await clearChunks(key, Math.max(prevCount, 0));
+        for (let i = 0; i < chunks.length; i++) {
+          await store.setItemAsync(chunkKey(key, i), chunks[i]!);
+        }
+        await store.setItemAsync(manifestKey(key), JSON.stringify({ count: chunks.length }));
+      } catch (caught) {
+        const storageError = new Error(
+          caught instanceof Error ? caught.message : 'SecureStore write failed',
+        );
+        storageError.name = 'StorageError';
+        throw storageError;
       }
-      await store.setItemAsync(manifestKey(key), JSON.stringify({ count: chunks.length }));
     },
 
     async removeItem(key: string): Promise<void> {

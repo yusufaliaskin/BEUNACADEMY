@@ -117,7 +117,7 @@ describe('V2 Adaptive Layout, White-First Default & AppServicesProvider', () => 
 
     expect(screen.getByTestId('default-pref').props.children).toBe('system');
     expect(screen.getByTestId('default-mode').props.children).toBe('light');
-    expect(screen.getByTestId('default-canvas').props.children).toBe('#FFFFFF');
+    expect(screen.getByTestId('default-canvas').props.children).toBe('#F6F8FB');
     expect(screen.getByTestId('has-services').props.children).toBe('true');
   });
 

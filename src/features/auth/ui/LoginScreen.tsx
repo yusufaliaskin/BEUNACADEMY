@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { skipToken, useQuery } from '@tanstack/react-query';
@@ -31,7 +31,7 @@ export interface LoginScreenProps {
 export function LoginScreen({ authRepo }: LoginScreenProps) {
   const router = useRouter();
   const { colors } = useTheme();
-  const { setSessionState, setRestoreError } = useAuthGate();
+  const { isGuest, setSessionState, setAuthState, enterGuestMode, setRestoreError } = useAuthGate();
   const appServices = useOptionalAppServices();
   const repo = useMemo(() => authRepo ?? appServices?.auth ?? new SupabaseAuthRepository(), [authRepo, appServices]);
   const signInMutation = useSignIn(repo);
@@ -39,12 +39,21 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [providerPending, setProviderPending] = useState<AuthProviderId | null>(null);
   const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState('');
   const [mfaBusy, setMfaBusy] = useState(false);
   const [mfaError, setMfaError] = useState<string | null>(null);
   const submitLockRef = useRef(false);
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+  const isSigningIn = submitting || signInMutation.isPending;
   const isFormIncomplete = !email.trim() || !password;
   const listProviders = repo.signInWithProvider
     ? repo.listSignInProviders?.bind(repo) : undefined;
@@ -61,14 +70,19 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
   const providers = listProviders ? providerQuery.data : undefined;
 
   const handleProviderSignIn = async (provider: AuthProviderId) => {
-    if (providerPending || !repo.signInWithProvider) return;
+    if (providerPending || isSigningIn || !repo.signInWithProvider) return;
+    const wasGuest = isGuest;
     setFormError(null);
     setProviderPending(provider);
+    setAuthState('AUTHENTICATING');
     try {
       const result = await repo.signInWithProvider(provider);
       if (!result.ok) {
-        setFormError(result.error.safeMessage);
-        setProviderPending(null);
+        setAuthState(wasGuest ? 'GUEST' : 'UNAUTHENTICATED');
+        if (isMountedRef.current) {
+          setFormError(result.error.safeMessage);
+          setProviderPending(null);
+        }
         return;
       }
       if (result.data) {
@@ -78,22 +92,27 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
           setRestoreError,
           appServices ? (accountId) => appServices.transitionAccount(accountId) : undefined,
         );
+        void markOnboardingCompleted();
+        if (isMountedRef.current) setProviderPending(null);
         router.replace((consumePendingProtectedPath() ?? '/(tabs)/home') as Href);
         return;
       }
       // Web: the browser navigates to the provider; pending stays until unmount.
     } catch (error) {
+      setAuthState(wasGuest ? 'GUEST' : 'UNAUTHENTICATED');
       const safeMessage =
         error && typeof error === 'object' && 'safeMessage' in error
           ? String((error as { safeMessage: string }).safeMessage)
           : 'Sosyal giriş başlatılamadı.';
-      setFormError(safeMessage);
-      setProviderPending(null);
+      if (isMountedRef.current) {
+        setFormError(safeMessage);
+        setProviderPending(null);
+      }
     }
   };
 
   const handleSignIn = async () => {
-    if (submitLockRef.current || signInMutation.isPending) return;
+    if (submitLockRef.current || submitting || signInMutation.isPending) return;
     setFormError(null);
 
     const trimmedEmail = email.trim();
@@ -102,7 +121,10 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
       return;
     }
 
+    const wasGuest = isGuest;
     submitLockRef.current = true;
+    setSubmitting(true);
+    setAuthState('AUTHENTICATING');
     try {
       const session = await signInMutation.mutateAsync({
         email: trimmedEmail,
@@ -110,9 +132,11 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
       });
       const mfa = repo.getPendingMfa ? await repo.getPendingMfa() : null;
       if (mfa?.ok && mfa.data) {
-        setMfaFactorId(mfa.data.factorId);
-        setMfaCode('');
-        setMfaError(null);
+        if (isMountedRef.current) {
+          setMfaFactorId(mfa.data.factorId);
+          setMfaCode('');
+          setMfaError(null);
+        }
         return;
       }
       await publishAuthenticatedSession(
@@ -121,15 +145,22 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
         setRestoreError,
         appServices ? (accountId) => appServices.transitionAccount(accountId) : undefined,
       );
+      void markOnboardingCompleted();
       router.replace((consumePendingProtectedPath() ?? '/(tabs)/home') as Href);
     } catch (error) {
+      setAuthState(wasGuest ? 'GUEST' : 'UNAUTHENTICATED');
       const safeMessage =
         error && typeof error === 'object' && 'safeMessage' in error
           ? String((error as { safeMessage: string }).safeMessage)
           : 'Giriş yapılamadı. Lütfen bilgilerinizi kontrol edin.';
-      setFormError(safeMessage);
+      if (isMountedRef.current) {
+        setFormError(safeMessage);
+      }
     } finally {
       submitLockRef.current = false;
+      if (isMountedRef.current) {
+        setSubmitting(false);
+      }
     }
   };
 
@@ -140,19 +171,26 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
     try {
       const result = await repo.verifyMfaCode(mfaCode);
       if (!result.ok) {
-        setMfaError(result.error.safeMessage);
+        if (isMountedRef.current) setMfaError(result.error.safeMessage);
         return;
       }
-      setMfaFactorId(null);
+      if (isMountedRef.current) setMfaFactorId(null);
       await publishAuthenticatedSession(
         result.data,
         setSessionState,
         setRestoreError,
         appServices ? (accountId) => appServices.transitionAccount(accountId) : undefined,
       );
+      void markOnboardingCompleted();
       router.replace((consumePendingProtectedPath() ?? '/(tabs)/home') as Href);
+    } catch (error) {
+      const safeMessage =
+        error && typeof error === 'object' && 'safeMessage' in error
+          ? String((error as { safeMessage: string }).safeMessage)
+          : 'Doğrulama tamamlanamadı. Lütfen tekrar deneyin.';
+      if (isMountedRef.current) setMfaError(safeMessage);
     } finally {
-      setMfaBusy(false);
+      if (isMountedRef.current) setMfaBusy(false);
     }
   };
 
@@ -160,6 +198,7 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
     setMfaFactorId(null);
     setMfaCode('');
     setMfaError(null);
+    setAuthState('UNAUTHENTICATED');
     await repo.signOut().catch(() => undefined);
   };
 
@@ -219,15 +258,15 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
           variant="primary"
           size="lg"
           fullWidth
-          loading={signInMutation.isPending}
-          disabled={isFormIncomplete || signInMutation.isPending}
+          loading={isSigningIn}
+          disabled={isFormIncomplete || isSigningIn}
           onPress={() => void handleSignIn()}
         />
 
         <SocialAuthButtons
           enabledProviders={providers}
           pendingProvider={providerPending}
-          disabled={signInMutation.isPending}
+          disabled={isSigningIn}
           onProviderPress={(provider) => void handleProviderSignIn(provider)}
           testIDPrefix="login-provider"
         />
@@ -255,7 +294,9 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
           variant="ghost"
           size="md"
           fullWidth
+          disabled={isSigningIn}
           onPress={() => {
+            enterGuestMode();
             void markOnboardingCompleted();
             router.replace('/(tabs)/home');
           }}

@@ -21,6 +21,7 @@ import { AccountScopeManager, defaultAccountScopeManager } from '@/services/auth
 import { clearCachedSession, readCachedSession, writeCachedSession } from '@/services/auth/sessionCache';
 import { authCallbackUrl, PkceReplayTracker, validateAuthRedirectUrl, validatePkceCallback } from '@/services/auth/pkce';
 import { getSupabaseClient } from '@/services/supabase/client';
+import { createTimedFetch } from '@/services/supabase/timedFetch';
 import { revokePushRegistration } from '@/services/device/pushRegistration';
 import { clearWidgetsForSignedOut } from '@/services/device/widgetSync';
 import {
@@ -94,6 +95,26 @@ function clearWidgetsBestEffort(): void {
 
 /** Refresh a little before expiry so a cold start does not race the expiry boundary. */
 const REFRESH_LEEWAY_SECONDS = 90;
+const MFA_CHECK_TIMEOUT_MS = 8_000;
+const PROVIDER_SETTINGS_TIMEOUT_MS = 8_000;
+
+async function withBoundedTimeout<T>(operation: () => Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const timeoutPromise = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      const error = new Error('The operation timed out.');
+      error.name = 'TimeoutError';
+      reject(error);
+    }, timeoutMs);
+  });
+  try {
+    const opPromise = Promise.resolve().then(operation);
+    void opPromise.catch(() => undefined);
+    return await Promise.race([opPromise, timeoutPromise]);
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
+}
 
 /**
  * Supabase-backed implementation of AuthRepository with PKCE, policy-gated sign-up,
@@ -205,7 +226,7 @@ export class SupabaseAuthRepository implements AuthRepository {
 
     const { data } = clientRes.data.auth.onAuthStateChange((event, session) => {
       if (!session) {
-        if (event === 'SIGNED_OUT') void clearCachedSession();
+        if (event === 'SIGNED_OUT') void clearCachedSession().catch(() => undefined);
         listener(null, event);
         return;
       }
@@ -214,7 +235,7 @@ export class SupabaseAuthRepository implements AuthRepository {
         listener(null, event);
         return;
       }
-      void writeCachedSession(mapped);
+      void writeCachedSession(mapped).catch(() => undefined);
       listener(mapped, event);
     });
 
@@ -270,7 +291,11 @@ export class SupabaseAuthRepository implements AuthRepository {
       }
 
       const mapped = mapSupabaseSession(data.session, false);
-      await writeCachedSession(mapped);
+      try {
+        await writeCachedSession(mapped);
+      } catch {
+        // Offline identity cache is best effort and must never block a valid sign-in.
+      }
       this.accountScope.transitionAccount(mapped.user.id, this.queryClient);
       return ok(mapped);
     } catch (caught) {
@@ -425,7 +450,8 @@ export class SupabaseAuthRepository implements AuthRepository {
     if (!config) return ok([]);
 
     try {
-      const response = await fetch(`${config.url.replace(/\/$/, '')}/auth/v1/settings`, {
+      const timed = createTimedFetch(PROVIDER_SETTINGS_TIMEOUT_MS);
+      const response = await timed(`${config.url.replace(/\/$/, '')}/auth/v1/settings`, {
         headers: { apikey: config.key },
         credentials: 'omit',
         redirect: 'error',
@@ -676,13 +702,15 @@ export class SupabaseAuthRepository implements AuthRepository {
     const clientRes = this.resolveClient();
     if (!clientRes.ok) return clientRes;
     try {
-      const level = await clientRes.data.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (level.error) return err(mapSupabaseError(level.error));
-      if (level.data?.currentLevel !== 'aal1' || level.data?.nextLevel !== 'aal2') return ok(null);
-      const factors = await clientRes.data.auth.mfa.listFactors();
-      if (factors.error) return err(mapSupabaseError(factors.error));
-      const factor = factors.data?.totp?.find((item) => item.status === 'verified');
-      return ok(factor ? { factorId: factor.id } : null);
+      return await withBoundedTimeout(async () => {
+        const level = await clientRes.data.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (level.error) return err(mapSupabaseError(level.error));
+        if (level.data?.currentLevel !== 'aal1' || level.data?.nextLevel !== 'aal2') return ok(null);
+        const factors = await clientRes.data.auth.mfa.listFactors();
+        if (factors.error) return err(mapSupabaseError(factors.error));
+        const factor = factors.data?.totp?.find((item) => item.status === 'verified');
+        return ok(factor ? { factorId: factor.id } : null);
+      }, MFA_CHECK_TIMEOUT_MS);
     } catch (caught) {
       return err(mapSupabaseError(caught));
     }

@@ -10,6 +10,7 @@ import type { PublicCatalogCourseDetail, PublicCatalogRepository } from '@/featu
 import { usePublicCourse } from '@/features/courses/hooks/useCatalogBrowse';
 import { useCourseDetail, useEnrollCourse } from '@/features/courses/hooks/useCatalog';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
@@ -102,7 +103,7 @@ function AuthenticatedCourseDetailScreen({
   const router = useRouter();
   const { colors } = useTheme();
   const { session } = useAuthGate();
-  const accountId = accountIdOverride !== undefined ? accountIdOverride : (session?.user.id ?? null);
+  const { accountId, canAccessPersonalData, isOfflineCached } = usePersonalAccountScope(accountIdOverride);
 
   const appServices = useOptionalAppServices();
   const resolvedCatalogRepo = useMemo(
@@ -116,14 +117,14 @@ function AuthenticatedCourseDetailScreen({
 
   const detailQuery = useCourseDetail(resolvedCatalogRepo, accountId, courseId);
   const enrollMutation = useEnrollCourse(resolvedCatalogRepo, accountId);
-  const bookmarksQuery = useBookmarks(resolvedBookmarkRepo, accountId);
-  const setBookmarkMutation = useSetBookmark(resolvedBookmarkRepo, accountId);
-  const finalPort = appServices?.assessmentExtras && accountId
+  const bookmarksQuery = useBookmarks(resolvedBookmarkRepo, canAccessPersonalData ? accountId : null);
+  const setBookmarkMutation = useSetBookmark(resolvedBookmarkRepo, canAccessPersonalData ? accountId : null);
+  const finalPort = appServices?.assessmentExtras && canAccessPersonalData && accountId
     ? createSupabaseFinalPort({ extras: appServices.assessmentExtras, courseId, accountId })
     : null;
   const courseFinalQuery = useQuery({
-    queryKey: ['account', accountId, 'course-final', courseId],
-    enabled: Boolean(accountId && finalPort && courseId && detailQuery.data?.enrollment),
+    queryKey: ['account', accountId ?? 'anonymous', 'course-final', courseId],
+    enabled: Boolean(canAccessPersonalData && accountId && finalPort && courseId && detailQuery.data?.enrollment),
     retry: false,
     queryFn: async () => {
       const result = await finalPort!.getCourseFinal(courseId);
@@ -151,7 +152,7 @@ function AuthenticatedCourseDetailScreen({
 
   const showOfflineBanner = !online
     ? Boolean(detail)
-    : isOffline || Boolean(session?.isOfflineCached) || isOfflineError(detailQuery.error);
+    : isOffline || Boolean(session?.isOfflineCached || isOfflineCached) || isOfflineError(detailQuery.error);
 
   const firstLessonId = useMemo(() => {
     if (!detail) return null;
@@ -561,7 +562,6 @@ function PublicCourseDetailScreen({
   detailProps: CourseDetailScreenProps;
 }) {
   const router = useRouter();
-  const { session } = useAuthGate();
   const detailQuery = usePublicCourse(repo, slug);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [gateVisible, setGateVisible] = useState(false);
@@ -576,11 +576,10 @@ function PublicCourseDetailScreen({
     retry: false,
   });
   const detail = detailQuery.data;
-  const accountId = detailProps.accountIdOverride !== undefined
-    ? detailProps.accountIdOverride : (session?.user.id ?? null);
+  const { accountId, canAccessPersonalData } = usePersonalAccountScope(detailProps.accountIdOverride);
   const publicLikeState = useCourseLikeState(detail?.id ?? '');
 
-  if (accountId && detail) {
+  if (canAccessPersonalData && accountId && detail) {
     return <AuthenticatedCourseDetailScreen {...detailProps} courseId={detail.id} />;
   }
 

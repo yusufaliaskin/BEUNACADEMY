@@ -39,7 +39,7 @@ import { BORDER_WIDTH, MOTION_DURATION, RADIUS, SPACING, getMinTouchTarget } fro
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useMotionConfig } from '@/design-system/motion';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
-import { useAuthGate } from '@/providers/AuthGateContext';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useTheme } from '@/providers/ThemeProvider';
 import { createSupabaseFinalPort } from '@/features/assessment/data/supabaseFinalPort';
 
@@ -73,8 +73,8 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
   const { colors } = useTheme();
   const queryClient = useQueryClient();
   const services = useOptionalAppServices();
-  const { session } = useAuthGate();
-  const accountId: UserId | null = session?.user.id ?? null;
+  const { accountId: scopedAccountId, canAccessPersonalData } = usePersonalAccountScope();
+  const accountId: UserId | null = canAccessPersonalData ? scopedAccountId : null;
   const repo = finalPort ?? finalRepoOf(services, courseId, accountId);
 
   const [phase, setPhase] = useState<Phase>('start');
@@ -90,8 +90,8 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
   useEffect(() => () => { mountedRef.current = false; }, []);
 
   const detailQuery = useQuery({
-    queryKey: ['account', accountId, 'final', courseId],
-    enabled: Boolean(accountId && repo && courseId),
+    queryKey: ['account', accountId ?? 'anonymous', 'final', courseId],
+    enabled: canAccessPersonalData && Boolean(accountId && repo && courseId),
     queryFn: async () => {
       const result = await repo!.getCourseFinal(courseId);
       if (!result.ok) throw result.error;
@@ -99,8 +99,8 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
     },
   });
   const historyQuery = useQuery({
-    queryKey: ['account', accountId, 'final-attempts'],
-    enabled: Boolean(accountId && repo),
+    queryKey: ['account', accountId ?? 'anonymous', 'final-attempts'],
+    enabled: canAccessPersonalData && Boolean(accountId && repo),
     queryFn: async () => {
       const result = await repo!.listMyFinalAttempts();
       if (!result.ok) throw result.error;
@@ -111,8 +111,8 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
   const detail: FinalAssessmentDetailDto | null = detailQuery.data ?? null;
   const finalId = detail?.final.id ?? null;
   const draftQuery = useQuery({
-    queryKey: ['account', accountId, 'final-draft', finalId, detail?.final.version ?? 0],
-    enabled: Boolean(accountId && repo && finalId && detail),
+    queryKey: ['account', accountId ?? 'anonymous', 'final-draft', finalId, detail?.final.version ?? 0],
+    enabled: canAccessPersonalData && Boolean(accountId && repo && finalId && detail),
     queryFn: async () => {
       if (!repo || !finalId || !detail) return null;
       const result = await repo.loadDraft?.(finalId, detail.final.version);

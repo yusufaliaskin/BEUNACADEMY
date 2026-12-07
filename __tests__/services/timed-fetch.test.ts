@@ -251,4 +251,97 @@ describe('createTimedFetch', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(jest.getTimerCount()).toBe(0);
   });
+
+  it('rejects with TimeoutError in Hermes-like environments (no DOMException, fetch ignores abort signal) instead of hanging forever', async () => {
+    const originalDomException = (globalThis as { DOMException?: unknown }).DOMException;
+    (globalThis as { DOMException?: unknown }).DOMException = undefined;
+    try {
+      // Simulate RN Android XHR/whatwg-fetch stall where abort never settles the fetch promise.
+      const stalledFetch: TimedFetch = () => new Promise<Response>(() => {});
+      const timed = createTimedFetch(25, stalledFetch, { trackConnectivity: true });
+
+      await expect(timed('https://example.supabase.co/auth/v1/token?grant_type=password', {
+        method: 'POST',
+        body: '{}',
+      })).rejects.toMatchObject({ name: 'TimeoutError' });
+      expect(isNetworkOnline()).toBe(false);
+    } finally {
+      (globalThis as { DOMException?: unknown }).DOMException = originalDomException;
+    }
+  });
+
+  it('reclassifies whatwg-fetch AbortError caused by local timeout as TimeoutError (not user abort)', async () => {
+    const fetchImpl: TimedFetch = (_input, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        // whatwg-fetch always rejects with AbortError on xhr.onabort regardless of reason.
+        const err = new Error('Aborted');
+        err.name = 'AbortError';
+        reject(err);
+      });
+    });
+    const timed = createTimedFetch(20, fetchImpl);
+    await expect(
+      timed('https://example.supabase.co/auth/v1/token?grant_type=password', { method: 'POST' }),
+    ).rejects.toMatchObject({ name: 'TimeoutError' });
+  });
+
+  it('does not self-abort in-flight /auth/v1/ requests when the transport epoch bumps mid-flight', async () => {
+    let epoch = 1;
+    let resolveAuth!: (res: Response) => void;
+    let resolveRest!: (res: Response) => void;
+    const fetchImpl = jest.fn<ReturnType<TimedFetch>, Parameters<TimedFetch>>((input) => {
+      const url = String(input);
+      return new Promise<Response>((resolve) => {
+        if (url.includes('/auth/v1/')) resolveAuth = resolve;
+        else resolveRest = resolve;
+      });
+    });
+    const timed = createTimedFetch(5_000, fetchImpl, {
+      coalesceGets: true,
+      getEpoch: () => epoch,
+    });
+
+    const authPromise = timed('https://example.supabase.co/auth/v1/token?grant_type=password', {
+      method: 'POST',
+      body: '{}',
+    });
+    const restPromise = timed('https://example.supabase.co/rest/v1/profiles?select=*', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer tok-a' },
+    });
+
+    // Account transition bumps epoch while both requests are in flight.
+    epoch = 2;
+    const restResult = restPromise.then(
+      () => ({ ok: true as const }),
+      (error: unknown) => ({ ok: false as const, error }),
+    );
+    resolveAuth(new Response('{"access_token":"ok"}', { status: 200 }));
+    resolveRest(new Response('[]', { status: 200 }));
+
+    const authRes = await authPromise;
+    expect(authRes.status).toBe(200);
+    const restSettled = await restResult;
+    expect(restSettled.ok).toBe(false);
+    if (!restSettled.ok) {
+      expect(restSettled.error).toMatchObject({ name: 'AbortError' });
+    }
+  });
+
+  it('handles RN AbortSignal without .reason and handles plain-object headers safely', async () => {
+    const fetchImpl: TimedFetch = async () => new Response('{"ok":true}', { status: 200 });
+    const timed = createTimedFetch(5_000, fetchImpl, { coalesceGets: true });
+
+    const fakeSignal = {
+      aborted: false,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+    } as unknown as AbortSignal;
+
+    const res = await timed('https://example.supabase.co/rest/v1/courses', {
+      headers: { apikey: 'pub-1', Authorization: 'Bearer abc' },
+      signal: fakeSignal,
+    });
+    expect(res.status).toBe(200);
+  });
 });

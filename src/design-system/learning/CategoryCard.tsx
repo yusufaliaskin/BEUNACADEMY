@@ -36,8 +36,8 @@ export function CategoryCard({
   const press = usePressMotion({ disabled: !onPress });
   const subject = getSubjectVisual(title);
   const resolvedIcon = icon ?? subject.icon;
-  const accentColor = subject.tone === 'red' ? colors.accent.primary : colors.accent.secondary;
-  const iconSurface = subject.tone === 'red' ? colors.dangerSubtle : colors.accent.subtle;
+  const accentColor = colors.accent.primary;
+  const iconSurface = colors.accent.subtle;
 
   return (
     <Animated.View style={[styles.outer, press.animatedStyle]}>
@@ -53,7 +53,7 @@ export function CategoryCard({
           styles.card,
           getElevationStyle('subtle', resolvedMode),
           {
-            minHeight: Math.max(88, getMinTouchTarget()),
+            minHeight: Math.max(104, getMinTouchTarget()),
             borderRadius: RADIUS.row,
             backgroundColor: selected ? colors.accent.subtle : colors.surface,
             borderColor: selected ? colors.accent.primary : colors.border.subtle,
@@ -63,14 +63,16 @@ export function CategoryCard({
         <View style={[styles.iconBox, { backgroundColor: iconSurface }]}>
           <Icon name={resolvedIcon} size={22} color={accentColor} />
         </View>
-        <Text variant="label" numberOfLines={2} ellipsizeMode="tail">
-          {title}
-        </Text>
-        {typeof courseCount === 'number' ? (
-          <Text variant="metadata" tone="secondary" tabular>
-            {`${courseCount} kurs`}
+        <View style={styles.textBlock}>
+          <Text variant="label" align="center" numberOfLines={2} ellipsizeMode="tail">
+            {title}
           </Text>
-        ) : null}
+          {typeof courseCount === 'number' ? (
+            <Text variant="metadata" tone="secondary" align="center" tabular>
+              {`${courseCount} kurs`}
+            </Text>
+          ) : null}
+        </View>
       </Pressable>
     </Animated.View>
   );
@@ -84,9 +86,11 @@ const styles = StyleSheet.create({
   card: {
     flex: 1,
     borderWidth: BORDER_WIDTH.thin,
-    padding: LAYOUT_SPACING.cardPaddingCompact,
-    gap: SPACING.xs,
-    justifyContent: 'space-between',
+    paddingHorizontal: LAYOUT_SPACING.cardPaddingCompact,
+    paddingVertical: SPACING.md,
+    gap: SPACING.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   iconBox: {
     width: 40,
@@ -94,5 +98,10 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  textBlock: {
+    width: '100%',
+    alignItems: 'center',
+    gap: 2,
   },
 });

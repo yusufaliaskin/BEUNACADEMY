@@ -5,7 +5,7 @@ import type { VerifiedQuizReceipt } from '@/contracts/models';
 import { QuizResultScreen } from '@/features/assessment/ui/QuizResultScreen';
 import { getDefaultAssessmentRepo } from '@/features/learning/ui/learningUiHelpers';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
-import { useAuthGate } from '@/providers/AuthGateContext';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { ErrorState, Header, Screen, Skeleton } from '@/design-system/primitives';
 
 /** Read-only replay of a stored quiz receipt; never re-submits or re-grades. */
@@ -18,13 +18,12 @@ export function QuizHistoryDetailScreen({ attemptId, quizId, courseId, lessonId,
 }) {
   const router = useRouter();
   const services = useOptionalAppServices();
-  const { session } = useAuthGate();
+  const { accountId, canAccessPersonalData } = usePersonalAccountScope();
   const repo = services?.assessment ?? getDefaultAssessmentRepo();
-  const accountId = session?.user.id ?? null;
 
   const query = useQuery<VerifiedQuizReceipt | null, Error>({
-    queryKey: ['quiz-history', 'receipt', accountId, attemptId],
-    enabled: Boolean(accountId && attemptId),
+    queryKey: ['account', accountId ?? 'anonymous', 'quiz-history', 'receipt', attemptId],
+    enabled: Boolean(canAccessPersonalData && accountId && attemptId),
     queryFn: async () => {
       const result = await repo.readReceipt(attemptId);
       if (!result.ok) throw result.error;

@@ -28,6 +28,18 @@ export function rememberPendingProtectedPath(path: string): void {
   pendingProtectedPath = isSafeInternalPath(path) ? path : null;
 }
 
+const GUEST_SHELL_ROUTES = new Set([
+  '/profile',
+  '/my-learning',
+  '/saved',
+  '/notifications',
+  '/settings/about',
+  '/settings/legal',
+  '/settings/privacy',
+  '/settings/support',
+  '/settings/help',
+]);
+
 export function isPublicCatalogBrowseRoute(pathname: string): boolean {
   const path = pathname.replace(/^\/(?:\([^/]+\)\/)?/, '/').replace(/\/$/, '') || '/';
   return path === '/home' || path === '/explore' || path === '/search' || path === '/categories' ||
@@ -38,6 +50,13 @@ export function isPublicCatalogBrowseRoute(pathname: string): boolean {
     /^\/course-preview\/[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(path);
 }
 
+/** Routes that render dedicated Guest Mode surfaces without requiring an authenticated session. */
+export function isGuestAccessibleRoute(pathname: string): boolean {
+  if (isPublicCatalogBrowseRoute(pathname)) return true;
+  const path = pathname.replace(/^\/(?:\([^/]+\)\/)?/, '/').replace(/\/$/, '') || '/';
+  return GUEST_SHELL_ROUTES.has(path);
+}
+
 interface AuthSceneLayoutProps {
   route: { name: string };
   children: React.ReactNode;
@@ -45,14 +64,14 @@ interface AuthSceneLayoutProps {
 
 /** Keeps the navigator route mounted but never renders a protected scene before its account runtime is ready. */
 export function AuthSceneLayout({ route, children }: AuthSceneLayoutProps) {
-  const { status, session, restoreError, retrySessionRestore } = useAuthGate();
+  const { status, session, isAuthenticated, isGuest, restoreError, retrySessionRestore } = useAuthGate();
   const services = useOptionalAppServices();
   const router = useRouter();
   const pathname = usePathname();
 
   if (PUBLIC_ROOT_SCENES.has(route.name)) return <>{children}</>;
-  if (status === 'authenticated' && session) return <>{children}</>;
-  if (services?.publicCatalog && isPublicCatalogBrowseRoute(pathname)) return <>{children}</>;
+  if (isAuthenticated && session) return <>{children}</>;
+  if ((services?.publicCatalog || isGuest) && isGuestAccessibleRoute(pathname)) return <>{children}</>;
 
   const openLogin = () => {
     rememberPendingProtectedPath(pathname);

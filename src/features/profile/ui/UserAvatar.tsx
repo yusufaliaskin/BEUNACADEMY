@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { UserId } from '@/contracts/models';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { useProfile } from '@/features/profile/hooks/useProfile';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { Avatar } from '@/design-system/primitives';
 
@@ -32,19 +33,21 @@ export function UserAvatar({
   profileRepo,
   uriOverride,
 }: UserAvatarProps) {
+  const { accountId: scopedAccountId, canAccessPersonalData } = usePersonalAccountScope(accountId);
+  const activeAccountId = canAccessPersonalData ? scopedAccountId : null;
   const appServices = useOptionalAppServices();
   const repo = useMemo(
     () => profileRepo ?? appServices?.profile ?? new SupabaseProfileRepository(),
     [profileRepo, appServices],
   );
-  const profileQuery = useProfile(repo, accountId);
+  const profileQuery = useProfile(repo, activeAccountId);
   const displayName =
     name ?? profileQuery.data?.displayName ?? profileQuery.data?.username ?? 'Öğrenci';
-  const stored = profileQuery.data?.avatarUrl ?? null;
+  const stored = activeAccountId ? (profileQuery.data?.avatarUrl ?? null) : null;
   const isAbsolute = Boolean(stored && /^https?:\/\//i.test(stored));
   const signedQuery = useQuery({
-    queryKey: ['account', accountId ?? 'anonymous', 'personal', 'avatar-url', stored],
-    enabled: Boolean(accountId && stored && !isAbsolute),
+    queryKey: ['account', activeAccountId ?? 'anonymous', 'personal', 'avatar-url', stored],
+    enabled: canAccessPersonalData && Boolean(activeAccountId && stored && !isAbsolute),
     staleTime: 4 * 60_000,
     queryFn: async () => {
       const result = await repo.getSignedAvatarUrl(stored!, 300);

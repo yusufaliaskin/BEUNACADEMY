@@ -10,7 +10,7 @@ import { validateQuestionAnswer } from '@/features/assessment/domain/questionVal
 import { renderDynamicQuestion } from '@/features/assessment/ui/QuizScreen';
 import { createSupabasePracticeRepository } from '@/features/assessment/data/supabasePracticePort';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
-import { useAuthGate } from '@/providers/AuthGateContext';
+import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useTheme } from '@/providers/ThemeProvider';
 import { createUiOperationId } from '@/features/discovery/ui/catalogUiHelpers';
 import { Badge, Button, Card, Divider, EmptyState, ErrorState, Header, Icon, Progress, SafeKeyboardContainer, Screen, Skeleton, Text } from '@/design-system/primitives';
@@ -41,7 +41,7 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
   const { reduceMotion } = useMotionConfig();
   const { colors } = useTheme();
   const services = useOptionalAppServices();
-  const { session } = useAuthGate();
+  const { accountId, canAccessPersonalData } = usePersonalAccountScope();
   const repo = useMemo(() => {
     if (services?.assessment && services.assessmentExtras) {
       return createSupabasePracticeRepository({
@@ -66,8 +66,8 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
   const submitLock = useRef(false);
 
   const receiptQuery = useQuery({
-    queryKey: ['quiz-practice', 'receipt', session?.user.id ?? null, attemptId],
-    enabled: Boolean(repo && session && attemptId),
+    queryKey: ['account', accountId ?? 'anonymous', 'quiz-practice', 'receipt', attemptId],
+    enabled: Boolean(repo && canAccessPersonalData && accountId && attemptId),
     queryFn: async () => {
       const response = await repo!.readReceipt(attemptId);
       if (!response.ok) throw response.error;
@@ -75,8 +75,8 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
     },
   });
   const quizQuery = useQuery({
-    queryKey: ['quiz-practice', 'quiz', session?.user.id ?? null, quizId],
-    enabled: Boolean(repo && session && quizId),
+    queryKey: ['account', accountId ?? 'anonymous', 'quiz-practice', 'quiz', quizId],
+    enabled: Boolean(repo && canAccessPersonalData && accountId && quizId),
     queryFn: async () => {
       const response = await repo!.getQuiz(quizId);
       if (!response.ok) throw response.error;
@@ -97,7 +97,7 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
 
   const header = <Header title="Yanlışları Tekrar Çöz" centerTitle showBack onBack={() => router.back()} />;
 
-  if (!repo || !session) {
+  if (!repo || !canAccessPersonalData || !accountId) {
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-practice-screen">
         <Screen maxWidth="quiz" testID="quiz-practice-unavailable">
