@@ -37,6 +37,31 @@ if (IS_INTERNAL_QA && APP_ENV !== 'staging') {
 const ANDROID_PERMISSIONS = isApkUpdateSupported(DISTRIBUTION_CHANNEL) ? ['REQUEST_INSTALL_PACKAGES'] : [];
 const BLOCKED_ANDROID_PERMISSIONS = [
   'android.permission.RECORD_AUDIO',
+  'android.permission.SYSTEM_ALERT_WINDOW',
+  'android.permission.CAMERA',
+  'android.permission.READ_EXTERNAL_STORAGE',
+  'android.permission.WRITE_EXTERNAL_STORAGE',
+  'android.permission.READ_APP_BADGE',
+  'com.anddoes.launcher.permission.UPDATE_COUNT',
+  'com.android.launcher.permission.INSTALL_SHORTCUT',
+  'com.android.launcher.permission.READ_SETTINGS',
+  'com.android.launcher.permission.UNINSTALL_SHORTCUT',
+  'com.android.launcher.permission.WRITE_SETTINGS',
+  'com.htc.launcher.permission.READ_SETTINGS',
+  'com.htc.launcher.permission.UPDATE_SHORTCUT',
+  'com.huawei.android.launcher.permission.CHANGE_BADGE',
+  'com.huawei.android.launcher.permission.READ_SETTINGS',
+  'com.huawei.android.launcher.permission.WRITE_SETTINGS',
+  'com.majeur.launcher.permission.UPDATE_BADGE',
+  'com.oppo.launcher.permission.READ_SETTINGS',
+  'com.oppo.launcher.permission.WRITE_SETTINGS',
+  'com.sec.android.provider.badge.permission.READ',
+  'com.sec.android.provider.badge.permission.WRITE',
+  'com.sonyericsson.home.permission.BROADCAST_BADGE',
+  'com.sonymobile.home.permission.PROVIDER_INSERT_BADGE',
+  'me.everything.badger.permission.BADGE_COUNT_READ',
+  'me.everything.badger.permission.BADGE_COUNT_WRITE',
+  'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
   ...(isApkUpdateSupported(DISTRIBUTION_CHANNEL) ? [] : ['android.permission.REQUEST_INSTALL_PACKAGES']),
 ];
 
@@ -70,13 +95,13 @@ const DEV_BUNDLE_IDENTIFIER = 'dev.beun.academy';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: 'Beün Academy',
+  name: 'BEÜN Academy',
   slug: 'beun-academy',
-  version: '1.0.0',
+  version: '1.1.0',
   // Separate deep-link schemes prevent OAuth callbacks from crossing between the
   // development client and the standalone app. Standalone builds set APP_ENV=production.
   scheme: IS_INTERNAL_QA ? 'beunacademy-qa' : APP_ENV === 'production' ? 'beunacademy' : 'beunacademy-dev',
-  icon: './assets/brand/kurumsallogo-tr.png',
+  icon: './assets/brand/app-icon.png',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   backgroundColor: '#0B1530',
@@ -86,15 +111,18 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     infoPlist: {
       CFBundleDevelopmentRegion: 'tr',
       CFBundleLocalizations: ['tr'],
+      CFBundleDisplayName: 'BEÜN Academy',
     },
   },
   android: {
     package: DEV_BUNDLE_IDENTIFIER,
+    versionCode: 2,
     permissions: ANDROID_PERMISSIONS,
     blockedPermissions: BLOCKED_ANDROID_PERMISSIONS,
     adaptiveIcon: {
       backgroundColor: '#FFFFFF',
-      foregroundImage: './assets/brand/kurumsallogo-tr.png',
+      foregroundImage: './assets/brand/adaptive-icon-foreground.png',
+      monochromeImage: './assets/brand/adaptive-icon-monochrome.png',
     },
   },
   web: {
@@ -115,6 +143,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     './plugins/with-release-signing.js',
     './plugins/with-dev-application-id.js',
     './plugins/with-internal-qa.js',
+    './plugins/with-native-product.js',
     'expo-status-bar',
     ['expo-splash-screen', {
       backgroundColor: '#0B1530',
@@ -135,7 +164,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-web-browser',
     'expo-localization',
     'expo-video',
-    'expo-notifications',
+    ['expo-notifications', {
+      icon: './assets/brand/notification-icon.png',
+      color: '#0032A0',
+      defaultChannel: 'announcements',
+    }],
   ],
   experiments: {
     typedRoutes: true,

@@ -1,0 +1,35 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/widget_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:orientation="vertical"
+  android:background="@drawable/widget_background"
+  android:padding="14dp">
+
+  <TextView
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:text="GÜNLÜK ÖĞRENME"
+    android:textColor="@color/widget_muted"
+    android:textSize="10sp"
+    android:letterSpacing="0.12" />
+
+  <TextView
+    android:id="@+id/widget_daily_value"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="6dp"
+    android:textColor="@color/widget_white"
+    android:textSize="24sp"
+    android:textStyle="bold" />
+
+  <TextView
+    android:id="@+id/widget_daily_hint"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="2dp"
+    android:textColor="@color/widget_muted"
+    android:textSize="11sp"
+    android:maxLines="2"
+    android:ellipsize="end" />
+</LinearLayout>

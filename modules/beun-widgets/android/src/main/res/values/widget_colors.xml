@@ -1,0 +1,7 @@
+<resources>
+  <color name="widget_navy">#0B1530</color>
+  <color name="widget_white">#FFFFFF</color>
+  <color name="widget_muted">#B9C3DA</color>
+  <color name="widget_accent">#3D7BFF</color>
+  <color name="widget_red">#E30A17</color>
+</resources>

@@ -345,7 +345,7 @@ describe('F2 — Native Navigation, Liquid Glass & Motion Motor', () => {
       expect(updatedTabs[0]?.props.accessibilityState).toEqual({ selected: false });
     });
 
-    it('hides floating tab bar when keyboard opens and restores when keyboard closes', async () => {
+    it('keeps the floating tab bar mounted across keyboard transitions', async () => {
       const originalOs = Platform.OS;
       Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
       const listeners: Record<string, (() => void)[]> = {};
@@ -370,7 +370,9 @@ describe('F2 — Native Navigation, Liquid Glass & Motion Motor', () => {
         await act(async () => {
           listeners['keyboardDidShow']?.forEach((cb) => cb());
         });
-        expect(screen.queryByTestId('beun-tab-bar')).toBeNull();
+        // Navigation is architectural: Android adjustResize moves the bar above the
+        // keyboard, and a missed keyboardDidHide event can never remove it.
+        expect(screen.getByTestId('beun-tab-bar')).toBeTruthy();
 
         await act(async () => {
           listeners['keyboardDidHide']?.forEach((cb) => cb());

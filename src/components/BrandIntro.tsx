@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import Animated, {
   runOnJS,
   useAnimatedStyle,
@@ -50,8 +50,33 @@ export function BrandIntro() {
     }
   }, [visible]);
 
+  // Last-resort unmount: an interrupted Reanimated animation (backgrounding,
+  // process pause, native driver hiccup) must never leave the navy layer on top
+  // of the authenticated app.
   useEffect(() => {
     if (!visible) return;
+    const hardStop = setTimeout(() => {
+      setBlocking(false);
+      setVisible(false);
+    }, MAX_VISIBLE_MS + 700);
+    return () => clearTimeout(hardStop);
+  }, [visible]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && fadeStartedRef.current) {
+        setBlocking(false);
+        setVisible(false);
+      }
+    });
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
+    const unmountSoon = (delay: number) => {
+      setTimeout(() => setVisible(false), delay);
+    };
     const fadeOut = () => {
       if (fadeStartedRef.current) return;
       fadeStartedRef.current = true;
@@ -60,6 +85,7 @@ export function BrandIntro() {
         overlayOpacity.value = withTiming(0, { duration: 120 }, (finished) => {
           if (finished) runOnJS(setVisible)(false);
         });
+        unmountSoon(260);
         return;
       }
       // A very slight settle on the logo, then a controlled cross-fade.
@@ -70,6 +96,7 @@ export function BrandIntro() {
           if (finished) runOnJS(setVisible)(false);
         }),
       );
+      unmountSoon(760);
     };
 
     if (authReady) {

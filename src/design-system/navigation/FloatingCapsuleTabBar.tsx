@@ -1,6 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  Keyboard,
   Platform,
   Pressable,
   StyleSheet,
@@ -16,6 +15,7 @@ import { translateText, useLanguage } from '@/localization/languageStore';
 import { Icon, Text } from '@/design-system/primitives';
 import { getElevationStyle, RADIUS, SPACING, Z_INDEX } from '@/design-system/tokens';
 import { useInterruptibleSpring } from '@/design-system/motion';
+import { triggerLightHaptic } from '@/services/device/deviceCapabilities';
 import { GlassSurface } from './GlassSurface';
 import { BEUN_TABS, getTabDisplayLabel, type BeunTabDefinition } from './tabsConfig';
 import { FLOATING_TAB_BAR_BOTTOM_OFFSET, FLOATING_TAB_BAR_HEIGHT } from './useTabBarInset';
@@ -44,25 +44,11 @@ export function FloatingCapsuleTabBar({
   const language = useLanguage();
   const insets = useSafeAreaInsets();
   const { width: viewportWidth, fontScale, isShortLandscape } = useWindowSizeClass();
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [capsuleWidth, setCapsuleWidth] = useState(
     Math.max(280, viewportWidth - SPACING.lg * 2),
   );
   const [tabFrames, setTabFrames] = useState<Record<number, TabFrame>>({});
   const [focusedTab, setFocusedTab] = useState<number | null>(null);
-
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-
-    const showSub = Keyboard.addListener(showEvent, () => setKeyboardVisible(true));
-    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false));
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
 
   const routeCount = Math.max(1, state.routes.length);
   const lensInset = SPACING.sm;
@@ -92,10 +78,9 @@ export function FloatingCapsuleTabBar({
     [],
   );
 
-  if (keyboardVisible) {
-    return null;
-  }
-
+  // The tab bar is architectural: it is never conditionally unmounted. Android
+  // `adjustResize` moves it above the keyboard, and a missed keyboardDidHide event
+  // can therefore no longer remove navigation for the rest of the session.
   const capsuleHeight = isShortLandscape ? 52 : FLOATING_TAB_BAR_HEIGHT;
   const lensHeight = capsuleHeight - lensInset * 2;
   const lensTint = colors.glass.activeLensTint;
@@ -227,6 +212,7 @@ export function FloatingCapsuleTabBar({
               });
 
               if (!isFocused && !event.defaultPrevented) {
+                void triggerLightHaptic();
                 navigateToTab(route.key);
               }
             };

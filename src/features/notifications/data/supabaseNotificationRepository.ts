@@ -35,6 +35,18 @@ function loose(client: SupabaseClient<Database>) {
   return (client as unknown as { from(table: string): LooseQuery }).from.bind(client);
 }
 
+function rpc(client: SupabaseClient<Database>) {
+  return (
+    name: string,
+    args?: Record<string, unknown>,
+  ): PromiseLike<{ data: unknown; error: unknown }> =>
+    (
+      client as unknown as {
+        rpc(n: string, a?: Record<string, unknown>): PromiseLike<{ data: unknown; error: unknown }>;
+      }
+    ).rpc(name, args);
+}
+
 type NotificationRow = {
   id: string;
   audience: string;
@@ -253,19 +265,59 @@ export class SupabaseNotificationRepository {
       );
     }
 
-    return err(
-      new AppError({
-        code: 'VALIDATION',
-        messageKey: 'notifications.pushStorageUnavailable',
-        safeMessage: 'Bildirim cihaz kaydı bu sürümde desteklenmiyor.',
-        retryable: false,
-        causeCode: 'PUSH_DEVICE_TABLE_MISSING',
-      }),
-    );
+    if (!registration.installationId) {
+      return err(
+        new AppError({
+          code: 'VALIDATION',
+          messageKey: 'notifications.invalidToken',
+          safeMessage: 'Cihaz kimliği eksik olduğu için bildirim kaydı yapılamadı.',
+          causeCode: 'MISSING_INSTALLATION_ID',
+        }),
+      );
+    }
+
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+
+    try {
+      const { error } = await rpc(clientRes.data)('register_push_device', {
+        p_token: registration.token,
+        p_installation_id: registration.installationId,
+        p_platform: registration.platform,
+        p_provider: registration.provider ?? 'expo',
+        p_app_version: registration.appVersion ?? null,
+      });
+      if (error) {
+        const mapped = mapSupabaseError(error);
+        logSafeError(mapped);
+        return err(mapped);
+      }
+      return ok(undefined);
+    } catch (caught) {
+      const mapped = mapSupabaseError(caught);
+      logSafeError(mapped);
+      return err(mapped);
+    }
   }
 
-  async unregisterDeviceToken(token: string): Promise<Result<void>> {
-    if (!token.trim()) return ok(undefined);
-    return ok(undefined);
+  async unregisterDeviceToken(installationId: string): Promise<Result<void>> {
+    if (!installationId.trim()) return ok(undefined);
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+    try {
+      const { error } = await rpc(clientRes.data)('revoke_push_device', {
+        p_installation_id: installationId,
+      });
+      if (error) {
+        const mapped = mapSupabaseError(error);
+        logSafeError(mapped);
+        return err(mapped);
+      }
+      return ok(undefined);
+    } catch (caught) {
+      const mapped = mapSupabaseError(caught);
+      logSafeError(mapped);
+      return err(mapped);
+    }
   }
 }

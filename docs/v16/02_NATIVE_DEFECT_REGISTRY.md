@@ -1,0 +1,16 @@
+# V16 Native Defect Registry
+
+| # | User-observed defect | Root cause found | Fix | Status |
+|---|---|---|---|---|
+| 1 | Launcher shows "QA" in the name | Internal QA manifest overrode `android:label` with "Beün Academy QA"; config name used "Beün" | Main strings + config + internal override now `BEÜN Academy`; QA stays only in package suffix/file name | FIXED (APK verify pending) |
+| 2 | Logo looks wrong | Full circular 4908² logo used as adaptive foreground, so launcher masks cropped the red ring | New adaptive foreground scaled to the 66% safe zone, legacy/round icons, monochrome layer, dedicated notification icon | FIXED (launcher mask check NOT_RUN_DEVICE) |
+| 3 | Screens do not look professional | Mixed use of absolute overlays and conditional navigation chrome | Permanent tab bar, safe-area contract, permission/widget surfaces aligned to design tokens | PARTIAL — visual device audit pending |
+| 4 | Symmetry/alignment issues | No device render pass; tokens exist but screens were not re-measured on hardware | Screen/Header already enforce gutters; remaining work needs native render | NOT_RUN_DEVICE |
+| 5 | Bottom navbar missing | `FloatingCapsuleTabBar` returned `null` whenever `keyboardVisible` was true; a missed `keyboardDidHide` (autofill, activity recreation) removed navigation permanently | Tab bar is never conditionally unmounted; `adjustResize` moves it above the keyboard | FIXED (device test pending) |
+| 6 | Must log in on every launch | Expired access token or transient network failure during restore was treated as signed-out; no offline identity fallback | Near-expiry proactive refresh, offline identity snapshot (no tokens), revocation-only logout, foreground revalidation | FIXED (device lifecycle NOT_RUN_DEVICE) |
+| 7 | Navy screen stuck after login | Intro overlay only unmounted from a Reanimated completion callback; interrupted animation left `#0B1530` on top; native splash had no watchdog | Hard JS unmount timers, AppState forced cleanup, 3 s splash watchdog, index slow-restore recovery UI | FIXED (device test pending) |
+| 8 | Push not active on device | No remote transport configured; foreground handler/channels/tap routing absent; device registration was a stub | Real channels, foreground presentation, validated tap routing, token registration RPC pipeline, `push_devices` migration prepared | PARTIAL — Firebase/EAS credentials BLOCKED_EXTERNAL |
+| 9 | Native permission management missing | Permission logic was per-feature, no central state model or settings surface | Central permission manager (8 states), JIT requests, real status screen, system-settings fallback | FIXED (device grant/revoke NOT_RUN_DEVICE) |
+| 10 | Mobile performance insufficient | No release-mode baseline on hardware | Startup keeps only theme/session/navigation critical; prefetch stays deferred; no measured claim made | NOT_RUN_DEVICE |
+| 11 | Feels like a demo | Native integrations missing (widgets, shortcuts, push, permission surface) | Implemented real widget module, shortcuts, push pipeline, permission centre | PARTIAL — delivery pending |
+| 12 | No home screen widgets | No AppWidget implementation existed | Four RemoteViews widgets + Expo module + pin request + event-driven snapshot sync | FIXED in source (launcher lifecycle NOT_RUN_DEVICE) |

@@ -9,7 +9,7 @@ const PATCH = `
 androidComponents.finalizeDsl { android ->
     def internal = android.buildTypes.getByName("internal")
     internal.applicationIdSuffix = ".qa"
-    internal.versionNameSuffix = "-qa.v15"
+    internal.versionNameSuffix = "-qa.v16"
 }
 
 gradle.taskGraph.whenReady { graph ->
@@ -29,7 +29,7 @@ const MANIFEST = `<manifest xmlns:android="http://schemas.android.com/apk/res/an
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
   <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" tools:node="remove" />
-  <application android:label="Beün Academy QA" tools:replace="android:label">
+  <application android:label="BEÜN Academy" tools:replace="android:label">
     <activity android:name=".MainActivity">
       <intent-filter tools:node="removeAll" />
       <intent-filter>
@@ -41,6 +41,7 @@ const MANIFEST = `<manifest xmlns:android="http://schemas.android.com/apk/res/an
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
         <data android:scheme="beunacademy-qa" />
+        <data android:scheme="beunacademy" />
       </intent-filter>
     </activity>
   </application>

@@ -215,7 +215,7 @@ export function createAppServices(options: CreateAppServicesOptions = {}): AppSe
   const notifications = new SupabaseNotificationRepository({
     client: options.client,
     accountScope,
-    pushEnabled: options.pushEnabled ?? false,
+    pushEnabled: options.pushEnabled ?? Boolean(process.env.EXPO_PUBLIC_EAS_PROJECT_ID?.trim()),
   });
   const profile = new SupabaseProfileRepository({ client: options.client, accountScope, queryClient });
   const studio = new SupabaseStudioRepository({ client: options.client, accountScope });

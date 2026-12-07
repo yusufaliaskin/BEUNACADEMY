@@ -802,6 +802,30 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   'Bildirim Tercihleri': 'Notification Preferences',
   'Bildirim yok': 'No notifications',
   'Bildirimler': 'Notifications',
+  'İzinler ve Cihaz': 'Permissions and Device',
+  'Bildirim, fotoğraf ve biyometrik izin durumları': 'Notification, photo and biometric permission states',
+  'İzinler yalnız ilgili özellik kullanıldığında istenir. Uygulamanın temel eğitim özellikleri izin verilmeden de çalışır.':
+    'Permissions are requested only when the related feature is used. Core learning features work without them.',
+  'Duyurular, kurs güncellemeleri ve öğrenme hatırlatmaları.':
+    'Announcements, course updates and learning reminders.',
+  'Fotoğraf erişimi': 'Photo access',
+  'Profil fotoğrafı seçerken yalnız seçtiğiniz görsel kullanılır.':
+    'Only the image you pick is used when choosing a profile photo.',
+  'Biyometrik doğrulama': 'Biometric verification',
+  'İsteğe bağlı uygulama kilidi için cihaz doğrulaması.':
+    'Device verification for the optional app lock.',
+  'Durum okunamadı': 'Status unavailable',
+  'Henüz sorulmadı': 'Not asked yet',
+  'İzin verildi': 'Granted',
+  'İzin verilmedi': 'Denied',
+  'Sistem ayarlarından açılmalı': 'Must be enabled in system settings',
+  'Kısıtlandı': 'Restricted',
+  'Bu cihazda desteklenmiyor': 'Not supported on this device',
+  'Kısmen izin verildi': 'Partially granted',
+  'İzin ver': 'Allow',
+  'Durumu yenile': 'Refresh status',
+  'Ayarları aç': 'Open settings',
+  'Denetleniyor': 'Checking',
   'Bilgi': 'Info',
   'Biyografi': 'Bio',
   'Biyometrik uygulama kilidi': 'Biometric app lock',
@@ -1140,6 +1164,27 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   "Beğenilen kursları görmek için oturum açın.": "Sign in to view liked courses.",
   "Beğen": "Like",
   "Öğrenmeye Devam Et": "Continue Learning",
+  "Ana Ekran Widget'ları": "Home Screen Widgets",
+  "Ana ekran widget'larını ekleyin": "Add home screen widgets",
+  "Widget'lar gerçek hesap verilerinizi gösterir ve uygulamaya güvenli bağlantıyla açılır.":
+    "Widgets show your real account data and open the app through a secure link.",
+  "Öğrenme İstatistikleri": "Learning Statistics",
+  "Günlük Öğrenme": "Daily Learning",
+  "Hızlı Erişim": "Quick Access",
+  "Son kursunuz, son dersiniz ve gerçek ilerleme yüzdeniz.":
+    "Your latest course, latest lesson and real progress percentage.",
+  "Devam eden kurs sayısı ve tamamlanan ders sayısı.":
+    "The number of in-progress courses and completed lessons.",
+  "Günlük hedefiniz ve bugünkü gerçek ilerlemeniz.":
+    "Your daily goal and today's real progress.",
+  "Keşfet, öğrenimlerim, devam et ve yer imleri kısayolları.":
+    "Shortcuts for explore, my learning, continue and saved.",
+  "Ana ekrana ekle": "Add to home screen",
+  "Onay penceresinden ana ekrana ekleyin.": "Confirm the prompt to add it to your home screen.",
+  "Bu launcher widget sabitlemeyi desteklemiyor. Widget listesinden manuel ekleyin.":
+    "This launcher does not support pinning. Add the widget from the widget list.",
+  "Bu cihaz widget eklemeyi desteklemiyor. Widget'lar yalnız Android ana ekranında kullanılabilir.":
+    "This device does not support widgets. Widgets are available on the Android home screen only.",
   "Öğrenim Özeti": "Learning Summary",
   "Öğrenim Araçları": "Learning Tools",
   "Haftalık dk": "Weekly min",

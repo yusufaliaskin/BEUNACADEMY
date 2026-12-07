@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo } from 'react';
+import { AppState } from 'react-native';
 import type { QueryClient } from '@tanstack/react-query';
 import type { AuthSession, Result } from '@/contracts';
 import { useAuthGate } from '@/providers/AuthGateContext';
@@ -35,7 +36,8 @@ export function AppServicesProvider({
   sessionResolver,
   restoreSessionEnabled = false,
 }: AppServicesProviderProps) {
-  const { setSessionState, setRestoreError, restoreAttempt } = useAuthGate();
+  const { setSessionState, setRestoreError, restoreAttempt, session } = useAuthGate();
+  const offlineRestored = session?.isOfflineCached === true;
   const services = useMemo(() => {
     if (providedServices) {
       return providedServices;
@@ -121,6 +123,21 @@ export function AppServicesProvider({
       unsubscribe();
     };
   }, [services, sessionResolver, restoreSessionEnabled, setSessionState, setRestoreError, restoreAttempt]);
+
+  // An offline-restored identity is revalidated when the app returns to the
+  // foreground; a successful refresh replaces it with a server-backed session.
+  useEffect(() => {
+    if (!restoreSessionEnabled || !offlineRestored) return undefined;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      void services.auth.getSessionSnapshot?.().then((result) => {
+        if (result.ok && result.data && !result.data.isOfflineCached) {
+          setSessionState({ status: 'authenticated', session: result.data });
+        }
+      }).catch(() => undefined);
+    });
+    return () => subscription.remove();
+  }, [offlineRestored, restoreSessionEnabled, services, setSessionState]);
 
   useEffect(() => {
     if (providedServices) {

@@ -25,6 +25,14 @@ export default function IndexScreen({ onboardingCompleted = false }: IndexScreen
   const router = useRouter();
   const hasNavigatedRef = useRef(false);
   const [completed, setCompleted] = useState(() => onboardingCompleted || getOnboardingCompletedSync());
+  const [slowAt, setSlowAt] = useState<number | null>(null);
+  const restoreSlow = slowAt !== null && status === 'loading' && !restoreError;
+
+  useEffect(() => {
+    if (status !== 'loading' || restoreError) return undefined;
+    const timer = setTimeout(() => setSlowAt(Date.now()), 8000);
+    return () => clearTimeout(timer);
+  }, [status, restoreError]);
 
   useEffect(() => {
     if (completed) return;
@@ -59,12 +67,18 @@ export default function IndexScreen({ onboardingCompleted = false }: IndexScreen
     <View style={styles.container} testID="splash-auth-gate">
       <StatusBar style="light" />
       <BrandLogo size={160} testID="splash-brand-logo" />
-      {restoreError ? (
+      {restoreError || restoreSlow ? (
         <View style={styles.errorBlock}>
           <Text variant="body" style={styles.errorText} align="center">
-            {restoreError}
+            {restoreError ?? 'Oturum denetimi beklenenden uzun sürüyor.'}
           </Text>
-          <Button label="Tekrar dene" onPress={retrySessionRestore} />
+          <Button
+            label="Tekrar dene"
+            onPress={() => {
+              setSlowAt(null);
+              retrySessionRestore();
+            }}
+          />
           <Button
             label="Giriş ekranına git"
             variant="secondary"

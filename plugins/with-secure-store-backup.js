@@ -5,6 +5,7 @@ const path = require('node:path');
 const BACKUP_RULES = `<?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
   <exclude domain="sharedpref" path="SecureStore" />
+  <exclude domain="sharedpref" path="beun_widgets" />
 </full-backup-content>
 `;
 
@@ -12,9 +13,11 @@ const EXTRACTION_RULES = `<?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
   <cloud-backup>
     <exclude domain="sharedpref" path="SecureStore" />
+    <exclude domain="sharedpref" path="beun_widgets" />
   </cloud-backup>
   <device-transfer>
     <exclude domain="sharedpref" path="SecureStore" />
+    <exclude domain="sharedpref" path="beun_widgets" />
   </device-transfer>
 </data-extraction-rules>
 `;

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
@@ -23,6 +23,7 @@ import {
   readThemePreference,
 } from '@/providers/themePreferenceStorage';
 import type { AppServices } from '@/services/integration';
+import { syncWidgetSnapshot, widgetsAvailable } from '@/services/device/widgetSync';
 
 interface RootProvidersProps {
   children: React.ReactNode;
@@ -63,6 +64,38 @@ function SmartPrefetchBridge() {
     }, 1200);
     return () => clearTimeout(timer);
   }, [accountId, queryClient, services]);
+
+  return null;
+}
+
+function WidgetSyncBridge() {
+  const { session, status } = useAuthGate();
+  const queryClient = useQueryClient();
+  const accountId = session?.user.id ?? null;
+
+  useEffect(() => {
+    if (status === 'loading' || !widgetsAvailable()) return undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const run = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        void syncWidgetSnapshot(queryClient, accountId);
+      }, 800);
+    };
+    run();
+    const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+      const key = event?.query?.queryKey;
+      if (Array.isArray(key) && key[0] === 'account' && key[2] === 'learner-courses') run();
+    });
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') run();
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsubscribe();
+      appState.remove();
+    };
+  }, [accountId, queryClient, status]);
 
   return null;
 }
@@ -150,6 +183,7 @@ export function RootProviders({
                   <LanguagePreferenceBridge />
                   <CourseLikesBridge>{children}</CourseLikesBridge>
                   <SmartPrefetchBridge />
+                  <WidgetSyncBridge />
                 </AppServicesProvider>
               </QueryClientProvider>
             </AuthGateProvider>

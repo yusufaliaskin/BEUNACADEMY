@@ -199,7 +199,7 @@ export interface PersonalRepository {
   markNotificationRead(notificationId: string): Promise<Result<void>>;
   markAllNotificationsRead(): Promise<Result<void>>;
   registerDeviceToken(registration: DeviceTokenRegistration): Promise<Result<void>>;
-  unregisterDeviceToken(token: string): Promise<Result<void>>;
+  unregisterDeviceToken(installationId: string): Promise<Result<void>>;
 
   listDownloadEntitlements(courseId: CourseId): Promise<Result<readonly DownloadEntitlement[]>>;
 }

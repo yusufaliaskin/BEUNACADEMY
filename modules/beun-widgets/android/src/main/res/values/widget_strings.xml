@@ -1,0 +1,6 @@
+<resources>
+  <string name="widget_continue_description">Son kursa ve derse devam edin</string>
+  <string name="widget_stats_description">Devam eden kurslar ve tamamlanan dersler</string>
+  <string name="widget_daily_description">Günlük öğrenme hedefiniz</string>
+  <string name="widget_quick_description">Keşfet, öğrenimlerim, devam et ve yer imleri</string>
+</resources>

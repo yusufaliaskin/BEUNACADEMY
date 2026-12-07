@@ -1,0 +1,56 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/widget_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:orientation="vertical"
+  android:background="@drawable/widget_background"
+  android:padding="16dp">
+
+  <TextView
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:text="ÖĞRENMEYE DEVAM ET"
+    android:textColor="@color/widget_muted"
+    android:textSize="10sp"
+    android:letterSpacing="0.12"
+    android:maxLines="1" />
+
+  <TextView
+    android:id="@+id/widget_course_title"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="6dp"
+    android:textColor="@color/widget_white"
+    android:textSize="17sp"
+    android:textStyle="bold"
+    android:maxLines="2"
+    android:ellipsize="end" />
+
+  <TextView
+    android:id="@+id/widget_lesson_title"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="2dp"
+    android:textColor="@color/widget_muted"
+    android:textSize="12sp"
+    android:maxLines="1"
+    android:ellipsize="end" />
+
+  <ProgressBar
+    android:id="@+id/widget_progress"
+    style="?android:attr/progressBarStyleHorizontal"
+    android:layout_width="match_parent"
+    android:layout_height="6dp"
+    android:layout_marginTop="10dp"
+    android:max="100"
+    android:progressTint="@color/widget_red"
+    android:progressBackgroundTint="#24345E" />
+
+  <TextView
+    android:id="@+id/widget_progress_label"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="6dp"
+    android:textColor="@color/widget_muted"
+    android:textSize="11sp" />
+</LinearLayout>

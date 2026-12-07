@@ -18,6 +18,7 @@ import type {
 import type { AuthRepository } from '@/contracts/repositories';
 import type { Database } from '@/data/supabase/database.types';
 import { AccountScopeManager, defaultAccountScopeManager } from '@/services/auth/accountScope';
+import { clearCachedSession, readCachedSession, writeCachedSession } from '@/services/auth/sessionCache';
 import { authCallbackUrl, PkceReplayTracker, validateAuthRedirectUrl, validatePkceCallback } from '@/services/auth/pkce';
 import { getSupabaseClient } from '@/services/supabase/client';
 import {
@@ -69,6 +70,21 @@ function isSessionExpired(session: AuthSession, nowUnix = Math.floor(Date.now() 
   return session.expiresAtUnixSeconds <= nowUnix;
 }
 
+/** A transport failure must never be interpreted as a revoked session. */
+function isNetworkFailure(caught: unknown): boolean {
+  if (!caught) return false;
+  if (caught instanceof Error) {
+    if (/network|fetch|timeout|etimedout|econn|enotfound|eai_again|socket|offline/i.test(caught.message)) {
+      return true;
+    }
+  }
+  const mapped = mapSupabaseError(caught);
+  return mapped.code === 'NETWORK';
+}
+
+/** Refresh a little before expiry so a cold start does not race the expiry boundary. */
+const REFRESH_LEEWAY_SECONDS = 90;
+
 /**
  * Supabase-backed implementation of AuthRepository with PKCE, policy-gated sign-up,
  * double-submit protection, account-enumeration normalization, and account-scoped cache isolation.
@@ -102,57 +118,73 @@ export class SupabaseAuthRepository implements AuthRepository {
     return getSupabaseClient();
   }
 
-  async getSession(): Promise<Result<AuthSession | null>> {
-    const clientRes = this.resolveClient();
-    if (!clientRes.ok) return clientRes;
-    const client = clientRes.data;
-
+  /**
+   * Restores the persisted session. Refreshes near expiry; if that refresh fails
+   * only because the device is offline, the last safe identity snapshot is used
+   * (OFFLINE_RESTORED) instead of forcing a new login. A real revocation clears it.
+   */
+  private async restorePersistedSession(
+    client: SupabaseClient<Database>,
+  ): Promise<Result<AuthSession | null>> {
     try {
       const { data, error } = await client.auth.getSession();
-      if (error) {
-        const mapped = mapSupabaseError(error);
-        logSafeError(mapped);
-        return err(mapped);
-      }
+      if (error) throw error;
 
       if (!data.session) {
-        this.accountScope.transitionAccount(null, this.queryClient);
+        await clearCachedSession();
         return ok(null);
       }
 
-      const mappedSession = mapSupabaseSession(data.session, false);
-      if (isSessionExpired(mappedSession)) {
-        this.accountScope.transitionAccount(null, this.queryClient);
-        return ok(null);
+      let mapped = mapSupabaseSession(data.session, false);
+      const nowUnix = Math.floor(Date.now() / 1000);
+      if (mapped.expiresAtUnixSeconds - nowUnix <= REFRESH_LEEWAY_SECONDS) {
+        const refreshed = await client.auth.refreshSession();
+        if (!refreshed.error && refreshed.data.session) {
+          mapped = mapSupabaseSession(refreshed.data.session, false);
+        } else if (isNetworkFailure(refreshed.error)) {
+          return ok(await readCachedSession());
+        } else {
+          await clearCachedSession();
+          return ok(null);
+        }
       }
 
-      this.accountScope.transitionAccount(mappedSession.user.id, this.queryClient);
-      return ok(mappedSession);
+      await writeCachedSession(mapped);
+      return ok(mapped);
     } catch (caught) {
+      if (isNetworkFailure(caught)) {
+        return ok(await readCachedSession());
+      }
+      const cached = await readCachedSession();
+      if (cached) return ok(cached);
       const mapped = mapSupabaseError(caught);
       logSafeError(mapped);
       return err(mapped);
     }
   }
 
+  async getSession(): Promise<Result<AuthSession | null>> {
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+    const restored = await this.restorePersistedSession(clientRes.data);
+    if (!restored.ok) return restored;
+    if (!restored.data) {
+      this.accountScope.transitionAccount(null, this.queryClient);
+      return ok(null);
+    }
+    if (!isSessionExpired(restored.data)) {
+      this.accountScope.transitionAccount(restored.data.user.id, this.queryClient);
+    }
+    return restored;
+  }
+
   async getSessionSnapshot(): Promise<Result<AuthSession | null>> {
     const clientRes = this.resolveClient();
     if (!clientRes.ok) return clientRes;
-    try {
-      const { data, error } = await clientRes.data.auth.getSession();
-      if (error) {
-        const mapped = mapSupabaseError(error);
-        logSafeError(mapped);
-        return err(mapped);
-      }
-      if (!data.session) return ok(null);
-      const mapped = mapSupabaseSession(data.session, false);
-      return ok(isSessionExpired(mapped) ? null : mapped);
-    } catch (caught) {
-      const mapped = mapSupabaseError(caught);
-      logSafeError(mapped);
-      return err(mapped);
-    }
+    const restored = await this.restorePersistedSession(clientRes.data);
+    if (!restored.ok) return restored;
+    if (restored.data && isSessionExpired(restored.data) && !restored.data.isOfflineCached) return ok(null);
+    return restored;
   }
 
   onAuthStateChange(listener: (session: AuthSession | null, event?: string) => void): () => void {
@@ -163,6 +195,7 @@ export class SupabaseAuthRepository implements AuthRepository {
 
     const { data } = clientRes.data.auth.onAuthStateChange((event, session) => {
       if (!session) {
+        if (event === 'SIGNED_OUT') void clearCachedSession();
         listener(null, event);
         return;
       }
@@ -171,6 +204,7 @@ export class SupabaseAuthRepository implements AuthRepository {
         listener(null, event);
         return;
       }
+      void writeCachedSession(mapped);
       listener(mapped, event);
     });
 
@@ -226,6 +260,7 @@ export class SupabaseAuthRepository implements AuthRepository {
       }
 
       const mapped = mapSupabaseSession(data.session, false);
+      await writeCachedSession(mapped);
       this.accountScope.transitionAccount(mapped.user.id, this.queryClient);
       return ok(mapped);
     } catch (caught) {
@@ -358,6 +393,7 @@ export class SupabaseAuthRepository implements AuthRepository {
 
       const mappedSession = data.session ? mapSupabaseSession(data.session, false) : null;
       if (mappedSession) {
+        await writeCachedSession(mappedSession);
         this.accountScope.transitionAccount(mappedSession.user.id, this.queryClient);
       }
 
@@ -670,6 +706,7 @@ export class SupabaseAuthRepository implements AuthRepository {
         return err(new AppError({ code: 'AUTH_REQUIRED', messageKey: 'error.authRequired', safeMessage: 'Oturum doğrulanamadı.' }));
       }
       const mapped = mapSupabaseSession(sessionRes.data.session, false);
+      await writeCachedSession(mapped);
       this.accountScope.transitionAccount(mapped.user.id, this.queryClient);
       return ok(mapped);
     } catch (caught) {
@@ -765,6 +802,7 @@ export class SupabaseAuthRepository implements AuthRepository {
       }
 
       const mapped = mapSupabaseSession(data.session, false);
+      await writeCachedSession(mapped);
       this.accountScope.transitionAccount(mapped.user.id, this.queryClient);
       const isRecovery = pkce ? 'redirectType' in data && data.redirectType === 'recovery' : otpType === 'recovery';
       return ok(isRecovery ? { ...mapped, purpose: 'password-recovery' } : mapped);
@@ -783,7 +821,16 @@ export class SupabaseAuthRepository implements AuthRepository {
     }
 
     try {
+      // Revoke while the JWT is still valid so a signed-out device stops receiving
+      // pushes for this account immediately. Failure here must never block logout.
+      try {
+        const { revokePushRegistration } = await import('@/services/device/pushRegistration');
+        await revokePushRegistration(clientRes.data);
+      } catch {
+        // Best effort.
+      }
       const { error } = await clientRes.data.auth.signOut();
+      await clearCachedSession();
       this.accountScope.transitionAccount(null, this.queryClient);
 
       if (error) {

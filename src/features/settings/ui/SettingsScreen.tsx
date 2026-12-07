@@ -157,6 +157,22 @@ export function SettingsScreen({
         />
         <Divider />
         <ListRow
+          title="İzinler ve Cihaz"
+          subtitle="Bildirim, fotoğraf ve biyometrik izin durumları"
+          leading={<SettingsIconBadge name="options-outline" />}
+          onPress={() => router.push('/settings/permissions' as never)}
+          testID="settings-permissions-row"
+        />
+        <Divider />
+        <ListRow
+          title="Ana Ekran Widget'ları"
+          subtitle="Ana ekran widget'larını ekleyin"
+          leading={<SettingsIconBadge name="grid-outline" />}
+          onPress={() => router.push('/settings/widgets' as never)}
+          testID="settings-widgets-row"
+        />
+        <Divider />
+        <ListRow
           title="Öğrenim Tercihleri"
           subtitle="Hedefler, video, okuma teması ve plan"
           leading={<SettingsIconBadge name="school-outline" />}

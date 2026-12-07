@@ -181,6 +181,9 @@ export interface UpdatePreferencesInput {
 export interface DeviceTokenRegistration {
   readonly token: string;
   readonly platform: 'ios' | 'android';
+  readonly installationId?: string;
+  readonly provider?: 'expo' | 'fcm';
+  readonly appVersion?: string | null;
 }
 
 /* -------------------------------------------------------------------------- */
