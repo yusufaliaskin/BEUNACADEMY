@@ -62,4 +62,5 @@ Ayrıntılar: `docs/ANDROID.md`, `docs/DEVELOPMENT.md`, `docs/RELEASE.md`.
 ## Belgeler
 
 `docs/ARCHITECTURE.md` · `DEVELOPMENT.md` · `DESIGN_SYSTEM.md` · `BACKEND.md` · `SECURITY.md` ·
-`ANDROID.md` · `TESTING.md` · `RELEASE.md` · `PROJECT_STATUS.md`
+`ANDROID.md` · `TESTING.md` · `RELEASE.md` · `PROJECT_STATUS.md` · `SCREEN_COVERAGE.md` ·
+`USER_ACTIONS.md`

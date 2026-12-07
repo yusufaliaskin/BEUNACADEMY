@@ -48,7 +48,7 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 3
   `C:\Users\yusuf\Desktop\BEUN-Academy-Archive\2026-12-07-preconsolidation`.
 - Legacy docs (v14/v16, pre-release, qa, screenshots, master) archived outside the repo.
 - Canonical docs: README, CHANGELOG, ARCHITECTURE, DEVELOPMENT, DESIGN_SYSTEM, BACKEND, SECURITY,
-  ANDROID, TESTING, RELEASE, PROJECT_STATUS.
+  ANDROID, TESTING, RELEASE, PROJECT_STATUS, SCREEN_COVERAGE (78 route files classified).
 - Removed unreferenced dependencies `@noble/hashes` and `@supabase/ssr`; lockfile sync.
 - `artifacts/` canonical outputs: `release/` + `verification/`; APKs/ZIPs stay out of Git.
 
