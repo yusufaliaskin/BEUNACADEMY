@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
@@ -23,7 +23,7 @@ export function ProjectListScreen({ courseId }: { courseId: string }) {
   const metrics = useWindowSizeClass();
   const services = useOptionalAppServices();
   const repo = services?.miniProjects ?? null;
-  const isTablet = metrics.sizeClass !== 'compact';
+  const isTablet = metrics.isMediumOrLarger;
 
   const query = useQuery<readonly MiniProject[], AppError>({
     queryKey: ['mini-projects', 'course', courseId],
@@ -67,7 +67,7 @@ export function ProjectListScreen({ courseId }: { courseId: string }) {
       key={project.id}
       testID={`project-card-${project.slug}`}
       accessibilityRole="button"
-      accessibilityLabel={`${project.title} projesini aç`}
+      accessibilityLabel={Platform.OS === 'web' ? undefined : `${project.title} projesini aç`}
       onPress={() => router.push(`/projects/${project.slug}` as never)}
       style={({ pressed }) => [styles.pressableCard, { opacity: pressed ? 0.88 : 1 }]}
     >
@@ -130,8 +130,8 @@ const styles = StyleSheet.create({
   pressableCard: { flex: 1 },
   card: { flex: 1, gap: SPACING.sm, justifyContent: 'space-between' },
   cardBody: { gap: SPACING.xs, flex: 1 },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
-  badgeGroup: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, alignItems: 'center' },
+  rowBetween: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  badgeGroup: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, alignItems: 'center' },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.xs },
   flex1: { flex: 1, minWidth: 0 },
 });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import type { LessonType } from '@/contracts';
 import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
@@ -55,7 +55,7 @@ export function LessonRow({
       disabled={isLocked || !onPress}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${index}. ${title}`}
+      accessibilityLabel={Platform.OS === 'web' ? undefined : `${index}. ${title}`}
       accessibilityState={{ disabled: isLocked, selected: isActive }}
       style={({ pressed }) => [
         styles.row,

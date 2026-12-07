@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
@@ -34,7 +34,7 @@ export function ModuleHeader({
       testID={testID}
       onPress={onToggle}
       accessibilityRole="button"
-      accessibilityLabel={`${index}. ${title}`}
+      accessibilityLabel={Platform.OS === 'web' ? undefined : `${index}. ${title}`}
       accessibilityState={{ expanded }}
       style={({ pressed }) => [
         styles.row,

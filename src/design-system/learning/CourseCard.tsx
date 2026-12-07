@@ -299,7 +299,7 @@ export function CourseCard({
         </View>
       </Pressable>
       {showLike || onBookmarkPress ? (
-        <View style={styles.floatingActions}>
+        <View style={styles.cardActions}>
           {showLike ? (
             <CourseLikeButton
               liked={likeState.liked}
@@ -368,12 +368,13 @@ const styles = StyleSheet.create({
     minWidth: 0,
     justifyContent: 'space-between',
   },
-  floatingActions: {
-    position: 'absolute',
-    top: SPACING.sm,
-    right: SPACING.sm,
-    alignItems: 'flex-end',
+  cardActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: SPACING.xs,
+    paddingHorizontal: LAYOUT_SPACING.cardPaddingCompact,
+    paddingBottom: LAYOUT_SPACING.cardPaddingCompact,
   },
   listActions: {
     flexDirection: 'row',
