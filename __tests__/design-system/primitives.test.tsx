@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { Platform } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import * as ReactNative from 'react-native';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import { ThemeProvider } from '@/providers/ThemeProvider';
@@ -100,6 +100,7 @@ describe('F1 Core Primitives', () => {
     await renderWithTheme(
       <>
         <Button label="Devam et" onPress={onPress} testID="btn-default" />
+        <Button label="Küçük" size="sm" onPress={onPress} testID="btn-small" />
         <Button label="Yükleniyor" loading onPress={onPress} testID="btn-loading" />
         <Button label="Pasif" disabled onPress={onPress} testID="btn-disabled" />
       </>,
@@ -109,6 +110,9 @@ describe('F1 Core Primitives', () => {
     expect(def.props.accessibilityRole).toBe('button');
     await fireEvent.press(def);
     expect(onPress).toHaveBeenCalledTimes(1);
+
+    const smallStyle = StyleSheet.flatten(screen.getByTestId('btn-small').props.style);
+    expect(smallStyle.minHeight).toBeGreaterThanOrEqual(44);
 
     const loading = screen.getByTestId('btn-loading');
     expect(loading.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
@@ -148,7 +152,9 @@ describe('F1 Core Primitives', () => {
     await fireEvent.press(revealBtn);
     expect(screen.getByLabelText('Parolayı gizle')).toBeTruthy();
 
-    expect(screen.getByTestId('search-field')).toBeTruthy();
+    const searchInput = screen.getByTestId('search-field');
+    expect(searchInput.props.accessibilityLabel).toBe('Ara');
+    expect(StyleSheet.flatten(searchInput.props.style).minHeight).toBeGreaterThanOrEqual(44);
   });
 
   it('renders selection controls (Checkbox, Radio, Switch, Chip, Segment) with accessible roles and states', async () => {

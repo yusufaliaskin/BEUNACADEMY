@@ -19,6 +19,7 @@ export interface SearchFieldProps
 export function SearchField({
   value,
   placeholder = TR_STRINGS.common.search,
+  accessibilityLabel,
   onClear,
   trailingAction,
   returnKeyType = 'search',
@@ -31,6 +32,7 @@ export function SearchField({
     <TextField
       value={value}
       placeholder={placeholder}
+      accessibilityLabel={accessibilityLabel ?? placeholder}
       returnKeyType={returnKeyType}
       inputWrapperStyle={{
         minHeight: FIGMA_REFERENCE.controlBar.height,

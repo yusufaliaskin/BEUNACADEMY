@@ -52,12 +52,7 @@ export function Button({
   const [focused, setFocused] = useState(false);
   const isDisabled = disabled || loading;
   const minTarget = getMinTouchTarget();
-  const height =
-    size === 'lg'
-      ? 52
-      : size === 'md'
-        ? Math.max(44, minTarget)
-        : 40;
+  const height = size === 'lg' ? 52 : Math.max(44, minTarget);
   const horizontalPadding =
     size === 'lg' ? SPACING.xl : size === 'md' ? SPACING.lg : SPACING.md;
   const verticalPadding =
@@ -108,7 +103,6 @@ export function Button({
         onPressOut={press.onPressOut}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        hitSlop={size === 'sm' ? 4 : undefined}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityHint={accessibilityHint}

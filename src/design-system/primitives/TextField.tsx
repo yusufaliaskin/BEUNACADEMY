@@ -17,6 +17,7 @@ import {
   RADIUS,
   SPACING,
   TYPOGRAPHY_SCALE,
+  getMinTouchTarget,
 } from '@/design-system/tokens';
 import { Text } from './Text';
 
@@ -54,6 +55,7 @@ export function TextField({
   const { colors, fontScale } = useTheme();
   const language = useLanguage();
   const [focused, setFocused] = useState(false);
+  const minTouchTarget = Math.max(44, getMinTouchTarget());
 
   const hasError = Boolean(error);
   const emphasizedBorder = focused || hasError;
@@ -93,7 +95,9 @@ export function TextField({
           editable={editable}
           maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER}
           placeholderTextColor={colors.text.muted}
-          accessibilityLabel={translateText(accessibilityLabel ?? label ?? '', language) || undefined}
+          accessibilityLabel={
+            translateText(accessibilityLabel ?? label ?? placeholder ?? '', language) || undefined
+          }
           accessibilityState={{ disabled: !editable }}
           onFocus={(e) => {
             setFocused(true);
@@ -106,6 +110,7 @@ export function TextField({
           style={[
             styles.input,
             {
+              minHeight: minTouchTarget,
               fontSize: TYPOGRAPHY_SCALE.body.fontSize * fontScale,
               color: editable ? colors.text.primary : colors.disabled.text,
             },
