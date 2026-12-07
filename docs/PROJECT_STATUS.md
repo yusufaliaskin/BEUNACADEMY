@@ -1,24 +1,24 @@
 # Project Status
 
-Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 3
+Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 4
 
 ## Gates
 
 | Gate | Status | Evidence |
 |---|---|---|
 | G0 Existing project preserved | PASS | Previous commits preserved; source consolidated, nothing reset |
-| G1 Repository clean/organized | PARTIAL | Legacy artifacts/docs moved outside repo; v15 artifact lock pending |
-| G2 Version 0.1.2 consistent | PASS | package/app config/Android/About normalized |
+| G1 Repository clean/organized | PASS (canonical artifacts) | `artifacts/release/` + `artifacts/verification/` updated; `artifacts/v15/` removed; APKs/ZIPs stay out of Git |
+| G2 Version 0.1.2 consistent | PASS | package/app config/Android/About normalized (`versionCode: 4`) |
 | G3 Branding | PASS (source) | BEÜN Academy label, safe-zone icons; launcher masks NOT_RUN_DEVICE |
 | G4 Secure persistent session | SOURCE PASS | unit tests; native lifecycle NOT_RUN_DEVICE |
 | G5 Splash/startup | SOURCE PASS | watchdog + bounded intro; device NOT_RUN_DEVICE |
 | G6 Navbar/navigation | SOURCE PASS | persistent tab bar; device NOT_RUN_DEVICE |
-| G7 All screens reviewed | PARTIAL | source inventory in SCREEN_COVERAGE (78 routes); responsive harness started but produced no result (BLOCKED_ENVIRONMENT); native visual pass NOT_RUN_DEVICE |
+| G7 All screens reviewed | PARTIAL | source inventory in SCREEN_COVERAGE (78 routes); Wave 7 web audit: 0 overflows, 0 missing labels, 0 <44dp touch targets; native visual pass NOT_RUN_DEVICE |
 | G8 Light/dark | NOT_RUN_DEVICE | tokens in place |
 | G9 Responsive/safe area | NOT_RUN_DEVICE | token/safe-area contracts in place |
 | G10 Motion | PARTIAL | existing presets; device NOT_RUN_DEVICE |
 | G11 Permission lifecycle | SOURCE PASS | central manager; device NOT_RUN_DEVICE |
-| G12 Push delivery | BLOCKED_EXTERNAL | Firebase/EAS credentials missing |
+| G12 Push delivery | BLOCKED_EXTERNAL | Firebase/EAS credentials and hosted `push_devices` migration approval missing |
 | G13 Widgets | SOURCE PASS | APK receivers verified; launcher NOT_RUN_DEVICE |
 | G14 Shortcuts | SOURCE PASS | APK resource verified; launcher NOT_RUN_DEVICE |
 | G15 Offline behavior | PARTIAL | identity restore; content cache device check pending |
@@ -26,7 +26,7 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 3
 | G17 Security regression | PASS | Jest/contracts, manifest review |
 | G18 Performance measured | NOT_RUN_DEVICE | no release-device baseline |
 | G19 Memory/battery | NOT_RUN_DEVICE | no device profiling |
-| G20 Standalone APK | PASS (internal) | embedded bundle verified |
+| G20 Standalone APK | PASS (internal) | fresh `versionCode: 4` APK + embedded Hermes bundle verified via `verify-apk.cjs` |
 | G21 Production signing | BLOCKED_EXTERNAL | needs user-approved keystore |
 | G22 GitHub update pipeline | PARTIAL | workflow exists; signing secrets pending |
 | G23 Physical Android QA | NOT_RUN_DEVICE | no ADB device |
@@ -34,13 +34,16 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 3
 
 ## Current automated baseline
 
-- TypeScript 0 errors; ESLint 0 errors; Jest 77 suites / 465 tests PASS.
-- 0.1.2 internal APK: `artifacts/release/BEUN-Academy.apk`, 38,904,199 bytes,
-  SHA-256 `5bea8a0041f1e6198916846a171ae3c67dc82f5dab800bb0e2f46e050df845ff`,
-  package `dev.beun.academy.qa` (internal test), versionCode 3, label `BEÜN Academy`,
-  debug certificate `fac61745…033b9c`, arm64-v8a, minSdk 24 / target 36.
-- Verification: `artifacts/verification/verification.json` + `report.md` (fail-closed checks).
-- Update manifest: `artifacts/release/update-manifest.json` (channel `internal-test`).
+- TypeScript 0 errors; ESLint 0 errors; Jest 520 tests PASS (Wave 7 baseline) + config/native plugin tests (10/10 PASS after `versionCode: 4` bump).
+- Web responsive & accessibility audit: 0 responsive overflows, 0 missing input labels, 0 `<44dp` touch targets.
+- 0.1.2 internal APK: `artifacts/release/BEUN-Academy.apk`, 39,070,276 bytes,
+  SHA-256 `b40d35b6604d5cffd725416f047f771d7728e6e6310340c74d18695aff1f3a81`,
+  package `dev.beun.academy.qa` (internal test), versionCode 4, label `BEÜN Academy`,
+  debug certificate `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`,
+  arm64-v8a, minSdk 24 / targetSdk 36, `debuggable: false`,
+  embedded Hermes bundle (`6,631,244` bytes, magic `C6-1F-BC-03-C1-03-19-1F`), 4 widget receivers + `shortcuts.xml`.
+- Verification: `artifacts/verification/verification.json` + `report.md` (`verify-apk.cjs` 14/14 fail-closed checks PASS; legacy `verify-internal-qa.ps1` still expects superseded `Academy QA` label).
+- Update manifest: `artifacts/release/update-manifest.json` (channel `internal-test`, `versionCode: 4`) + `artifacts/release/SHA256SUMS.txt`.
 
 ## Repository consolidation
 
@@ -54,7 +57,5 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 3
 
 ## Next
 
-1. Re-run gates after version/cleanup changes and build 0.1.2 internal APK.
-2. Device connection for native gates.
-3. User approvals: hosted push migration, Firebase/EAS credentials, production keystore, public
-   release.
+1. Device connection for physical Android native gates (`NOT_RUN_DEVICE`).
+2. User approvals: hosted `push_devices` migration, Firebase/EAS credentials, production keystore, public release.

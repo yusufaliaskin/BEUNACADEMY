@@ -16,7 +16,7 @@ Canonical product version. Tek ürün, tek repository.
 
 ### Changed
 - Görünen ad her yerde `BEÜN Academy`; internal test yalnız paket kimliğinde (`.qa`).
-- Sürüm tek kaynaktan 0.1.2; Android versionCode 3.
+- Sürüm tek kaynaktan 0.1.2; Android versionCode 4 (Waves 1–7 UI/a11y, çevrimdışı önbellek, dinamik widget/kısayol ve güvenlik sertleştirmeleriyle yeniden derlendi).
 - Splash/intro katmanı sınırlı JS temizliği ve watchdog ile kapanır.
 - Android tab bar klavye olaylarında unmount edilmez; güvenli alan insetlerini kullanır.
 - İzin seti küçültüldü: kamera, mikrofon, geniş depolama, overlay ve badge izinleri kaldırıldı.
