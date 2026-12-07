@@ -8,6 +8,7 @@ import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { TR_STRINGS } from '@/localization';
 import { useTabBarInset } from '@/design-system/navigation';
+import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import {
   Button,
@@ -40,6 +41,9 @@ export interface MyLearningScreenProps {
 }
 
 type LearningFilterTab = 'in_progress' | 'completed';
+type LearningGridCell =
+  | { readonly kind: 'entry'; readonly entry: MyLearningEntry }
+  | { readonly kind: 'spacer'; readonly id: string };
 
 export function MyLearningScreen({
   catalogRepo,
@@ -50,7 +54,9 @@ export function MyLearningScreen({
   const router = useRouter();
   const { session } = useAuthGate();
   const accountId = accountIdOverride !== undefined ? accountIdOverride : (session?.user.id ?? null);
-  const { tabBarHeight, safeBottomInset, scrollBottomPadding } = useTabBarInset();
+  const { scrollBottomPadding } = useTabBarInset();
+  const metrics = useWindowSizeClass();
+  const numColumns = metrics.sizeClass === 'compact' ? 1 : 2;
 
   const appServices = useOptionalAppServices();
   const resolvedCatalogRepo = useMemo(
@@ -74,6 +80,19 @@ export function MyLearningScreen({
     });
   }, [scopedEntries, segment]);
 
+  const gridData: readonly LearningGridCell[] = useMemo(() => {
+    const cells: LearningGridCell[] = filteredEntries.map((entry) => ({ kind: 'entry', entry }));
+    if (numColumns > 1 && cells.length > 0) {
+      const rem = cells.length % numColumns;
+      if (rem !== 0) {
+        for (let i = 0; i < numColumns - rem; i += 1) {
+          cells.push({ kind: 'spacer', id: `spacer-${i}` });
+        }
+      }
+    }
+    return cells;
+  }, [filteredEntries, numColumns]);
+
   const showOfflineBanner = !online
     ? scopedEntries.length > 0
     : isOffline || Boolean(session?.isOfflineCached) || isOfflineError(coursesQuery.error);
@@ -89,8 +108,8 @@ export function MyLearningScreen({
   return (
     <Screen
       scroll={false}
-      tabBarHeight={tabBarHeight}
-      safeBottomInset={safeBottomInset}
+      tabBarHeight={0}
+      safeBottomInset={0}
       testID="tab-slot-my-learning"
     >
       <View style={styles.headerBlock}>
@@ -131,26 +150,37 @@ export function MyLearningScreen({
         />
       ) : (
         <FlatList
-          data={filteredEntries}
-          keyExtractor={(item) => item.course.id}
+          key={`my-learning-cols-${numColumns}`}
+          data={gridData}
+          numColumns={numColumns}
+          keyExtractor={(item) => (item.kind === 'entry' ? item.entry.course.id : item.id)}
+          columnWrapperStyle={numColumns > 1 ? styles.columnRow : undefined}
           contentContainerStyle={[
             styles.listContent,
             { paddingBottom: scrollBottomPadding },
           ]}
-          renderItem={({ item }) => (
-            <CourseCard
-              courseId={item.course.id}
-              variant="list"
-              title={item.course.title}
-              categoryName={item.lastLessonTitle ?? item.course.category?.name}
-              coverUrl={item.course.coverUrl}
-              lessonCount={item.course.lessonCount}
-              estimatedMinutes={item.course.estimatedMinutes}
-              progressPercent={item.progress.percent}
-              onPress={() => handleOpenEntry(item)}
-              testID={`my-learning-course-${item.course.id}`}
-            />
-          )}
+          renderItem={({ item }) => {
+            if (item.kind === 'spacer') {
+              return <View style={styles.gridCell} />;
+            }
+            const entry = item.entry;
+            return (
+              <View style={numColumns > 1 ? styles.gridCell : undefined}>
+                <CourseCard
+                  courseId={entry.course.id}
+                  variant={numColumns > 1 ? 'grid' : 'list'}
+                  title={entry.course.title}
+                  categoryName={entry.lastLessonTitle ?? entry.course.category?.name}
+                  coverUrl={entry.course.coverUrl}
+                  lessonCount={entry.course.lessonCount}
+                  estimatedMinutes={entry.course.estimatedMinutes}
+                  progressPercent={entry.progress.percent}
+                  onPress={() => handleOpenEntry(entry)}
+                  testID={`my-learning-course-${entry.course.id}`}
+                />
+              </View>
+            );
+          }}
           ListEmptyComponent={
             <EmptyState
               title={
@@ -179,12 +209,16 @@ export function MyLearningScreen({
 const styles = StyleSheet.create({
   headerBlock: {
     gap: SPACING.md,
-    marginBottom: SPACING.md,
   },
-  skeletonList: {
+  columnRow: {
     gap: SPACING.md,
+  },
+  gridCell: {
+    flex: 1,
+    minWidth: 0,
   },
   listContent: {
     gap: SPACING.md,
+    flexGrow: 1,
   },
 });

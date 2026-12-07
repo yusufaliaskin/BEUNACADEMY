@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 
 /**
- * 4dp spacing rhythm and Figma reference dimensions.
+ * 4dp spacing rhythm (4, 8, 12, 16, 20, 24, 32, 40, 48 dp) and Figma reference dimensions.
  */
 export const SPACING = {
   xs: 4,
@@ -11,6 +11,27 @@ export const SPACING = {
   xl: 20,
   xxl: 24,
   xxxl: 32,
+  xxxxl: 40,
+  xxxxxl: 48,
+} as const;
+
+/**
+ * Semantic layout rhythm tokens built on top of SPACING so screens, cards,
+ * headers, and sections stay visually consistent across phone and tablet viewports.
+ */
+export const LAYOUT_SPACING = {
+  cardPadding: SPACING.lg,
+  cardPaddingCompact: SPACING.md,
+  cardGap: SPACING.md,
+  sectionGap: SPACING.xxl,
+  sectionGapCompact: SPACING.lg,
+  sectionHeaderGap: SPACING.md,
+  listRowGap: SPACING.sm,
+  formFieldGap: SPACING.lg,
+  screenTopGap: SPACING.md,
+  heroGap: SPACING.xxxl,
+  headerHeight: 56,
+  headerHeightCompact: 48,
 } as const;
 
 export const MIN_TOUCH_TARGET = {

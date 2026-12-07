@@ -1,9 +1,16 @@
-import React from 'react';
+import React, { useContext, useEffect } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
-import { ELEVATION, RADIUS, SPACING } from '@/design-system/tokens';
+import { useMotionConfig } from '@/design-system/motion';
+import {
+  BORDER_WIDTH,
+  RADIUS,
+  SPACING,
+  getElevationStyle,
+} from '@/design-system/tokens';
 import { Button } from './Button';
 import { Text } from './Text';
 
@@ -30,9 +37,23 @@ export function Dialog({
   onCancel,
   testID,
 }: DialogProps) {
-  const { colors, reduceMotion } = useTheme();
+  const { colors, resolvedMode } = useTheme();
+  const { reduceMotion } = useMotionConfig();
   const { dialogMaxWidth, height, isShortLandscape } = useWindowSizeClass();
-  const maxDialogHeight = Math.max(220, height - SPACING.xxxl * 2);
+  const insets = useContext(SafeAreaInsetsContext) ?? { top: 0, right: 0, bottom: 0, left: 0 };
+  const maxDialogHeight = Math.max(
+    220,
+    height - Math.max(insets.top + insets.bottom, SPACING.xxxl * 2),
+  );
+
+  useEffect(() => {
+    if (!visible || typeof document === 'undefined') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onCancel();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onCancel, visible]);
 
   return (
     <Modal
@@ -46,7 +67,9 @@ export function Dialog({
           styles.backdrop,
           {
             backgroundColor: colors.scrim,
-            padding: isShortLandscape ? SPACING.md : SPACING.xl,
+            paddingTop: Math.max(insets.top, isShortLandscape ? SPACING.md : SPACING.xl),
+            paddingBottom: Math.max(insets.bottom, isShortLandscape ? SPACING.md : SPACING.xl),
+            paddingHorizontal: isShortLandscape ? SPACING.md : SPACING.xl,
           },
         ]}
         onPress={onCancel}
@@ -58,13 +81,13 @@ export function Dialog({
           onPress={(e) => e.stopPropagation()}
           style={[
             styles.card,
-            ELEVATION.elevated,
+            getElevationStyle('elevated', resolvedMode),
             {
               maxWidth: dialogMaxWidth,
               maxHeight: maxDialogHeight,
               backgroundColor: colors.surfaceElevated,
               borderColor: colors.border.subtle,
-              borderRadius: RADIUS.card,
+              borderRadius: RADIUS.dialog,
             },
           ]}
         >
@@ -98,12 +121,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: SPACING.xl,
   },
   card: {
     width: '100%',
     padding: SPACING.xl,
-    borderWidth: 1,
+    borderWidth: BORDER_WIDTH.thin,
   },
   scrollContent: {
     gap: SPACING.md,

@@ -26,14 +26,18 @@ import {
   Snackbar,
 } from '@/design-system/primitives';
 import { CourseCard } from '@/design-system/learning';
-import { SPACING } from '@/design-system/tokens';
+import { RADIUS, SPACING } from '@/design-system/tokens';
 import {
   buildBookmarkLookup,
   createUiOperationId,
   DIFFICULTY_LABELS,
   getDefaultBookmarkRepo,
   getDefaultCatalogRepo,
+  getDistinctCategoryLabel,
+  isGridSpacerCell,
   isOfflineError,
+  padGridItems,
+  SORT_LABELS,
 } from './catalogUiHelpers';
 import { FilterBottomSheet, type CatalogFilterState } from './FilterBottomSheet';
 
@@ -59,7 +63,7 @@ function RemoteCategoryDetailScreen({
   isOffline = false,
 }: CategoryDetailScreenProps) {
   const router = useRouter();
-  const { columns } = useWindowSizeClass();
+  const { columns, isMediumOrLarger } = useWindowSizeClass();
   const { session } = useAuthGate();
   const accountId = accountIdOverride !== undefined ? accountIdOverride : (session?.user.id ?? null);
 
@@ -77,7 +81,8 @@ function RemoteCategoryDetailScreen({
   const [extraItems, setExtraItems] = useState<readonly CourseSummary[]>([]);
   const [extraCursor, setExtraCursor] = useState<string | null | undefined>(undefined);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
+  const [viewModeOverride, setViewModeOverride] = useState<'grid' | 'list' | null>(null);
+  const viewMode: 'grid' | 'list' = viewModeOverride ?? (isMediumOrLarger ? 'grid' : 'list');
   const [filterSheetVisible, setFilterSheetVisible] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState<string | null>(null);
 
@@ -138,6 +143,10 @@ function RemoteCategoryDetailScreen({
   );
 
   const numColumns = viewMode === 'grid' ? columns : 1;
+  const gridData = useMemo(
+    () => padGridItems(displayedItems, numColumns),
+    [displayedItems, numColumns],
+  );
   const showOfflineBanner =
     isOffline || Boolean(session?.isOfflineCached) || isOfflineError(coursesQuery.error);
 
@@ -170,12 +179,14 @@ function RemoteCategoryDetailScreen({
           <>
             <IconButton
               name={viewMode === 'grid' ? 'list-outline' : 'grid-outline'}
+              variant="surface"
               accessibilityLabel={viewMode === 'grid' ? 'Liste görünümü' : 'Izgara görünümü'}
-              onPress={() => setViewMode((prev) => (prev === 'grid' ? 'list' : 'grid'))}
+              onPress={() => setViewModeOverride(viewMode === 'grid' ? 'list' : 'grid')}
               testID="category-view-toggle"
             />
             <IconButton
               name="options-outline"
+              variant="surface"
               accessibilityLabel="Filtrele"
               selected={Boolean(filters.difficulty) || filters.sort !== 'newest'}
               onPress={() => setFilterSheetVisible(true)}
@@ -185,8 +196,15 @@ function RemoteCategoryDetailScreen({
         }
       />
       <OfflineBanner visible={showOfflineBanner} testID="category-offline-banner" />
-      {filters.difficulty ? (
-        <Badge label={DIFFICULTY_LABELS[filters.difficulty]} tone="accent" />
+      {filters.difficulty || filters.sort !== 'newest' ? (
+        <View style={styles.badgeRow}>
+          {filters.difficulty ? (
+            <Badge label={DIFFICULTY_LABELS[filters.difficulty]} tone="accent" />
+          ) : null}
+          {filters.sort !== 'newest' ? (
+            <Badge label={SORT_LABELS[filters.sort]} tone="neutral" />
+          ) : null}
+        </View>
       ) : null}
     </View>
   );
@@ -196,8 +214,8 @@ function RemoteCategoryDetailScreen({
       {coursesQuery.isLoading && displayedItems.length === 0 ? (
         <View style={styles.stateWrap}>
           {renderHeader()}
-          <Skeleton height={92} />
-          <Skeleton height={92} />
+          <Skeleton height={100} radius={RADIUS.row} />
+          <Skeleton height={100} radius={RADIUS.row} />
         </View>
       ) : coursesQuery.error && displayedItems.length === 0 ? (
         <View style={styles.stateWrap}>
@@ -213,29 +231,44 @@ function RemoteCategoryDetailScreen({
       ) : (
         <FlatList
           key={`cat-${viewMode}-${numColumns}`}
-          data={displayedItems}
+          data={gridData}
           numColumns={numColumns}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(cell) => (isGridSpacerCell(cell) ? cell.key : cell.id)}
           ListHeaderComponent={renderHeader}
           columnWrapperStyle={numColumns > 1 ? styles.columnGap : undefined}
           contentContainerStyle={styles.listContent}
-          renderItem={({ item }) => (
-            <View style={numColumns > 1 ? styles.gridItem : undefined}>
-              <CourseCard
-              courseId={item.id}
-                variant={viewMode}
-                title={item.title}
-                categoryName={item.category?.name}
-                coverUrl={item.coverUrl}
-                lessonCount={item.lessonCount}
-                estimatedMinutes={item.estimatedMinutes}
-                bookmarked={bookmarkLookup.has(item.id)}
-                onPress={() => router.push(`/course/${item.id}`)}
-                onBookmarkPress={() => handleBookmarkPress(item)}
-                testID={`category-course-${item.id}`}
-              />
-            </View>
-          )}
+          renderItem={({ item }) => {
+            if (isGridSpacerCell(item)) {
+              return (
+                <View
+                  style={styles.gridSpacer}
+                  pointerEvents="none"
+                  accessible={false}
+                  importantForAccessibility="no-hide-descendants"
+                />
+              );
+            }
+            return (
+              <View style={numColumns > 1 ? styles.gridItem : undefined}>
+                <CourseCard
+                  courseId={item.id}
+                  variant={viewMode}
+                  title={item.title}
+                  categoryName={getDistinctCategoryLabel(item.category?.name, item.title)}
+                  categorySlug={item.category?.slug ?? item.category?.name}
+                  difficultyLabel={DIFFICULTY_LABELS[item.difficulty]}
+                  coverUrl={item.coverUrl}
+                  lessonCount={item.lessonCount}
+                  estimatedMinutes={item.estimatedMinutes}
+                  bookmarked={bookmarkLookup.has(item.id)}
+                  onPress={() => router.push(`/course/${item.id}`)}
+                  onBookmarkPress={() => handleBookmarkPress(item)}
+                  style={viewMode === 'list' ? styles.listCard : styles.gridCard}
+                  testID={`category-course-${item.id}`}
+                />
+              </View>
+            );
+          }}
           ListEmptyComponent={
             <EmptyState
               title="Bu kategoride kurs bulunamadı"
@@ -302,9 +335,10 @@ function RemoteCategoryDetailScreen({
 
 function LocalCategoryDetailScreen({ categoryId, repo }: { categoryId: string; repo: PublicCatalogRepository }) {
   const router = useRouter();
-  const { columns } = useWindowSizeClass();
+  const { columns, isMediumOrLarger } = useWindowSizeClass();
   const [filters, setFilters] = useState<CatalogFilterState>(DEFAULT_FILTERS);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
+  const [viewModeOverride, setViewModeOverride] = useState<'grid' | 'list' | null>(null);
+  const viewMode: 'grid' | 'list' = viewModeOverride ?? (isMediumOrLarger ? 'grid' : 'list');
   const [filterSheetVisible, setFilterSheetVisible] = useState(false);
   const categories = useQuery({ queryKey: ['catalog-browse', 'public', 'categories'], queryFn: async () => {
     const result = await repo.listCategories(); if (!result.ok) throw result.error; return result.data;
@@ -320,30 +354,125 @@ function LocalCategoryDetailScreen({ categoryId, repo }: { categoryId: string; r
     getNextPageParam: (page) => page.hasMore ? page.nextCursor : null,
   });
   const numColumns = viewMode === 'grid' ? columns : 1;
-  const items = courses.data?.pages.flatMap((page) => page.items) ?? [];
+  const items = useMemo(() => courses.data?.pages.flatMap((page) => page.items) ?? [], [courses.data?.pages]);
+  const gridData = useMemo(() => padGridItems(items, numColumns), [items, numColumns]);
   const category = categories.data?.find((item) => item.slug === categoryId);
   return (
     <Screen scroll={false} testID="category-detail-screen">
       <View style={styles.headerBlock}>
-        <Header title={category?.name ?? 'Kategori'} showBack onBack={() => router.back()} rightSlot={<>
-          <IconButton name={viewMode === 'grid' ? 'list-outline' : 'grid-outline'} accessibilityLabel={viewMode === 'grid' ? 'Liste görünümü' : 'Izgara görünümü'} onPress={() => setViewMode((value) => value === 'grid' ? 'list' : 'grid')} />
-          <IconButton name="options-outline" accessibilityLabel="Filtrele" onPress={() => setFilterSheetVisible(true)} />
-        </>} />
-        {filters.difficulty ? <Badge label={DIFFICULTY_LABELS[filters.difficulty]} tone="accent" /> : null}
+        <Header
+          title={category?.name ?? 'Kategori'}
+          showBack
+          onBack={() => router.back()}
+          rightSlot={
+            <>
+              <IconButton
+                name={viewMode === 'grid' ? 'list-outline' : 'grid-outline'}
+                variant="surface"
+                accessibilityLabel={viewMode === 'grid' ? 'Liste görünümü' : 'Izgara görünümü'}
+                onPress={() => setViewModeOverride(viewMode === 'grid' ? 'list' : 'grid')}
+                testID="category-view-toggle"
+              />
+              <IconButton
+                name="options-outline"
+                variant="surface"
+                accessibilityLabel="Filtrele"
+                selected={Boolean(filters.difficulty) || filters.sort !== 'newest'}
+                onPress={() => setFilterSheetVisible(true)}
+                testID="category-filter-button"
+              />
+            </>
+          }
+        />
+        {filters.difficulty || filters.sort !== 'newest' ? (
+          <View style={styles.badgeRow}>
+            {filters.difficulty ? <Badge label={DIFFICULTY_LABELS[filters.difficulty]} tone="accent" /> : null}
+            {filters.sort !== 'newest' ? <Badge label={SORT_LABELS[filters.sort]} tone="neutral" /> : null}
+          </View>
+        ) : null}
       </View>
-      {courses.isLoading ? <Skeleton height={92} /> : courses.isError ? (
-        <ErrorState message={courses.error instanceof AppError ? courses.error.safeMessage : TR_STRINGS.common.errorFallback} onRetry={() => void courses.refetch()} />
-      ) : <FlatList key={`local-category-${numColumns}`} data={items} numColumns={numColumns}
-        keyExtractor={(item) => item.id} columnWrapperStyle={numColumns > 1 ? styles.columnGap : undefined}
-        contentContainerStyle={styles.listContent} renderItem={({ item }) => <View style={numColumns > 1 ? styles.gridItem : undefined}>
-          <CourseCard courseId={item.id} variant={viewMode} title={item.title} categoryName={item.category?.name} categorySlug={item.category?.slug}
-            difficultyLabel={DIFFICULTY_LABELS[item.difficulty]} coverUrl={item.coverUrl} estimatedMinutes={item.estimatedMinutes}
-            onPress={() => router.push(`/course/${item.slug}`)} testID={`category-course-${item.id}`} />
-        </View>}
-        ListEmptyComponent={<EmptyState title="Bu kategoride kurs bulunamadı" icon="folder-open-outline" />}
-        ListFooterComponent={courses.hasNextPage ? <Button label="Daha fazla yükle" variant="secondary" loading={courses.isFetchingNextPage} onPress={() => void courses.fetchNextPage()} /> : undefined} />}
-      <FilterBottomSheet visible={filterSheetVisible} value={filters} onApply={setFilters}
-        onClear={() => setFilters(DEFAULT_FILTERS)} onClose={() => setFilterSheetVisible(false)} />
+      {courses.isLoading ? (
+        <View style={styles.stateWrap}>
+          <Skeleton height={100} radius={RADIUS.row} />
+          <Skeleton height={100} radius={RADIUS.row} />
+        </View>
+      ) : courses.isError ? (
+        <ErrorState
+          message={courses.error instanceof AppError ? courses.error.safeMessage : TR_STRINGS.common.errorFallback}
+          onRetry={() => void courses.refetch()}
+        />
+      ) : (
+        <FlatList
+          key={`local-category-${viewMode}-${numColumns}`}
+          data={gridData}
+          numColumns={numColumns}
+          keyExtractor={(cell) => (isGridSpacerCell(cell) ? cell.key : cell.id)}
+          columnWrapperStyle={numColumns > 1 ? styles.columnGap : undefined}
+          contentContainerStyle={styles.listContent}
+          renderItem={({ item }) => {
+            if (isGridSpacerCell(item)) {
+              return (
+                <View
+                  style={styles.gridSpacer}
+                  pointerEvents="none"
+                  accessible={false}
+                  importantForAccessibility="no-hide-descendants"
+                />
+              );
+            }
+            return (
+              <View style={numColumns > 1 ? styles.gridItem : undefined}>
+                <CourseCard
+                  courseId={item.id}
+                  variant={viewMode}
+                  title={item.title}
+                  categoryName={getDistinctCategoryLabel(item.category?.name, item.title)}
+                  categorySlug={item.category?.slug ?? item.category?.name}
+                  difficultyLabel={DIFFICULTY_LABELS[item.difficulty]}
+                  coverUrl={item.coverUrl}
+                  estimatedMinutes={item.estimatedMinutes}
+                  onPress={() => router.push(`/course/${item.slug}`)}
+                  style={viewMode === 'list' ? styles.listCard : styles.gridCard}
+                  testID={`category-course-${item.id}`}
+                />
+              </View>
+            );
+          }}
+          ListEmptyComponent={
+            <EmptyState
+              title="Bu kategoride kurs bulunamadı"
+              description="Filtreleri temizleyebilir veya diğer kategorilere göz atabilirsiniz."
+              icon="folder-open-outline"
+              actionLabel={filters.difficulty ? 'Filtreleri Temizle' : TR_STRINGS.learning.exploreCourses}
+              onAction={() => {
+                if (filters.difficulty) {
+                  setFilters(DEFAULT_FILTERS);
+                } else {
+                  router.push('/(tabs)/explore');
+                }
+              }}
+              testID="category-empty-state"
+            />
+          }
+          ListFooterComponent={
+            courses.hasNextPage ? (
+              <Button
+                label="Daha fazla yükle"
+                variant="secondary"
+                loading={courses.isFetchingNextPage}
+                onPress={() => void courses.fetchNextPage()}
+              />
+            ) : undefined
+          }
+        />
+      )}
+      <FilterBottomSheet
+        visible={filterSheetVisible}
+        value={filters}
+        onApply={setFilters}
+        onClear={() => setFilters(DEFAULT_FILTERS)}
+        onClose={() => setFilterSheetVisible(false)}
+      />
     </Screen>
   );
 }
@@ -357,7 +486,12 @@ export function CategoryDetailScreen(props: CategoryDetailScreenProps) {
 const styles = StyleSheet.create({
   headerBlock: {
     gap: SPACING.md,
-    marginBottom: SPACING.md,
+    marginBottom: SPACING.sm,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.xs,
   },
   stateWrap: {
     flex: 1,
@@ -372,5 +506,16 @@ const styles = StyleSheet.create({
   },
   gridItem: {
     flex: 1,
+    minWidth: 0,
+  },
+  gridSpacer: {
+    flex: 1,
+    minWidth: 0,
+  },
+  listCard: {
+    minHeight: 100,
+  },
+  gridCard: {
+    minHeight: 260,
   },
 });

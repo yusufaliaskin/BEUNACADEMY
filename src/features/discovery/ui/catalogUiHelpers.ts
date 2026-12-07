@@ -72,3 +72,46 @@ export function buildBookmarkLookup(
   }
   return map;
 }
+
+/**
+ * Suppresses a redundant category eyebrow when it repeats the exact course title
+ * (e.g. "Linux ve Sistem Yönetimi"), while callers keep `categorySlug` for artwork.
+ */
+export function getDistinctCategoryLabel(
+  categoryName: string | null | undefined,
+  courseTitle: string,
+): string | undefined {
+  const cleanCategory = categoryName?.trim();
+  if (!cleanCategory) return undefined;
+  if (cleanCategory.toLocaleLowerCase('tr-TR') === courseTitle.trim().toLocaleLowerCase('tr-TR')) {
+    return undefined;
+  }
+  return cleanCategory;
+}
+
+export interface GridSpacerCell {
+  readonly __gridSpacer: true;
+  readonly key: string;
+}
+
+export type GridCell<T> = T | GridSpacerCell;
+
+export function isGridSpacerCell<T>(cell: GridCell<T>): cell is GridSpacerCell {
+  return typeof cell === 'object' && cell !== null && '__gridSpacer' in cell && cell.__gridSpacer === true;
+}
+
+/**
+ * Pads multi-column FlatList data with invisible spacer cells so orphan items on
+ * the final row retain the exact proportional column width instead of stretching 100%.
+ */
+export function padGridItems<T>(items: readonly T[], numColumns: number): readonly GridCell<T>[] {
+  if (numColumns <= 1 || items.length === 0) return items;
+  const remainder = items.length % numColumns;
+  if (remainder === 0) return items;
+  const missing = numColumns - remainder;
+  const spacers: GridSpacerCell[] = [];
+  for (let i = 0; i < missing; i += 1) {
+    spacers.push({ __gridSpacer: true, key: `__grid-spacer-${i}` });
+  }
+  return [...items, ...spacers];
+}

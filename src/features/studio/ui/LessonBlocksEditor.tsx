@@ -6,8 +6,24 @@ import type { StudioLessonBlock } from '@/features/studio/data/studioTypes';
 import type { StudioAdminRepository } from '@/features/studio/data/studioAdminRepository';
 import { sanitizeLessonBlocks } from '@/features/learning/domain/lessonContent';
 import { LessonBlockRenderer } from '@/features/learning/ui/LessonBlockRenderer';
-import { Button, Card, Chip, ErrorState, IconButton, Skeleton, Text, TextField } from '@/design-system/primitives';
+import {
+  Badge,
+  Button,
+  Card,
+  Chip,
+  Dialog,
+  ErrorState,
+  IconButton,
+  Skeleton,
+  Text,
+  TextField,
+} from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
+import {
+  STUDIO_MULTILINE_WRAPPER,
+  StudioSectionHeader,
+  StudioStatusBanner,
+} from '@/features/studio/ui/StudioPrimitives';
 
 type BlockType =
   | 'heading' | 'paragraph' | 'markdown' | 'callout' | 'key_concept' | 'warning' | 'quote'
@@ -133,8 +149,10 @@ export function LessonBlocksEditor({ repo, lessonId }: { repo: StudioAdminReposi
   });
   const [draft, setDraft] = useState<StudioLessonBlock[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [messageTone, setMessageTone] = useState<'info' | 'success' | 'danger'>('info');
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [confirmRemoveIndex, setConfirmRemoveIndex] = useState<number | null>(null);
 
   const blocks = draft ?? query.data?.blocks ?? EMPTY_BLOCKS;
   const dirty = draft !== null;
@@ -142,9 +160,9 @@ export function LessonBlocksEditor({ repo, lessonId }: { repo: StudioAdminReposi
   const update = (index: number, patch: Record<string, unknown>) => {
     setDraft((previous) => {
       const base = previous ?? (query.data?.blocks ?? []);
-      return base.map((block, blockIndex) => (blockIndex === index
-        ? { ...block, payload: { ...block.payload, ...patch } }
-        : block));
+      return base.map((block, blockIndex) =>
+        blockIndex === index ? { ...block, payload: { ...block.payload, ...patch } } : block,
+      );
     });
   };
 
@@ -180,10 +198,12 @@ export function LessonBlocksEditor({ repo, lessonId }: { repo: StudioAdminReposi
       const result = await repo.saveLessonBlocks(lessonId, draft);
       if (!result.ok) {
         setMessage(result.error.safeMessage);
+        setMessageTone('danger');
         return;
       }
       setDraft(null);
       setMessage(`İçerik kaydedildi (${result.data.blocks} blok).`);
+      setMessageTone('success');
       await queryClient.invalidateQueries({ queryKey: ['studio', 'lesson-editor', lessonId] });
       await queryClient.invalidateQueries({ queryKey: ['studio', 'local'] });
     } finally {
@@ -193,84 +213,171 @@ export function LessonBlocksEditor({ repo, lessonId }: { repo: StudioAdminReposi
 
   const previewBlocks = useMemo(() => {
     if (!preview) return [];
-    return sanitizeLessonBlocks(blocks.map((block, index) => ({
-      id: block.id ?? `draft-${index}`,
-      lessonId,
-      position: index + 1,
-      type: block.type,
-      payload: block.payload,
-    })));
+    return sanitizeLessonBlocks(
+      blocks.map((block, index) => ({
+        id: block.id ?? `draft-${index}`,
+        lessonId,
+        position: index + 1,
+        type: block.type,
+        payload: block.payload,
+      })),
+    );
   }, [preview, blocks, lessonId]);
 
   if (query.isLoading) return <Skeleton height={160} />;
   if (query.error) {
-    return <ErrorState message={(query.error as AppError).safeMessage ?? 'İçerik editörü açılamadı.'} onRetry={() => void query.refetch()} />;
+    return (
+      <ErrorState
+        message={(query.error as AppError).safeMessage ?? 'İçerik editörü açılamadı.'}
+        onRetry={() => void query.refetch()}
+      />
+    );
   }
 
   return (
     <Card testID="lesson-blocks-editor" style={styles.stack}>
-      <View style={styles.rowBetween}>
-        <Text variant="cardTitle">İçerik blokları</Text>
-        {dirty ? <Text variant="caption" tone="warning">Kaydedilmemiş değişiklikler</Text> : null}
-      </View>
+      <StudioSectionHeader
+        title="İçerik Blokları"
+        trailing={
+          dirty ? (
+            <Badge label="Kaydedilmedi" tone="warning" />
+          ) : (
+            <Badge label={`${blocks.length} blok`} tone="neutral" />
+          )
+        }
+      />
 
-      {blocks.length === 0 ? <Text variant="caption" tone="secondary">Henüz blok yok. Aşağıdan ekleyin.</Text> : null}
+      {blocks.length === 0 ? (
+        <Text variant="caption" tone="secondary">
+          Henüz blok yok. Aşağıdan blok türü seçerek ekleyin.
+        </Text>
+      ) : null}
 
       {blocks.map((block, index) => (
         <Card key={`${block.id ?? 'new'}-${index}`} style={styles.blockCard}>
           <View style={styles.rowBetween}>
-            <Text variant="label">{index + 1}. {BLOCK_LABELS.get(block.type as BlockType) ?? block.type}</Text>
+            <Text variant="label" style={styles.flex1}>
+              {index + 1}. {BLOCK_LABELS.get(block.type as BlockType) ?? block.type}
+            </Text>
             <View style={styles.rowActions}>
-              <IconButton name="chevron-up-outline" accessibilityLabel="Bloğu yukarı taşı" onPress={() => move(index, -1)} />
-              <IconButton name="chevron-down-outline" accessibilityLabel="Bloğu aşağı taşı" onPress={() => move(index, 1)} />
-              <IconButton name="trash-outline" accessibilityLabel="Bloğu sil" onPress={() => remove(index)} />
+              <IconButton
+                name="chevron-up-outline"
+                variant="surface"
+                disabled={index === 0}
+                accessibilityLabel="Bloğu yukarı taşı"
+                onPress={() => move(index, -1)}
+              />
+              <IconButton
+                name="chevron-down-outline"
+                variant="surface"
+                disabled={index === blocks.length - 1}
+                accessibilityLabel="Bloğu aşağı taşı"
+                onPress={() => move(index, 1)}
+              />
+              <IconButton
+                name="trash-outline"
+                variant="surface"
+                accessibilityLabel="Bloğu sil"
+                onPress={() => setConfirmRemoveIndex(index)}
+              />
             </View>
           </View>
           {block.type === 'heading' ? (
             <>
-              <TextField label="Başlık metni" value={stringValue(block.payload, 'text')} onChangeText={(text) => update(index, { text })} />
-              <TextField label="Seviye (1-6)" value={String(block.payload.level ?? 2)} onChangeText={(level) => update(index, { level: Math.min(6, Math.max(1, Number(level) || 2)) })} keyboardType="number-pad" />
+              <TextField
+                label="Başlık metni"
+                value={stringValue(block.payload, 'text')}
+                onChangeText={(text) => update(index, { text })}
+              />
+              <TextField
+                label="Seviye (1-6)"
+                value={String(block.payload.level ?? 2)}
+                onChangeText={(level) => update(index, { level: Math.min(6, Math.max(1, Number(level) || 2)) })}
+                keyboardType="number-pad"
+              />
             </>
           ) : null}
           {block.type === 'paragraph' || block.type === 'markdown' ? (
-            <TextField label="Metin" value={stringValue(block.payload, 'text')} onChangeText={(text) => update(index, { text })} multiline />
+            <TextField
+              label="Metin"
+              value={stringValue(block.payload, 'text')}
+              onChangeText={(text) => update(index, { text })}
+              multiline
+              numberOfLines={4}
+              textAlignVertical="top"
+              inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.md}
+            />
           ) : null}
           {block.type === 'callout' || block.type === 'key_concept' || block.type === 'warning' ? (
             <>
-              <TextField label="Başlık" value={stringValue(block.payload, 'title')} onChangeText={(title) => update(index, { title })} />
-              <TextField label="Metin" value={stringValue(block.payload, 'text')} onChangeText={(text) => update(index, { text })} multiline />
+              <TextField
+                label="Başlık"
+                value={stringValue(block.payload, 'title')}
+                onChangeText={(title) => update(index, { title })}
+              />
+              <TextField
+                label="Metin"
+                value={stringValue(block.payload, 'text')}
+                onChangeText={(text) => update(index, { text })}
+                multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+                inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.sm}
+              />
             </>
           ) : null}
           {block.type === 'quote' ? (
             <>
-              <TextField label="Alıntı" value={stringValue(block.payload, 'text')} onChangeText={(text) => update(index, { text })} multiline />
-              <TextField label="Kaynak kişi (opsiyonel)" value={stringValue(block.payload, 'author')} onChangeText={(author) => update(index, { author })} />
+              <TextField
+                label="Alıntı"
+                value={stringValue(block.payload, 'text')}
+                onChangeText={(text) => update(index, { text })}
+                multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+                inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.sm}
+              />
+              <TextField
+                label="Kaynak kişi (opsiyonel)"
+                value={stringValue(block.payload, 'author')}
+                onChangeText={(author) => update(index, { author })}
+              />
             </>
           ) : null}
           {block.type === 'steps' ? (
             <TextField
               label="Adımlar (Başlık | Açıklama)"
               value={recordsValue(block.payload.steps, ['title', 'description'])}
-              onChangeText={(value) => update(index, {
-                steps: parseRecords(value, (cells) => {
-                  const [title = '', description = ''] = cells;
-                  return title || description ? { title, description } : null;
-                }),
-              })}
+              onChangeText={(value) =>
+                update(index, {
+                  steps: parseRecords(value, (cells) => {
+                    const [title = '', description = ''] = cells;
+                    return title || description ? { title, description } : null;
+                  }),
+                })
+              }
               multiline
+              numberOfLines={4}
+              textAlignVertical="top"
+              inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.md}
             />
           ) : null}
           {block.type === 'flashcards' ? (
             <TextField
               label="Kartlar (Ön yüz | Arka yüz)"
               value={recordsValue(block.payload.cards, ['front', 'back'])}
-              onChangeText={(value) => update(index, {
-                cards: parseRecords(value, (cells) => {
-                  const [front = '', back = ''] = cells;
-                  return front && back ? { front, back } : null;
-                }),
-              })}
+              onChangeText={(value) =>
+                update(index, {
+                  cards: parseRecords(value, (cells) => {
+                    const [front = '', back = ''] = cells;
+                    return front && back ? { front, back } : null;
+                  }),
+                })
+              }
               multiline
+              numberOfLines={4}
+              textAlignVertical="top"
+              inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.md}
             />
           ) : null}
           {block.type === 'bullets' ? (
@@ -279,33 +386,81 @@ export function LessonBlocksEditor({ repo, lessonId }: { repo: StudioAdminReposi
               value={linesValue(block.payload.points)}
               onChangeText={(value) => update(index, { points: toLines(value) })}
               multiline
+              numberOfLines={4}
+              textAlignVertical="top"
+              inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.md}
             />
           ) : null}
           {block.type === 'code' ? (
             <>
-              <TextField label="Dil" value={stringValue(block.payload, 'language')} onChangeText={(language) => update(index, { language })} autoCapitalize="none" />
-              <TextField label="Kod" value={stringValue(block.payload, 'code')} onChangeText={(code) => update(index, { code })} multiline />
+              <TextField
+                label="Dil"
+                value={stringValue(block.payload, 'language')}
+                onChangeText={(language) => update(index, { language })}
+                autoCapitalize="none"
+              />
+              <TextField
+                label="Kod"
+                value={stringValue(block.payload, 'code')}
+                onChangeText={(code) => update(index, { code })}
+                multiline
+                numberOfLines={5}
+                textAlignVertical="top"
+                inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.md}
+              />
             </>
           ) : null}
           {block.type === 'image' ? (
             <>
-              <TextField label="Görsel URL" value={stringValue(block.payload, 'src')} onChangeText={(src) => update(index, { src })} autoCapitalize="none" />
-              <TextField label="Alternatif metin" value={stringValue(block.payload, 'alt')} onChangeText={(alt) => update(index, { alt })} />
+              <TextField
+                label="Görsel URL"
+                value={stringValue(block.payload, 'src')}
+                onChangeText={(src) => update(index, { src })}
+                autoCapitalize="none"
+              />
+              <TextField
+                label="Alternatif metin"
+                value={stringValue(block.payload, 'alt')}
+                onChangeText={(alt) => update(index, { alt })}
+              />
             </>
           ) : null}
           {block.type === 'video' ? (
             <>
-              <TextField label="Video URL (https)" value={stringValue(block.payload, 'uri')} onChangeText={(uri) => update(index, { uri })} autoCapitalize="none" />
-              <TextField label="Altyazı" value={stringValue(block.payload, 'caption')} onChangeText={(caption) => update(index, { caption })} />
+              <TextField
+                label="Video URL (https)"
+                value={stringValue(block.payload, 'uri')}
+                onChangeText={(uri) => update(index, { uri })}
+                autoCapitalize="none"
+              />
+              <TextField
+                label="Altyazı"
+                value={stringValue(block.payload, 'caption')}
+                onChangeText={(caption) => update(index, { caption })}
+              />
             </>
           ) : null}
           {block.type === 'youtube' ? (
-            <TextField label="YouTube bağlantısı / video ID" value={stringValue(block.payload, 'videoId')} onChangeText={(videoId) => update(index, { videoId })} autoCapitalize="none" />
+            <TextField
+              label="YouTube bağlantısı / video ID"
+              value={stringValue(block.payload, 'videoId')}
+              onChangeText={(videoId) => update(index, { videoId })}
+              autoCapitalize="none"
+            />
           ) : null}
           {block.type === 'resource' ? (
             <>
-              <TextField label="Materyal başlığı" value={stringValue(block.payload, 'title')} onChangeText={(title) => update(index, { title })} />
-              <TextField label="Bağlantı (https)" value={stringValue(block.payload, 'uri')} onChangeText={(uri) => update(index, { uri })} autoCapitalize="none" />
+              <TextField
+                label="Materyal başlığı"
+                value={stringValue(block.payload, 'title')}
+                onChangeText={(title) => update(index, { title })}
+              />
+              <TextField
+                label="Bağlantı (https)"
+                value={stringValue(block.payload, 'uri')}
+                onChangeText={(uri) => update(index, { uri })}
+                autoCapitalize="none"
+              />
             </>
           ) : null}
           {block.type === 'table' ? (
@@ -313,58 +468,151 @@ export function LessonBlocksEditor({ repo, lessonId }: { repo: StudioAdminReposi
               <TextField
                 label="Başlıklar (virgülle)"
                 value={linesValue(block.payload.headers).replace(/\n/g, ',')}
-                onChangeText={(value) => update(index, {
-                  headers: value.split(',').map((item) => item.trim()).filter(Boolean),
-                })}
+                onChangeText={(value) =>
+                  update(index, {
+                    headers: value.split(',').map((item) => item.trim()).filter(Boolean),
+                  })
+                }
               />
               <TextField
                 label="Satırlar (hücreler | ile)"
-                value={Array.isArray(block.payload.rows)
-                  ? (block.payload.rows as unknown[]).filter(Array.isArray).map((row) => (row as unknown[]).join(' | ')).join('\n')
-                  : ''}
-                onChangeText={(value) => update(index, {
-                  rows: toLines(value).map((line) => line.split('|').map((cell) => cell.trim())),
-                })}
+                value={
+                  Array.isArray(block.payload.rows)
+                    ? (block.payload.rows as unknown[])
+                        .filter(Array.isArray)
+                        .map((row) => (row as unknown[]).join(' | '))
+                        .join('\n')
+                    : ''
+                }
+                onChangeText={(value) =>
+                  update(index, {
+                    rows: toLines(value).map((line) => line.split('|').map((cell) => cell.trim())),
+                  })
+                }
                 multiline
+                numberOfLines={4}
+                textAlignVertical="top"
+                inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.md}
               />
             </>
           ) : null}
           {block.type === 'expandable' ? (
             <>
-              <TextField label="Başlık" value={stringValue(block.payload, 'title')} onChangeText={(title) => update(index, { title })} />
-              <TextField label="Açıklama" value={stringValue(block.payload, 'text')} onChangeText={(text) => update(index, { text })} multiline />
+              <TextField
+                label="Başlık"
+                value={stringValue(block.payload, 'title')}
+                onChangeText={(title) => update(index, { title })}
+              />
+              <TextField
+                label="Açıklama"
+                value={stringValue(block.payload, 'text')}
+                onChangeText={(text) => update(index, { text })}
+                multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+                inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.sm}
+              />
             </>
           ) : null}
           {block.type === 'term' ? (
             <>
-              <TextField label="Terim" value={stringValue(block.payload, 'term')} onChangeText={(term) => update(index, { term })} />
-              <TextField label="Tanım" value={stringValue(block.payload, 'definition')} onChangeText={(definition) => update(index, { definition })} multiline />
+              <TextField
+                label="Terim"
+                value={stringValue(block.payload, 'term')}
+                onChangeText={(term) => update(index, { term })}
+              />
+              <TextField
+                label="Tanım"
+                value={stringValue(block.payload, 'definition')}
+                onChangeText={(definition) => update(index, { definition })}
+                multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+                inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.sm}
+              />
             </>
           ) : null}
           {block.type === 'quiz_link' ? (
             <>
-              <TextField label="Sınav ID" value={stringValue(block.payload, 'quizId')} onChangeText={(quizId) => update(index, { quizId })} autoCapitalize="none" />
-              <TextField label="Başlık" value={stringValue(block.payload, 'title')} onChangeText={(title) => update(index, { title })} />
+              <TextField
+                label="Sınav ID"
+                value={stringValue(block.payload, 'quizId')}
+                onChangeText={(quizId) => update(index, { quizId })}
+                autoCapitalize="none"
+              />
+              <TextField
+                label="Başlık"
+                value={stringValue(block.payload, 'title')}
+                onChangeText={(title) => update(index, { title })}
+              />
             </>
           ) : null}
           {block.type === 'knowledge_check' ? (
             <>
-              <TextField label="Soru" value={stringValue(block.payload, 'question')} onChangeText={(question) => update(index, { question })} multiline />
+              <TextField
+                label="Soru"
+                value={stringValue(block.payload, 'question')}
+                onChangeText={(question) => update(index, { question })}
+                multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+                inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.sm}
+              />
               <TextField
                 label="Seçenekler (Metin | D/Y) — D doğru"
                 value={optionsValue(block.payload.options)}
                 onChangeText={(value) => update(index, { options: parseOptions(value) })}
                 multiline
+                numberOfLines={4}
+                textAlignVertical="top"
+                inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.md}
               />
-              <TextField label="Açıklama" value={stringValue(block.payload, 'explanation')} onChangeText={(explanation) => update(index, { explanation })} multiline />
+              <TextField
+                label="Açıklama"
+                value={stringValue(block.payload, 'explanation')}
+                onChangeText={(explanation) => update(index, { explanation })}
+                multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+                inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.sm}
+              />
             </>
           ) : null}
           {block.type === 'predict' ? (
             <>
-              <TextField label="Dil" value={stringValue(block.payload, 'language')} onChangeText={(language) => update(index, { language })} autoCapitalize="none" />
-              <TextField label="Kod" value={stringValue(block.payload, 'code')} onChangeText={(code) => update(index, { code })} multiline />
-              <TextField label="Beklenen çıktı" value={stringValue(block.payload, 'expectedOutput')} onChangeText={(expectedOutput) => update(index, { expectedOutput })} multiline />
-              <TextField label="Açıklama" value={stringValue(block.payload, 'explanation')} onChangeText={(explanation) => update(index, { explanation })} multiline />
+              <TextField
+                label="Dil"
+                value={stringValue(block.payload, 'language')}
+                onChangeText={(language) => update(index, { language })}
+                autoCapitalize="none"
+              />
+              <TextField
+                label="Kod"
+                value={stringValue(block.payload, 'code')}
+                onChangeText={(code) => update(index, { code })}
+                multiline
+                numberOfLines={4}
+                textAlignVertical="top"
+                inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.md}
+              />
+              <TextField
+                label="Beklenen çıktı"
+                value={stringValue(block.payload, 'expectedOutput')}
+                onChangeText={(expectedOutput) => update(index, { expectedOutput })}
+                multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+                inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.sm}
+              />
+              <TextField
+                label="Açıklama"
+                value={stringValue(block.payload, 'explanation')}
+                onChangeText={(explanation) => update(index, { explanation })}
+                multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+                inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.sm}
+              />
             </>
           ) : null}
           {block.type === 'summary' ? (
@@ -373,74 +621,132 @@ export function LessonBlocksEditor({ repo, lessonId }: { repo: StudioAdminReposi
               value={linesValue(block.payload.points)}
               onChangeText={(value) => update(index, { points: toLines(value) })}
               multiline
+              numberOfLines={4}
+              textAlignVertical="top"
+              inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.md}
             />
           ) : null}
           {block.type === 'references' ? (
             <TextField
               label="Kaynaklar (Başlık | https://…)"
               value={recordsValue(block.payload.items, ['title', 'url'])}
-              onChangeText={(value) => update(index, {
-                items: parseRecords(value, (cells) => {
-                  const [title = '', url = ''] = cells;
-                  return title && url ? { title, url } : null;
-                }),
-              })}
+              onChangeText={(value) =>
+                update(index, {
+                  items: parseRecords(value, (cells) => {
+                    const [title = '', url = ''] = cells;
+                    return title && url ? { title, url } : null;
+                  }),
+                })
+              }
               multiline
+              numberOfLines={4}
+              textAlignVertical="top"
+              inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.md}
             />
           ) : null}
           {block.type === 'comparison' ? (
             <>
-              <TextField label="Sol başlık" value={stringValue(block.payload, 'leftTitle')} onChangeText={(leftTitle) => update(index, { leftTitle })} />
-              <TextField label="Sağ başlık" value={stringValue(block.payload, 'rightTitle')} onChangeText={(rightTitle) => update(index, { rightTitle })} />
+              <TextField
+                label="Sol başlık"
+                value={stringValue(block.payload, 'leftTitle')}
+                onChangeText={(leftTitle) => update(index, { leftTitle })}
+              />
+              <TextField
+                label="Sağ başlık"
+                value={stringValue(block.payload, 'rightTitle')}
+                onChangeText={(rightTitle) => update(index, { rightTitle })}
+              />
               <TextField
                 label="Satırlar (Etiket | Sol | Sağ)"
                 value={recordsValue(block.payload.rows, ['label', 'left', 'right'])}
-                onChangeText={(value) => update(index, {
-                  rows: parseRecords(value, (cells) => {
-                    const [label = '', left = '', right = ''] = cells;
-                    return left && right ? { label, left, right } : null;
-                  }),
-                })}
+                onChangeText={(value) =>
+                  update(index, {
+                    rows: parseRecords(value, (cells) => {
+                      const [label = '', left = '', right = ''] = cells;
+                      return left && right ? { label, left, right } : null;
+                    }),
+                  })
+                }
                 multiline
+                numberOfLines={4}
+                textAlignVertical="top"
+                inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.md}
               />
             </>
           ) : null}
           {block.type === 'practice' ? (
             <>
-              <TextField label="Hedef" value={stringValue(block.payload, 'objective')} onChangeText={(objective) => update(index, { objective })} multiline />
+              <TextField
+                label="Hedef"
+                value={stringValue(block.payload, 'objective')}
+                onChangeText={(objective) => update(index, { objective })}
+                multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+                inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.sm}
+              />
               <TextField
                 label="Gereksinimler (her satır bir madde)"
                 value={linesValue(block.payload.requirements)}
                 onChangeText={(value) => update(index, { requirements: toLines(value) })}
                 multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+                inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.sm}
               />
               <TextField
                 label="Çıktılar (her satır bir madde)"
                 value={linesValue(block.payload.deliverables)}
                 onChangeText={(value) => update(index, { deliverables: toLines(value) })}
                 multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+                inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.sm}
               />
             </>
           ) : null}
         </Card>
       ))}
 
-      <View style={styles.chipRow}>
-        {BLOCK_TYPES.map((entry) => (
-          <Chip key={entry.label} label={`+ ${entry.label}`} onPress={() => add(entry.type)} />
-        ))}
+      <View style={styles.addBlockSection}>
+        <Text variant="label" tone="secondary">
+          Blok ekle
+        </Text>
+        <View style={styles.chipRow}>
+          {BLOCK_TYPES.map((entry) => (
+            <Chip key={entry.label} label={`+ ${entry.label}`} onPress={() => add(entry.type)} />
+          ))}
+        </View>
       </View>
 
-      {message ? <Text variant="caption" tone="secondary" accessibilityLiveRegion="polite">{message}</Text> : null}
+      {message ? <StudioStatusBanner message={message} tone={messageTone} /> : null}
       <View style={styles.rowActions}>
-        <Button label={busy ? 'Kaydediliyor…' : 'İçeriği kaydet'} variant="primary" size="md" loading={busy} disabled={busy || !dirty} onPress={() => void save()} testID="lesson-blocks-save" />
-        <Button label={preview ? 'Önizlemeyi kapat' : 'Önizle'} variant="secondary" size="md" onPress={() => setPreview((value) => !value)} testID="lesson-blocks-preview" />
+        <Button
+          label={busy ? 'Kaydediliyor…' : 'İçeriği Kaydet'}
+          variant="primary"
+          size="md"
+          loading={busy}
+          disabled={busy || !dirty}
+          onPress={() => void save()}
+          testID="lesson-blocks-save"
+        />
+        <Button
+          label={preview ? 'Önizlemeyi Kapat' : 'Önizle'}
+          variant="secondary"
+          size="md"
+          onPress={() => setPreview((value) => !value)}
+          testID="lesson-blocks-preview"
+        />
       </View>
 
       {preview ? (
         <Card style={styles.stack} testID="lesson-blocks-preview-pane">
-          <Text variant="cardTitle">Öğrenci görünümü</Text>
-          {previewBlocks.length === 0 ? <Text variant="caption" tone="secondary">Önizlenecek geçerli blok yok.</Text> : null}
+          <StudioSectionHeader title="Öğrenci Görünümü" />
+          {previewBlocks.length === 0 ? (
+            <Text variant="caption" tone="secondary">
+              Önizlenecek geçerli blok yok.
+            </Text>
+          ) : null}
           {previewBlocks.map((block, index) => (
             <LessonBlockRenderer
               key={`${block.id}-${index}`}
@@ -450,14 +756,34 @@ export function LessonBlocksEditor({ repo, lessonId }: { repo: StudioAdminReposi
           ))}
         </Card>
       ) : null}
+
+      <Dialog
+        visible={confirmRemoveIndex !== null}
+        title="Bloğu Sil"
+        message={
+          confirmRemoveIndex !== null
+            ? `${confirmRemoveIndex + 1}. içerik bloğu taslaktan kaldırılacak. Devam edilsin mi?`
+            : ''
+        }
+        confirmLabel="Sil"
+        destructive
+        onConfirm={() => {
+          const targetIndex = confirmRemoveIndex;
+          setConfirmRemoveIndex(null);
+          if (targetIndex !== null) remove(targetIndex);
+        }}
+        onCancel={() => setConfirmRemoveIndex(null)}
+      />
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: SPACING.sm },
-  blockCard: { gap: SPACING.xs, padding: SPACING.md },
+  stack: { gap: SPACING.md },
+  blockCard: { gap: SPACING.sm, padding: SPACING.md },
+  addBlockSection: { gap: SPACING.xs },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   rowActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, flexWrap: 'wrap' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
+  flex1: { flex: 1, minWidth: 0 },
 });

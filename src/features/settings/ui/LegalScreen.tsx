@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Card, Header, Screen, Text } from '@/design-system/primitives';
+import { Button, Card, Header, Screen, Text } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
 
 /**
@@ -33,6 +33,13 @@ export function LegalScreen() {
           Kullanım koşulları ve kurumsal gizlilik politikası üniversite tarafından
           yayımlandığında bu ekranda gösterilecektir. Onaysız hukuki metin üretilmez.
         </Text>
+        <Button
+          label="Onaylarımı Görüntüle"
+          variant="secondary"
+          size="md"
+          fullWidth
+          onPress={() => router.push('/settings/consents' as never)}
+        />
       </Card>
     </Screen>
   );

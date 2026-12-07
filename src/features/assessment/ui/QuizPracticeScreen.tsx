@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
+import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { PublicQuestionDto, QuizAnswerPayload } from '@/contracts/models';
 import { computeQuizRequestHash } from '@/features/assessment/domain/canonicalHash';
 import { validateQuestionAnswer } from '@/features/assessment/domain/questionValidator';
@@ -9,9 +10,11 @@ import { renderDynamicQuestion } from '@/features/assessment/ui/QuizScreen';
 import { createSupabasePracticeRepository } from '@/features/assessment/data/supabasePracticePort';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
+import { useTheme } from '@/providers/ThemeProvider';
 import { createUiOperationId } from '@/features/discovery/ui/catalogUiHelpers';
-import { Badge, Button, Card, EmptyState, ErrorState, Header, Icon, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
-import { SPACING } from '@/design-system/tokens';
+import { Badge, Button, Card, Divider, EmptyState, ErrorState, Header, Icon, Progress, SafeKeyboardContainer, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 
 /**
  * Counts valid practice answers so the submit gate and its hint share one rule:
@@ -31,6 +34,9 @@ export function summarizePracticeProgress(
  */
 export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; attemptId: string }) {
   const router = useRouter();
+  const safeBottomInset = useSafeBottomInset();
+  const metrics = useWindowSizeClass();
+  const { colors } = useTheme();
   const services = useOptionalAppServices();
   const { session } = useAuthGate();
   const repo = useMemo(() => {
@@ -85,109 +91,144 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
   }, [quizQuery.data, wrongIds]);
   const missingCount = Math.max(0, wrongIds.length - practiceQuestions.length);
 
-  const header = <Header title="Yanlışları Tekrar Çöz" showBack onBack={() => router.back()} />;
+  const header = <Header title="Yanlışları Tekrar Çöz" centerTitle showBack onBack={() => router.back()} />;
 
   if (!repo || !session) {
     return (
-      <Screen testID="quiz-practice-unavailable">
-        {header}
-        <ErrorState message="Tekrar çalışma şu anda açılamıyor. Bağlantıyı kontrol edip tekrar deneyin." />
-      </Screen>
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-practice-screen">
+        <Screen maxWidth="quiz" testID="quiz-practice-unavailable">
+          {header}
+          <ErrorState message="Tekrar çalışma şu anda açılamıyor. Bağlantıyı kontrol edip tekrar deneyin." />
+        </Screen>
+      </View>
     );
   }
   if (receiptQuery.isLoading || quizQuery.isLoading) {
-    return <Screen>{header}<Skeleton height={120} /><Skeleton height={200} /></Screen>;
+    return (
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-practice-screen">
+        <Screen maxWidth="quiz">
+          {header}
+          <Skeleton height={120} radius={RADIUS.card} />
+          <Skeleton height={200} radius={RADIUS.card} />
+        </Screen>
+      </View>
+    );
   }
   const practiceError = (receiptQuery.error ?? quizQuery.error) as { code?: string } | null;
   if (practiceError?.code === 'NOT_FOUND') {
     return (
-      <Screen testID="quiz-practice-not-found">
-        {header}
-        <EmptyState
-          title="Sınav bulunamadı"
-          description="Bu sınavın tekrar çalışması artık kullanılamıyor."
-          icon="help-circle-outline"
-          actionLabel="Sınav Geçmişi"
-          onAction={() => router.push('/quiz-history')}
-        />
-      </Screen>
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-practice-screen">
+        <Screen maxWidth="quiz" testID="quiz-practice-not-found">
+          {header}
+          <EmptyState
+            title="Sınav bulunamadı"
+            description="Bu sınavın tekrar çalışması artık kullanılamıyor."
+            icon="help-circle-outline"
+            actionLabel="Sınav Geçmişi"
+            onAction={() => router.push('/quiz-history')}
+          />
+        </Screen>
+      </View>
     );
   }
   if (receiptQuery.error || quizQuery.error) {
     return (
-      <Screen>
-        {header}
-        <ErrorState
-          message={
-            (receiptQuery.error as { safeMessage?: string } | null)?.safeMessage ??
-            (quizQuery.error as { safeMessage?: string } | null)?.safeMessage ??
-            'Tekrar çalışma açılamadı.'
-          }
-          onRetry={() => {
-            void receiptQuery.refetch();
-            void quizQuery.refetch();
-          }}
-        />
-      </Screen>
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-practice-screen">
+        <Screen maxWidth="quiz">
+          {header}
+          <ErrorState
+            message={
+              (receiptQuery.error as { safeMessage?: string } | null)?.safeMessage ??
+              (quizQuery.error as { safeMessage?: string } | null)?.safeMessage ??
+              'Tekrar çalışma açılamadı.'
+            }
+            onRetry={() => {
+              void receiptQuery.refetch();
+              void quizQuery.refetch();
+            }}
+          />
+        </Screen>
+      </View>
     );
   }
   if (wrongIds.length === 0) {
     return (
-      <Screen>
-        {header}
-        <Card style={styles.notice}>
-          <Icon name="checkmark-circle-outline" size={28} tone="success" />
-          <Text variant="cardTitle">Tekrar çalışılacak yanlış yok</Text>
-          <Text variant="caption" tone="secondary">Bu denemede tüm soruları doğru yanıtladınız.</Text>
-          <Button label="Sonuca dön" variant="secondary" size="md" onPress={() => router.back()} />
-        </Card>
-      </Screen>
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-practice-screen">
+        <Screen maxWidth="quiz">
+          {header}
+          <Card style={styles.notice}>
+            <Icon name="checkmark-circle-outline" size={28} tone="success" />
+            <Text variant="cardTitle">Tekrar çalışılacak yanlış yok</Text>
+            <Text variant="caption" tone="secondary">Bu denemede tüm soruları doğru yanıtladınız.</Text>
+            <Button label="Sonuca dön" variant="secondary" size="md" onPress={() => router.back()} />
+          </Card>
+        </Screen>
+      </View>
     );
   }
   if (practiceQuestions.length === 0) {
     return (
-      <Screen>
-        {header}
-        <Card style={styles.notice}>
-          <Icon name="alert-circle-outline" size={28} tone="warning" />
-          <Text variant="cardTitle">Sınav içeriği güncellendi</Text>
-          <Text variant="caption" tone="secondary">
-            Eski denemedeki sorular güncel sürümde bulunamadı. Güncel değerlendirmeye geçebilirsiniz.
-          </Text>
-          <Button label="Güncel Sınavı Aç" variant="primary" size="md" onPress={() => router.replace(`/quiz/${quizId}` as never)} />
-          <Button label="Sonuca dön" variant="ghost" size="md" onPress={() => router.back()} />
-        </Card>
-      </Screen>
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-practice-screen">
+        <Screen maxWidth="quiz">
+          {header}
+          <Card style={styles.notice}>
+            <Icon name="alert-circle-outline" size={28} tone="warning" />
+            <Text variant="cardTitle">Sınav içeriği güncellendi</Text>
+            <Text variant="caption" tone="secondary">
+              Eski denemedeki sorular güncel sürümde bulunamadı. Güncel değerlendirmeye geçebilirsiniz.
+            </Text>
+            <Button label="Güncel Sınavı Aç" variant="primary" size="md" onPress={() => router.replace(`/quiz/${quizId}` as never)} />
+            <Button label="Sonuca dön" variant="ghost" size="md" onPress={() => router.back()} />
+          </Card>
+        </Screen>
+      </View>
     );
   }
   if (result) {
     const correct = result.outcomes.filter((outcome) => outcome.correct).length;
     return (
-      <Screen scroll testID="quiz-practice-result">
-        {header}
-        <Card style={styles.notice}>
-          <Text variant="cardTitle">Tekrar çalışma sonucu</Text>
-          <View style={styles.statRow}>
-            <View style={styles.stat}><Text variant="display" tabular>{correct}</Text><Text variant="caption" tone="secondary">Doğru</Text></View>
-            <View style={styles.stat}><Text variant="display" tabular>{result.outcomes.length - correct}</Text><Text variant="caption" tone="secondary">Yanlış</Text></View>
-            <View style={styles.stat}><Text variant="display" tabular>%{result.percent}</Text><Text variant="caption" tone="secondary">Başarı</Text></View>
-          </View>
-          <Text variant="caption" tone="secondary">
-            Bu çalışma ayrı bir tekrar denemesidir; orijinal sınav sonucunuz ve ders tamamlanmanız değişmez.
-          </Text>
-        </Card>
-        {result.outcomes.map((outcome) => (
-          <Card key={outcome.questionId} style={styles.outcomeCard}>
-            <View style={styles.row}>
-              <Badge label={outcome.correct ? 'Doğru' : 'Yanlış'} tone={outcome.correct ? 'success' : 'danger'} />
-              <Text variant="caption" tone="secondary">{outcome.pointsAwarded}/{outcome.maxPoints} puan</Text>
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-practice-screen">
+        <Screen scroll maxWidth="quiz" safeBottomInset={safeBottomInset} testID="quiz-practice-result">
+          {header}
+          <Card elevated style={styles.notice}>
+            <Text variant="cardTitle">Tekrar çalışma sonucu</Text>
+            <View style={styles.statRow}>
+              <View style={[styles.stat, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
+                <Text variant="display" tone="success" tabular>{correct}</Text>
+                <Text variant="caption" tone="secondary">Doğru</Text>
+              </View>
+              <View style={[styles.stat, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
+                <Text variant="display" tone="danger" tabular>{result.outcomes.length - correct}</Text>
+                <Text variant="caption" tone="secondary">Yanlış</Text>
+              </View>
+              <View style={[styles.stat, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
+                <Text variant="display" tabular>%{result.percent}</Text>
+                <Text variant="caption" tone="secondary">Başarı</Text>
+              </View>
             </View>
-            {outcome.explanation ? <Text variant="body">{outcome.explanation}</Text> : null}
+            <Text variant="caption" tone="secondary">
+              Bu çalışma ayrı bir tekrar denemesidir; orijinal sınav sonucunuz ve ders tamamlanmanız değişmez.
+            </Text>
           </Card>
-        ))}
-        <Button label="Orijinal sonuca dön" variant="secondary" size="lg" fullWidth onPress={() => router.back()} />
-        <Button label="Tüm sınavı tekrar çöz" variant="primary" size="lg" fullWidth onPress={() => router.replace(`/quiz/${quizId}` as never)} />
-      </Screen>
+          {result.outcomes.map((outcome, outcomeIdx) => (
+            <Card key={outcome.questionId} style={styles.outcomeCard}>
+              <View style={styles.row}>
+                <Text variant="label">Soru {outcomeIdx + 1}</Text>
+                <Badge label={outcome.correct ? 'Doğru' : 'Yanlış'} tone={outcome.correct ? 'success' : 'danger'} />
+              </View>
+              <Text variant="caption" tone="secondary" tabular>{outcome.pointsAwarded}/{outcome.maxPoints} puan</Text>
+              {outcome.explanation ? (
+                <>
+                  <Divider />
+                  <Text variant="bodySmall" tone="secondary">{outcome.explanation}</Text>
+                </>
+              ) : null}
+            </Card>
+          ))}
+          <Button label="Orijinal sonuca dön" variant="secondary" size="lg" fullWidth onPress={() => router.back()} />
+          <Button label="Tüm sınavı tekrar çöz" variant="primary" size="lg" fullWidth onPress={() => router.replace(`/quiz/${quizId}` as never)} />
+        </Screen>
+      </View>
     );
   }
 
@@ -230,66 +271,122 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
     }
   };
 
+  const isCompactPhone = metrics.width < 360;
+  const footerBottomPad = Math.max(safeBottomInset, SPACING.md);
+  const scrollBottomClearance = footerBottomPad + Math.max(44, getMinTouchTarget()) + SPACING.xxxl;
+
   return (
-    <Screen scroll testID="quiz-practice-screen">
-      {header}
-      {missingCount > 0 ? (
-        <Card style={styles.notice}>
-          <Text variant="caption" tone="warning">
-            {missingCount} soru güncel sürümde bulunamadı; yalnız kalan sorular tekrar çalışılıyor.
-          </Text>
-        </Card>
-      ) : null}
-      <Progress value={((safeIndex + 1) / practiceQuestions.length) * 100} label={`Soru ${safeIndex + 1} / ${practiceQuestions.length}`} />
-      <Card elevated>
-        <Text variant="sectionTitle">{question.prompt}</Text>
-      </Card>
-      {renderDynamicQuestion(
-        question,
-        currentAnswer,
-        (payload) => setAnswers((previous) => ({ ...previous, [question.id]: payload })),
-        () => setAnswers((previous) => {
-          const next = { ...previous };
-          delete next[question.id];
-          return next;
-        }),
-        submitting,
-      )}
-      {!currentValidation.ok && currentAnswer !== undefined ? (
-        <Text variant="caption" tone="warning">{currentValidation.error.safeMessage}</Text>
-      ) : null}
-      {message ? <Text variant="caption" tone="danger" accessibilityRole="alert">{message}</Text> : null}
-      {!allAnswered ? (
-        <Text variant="caption" tone="secondary" testID="quiz-practice-incomplete">
-          Sonucu göndermek için tüm soruları yanıtlayın ({progress.answered}/{progress.total}).
-        </Text>
-      ) : null}
-      <View style={styles.navRow}>
-        <Button label="Önceki" variant="secondary" size="md" disabled={safeIndex === 0 || submitting} onPress={() => setIndex((value) => Math.max(0, value - 1))} />
-        {safeIndex < practiceQuestions.length - 1 ? (
-          <Button label="Sonraki" size="md" style={styles.flex1} onPress={() => setIndex((value) => Math.min(practiceQuestions.length - 1, value + 1))} />
-        ) : null}
-        <Button
-          label={submitting ? 'Gönderiliyor…' : 'Cevapları Gönder'}
-          size="md"
-          variant={safeIndex === practiceQuestions.length - 1 ? 'primary' : 'secondary'}
-          loading={submitting}
-          disabled={!allAnswered || submitting}
-          style={safeIndex === practiceQuestions.length - 1 ? styles.flex1 : undefined}
-          onPress={() => void submit()}
-          testID="quiz-practice-submit"
-        />
+    <SafeKeyboardContainer>
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-practice-screen">
+        <View style={styles.scrollRegion}>
+          <Screen scroll maxWidth="quiz" edges={['top', 'left', 'right']} safeBottomInset={scrollBottomClearance}>
+            {header}
+            {missingCount > 0 ? (
+              <Card style={styles.notice}>
+                <Text variant="caption" tone="warning">
+                  {missingCount} soru güncel sürümde bulunamadı; yalnız kalan sorular tekrar çalışılıyor.
+                </Text>
+              </Card>
+            ) : null}
+            <Progress value={((safeIndex + 1) / practiceQuestions.length) * 100} label={`Soru ${safeIndex + 1} / ${practiceQuestions.length}`} />
+            <Card elevated style={styles.notice}>
+              <Text variant="sectionTitle">{question.prompt}</Text>
+            </Card>
+            {renderDynamicQuestion(
+              question,
+              currentAnswer,
+              (payload) => setAnswers((previous) => ({ ...previous, [question.id]: payload })),
+              () => setAnswers((previous) => {
+                const next = { ...previous };
+                delete next[question.id];
+                return next;
+              }),
+              submitting,
+            )}
+            {!currentValidation.ok && currentAnswer !== undefined ? (
+              <Text variant="caption" tone="warning">{currentValidation.error.safeMessage}</Text>
+            ) : null}
+            {message ? <Text variant="caption" tone="danger" accessibilityRole="alert">{message}</Text> : null}
+            {!allAnswered ? (
+              <Text variant="caption" tone="secondary" testID="quiz-practice-incomplete">
+                Sonucu göndermek için tüm soruları yanıtlayın ({progress.answered}/{progress.total}).
+              </Text>
+            ) : null}
+          </Screen>
+        </View>
+
+        <View
+          style={[
+            styles.bottomBar,
+            {
+              backgroundColor: colors.surfaceElevated,
+              borderTopColor: colors.border.subtle,
+              paddingBottom: footerBottomPad,
+              paddingHorizontal: metrics.gutter,
+            },
+          ]}
+        >
+          <View style={[styles.bottomBarInner, { maxWidth: metrics.quizMaxWidth }]}>
+            <Button
+              label="Önceki"
+              variant="secondary"
+              size="md"
+              leadingIcon={isCompactPhone ? undefined : 'chevron-back'}
+              disabled={safeIndex === 0 || submitting}
+              onPress={() => setIndex((value) => Math.max(0, value - 1))}
+            />
+            {safeIndex < practiceQuestions.length - 1 ? (
+              <Button
+                label="Sonraki"
+                size="md"
+                trailingIcon={isCompactPhone ? undefined : 'chevron-forward'}
+                style={styles.flex1}
+                onPress={() => setIndex((value) => Math.min(practiceQuestions.length - 1, value + 1))}
+              />
+            ) : null}
+            <Button
+              label={submitting ? 'Gönderiliyor…' : 'Cevapları Gönder'}
+              size="md"
+              variant={safeIndex === practiceQuestions.length - 1 ? 'primary' : 'secondary'}
+              loading={submitting}
+              disabled={!allAnswered || submitting}
+              style={safeIndex === practiceQuestions.length - 1 ? styles.flex1 : undefined}
+              onPress={() => void submit()}
+              testID="quiz-practice-submit"
+            />
+          </View>
+        </View>
       </View>
-    </Screen>
+    </SafeKeyboardContainer>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
+  scrollRegion: { flex: 1, minHeight: 0, overflow: 'hidden' },
   notice: { gap: SPACING.sm },
-  outcomeCard: { gap: SPACING.xs },
-  statRow: { flexDirection: 'row', gap: SPACING.md },
-  stat: { flex: 1, alignItems: 'center', gap: 2 },
+  outcomeCard: { gap: SPACING.sm },
+  statRow: { flexDirection: 'row', gap: SPACING.sm },
+  stat: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    borderWidth: BORDER_WIDTH.hairline,
+    gap: SPACING.xs,
+  },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
-  navRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  flex1: { flex: 1 },
+  bottomBar: {
+    paddingTop: SPACING.md,
+    borderTopWidth: BORDER_WIDTH.hairline,
+  },
+  bottomBarInner: {
+    width: '100%',
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  flex1: { flex: 1, minWidth: 0 },
 });

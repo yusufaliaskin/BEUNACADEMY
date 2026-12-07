@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import { useAuthGate } from '@/providers/AuthGateContext';
-import { SPACING } from '@/design-system/tokens';
+import { RADIUS, SPACING } from '@/design-system/tokens';
 import { Badge, Button, Card, EmptyState, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { getLearningHistory, type HistoryItem } from '../data/learningInsightsRepository';
 
@@ -10,6 +11,7 @@ const STATUS_LABELS: Record<string, string> = { completed: 'Tamamlandı', in_pro
 
 export function LearningHistoryScreen() {
   const router = useRouter();
+  const safeBottomInset = useSafeBottomInset();
   const { session } = useAuthGate();
   const userId = session?.user.id ?? null;
   const [items, setItems] = useState<HistoryItem[]>([]);
@@ -27,25 +29,31 @@ export function LearningHistoryScreen() {
   }, [userId]);
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="learning-history-screen">
-      <Header title="Öğrenim Geçmişi" showBack onBack={() => router.back()} />
+    <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} contentStyle={styles.container} testID="learning-history-screen">
+      <Header title="Öğrenim Geçmişi" centerTitle showBack onBack={() => router.back()} />
       {!userId ? <ErrorState message="Geçmişi görmek için oturum açın." /> : loading ? (
-        <Card style={styles.card}><Skeleton height={72} /><Skeleton height={72} /></Card>
+        <View style={styles.list}>
+          <Skeleton height={88} radius={RADIUS.card} />
+          <Skeleton height={88} radius={RADIUS.card} />
+        </View>
       ) : error ? <ErrorState message={error} /> : items.length === 0 ? (
-        <EmptyState title="Henüz geçmiş yok" description="Bir derse başladığınızda etkinlikler burada listelenir." />
+        <EmptyState title="Henüz geçmiş yok" description="Bir derse başladığınızda etkinlikler burada listelenir." icon="time-outline" />
       ) : items.map((item) => (
         <Card key={`${item.lessonId}-${item.updatedAt}`} style={styles.card}>
           <View style={styles.row}>
-            <Text variant="label" style={styles.flex1}>{item.lessonTitle}</Text>
+            <Text variant="cardTitle" style={styles.flex1} numberOfLines={2}>{item.lessonTitle}</Text>
             <Badge label={STATUS_LABELS[item.status] ?? item.status} tone={item.status === 'completed' ? 'success' : 'neutral'} />
           </View>
-          <Text variant="caption" tone="secondary">{item.courseTitle} · {item.updatedAt.slice(0, 16).replace('T', ' ')}</Text>
-          <Button
-            label="Derse Git"
-            variant="secondary"
-            size="md"
-            onPress={() => router.push({ pathname: '/lesson/[id]', params: { id: item.lessonId, courseId: item.courseId } })}
-          />
+          <Text variant="caption" tone="secondary" tabular>{item.courseTitle} · {item.updatedAt.slice(0, 16).replace('T', ' ')}</Text>
+          <View style={styles.cardFooter}>
+            <Button
+              label="Derse Git"
+              variant="secondary"
+              size="sm"
+              trailingIcon="chevron-forward"
+              onPress={() => router.push({ pathname: '/lesson/[id]', params: { id: item.lessonId, courseId: item.courseId } })}
+            />
+          </View>
         </Card>
       ))}
     </Screen>
@@ -54,7 +62,9 @@ export function LearningHistoryScreen() {
 
 const styles = StyleSheet.create({
   container: { gap: SPACING.md },
-  card: { gap: SPACING.xs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  flex1: { flex: 1 },
+  list: { gap: SPACING.md },
+  card: { gap: SPACING.sm },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },
+  cardFooter: { alignItems: 'flex-start', marginTop: SPACING.xs },
+  flex1: { flex: 1, minWidth: 0 },
 });

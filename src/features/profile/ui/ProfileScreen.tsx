@@ -12,23 +12,49 @@ import { GuestAuthSheet } from '@/components/GuestAuthSheet';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
-import { SPACING } from '@/design-system/tokens';
+import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
+import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import {
   Badge,
   Button,
-  IconButton,
   Card,
+  Dialog,
   Divider,
   ErrorState,
   Header,
   Icon,
+  IconButton,
   ListRow,
   Screen,
   Text,
+  type IconName,
 } from '@/design-system/primitives';
 import { ProfileSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 
 const STUDIO_ALLOWED_ROLES: readonly UserRole[] = ['admin', 'creator', 'moderator'];
+
+function chunkItems<T>(items: readonly T[], size: number): T[][] {
+  const rows: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    rows.push(items.slice(i, i + size));
+  }
+  return rows;
+}
+
+const LEARNING_TOOLS: readonly {
+  readonly icon: IconName;
+  readonly label: string;
+  readonly path: string;
+}[] = [
+  { icon: 'stats-chart-outline', label: 'İstatistikler', path: '/settings/stats' },
+  { icon: 'calendar-outline', label: 'Takvim', path: '/settings/calendar' },
+  { icon: 'flag-outline', label: 'Çalışma Planı', path: '/settings/study-plan' },
+  { icon: 'time-outline', label: 'Geçmiş', path: '/settings/history' },
+  { icon: 'bookmark-outline', label: 'Kaydedilen', path: '/settings/saved-lessons' },
+  { icon: 'document-text-outline', label: 'Notlar', path: '/profile/notes' },
+  { icon: 'color-wand-outline', label: 'Vurgular', path: '/profile/highlights' },
+  { icon: 'heart-outline', label: 'Beğenilenler', path: '/profile/liked-courses' },
+];
 
 function formatMemberSince(iso: string): string {
   const date = new Date(iso);
@@ -62,8 +88,10 @@ export function ProfileScreen({
   const router = useRouter();
   const { session, signOutLocal } = useAuthGate();
   const { colors } = useTheme();
+  const { width, fontScale } = useWindowSizeClass();
   const accountId = accountIdProp !== undefined ? accountIdProp : (session?.user.id ?? null);
   const [gateVisible, setGateVisible] = useState(false);
+  const [signOutDialogVisible, setSignOutDialogVisible] = useState(false);
 
   const appServices = useOptionalAppServices();
   const pRepo = useMemo(
@@ -99,25 +127,64 @@ export function ProfileScreen({
     router.replace('/(auth)/login');
   };
 
+  const summaryItems = useMemo(
+    () => [
+      { key: 'enrolled', value: summaryQuery.data?.stats.enrolledCourses ?? '—', label: 'Kayıtlı kurs' },
+      { key: 'completedCourses', value: summaryQuery.data?.stats.completedCourses ?? '—', label: 'Tamamlanan kurs' },
+      { key: 'completedLessons', value: summaryQuery.data?.stats.completedLessons ?? '—', label: 'Tamamlanan ders' },
+      { key: 'weekMinutes', value: summaryQuery.data?.study?.weekMinutes ?? '—', label: 'Haftalık dk' },
+    ],
+    [summaryQuery.data],
+  );
+
+  const summaryColumns = width < 420 || fontScale >= 1.25 ? 2 : 4;
+  const summaryRows = useMemo(
+    () => chunkItems(summaryItems, summaryColumns),
+    [summaryItems, summaryColumns],
+  );
+
+  const toolColumns = width >= 720 && fontScale < 1.25 ? 4 : 2;
+  const toolRows = useMemo(
+    () => chunkItems(LEARNING_TOOLS, toolColumns),
+    [toolColumns],
+  );
+
+  const renderMenuIcon = (name: IconName, danger = false) => (
+    <View
+      style={[
+        styles.menuIconBadge,
+        {
+          backgroundColor: danger ? colors.dangerSubtle : colors.brand.soft,
+        },
+      ]}
+    >
+      <Icon
+        name={name}
+        size={18}
+        color={danger ? colors.danger : colors.brand.primary}
+      />
+    </View>
+  );
+
   const menuCard = (
     <Card style={styles.menuCard}>
       <ListRow
         title="Kaydedilenler"
-        leading={<Icon name="bookmark-outline" size={20} tone="secondary" />}
+        leading={renderMenuIcon('bookmark-outline')}
         subtitle="Kaydettiğiniz kurslar"
         onPress={() => router.push('/saved')}
       />
       <Divider />
       <ListRow
         title="Bildirimler"
-        leading={<Icon name="notifications-outline" size={20} tone="secondary" />}
+        leading={renderMenuIcon('notifications-outline')}
         subtitle="Duyurular ve güncellemeler"
         onPress={() => router.push('/notifications')}
       />
       <Divider />
       <ListRow
         title="Ayarlar"
-        leading={<Icon name="settings-outline" size={20} tone="secondary" />}
+        leading={renderMenuIcon('settings-outline')}
         subtitle="Hesap, görünüm, öğrenim ve destek"
         onPress={() => router.push('/settings')}
       />
@@ -126,7 +193,7 @@ export function ProfileScreen({
           <Divider />
           <ListRow
             title="İçerik Stüdyosu"
-        leading={<Icon name="grid-outline" size={20} tone="secondary" />}
+            leading={renderMenuIcon('grid-outline')}
             subtitle="Kurs taslakları ve yayın yönetimi"
             onPress={() => router.push('/studio')}
           />
@@ -135,9 +202,10 @@ export function ProfileScreen({
       <Divider />
       <ListRow
         title="Çıkış Yap"
-        leading={<Icon name="log-out-outline" size={20} tone="secondary" />}
+        leading={renderMenuIcon('log-out-outline', true)}
         subtitle="Oturumu kapat"
-        onPress={() => void handleSignOut()}
+        onPress={() => setSignOutDialogVisible(true)}
+        testID="profile-sign-out-row"
       />
     </Card>
   );
@@ -151,6 +219,7 @@ export function ProfileScreen({
         rightSlot={(
           <IconButton
             name="settings-outline"
+            variant="surface"
             accessibilityLabel="Ayarlar"
             onPress={() => router.push('/settings')}
             testID="profile-settings-shortcut"
@@ -196,12 +265,16 @@ export function ProfileScreen({
               </View>
             ) : null}
             {profile.bio ? (
-              <Text variant="body" tone="secondary" align="center">{profile.bio}</Text>
+              <Text variant="body" tone="secondary" align="center" style={styles.bioText}>
+                {profile.bio}
+              </Text>
             ) : null}
           </View>
           <Button
             label="Profili Düzenle"
             variant="secondary"
+            size="md"
+            leadingIcon="create-outline"
             onPress={() => router.push('/profile/edit')}
             testID="profile-edit-shortcut"
             style={styles.editButton}
@@ -209,28 +282,39 @@ export function ProfileScreen({
         </Card>
       ) : null}
 
-
-
       {showMenu && accountId ? (
         <Card style={styles.card} testID="profile-learning-summary">
           <Text variant="sectionTitle">Öğrenim Özeti</Text>
-          <View style={styles.summaryGrid}>
-            <View style={styles.summaryCell}>
-              <Text variant="pageTitle">{summaryQuery.data?.stats.enrolledCourses ?? '—'}</Text>
-              <Text variant="caption" tone="secondary" align="center">Kayıtlı kurs</Text>
-            </View>
-            <View style={styles.summaryCell}>
-              <Text variant="pageTitle">{summaryQuery.data?.stats.completedCourses ?? '—'}</Text>
-              <Text variant="caption" tone="secondary" align="center">Tamamlanan kurs</Text>
-            </View>
-            <View style={styles.summaryCell}>
-              <Text variant="pageTitle">{summaryQuery.data?.stats.completedLessons ?? '—'}</Text>
-              <Text variant="caption" tone="secondary" align="center">Tamamlanan ders</Text>
-            </View>
-            <View style={styles.summaryCell}>
-              <Text variant="pageTitle">{summaryQuery.data?.study?.weekMinutes ?? '—'}</Text>
-              <Text variant="caption" tone="secondary" align="center">Haftalık dk</Text>
-            </View>
+          <View style={styles.summaryRows}>
+            {summaryRows.map((row, rowIndex) => (
+              <View key={`summary-row-${rowIndex}`} style={styles.summaryRow}>
+                {row.map((metric) => (
+                  <View
+                    key={metric.key}
+                    style={[
+                      styles.summaryCell,
+                      {
+                        backgroundColor: colors.surfaceMuted,
+                        borderColor: colors.border.subtle,
+                      },
+                    ]}
+                  >
+                    <Text variant="pageTitle" tabular numberOfLines={1}>
+                      {metric.value}
+                    </Text>
+                    <Text
+                      variant="caption"
+                      tone="secondary"
+                      align="center"
+                      numberOfLines={2}
+                      style={styles.summaryLabel}
+                    >
+                      {metric.label}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ))}
           </View>
         </Card>
       ) : null}
@@ -241,36 +325,62 @@ export function ProfileScreen({
             <Text variant="sectionTitle">Öğrenim Araçları</Text>
             <Text variant="caption" tone="muted">Gerçek verileriniz</Text>
           </View>
-          <View style={styles.toolGrid}>
-            {[
-              { icon: 'stats-chart-outline', label: 'İstatistikler', path: '/settings/stats' },
-              { icon: 'calendar-outline', label: 'Takvim', path: '/settings/calendar' },
-              { icon: 'flag-outline', label: 'Çalışma Planı', path: '/settings/study-plan' },
-              { icon: 'time-outline', label: 'Geçmiş', path: '/settings/history' },
-              { icon: 'bookmark-outline', label: 'Kaydedilen', path: '/settings/saved-lessons' },
-              { icon: 'document-text-outline', label: 'Notlar', path: '/profile/notes' },
-              { icon: 'color-wand-outline', label: 'Vurgular', path: '/profile/highlights' },
-              { icon: 'heart-outline', label: 'Beğenilenler', path: '/profile/liked-courses' },
-            ].map((tool) => (
-              <Pressable
-                key={tool.path}
-                accessibilityRole="button"
-                accessibilityLabel={tool.label}
-                onPress={() => router.push(tool.path as never)}
-                style={({ pressed }) => [styles.toolTile, { opacity: pressed ? 0.78 : 1 }]}
-                testID={`profile-tool-${tool.path.split('/').pop()}`}
-              >
-                <View style={[styles.toolIcon, { backgroundColor: colors.accent.subtle }]}>
-                  <Icon name={tool.icon as never} size={19} tone="accent" />
-                </View>
-                <Text variant="label" numberOfLines={1}>{tool.label}</Text>
-              </Pressable>
+          <View style={styles.toolRows}>
+            {toolRows.map((row, rowIndex) => (
+              <View key={`tool-row-${rowIndex}`} style={styles.toolRow}>
+                {row.map((tool) => (
+                  <Pressable
+                    key={tool.path}
+                    accessibilityRole="button"
+                    accessibilityLabel={tool.label}
+                    onPress={() => router.push(tool.path as never)}
+                    style={({ pressed }) => [
+                      styles.toolTile,
+                      {
+                        backgroundColor: pressed ? colors.surface : colors.surfaceMuted,
+                        borderColor: colors.border.subtle,
+                        opacity: pressed ? 0.85 : 1,
+                      },
+                    ]}
+                    testID={`profile-tool-${tool.path.split('/').pop()}`}
+                  >
+                    <View style={styles.toolTileTop}>
+                      <View style={[styles.toolIcon, { backgroundColor: colors.brand.soft }]}>
+                        <Icon name={tool.icon} size={18} color={colors.brand.primary} />
+                      </View>
+                      <Icon name="chevron-forward" size={16} tone="muted" />
+                    </View>
+                    <Text
+                      variant="label"
+                      numberOfLines={2}
+                      style={styles.toolLabel}
+                    >
+                      {tool.label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
             ))}
           </View>
         </Card>
       ) : null}
 
       {showMenu ? menuCard : null}
+
+      <Dialog
+        visible={signOutDialogVisible}
+        title="Çıkış Yap"
+        message="Hesabınızdan çıkış yapmak istediğinize emin misiniz?"
+        confirmLabel="Çıkış Yap"
+        cancelLabel="Vazgeç"
+        destructive
+        onConfirm={() => {
+          setSignOutDialogVisible(false);
+          void handleSignOut();
+        }}
+        onCancel={() => setSignOutDialogVisible(false)}
+        testID="profile-sign-out-dialog"
+      />
 
       <GuestAuthSheet
         visible={gateVisible}
@@ -306,6 +416,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'center',
   },
+  bioText: {
+    marginTop: SPACING.xs,
+  },
   editButton: {
     alignSelf: 'stretch',
     marginTop: SPACING.xs,
@@ -314,70 +427,77 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  toolGrid: {
-    flexDirection: 'row',
     flexWrap: 'wrap',
+    gap: SPACING.xs,
+  },
+  toolRows: {
+    gap: SPACING.sm,
+  },
+  toolRow: {
+    flexDirection: 'row',
     gap: SPACING.sm,
   },
   toolTile: {
-    width: '48%',
-    minHeight: 58,
+    flex: 1,
+    minWidth: 0,
+    minHeight: 84,
+    borderRadius: RADIUS.row,
+    borderWidth: BORDER_WIDTH.thin,
+    padding: SPACING.md,
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  toolTileTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.sm,
-    paddingHorizontal: SPACING.sm,
+    justifyContent: 'space-between',
   },
   toolIcon: {
     width: 34,
     height: 34,
-    borderRadius: 17,
+    borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  identityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-  },
-  identityText: {
-    flex: 1,
-    gap: SPACING.xs,
-    alignItems: 'flex-start',
+  toolLabel: {
+    minWidth: 0,
   },
   menuCard: {
     paddingVertical: SPACING.xs,
+    gap: 0,
   },
-  accountMeta: {
-    gap: SPACING.xs,
+  menuIconBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  summaryGrid: {
+  summaryRows: {
+    gap: SPACING.sm,
+  },
+  summaryRow: {
     flexDirection: 'row',
-    alignItems: 'stretch',
+    gap: SPACING.sm,
   },
   summaryCell: {
     flex: 1,
+    minWidth: 0,
     alignItems: 'center',
-    gap: 2,
-    paddingVertical: SPACING.xs,
+    justifyContent: 'center',
+    gap: SPACING.xs,
+    paddingVertical: SPACING.md,
+    paddingHorizontal: SPACING.sm,
+    borderRadius: RADIUS.row,
+    borderWidth: BORDER_WIDTH.thin,
+  },
+  summaryLabel: {
+    minWidth: 0,
   },
   providerBadges: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: SPACING.xs,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: SPACING.md,
-  },
-  statCell: {
-    flex: 1,
-    gap: 2,
-    alignItems: 'center',
-  },
-  emptyWrap: {
-    flex: 1,
     justifyContent: 'center',
-    paddingVertical: SPACING.xxl,
+    gap: SPACING.xs,
   },
 });

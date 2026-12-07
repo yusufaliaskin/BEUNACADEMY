@@ -11,7 +11,7 @@ import type { PublicQuestionDto, QuizAnswerPayload } from '@/contracts/models';
 import { sanitizeMediaUri } from '@/features/learning/domain/lessonContent';
 import { QuizOption } from '@/design-system/learning';
 import { Button, Card, Icon, Text } from '@/design-system/primitives';
-import { RADIUS, SPACING } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import { useTheme } from '@/providers/ThemeProvider';
 
 export interface ImageQuestionProps {
@@ -165,7 +165,7 @@ export function ImageQuestion({
                           height: `${region.heightNorm * 100}%`,
                           borderRadius: region.shape === 'circle' ? RADIUS.pill : RADIUS.sm,
                           borderColor: isSelected ? colors.accent.primary : colors.border.strong,
-                          backgroundColor: isSelected ? colors.accent.subtle : 'rgba(0,0,0,0.08)',
+                          backgroundColor: isSelected ? colors.accent.subtle : colors.surfaceGlass,
                         },
                       ]}
                     >
@@ -321,15 +321,15 @@ const styles = StyleSheet.create({
   },
   regionOverlay: {
     position: 'absolute',
-    borderWidth: 2,
+    borderWidth: BORDER_WIDTH.focus,
     alignItems: 'center',
     justifyContent: 'flex-end',
-    padding: 2,
+    padding: SPACING.xs,
   },
   regionLabel: {
     maxWidth: '100%',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs / 2,
     borderRadius: RADIUS.pill,
     opacity: 0.92,
   },
@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
     marginLeft: -9,
     marginTop: -9,
     borderRadius: RADIUS.pill,
-    borderWidth: 2,
+    borderWidth: BORDER_WIDTH.focus,
   },
   a11yList: {
     gap: SPACING.sm,

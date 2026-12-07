@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { Animated, AppState, Easing, StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '@/providers/ThemeProvider';
-import { RADIUS } from '@/design-system/tokens';
+import { useMotionConfig } from '@/design-system/motion';
+import { BORDER_WIDTH, RADIUS } from '@/design-system/tokens';
 
 export interface SkeletonProps {
   width?: DimensionValue;
@@ -100,8 +101,10 @@ export function Skeleton({
   style,
   testID,
 }: SkeletonProps) {
-  const { colors, reduceMotion } = useTheme();
+  const { colors } = useTheme();
+  const { reduceMotion } = useMotionConfig({ active });
   const appActive = useAppActive();
+  const gradientId = useId();
   const shouldAnimate = Boolean(animated && active && appActive && !reduceMotion);
   const isShimmerActive = shouldAnimate && process.env.NODE_ENV !== 'test';
 
@@ -133,13 +136,13 @@ export function Skeleton({
     >
       <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
         <Defs>
-          <LinearGradient id="skeletonGlass" x1="0" y1="0" x2="0.35" y2="1">
+          <LinearGradient id={gradientId} x1="0" y1="0" x2="0.35" y2="1">
             <Stop offset="0" stopColor={colors.surfaceElevated} stopOpacity="0.9" />
             <Stop offset="0.55" stopColor={colors.surfaceMuted} stopOpacity="0.55" />
             <Stop offset="1" stopColor={colors.surfaceElevated} stopOpacity="0.75" />
           </LinearGradient>
         </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#skeletonGlass)" />
+        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gradientId})`} />
       </Svg>
       {isShimmerActive ? (
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.pulse, { opacity, backgroundColor: colors.surfaceElevated }]} />
@@ -150,7 +153,7 @@ export function Skeleton({
 
 const styles = StyleSheet.create({
   surface: {
-    borderWidth: 1,
+    borderWidth: BORDER_WIDTH.thin,
     overflow: 'hidden',
   },
   pulse: {

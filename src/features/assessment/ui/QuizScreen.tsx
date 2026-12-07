@@ -39,7 +39,8 @@ import {
   Skeleton,
   Text,
 } from '@/design-system/primitives';
-import { MOTION_DURATION, SPACING } from '@/design-system/tokens';
+import { BORDER_WIDTH, MOTION_DURATION, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useMotionConfig } from '@/design-system/motion';
 import { TR_STRINGS } from '@/localization';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
@@ -144,6 +145,7 @@ export function QuizScreen({
 }: QuizScreenProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const metrics = useWindowSizeClass();
   const { reduceMotion } = useMotionConfig();
   const { colors } = useTheme();
   const { session } = useAuthGate();
@@ -207,56 +209,64 @@ export function QuizScreen({
 
   if (quizQuery.isLoading || attempt.isRestoring) {
     return (
-      <Screen testID="quiz-loading-state">
-        <Header title="Sınav Yükleniyor" showBack onBack={() => router.back()} />
-        <View style={{ gap: 12 }}>
-          <Skeleton height={8} radius={4} />
-          <Skeleton height={28} width="68%" />
-          <Skeleton height={148} radius={16} />
-          {[0, 1, 2, 3].map((item) => <Skeleton key={item} height={54} radius={14} />)}
-          <Skeleton height={48} radius={14} />
-        </View>
-      </Screen>
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-screen">
+        <Screen maxWidth="quiz" testID="quiz-loading-state">
+          <Header title="Sınav Yükleniyor" centerTitle showBack onBack={() => router.back()} />
+          <View style={styles.skeletonStack}>
+            <Skeleton height={8} radius={RADIUS.xs} />
+            <Skeleton height={28} width="68%" />
+            <Skeleton height={148} radius={RADIUS.row} />
+            {[0, 1, 2, 3].map((item) => <Skeleton key={item} height={54} radius={RADIUS.control} />)}
+            <Skeleton height={48} radius={RADIUS.control} />
+          </View>
+        </Screen>
+      </View>
     );
   }
 
   if ((quizQuery.error as { code?: string } | null | undefined)?.code === 'NOT_FOUND') {
     return (
-      <Screen testID="quiz-not-found-state">
-        <Header title="Sınav" showBack onBack={() => router.back()} />
-        <EmptyState
-          title="Sınav bulunamadı"
-          description="Bu sınav yayından kaldırılmış veya erişime kapalı olabilir."
-          icon="help-circle-outline"
-          actionLabel="Keşfet"
-          onAction={() => router.push('/(tabs)/explore')}
-        />
-      </Screen>
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-screen">
+        <Screen maxWidth="quiz" testID="quiz-not-found-state">
+          <Header title="Sınav" centerTitle showBack onBack={() => router.back()} />
+          <EmptyState
+            title="Sınav bulunamadı"
+            description="Bu sınav yayından kaldırılmış veya erişime kapalı olabilir."
+            icon="help-circle-outline"
+            actionLabel="Keşfet"
+            onAction={() => router.push('/(tabs)/explore')}
+          />
+        </Screen>
+      </View>
     );
   }
 
   if (quizQuery.error || !quizDetail) {
     return (
-      <Screen testID="quiz-error-state">
-        <Header title="Sınav" showBack onBack={() => router.back()} />
-        <ErrorState
-          message={quizQuery.error?.safeMessage ?? TR_STRINGS.common.errorFallback}
-          onRetry={() => void quizQuery.refetch()}
-        />
-      </Screen>
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-screen">
+        <Screen maxWidth="quiz" testID="quiz-error-state">
+          <Header title="Sınav" centerTitle showBack onBack={() => router.back()} />
+          <ErrorState
+            message={quizQuery.error?.safeMessage ?? TR_STRINGS.common.errorFallback}
+            onRetry={() => void quizQuery.refetch()}
+          />
+        </Screen>
+      </View>
     );
   }
 
   if (quizDetail.questions.length === 0) {
     return (
-      <Screen testID="quiz-empty-state">
-        <Header title={quizDetail.quiz.title} showBack onBack={() => router.back()} />
-        <EmptyState
-          title="Bu sınavda henüz soru yok"
-          description="Sınav soruları eklendiğinde buradan çözebilirsiniz."
-          icon="help-circle-outline"
-        />
-      </Screen>
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-screen">
+        <Screen maxWidth="quiz" testID="quiz-empty-state">
+          <Header title={quizDetail.quiz.title} centerTitle showBack onBack={() => router.back()} />
+          <EmptyState
+            title="Bu sınavda henüz soru yok"
+            description="Sınav soruları eklendiğinde buradan çözebilirsiniz."
+            icon="help-circle-outline"
+          />
+        </Screen>
+      </View>
     );
   }
 
@@ -266,41 +276,48 @@ export function QuizScreen({
     snapshot && Object.keys(snapshot.answers ?? {}).length > 0,
   );
   if (!started && !hasSavedAnswers) {
+    const totalPoints = quizDetail.questions.reduce((sum, question) => sum + question.points, 0);
     return (
-      <Screen scroll maxWidth="quiz" testID="quiz-intro">
-        <Header title={quizDetail.quiz.title} showBack onBack={() => router.back()} />
-        <Card elevated style={styles.introCard}>
-          <Badge label={`${quizDetail.questions.length} soru`} tone="accent" icon="help-circle-outline" />
-          <Text variant="body" tone="secondary">
-            Sınavı istediğiniz zaman başlatabilirsiniz. Cevaplarınız otomatik olarak kaydedilir;
-            göndermeden önce sorular arasında geçiş yapabilirsiniz.
-          </Text>
-          <View style={styles.introStats}>
-            <View style={styles.introStat}>
-              <Text variant="caption" tone="secondary">Soru</Text>
-              <Text variant="cardTitle">{quizDetail.questions.length}</Text>
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-screen">
+        <Screen scroll maxWidth="quiz" safeBottomInset={insets.bottom} testID="quiz-intro">
+          <Header title={quizDetail.quiz.title} centerTitle showBack onBack={() => router.back()} />
+          <Card elevated style={styles.introCard}>
+            <View style={styles.introBadgeRow}>
+              <Badge label={`${quizDetail.questions.length} soru`} tone="accent" icon="help-circle-outline" />
+              <Badge label={`Geçme: %${quizDetail.quiz.passPercent}`} icon="trophy-outline" />
             </View>
-            <View style={styles.introStat}>
-              <Text variant="caption" tone="secondary">Geçme notu</Text>
-              <Text variant="cardTitle">%{quizDetail.quiz.passPercent}</Text>
+            <Text variant="pageTitle">{quizDetail.quiz.title}</Text>
+            <Text variant="body" tone="secondary">
+              Sınavı istediğiniz zaman başlatabilirsiniz. Cevaplarınız otomatik olarak kaydedilir;
+              göndermeden önce sorular arasında geçiş yapabilirsiniz.
+            </Text>
+            <View style={styles.introStats}>
+              <View style={[styles.introStat, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
+                <Text variant="caption" tone="secondary">Soru</Text>
+                <Text variant="cardTitle" tabular>{quizDetail.questions.length}</Text>
+              </View>
+              <View style={[styles.introStat, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
+                <Text variant="caption" tone="secondary">Geçme notu</Text>
+                <Text variant="cardTitle" tabular>%{quizDetail.quiz.passPercent}</Text>
+              </View>
+              <View style={[styles.introStat, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
+                <Text variant="caption" tone="secondary">Toplam puan</Text>
+                <Text variant="cardTitle" tabular>{totalPoints}</Text>
+              </View>
             </View>
-            <View style={styles.introStat}>
-              <Text variant="caption" tone="secondary">Toplam puan</Text>
-              <Text variant="cardTitle">
-                {quizDetail.questions.reduce((sum, question) => sum + question.points, 0)}
-              </Text>
+            <View style={styles.introCtaWrap}>
+              <Button
+                label="Sınava Başla"
+                size="lg"
+                fullWidth
+                leadingIcon="play-outline"
+                onPress={() => setStarted(true)}
+                testID="quiz-start-btn"
+              />
             </View>
-          </View>
-        </Card>
-        <Button
-          label="Sınava Başla"
-          size="lg"
-          fullWidth
-          leadingIcon="play-outline"
-          onPress={() => setStarted(true)}
-          testID="quiz-start-btn"
-        />
-      </Screen>
+          </Card>
+        </Screen>
+      </View>
     );
   }
 
@@ -355,15 +372,19 @@ export function QuizScreen({
     isSubmitting;
   const isReady = snapshot?.state === 'READY';
   const progressPercent = ((safeIndex + 1) / questions.length) * 100;
+  const isCompactPhone = metrics.width < 360;
+  const footerBottomPad = Math.max(insets.bottom, SPACING.md);
+  const scrollBottomClearance = footerBottomPad + Math.max(44, getMinTouchTarget()) + SPACING.xxxl;
 
   return (
     <SafeKeyboardContainer>
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-screen">
+        <View style={styles.scrollRegion}>
         <Screen
           scroll
           maxWidth="quiz"
           edges={['top', 'left', 'right']}
-          safeBottomInset={insets.bottom + 84}
+          safeBottomInset={scrollBottomClearance}
         >
           <Header
             title="Sınav"
@@ -403,7 +424,11 @@ export function QuizScreen({
                   )
             }
           >
-            <Card elevated testID={`quiz-question-card-${currentQuestion.id}`}>
+            <Card elevated testID={`quiz-question-card-${currentQuestion.id}`} style={styles.questionCard}>
+              <View style={styles.introBadgeRow}>
+                <Badge label={`Soru ${safeIndex + 1}`} tone="neutral" />
+                <Badge label={`${currentQuestion.points} puan`} tone="accent" />
+              </View>
               <Text variant="sectionTitle">{currentQuestion.prompt}</Text>
             </Card>
 
@@ -432,6 +457,7 @@ export function QuizScreen({
             ) : null}
           </Animated.View>
         </Screen>
+        </View>
 
         <View
           style={[
@@ -439,45 +465,50 @@ export function QuizScreen({
             {
               backgroundColor: colors.surfaceElevated,
               borderTopColor: colors.border.subtle,
-              paddingBottom: Math.max(insets.bottom, SPACING.md),
+              paddingBottom: footerBottomPad,
+              paddingHorizontal: metrics.gutter,
             },
           ]}
         >
-          <Button
-            testID="quiz-prev-btn"
-            label="Önceki"
-            variant="secondary"
-            size="md"
-            disabled={safeIndex === 0 || isSubmitting}
-            onPress={() => {
-              setQuestionDirection(-1);
-              setCurrentIndex((i) => Math.max(0, i - 1));
-            }}
-          />
-
-          {safeIndex < questions.length - 1 ? (
+          <View style={[styles.bottomBarInner, { maxWidth: metrics.quizMaxWidth }]}>
             <Button
-              testID="quiz-next-btn"
-              label="Sonraki"
+              testID="quiz-prev-btn"
+              label="Önceki"
+              variant="secondary"
               size="md"
+              leadingIcon={isCompactPhone ? undefined : 'chevron-back'}
+              disabled={safeIndex === 0 || isSubmitting}
               onPress={() => {
-                setQuestionDirection(1);
-                setCurrentIndex((i) => Math.min(questions.length - 1, i + 1));
+                setQuestionDirection(-1);
+                setCurrentIndex((i) => Math.max(0, i - 1));
               }}
-              style={styles.flex1}
             />
-          ) : null}
 
-          <Button
-            testID="quiz-submit-btn"
-            label="Gönder"
-            variant={safeIndex === questions.length - 1 || isReady ? 'primary' : 'secondary'}
-            size="md"
-            loading={isSubmitting}
-            disabled={!isReady || isSubmitting}
-            onPress={() => void handleSubmit()}
-            style={safeIndex === questions.length - 1 ? styles.flex1 : undefined}
-          />
+            {safeIndex < questions.length - 1 ? (
+              <Button
+                testID="quiz-next-btn"
+                label="Sonraki"
+                size="md"
+                trailingIcon={isCompactPhone ? undefined : 'chevron-forward'}
+                onPress={() => {
+                  setQuestionDirection(1);
+                  setCurrentIndex((i) => Math.min(questions.length - 1, i + 1));
+                }}
+                style={styles.flex1}
+              />
+            ) : null}
+
+            <Button
+              testID="quiz-submit-btn"
+              label="Gönder"
+              variant={safeIndex === questions.length - 1 || isReady ? 'primary' : 'secondary'}
+              size="md"
+              loading={isSubmitting}
+              disabled={!isReady || isSubmitting}
+              onPress={() => void handleSubmit()}
+              style={safeIndex === questions.length - 1 ? styles.flex1 : undefined}
+            />
+          </View>
         </View>
       </View>
     </SafeKeyboardContainer>
@@ -488,32 +519,57 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
+  scrollRegion: {
+    flex: 1,
+    minHeight: 0,
+    overflow: 'hidden',
+  },
+  skeletonStack: {
+    gap: SPACING.md,
+  },
   questionBlock: {
     gap: SPACING.md,
   },
-  questionHeader: {
-    marginBottom: SPACING.sm,
+  questionCard: {
+    gap: SPACING.sm,
   },
   introCard: {
     gap: SPACING.md,
   },
+  introBadgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.xs,
+    alignItems: 'center',
+  },
   introStats: {
     flexDirection: 'row',
-    gap: SPACING.md,
+    gap: SPACING.sm,
   },
   introStat: {
     flex: 1,
+    minWidth: 0,
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    borderWidth: BORDER_WIDTH.hairline,
     gap: SPACING.xs,
   },
+  introCtaWrap: {
+    marginTop: SPACING.xs,
+  },
   bottomBar: {
+    paddingTop: SPACING.md,
+    borderTopWidth: BORDER_WIDTH.hairline,
+  },
+  bottomBarInner: {
+    width: '100%',
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.md,
-    borderTopWidth: 1,
   },
   flex1: {
     flex: 1,
+    minWidth: 0,
   },
 });

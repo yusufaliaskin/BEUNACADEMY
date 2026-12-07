@@ -3,9 +3,10 @@ import {
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { createTimingConfig } from './springs';
+import { SPRING_PRESETS, createTimingConfig } from './springs';
 import { useMotionConfig } from './useMotionConfig';
 
 export interface UsePressMotionOptions {
@@ -13,18 +14,22 @@ export interface UsePressMotionOptions {
   pressedOpacity?: number;
   disabled?: boolean;
   reduceMotionOverride?: boolean;
+  /** Controls release curve: 'spring' gives tactile Apple-grade settle; 'timing' uses calibrated button duration. */
+  releaseDriver?: 'spring' | 'timing';
 }
 
 /**
- * Interruptible 90-160ms press feedback hook for tactile surfaces and cards.
+ * Interruptible press feedback hook (120–200ms) for tactile buttons, surfaces, and cards.
+ * Uses a fast decelerating press-in and an interruptible spring release on press-out.
  * Disables scale travel when reduceMotion is active, preserving subtle opacity feedback.
  */
 export function usePressMotion(options: UsePressMotionOptions = {}) {
   const {
-    pressedScale = 0.97,
-    pressedOpacity = 0.88,
+    pressedScale = 0.975,
+    pressedOpacity = 0.9,
     disabled = false,
     reduceMotionOverride,
+    releaseDriver = 'spring',
   } = options;
 
   const { reduceMotion } = useMotionConfig({ reduceMotionOverride });
@@ -57,10 +62,14 @@ export function usePressMotion(options: UsePressMotionOptions = {}) {
       return;
     }
 
-    const timing = createTimingConfig('press', 'standard');
-    scale.set(withTiming(1, timing));
+    const timing = createTimingConfig('button', 'standard');
+    scale.set(
+      releaseDriver === 'spring'
+        ? withSpring(1, SPRING_PRESETS.button)
+        : withTiming(1, timing),
+    );
     opacity.set(withTiming(1, timing));
-  }, [opacity, reduceMotion, scale]);
+  }, [opacity, reduceMotion, releaseDriver, scale]);
 
   useEffect(() => {
     return () => {

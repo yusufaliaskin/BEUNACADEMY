@@ -1,34 +1,46 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthGate } from '@/providers/AuthGateContext';
-import { SPACING } from '@/design-system/tokens';
-import { Card, EmptyState, ErrorState, Header, Screen, Skeleton } from '@/design-system/primitives';
+import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
+import { RADIUS, SPACING } from '@/design-system/tokens';
+import { EmptyState, ErrorState, Header, Screen, Skeleton } from '@/design-system/primitives';
 import { CourseCard } from '@/design-system/learning';
+import {
+  getDistinctCategoryLabel,
+  isGridSpacerCell,
+  padGridItems,
+} from '@/features/discovery/ui/catalogUiHelpers';
 import { SupabaseCourseLikeRepository } from '../data/supabaseCourseLikeRepository';
 import { useLikedCourses } from '../providers/CourseLikeProvider';
 
 export function LikedCoursesScreen() {
   const router = useRouter();
   const { session } = useAuthGate();
+  const { columns, isMediumOrLarger } = useWindowSizeClass();
   const accountId = session?.user.id ?? null;
   const repo = useMemo(() => new SupabaseCourseLikeRepository(), []);
   const query = useLikedCourses(repo, accountId);
 
+  const items = useMemo(() => query.data ?? [], [query.data]);
+  const numColumns = isMediumOrLarger ? columns : 1;
+  const variant = numColumns > 1 ? 'grid' : 'list';
+  const gridData = useMemo(() => padGridItems(items, numColumns), [items, numColumns]);
+
   return (
-    <Screen scroll contentStyle={styles.container} testID="liked-courses-screen">
+    <Screen scroll={false} testID="liked-courses-screen">
       <Header title="Beğenilen Kurslar" showBack onBack={() => router.back()} />
       {!accountId ? (
         <ErrorState message="Beğenilen kursları görmek için oturum açın." />
       ) : query.isLoading ? (
-        <Card style={styles.card}>
-          <Skeleton height={92} />
-          <Skeleton height={92} />
-          <Skeleton height={92} />
-        </Card>
+        <View style={styles.list}>
+          <Skeleton height={100} radius={RADIUS.row} />
+          <Skeleton height={100} radius={RADIUS.row} />
+          <Skeleton height={100} radius={RADIUS.row} />
+        </View>
       ) : query.isError ? (
         <ErrorState message={query.error.safeMessage} onRetry={() => void query.refetch()} />
-      ) : (query.data ?? []).length === 0 ? (
+      ) : items.length === 0 ? (
         <EmptyState
           title="Beğenilen kurs yok"
           description="Kurs kartlarındaki kalp simgesiyle beğendiğiniz kurslar burada listelenir."
@@ -38,30 +50,68 @@ export function LikedCoursesScreen() {
           testID="liked-courses-empty"
         />
       ) : (
-        <View style={styles.list}>
-          {(query.data ?? []).map((course) => (
-            <CourseCard
-              key={course.id}
-              courseId={course.id}
-              variant="list"
-              title={course.title}
-              categoryName={course.categoryName}
-              categorySlug={course.categoryName}
-              difficultyLabel={undefined}
-              coverUrl={course.coverUrl}
-              estimatedMinutes={course.estimatedMinutes}
-              onPress={() => router.push(`/course/${course.slug}`)}
-              testID={`liked-course-${course.id}`}
-            />
-          ))}
-        </View>
+        <FlatList
+          key={`liked-${numColumns}`}
+          data={gridData}
+          numColumns={numColumns}
+          keyExtractor={(cell) => (isGridSpacerCell(cell) ? cell.key : cell.id)}
+          columnWrapperStyle={numColumns > 1 ? styles.columnGap : undefined}
+          contentContainerStyle={styles.list}
+          renderItem={({ item: course }) => {
+            if (isGridSpacerCell(course)) {
+              return (
+                <View
+                  style={styles.gridSpacer}
+                  pointerEvents="none"
+                  accessible={false}
+                  importantForAccessibility="no-hide-descendants"
+                />
+              );
+            }
+            return (
+              <View style={numColumns > 1 ? styles.gridItem : undefined}>
+                <CourseCard
+                  courseId={course.id}
+                  variant={variant}
+                  title={course.title}
+                  categoryName={getDistinctCategoryLabel(course.categoryName, course.title)}
+                  categorySlug={course.categoryName}
+                  difficultyLabel={undefined}
+                  coverUrl={course.coverUrl}
+                  estimatedMinutes={course.estimatedMinutes}
+                  onPress={() => router.push(`/course/${course.slug}`)}
+                  style={variant === 'list' ? styles.listCard : styles.gridCard}
+                  testID={`liked-course-${course.id}`}
+                />
+              </View>
+            );
+          }}
+        />
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { gap: SPACING.lg },
-  card: { gap: SPACING.md },
-  list: { gap: SPACING.md },
+  list: {
+    gap: SPACING.md,
+    paddingBottom: SPACING.xxxl,
+  },
+  columnGap: {
+    gap: SPACING.md,
+  },
+  gridItem: {
+    flex: 1,
+    minWidth: 0,
+  },
+  gridSpacer: {
+    flex: 1,
+    minWidth: 0,
+  },
+  listCard: {
+    minHeight: 100,
+  },
+  gridCard: {
+    minHeight: 260,
+  },
 });

@@ -34,8 +34,8 @@ export function QuizHistoryDetailScreen({ attemptId, quizId, courseId, lessonId,
 
   if (query.isLoading) {
     return (
-      <Screen testID="quiz-history-detail-loading">
-        <Header title="Sınav Sonucu" showBack onBack={() => router.back()} />
+      <Screen maxWidth="quiz" testID="quiz-history-detail-loading">
+        <Header title="Sınav Sonucu" centerTitle showBack onBack={() => router.back()} />
         <Skeleton height={180} />
       </Screen>
     );
@@ -43,8 +43,8 @@ export function QuizHistoryDetailScreen({ attemptId, quizId, courseId, lessonId,
 
   if (query.error || !query.data) {
     return (
-      <Screen testID="quiz-history-detail-error">
-        <Header title="Sınav Sonucu" showBack onBack={() => router.back()} />
+      <Screen maxWidth="quiz" testID="quiz-history-detail-error">
+        <Header title="Sınav Sonucu" centerTitle showBack onBack={() => router.back()} />
         <ErrorState
           title="Sonuç bulunamadı"
           message={query.error?.message ?? 'Bu deneme kaydına ulaşılamadı.'}

@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Application from 'expo-application';
 import { SPACING } from '@/design-system/tokens';
-import { Badge, Button, Card, Header, Screen, Text } from '@/design-system/primitives';
+import { Badge, Button, Card, Divider, Header, Screen, Text } from '@/design-system/primitives';
 import { useOptionalAppUpdate } from '../providers/UpdateProvider';
 import { isInAppApkUpdateSupported } from '@/config/distribution';
 
@@ -59,16 +59,21 @@ export function UpdateSettingsScreen() {
       <Card style={styles.card}>
         <View style={styles.row}>
           <Text variant="body">Mevcut sürüm</Text>
-          <Text variant="label">{update.currentVersionName} ({update.currentVersionCode})</Text>
+          <Text variant="label" tabular>{update.currentVersionName} ({update.currentVersionCode})</Text>
         </View>
+        <Divider />
         <View style={styles.row}>
           <Text variant="body">Paket</Text>
-          <Text variant="caption" tone="secondary">{Application.applicationId ?? '—'}</Text>
+          <Text variant="caption" tone="secondary" style={styles.rowValue} numberOfLines={1}>
+            {Application.applicationId ?? '—'}
+          </Text>
         </View>
+        <Divider />
         <View style={styles.row}>
           <Text variant="body">Son kontrol</Text>
-          <Text variant="caption" tone="secondary">{formatCheckedAt(update.lastCheckedAt)}</Text>
+          <Text variant="caption" tone="secondary" tabular>{formatCheckedAt(update.lastCheckedAt)}</Text>
         </View>
+        <Divider />
         <View style={styles.row}>
           <Text variant="body">Durum</Text>
           <Badge
@@ -76,7 +81,7 @@ export function UpdateSettingsScreen() {
             tone={update.phase === 'ERROR' ? 'danger' : update.phase === 'UP_TO_DATE' ? 'success' : 'neutral'}
           />
         </View>
-        {update.error ? <Text variant="caption" tone="danger">{update.error}</Text> : null}
+        {update.error ? <Text variant="caption" tone="danger" accessibilityRole="alert">{update.error}</Text> : null}
       </Card>
 
       {update.candidate ? (
@@ -115,6 +120,7 @@ export function UpdateSettingsScreen() {
 
 const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
-  card: { gap: SPACING.md },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md },
+  card: { gap: SPACING.sm },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md, paddingVertical: SPACING.xs },
+  rowValue: { flexShrink: 1, textAlign: 'right' },
 });

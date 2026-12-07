@@ -106,6 +106,5 @@ const styles = StyleSheet.create({
   },
   lessonsList: {
     gap: SPACING.sm,
-    paddingLeft: SPACING.sm,
   },
 });

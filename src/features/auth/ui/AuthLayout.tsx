@@ -50,13 +50,12 @@ export function AuthLayout({
         contentStyle={styles.container}
         testID={testID}
       >
-        {showBack ? (
-          <View style={styles.backOverlay}>
-            <BackButton onPress={onBack} testID={backTestID} />
-          </View>
-        ) : null}
-
         <View style={styles.header}>
+          {showBack ? (
+            <View style={styles.backOverlay}>
+              <BackButton onPress={onBack} testID={backTestID} />
+            </View>
+          ) : null}
           <BrandLogo size={logoSize} testID={logoTestID} />
           <Text variant="pageTitle" align="center">
             {title}
@@ -114,10 +113,9 @@ const styles = StyleSheet.create({
   },
   backOverlay: {
     position: 'absolute',
+    start: 0,
     top: 0,
-    left: 0,
-    width: 44,
-    height: 44,
+    zIndex: 1,
   },
   header: {
     alignItems: 'center',

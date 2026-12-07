@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
-import { RADIUS, SPACING } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING, getElevationStyle } from '@/design-system/tokens';
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
@@ -23,13 +23,14 @@ export function EmptyState({
   onAction,
   testID,
 }: EmptyStateProps) {
-  const { colors } = useTheme();
+  const { colors, resolvedMode } = useTheme();
 
   return (
     <View
       testID={testID}
       style={[
         styles.container,
+        getElevationStyle('subtle', resolvedMode),
         {
           backgroundColor: colors.surface,
           borderColor: colors.border.subtle,
@@ -40,11 +41,11 @@ export function EmptyState({
       <View style={[styles.iconWrap, { backgroundColor: colors.accent.subtle }]}>
         <Icon name={icon} size={28} tone="accent" />
       </View>
-      <Text variant="cardTitle" align="center">
+      <Text variant="cardTitle" align="center" style={styles.copy}>
         {title}
       </Text>
       {description ? (
-        <Text variant="body" tone="secondary" align="center">
+        <Text variant="bodySmall" tone="secondary" align="center" style={styles.copy}>
           {description}
         </Text>
       ) : null}
@@ -61,7 +62,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: SPACING.xxl,
     gap: SPACING.md,
-    borderWidth: 1,
+    borderWidth: BORDER_WIDTH.thin,
   },
   iconWrap: {
     width: 56,
@@ -69,5 +70,8 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  copy: {
+    maxWidth: 420,
   },
 });

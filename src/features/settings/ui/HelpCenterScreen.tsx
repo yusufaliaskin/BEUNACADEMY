@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SPACING } from '@/design-system/tokens';
-import { Card, EmptyState, Header, Screen, SearchField, Text } from '@/design-system/primitives';
+import { Button, Card, Divider, EmptyState, Header, Icon, Screen, SearchField, Text } from '@/design-system/primitives';
 
 const FAQ: { title: string; items: { q: string; a: string }[] }[] = [
   {
@@ -73,10 +73,11 @@ export function HelpCenterScreen() {
       ) : sections.map((section) => (
         <Card key={section.title} style={styles.card}>
           <Text variant="cardTitle">{section.title}</Text>
-          {section.items.map((item) => {
+          {section.items.map((item, idx) => {
             const expanded = openQuestion === item.q;
             return (
               <View key={item.q}>
+                {idx > 0 ? <Divider /> : null}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityState={{ expanded }}
@@ -85,7 +86,7 @@ export function HelpCenterScreen() {
                   style={styles.questionRow}
                 >
                   <Text variant="label" style={styles.flex1}>{item.q}</Text>
-                  <Text variant="label" tone="accent">{expanded ? '−' : '+'}</Text>
+                  <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={18} tone="muted" />
                 </Pressable>
                 {expanded ? <Text variant="body" tone="secondary" style={styles.answer}>{item.a}</Text> : null}
               </View>
@@ -97,8 +98,16 @@ export function HelpCenterScreen() {
         <Text variant="cardTitle">Destek</Text>
         <Text variant="body" tone="secondary">
           Ders içeriğiyle ilgili hataları ders ekranındaki İçerik Bildir akışından iletebilirsiniz.
-          Teknik sorun ve özellik önerilerinizi Ayarlar → Destek Taleplerim ekranından gönderip durumunu takip edebilirsiniz.
+          Teknik sorun ve özellik önerilerinizi Destek Taleplerim ekranından gönderip durumunu takip edebilirsiniz.
         </Text>
+        <Button
+          label="Destek Taleplerim"
+          variant="secondary"
+          size="md"
+          fullWidth
+          leadingIcon="chatbubble-ellipses-outline"
+          onPress={() => router.push('/settings/support' as never)}
+        />
       </Card>
     </Screen>
   );
@@ -107,7 +116,7 @@ export function HelpCenterScreen() {
 const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
   card: { gap: SPACING.sm },
-  questionRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  answer: { paddingBottom: SPACING.sm },
+  questionRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.xs },
+  answer: { paddingBottom: SPACING.md },
   flex1: { flex: 1 },
 });

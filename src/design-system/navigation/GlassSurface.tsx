@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
 import { RADIUS } from '@/design-system/tokens';
 import {
@@ -7,8 +7,11 @@ import {
   type LiquidGlassLensRect,
 } from '../../../modules/beun-liquid-glass/src';
 
+export type GlassSurfaceVariant = 'capsule' | 'card' | 'bar';
+
 export interface GlassSurfaceProps {
   enabled?: boolean;
+  variant?: GlassSurfaceVariant;
   lensRect?: LiquidGlassLensRect;
   cornerRadius?: number;
   intensity?: number;
@@ -23,14 +26,23 @@ export interface GlassSurfaceProps {
   children?: React.ReactNode;
 }
 
+const DEFAULT_RADIUS_BY_VARIANT: Record<GlassSurfaceVariant, number> = {
+  capsule: RADIUS.sheet,
+  card: RADIUS.card,
+  bar: RADIUS.row,
+};
+
 /**
- * Design-system glass adapter wrapping BeunLiquidGlassView.
- * Automatically honors ThemeProvider's reduceTransparency, highContrast, and light/dark tokens.
+ * Design-system Liquid Glass adapter wrapping BeunLiquidGlassView.
+ * Delivers controlled Apple-style translucency with a subtle top specular highlight rim,
+ * crisp Light/Dark contrast, and clean opaque fallback when reduceTransparency,
+ * highContrast, or flat glass mode is active.
  */
 export function GlassSurface({
   enabled = Platform.OS === 'ios',
+  variant = 'capsule',
   lensRect,
-  cornerRadius = RADIUS.sheet,
+  cornerRadius,
   intensity = 0.78,
   tintColor,
   edgeColor,
@@ -45,13 +57,22 @@ export function GlassSurface({
   const { colors, resolvedMode, reduceTransparency, highContrast, liquidGlassMode } = useTheme();
   const effectiveReduceTransparency =
     reduceTransparencyOverride ?? (reduceTransparency || highContrast || liquidGlassMode === 'flat');
-  const resolvedIntensity = liquidGlassMode === 'full' ? intensity : liquidGlassMode === 'reduced' ? 0.35 : 0;
+  const resolvedIntensity =
+    effectiveReduceTransparency || forceFallback
+      ? 0
+      : liquidGlassMode === 'full'
+        ? intensity
+        : liquidGlassMode === 'reduced'
+          ? Math.min(0.38, intensity)
+          : 0;
+  const resolvedRadius = cornerRadius ?? DEFAULT_RADIUS_BY_VARIANT[variant];
+  const showSpecularHighlight = !effectiveReduceTransparency && !highContrast && liquidGlassMode !== 'flat';
 
   return (
     <BeunLiquidGlassView
       enabled={enabled}
       lensRect={lensRect}
-      cornerRadius={cornerRadius}
+      cornerRadius={resolvedRadius}
       intensity={resolvedIntensity}
       theme={resolvedMode}
       tintColor={tintColor ?? colors.glass.tint}
@@ -63,7 +84,33 @@ export function GlassSurface({
       testID={testID}
       accessibilityLabel={accessibilityLabel}
     >
+      {showSpecularHighlight ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.specularRim,
+            {
+              borderRadius: resolvedRadius,
+              borderTopColor: colors.glass.highlight,
+            },
+          ]}
+        />
+      ) : null}
       {children}
     </BeunLiquidGlassView>
   );
 }
+
+const styles = StyleSheet.create({
+  specularRim: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: 0,
+    borderRightWidth: 0,
+    borderBottomWidth: 0,
+  },
+});

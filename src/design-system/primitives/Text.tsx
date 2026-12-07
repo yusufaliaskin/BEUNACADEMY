@@ -16,6 +16,7 @@ export type TextColorTone =
   | 'muted'
   | 'inverse'
   | 'accent'
+  | 'brand'
   | 'onPrimary'
   | 'success'
   | 'warning'
@@ -62,6 +63,7 @@ export function Text({
     muted: colors.text.muted,
     inverse: colors.text.inverse,
     accent: colors.accent.primary,
+    brand: colors.brand.primary,
     onPrimary: colors.accent.onPrimary,
     success: colors.success,
     warning: colors.warning,

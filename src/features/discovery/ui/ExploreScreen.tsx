@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Dimensions, FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import type { UserId } from '@/contracts/models';
@@ -10,6 +10,7 @@ import type { PublicCatalogCourseSummary, PublicCatalogRepository } from '@/feat
 import { useCatalogBrowse } from '@/features/courses/hooks/useCatalogBrowse';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
+import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
 import { useTabBarInset } from '@/design-system/navigation';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
@@ -21,6 +22,7 @@ import {
   EmptyState,
   ErrorState,
   Header,
+  Icon,
   IconButton,
   OfflineBanner,
   Screen,
@@ -30,14 +32,17 @@ import {
 } from '@/design-system/primitives';
 import { ExploreSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 import { CourseCard } from '@/design-system/learning';
-import { SPACING, getHorizontalPadding } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import {
   buildBookmarkLookup,
   createUiOperationId,
   DIFFICULTY_LABELS,
   getDefaultBookmarkRepo,
   getDefaultCatalogRepo,
+  getDistinctCategoryLabel,
+  isGridSpacerCell,
   isOfflineError,
+  padGridItems,
   SORT_LABELS,
 } from './catalogUiHelpers';
 import { FilterBottomSheet, type CatalogFilterState } from './FilterBottomSheet';
@@ -70,11 +75,12 @@ export function ExploreScreen({
   const routeSortRaw = pickParam(routeParams.sort);
   const routeDifficulty = routeDifficultyRaw === 'beginner' || routeDifficultyRaw === 'intermediate' || routeDifficultyRaw === 'advanced' ? routeDifficultyRaw : undefined;
   const routeSort = routeSortRaw === 'newest' || routeSortRaw === 'duration' || routeSortRaw === 'title' || routeSortRaw === 'liked' ? routeSortRaw : undefined;
-  const { columns, width } = useWindowSizeClass();
+  const { columns, gutter, isNarrow, isMediumOrLarger } = useWindowSizeClass();
+  const { colors } = useTheme();
   const { session } = useAuthGate();
   const online = useOnlineStatus();
   const accountId = accountIdOverride !== undefined ? accountIdOverride : (session?.user.id ?? null);
-  const { tabBarHeight, safeBottomInset, scrollBottomPadding } = useTabBarInset();
+  const { scrollBottomPadding } = useTabBarInset();
 
   const appServices = useOptionalAppServices();
   const resolvedCatalogRepo = useMemo(
@@ -123,7 +129,8 @@ export function ExploreScreen({
     readonly scope: string;
     readonly cursor: string | null;
   } | null>(null);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>(() => (Dimensions.get('window').width < 600 ? 'list' : 'grid'));
+  const [viewModeOverride, setViewModeOverride] = useState<'grid' | 'list' | null>(null);
+  const viewMode: 'grid' | 'list' = viewModeOverride ?? (isMediumOrLarger ? 'grid' : 'list');
   const [filterSheetVisible, setFilterSheetVisible] = useState(false);
   const [sortSheetVisible, setSortSheetVisible] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState<string | null>(null);
@@ -175,6 +182,10 @@ export function ExploreScreen({
 
   const categories = browse.categoriesQuery.data ?? [];
   const numColumns = viewMode === 'grid' ? columns : 1;
+  const gridData = useMemo(
+    () => padGridItems(displayedItems, numColumns),
+    [displayedItems, numColumns],
+  );
   const activeFilterCount = [selectedCategoryId, filters.difficulty, filters.sort !== 'newest' ? filters.sort : null].filter(Boolean).length;
   const hasActiveFilters = activeFilterCount > 0;
 
@@ -257,13 +268,8 @@ export function ExploreScreen({
         rightSlot={
           <>
             <IconButton
-              name={viewMode === 'grid' ? 'list-outline' : 'grid-outline'}
-              accessibilityLabel={viewMode === 'grid' ? 'Liste görünümü' : 'Izgara görünümü'}
-              onPress={() => setViewMode((prev) => (prev === 'grid' ? 'list' : 'grid'))}
-              testID="explore-view-toggle"
-            />
-            <IconButton
               name="swap-vertical-outline"
+              variant="surface"
               accessibilityLabel="Sırala"
               selected={filters.sort !== DEFAULT_FILTERS.sort}
               onPress={() => setSortSheetVisible(true)}
@@ -272,14 +278,31 @@ export function ExploreScreen({
             <View style={styles.filterWrap}>
               <IconButton
                 name="options-outline"
+                variant="surface"
                 accessibilityLabel={hasActiveFilters ? `Filtrele, ${activeFilterCount} etkin filtre` : 'Filtrele'}
                 selected={hasActiveFilters}
                 onPress={() => setFilterSheetVisible(true)}
                 testID="explore-filter-button"
               />
               {hasActiveFilters ? (
-                <View style={styles.filterCount} testID="explore-filter-count">
-                  <Text variant="caption" style={styles.filterCountText}>{activeFilterCount}</Text>
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.filterCount,
+                    {
+                      backgroundColor: colors.primaryAction.background,
+                      borderColor: colors.canvas,
+                    },
+                  ]}
+                  testID="explore-filter-count"
+                >
+                  <Text
+                    variant="metadata"
+                    tabular
+                    style={[styles.filterCountText, { color: colors.primaryAction.foreground }]}
+                  >
+                    {activeFilterCount}
+                  </Text>
                 </View>
               ) : null}
             </View>
@@ -290,17 +313,29 @@ export function ExploreScreen({
       <OfflineBanner visible={showOfflineBanner} testID="explore-offline-banner" />
 
       {appServices?.learningPaths ? (
-        <Card style={styles.pathsCard} testID="explore-learning-paths-entry">
-          <View style={styles.pathsCopy}>
-            <Text variant="cardTitle">Öğrenme Yolları</Text>
-            <Text variant="caption" tone="secondary">
-              Kursları sıralı bir yolculuğa dönüştürün.
-            </Text>
+        <Card
+          style={[styles.pathsCard, isNarrow ? styles.pathsCardStacked : null]}
+          testID="explore-learning-paths-entry"
+        >
+          <View style={styles.pathsLeading}>
+            <View style={[styles.pathsIconBadge, { backgroundColor: colors.brand.soft }]}>
+              <Icon name="map-outline" size={20} color={colors.brand.primary} />
+            </View>
+            <View style={styles.pathsCopy}>
+              <Text variant="cardTitle" numberOfLines={1} ellipsizeMode="tail">
+                Öğrenme Yolları
+              </Text>
+              <Text variant="bodySmall" tone="secondary" numberOfLines={2}>
+                Kursları sıralı bir yolculuğa dönüştürün.
+              </Text>
+            </View>
           </View>
           <Button
             label="Yolları Gör"
             variant="secondary"
-            size="md"
+            size="sm"
+            trailingIcon="arrow-forward"
+            fullWidth={isNarrow}
             onPress={() => router.push('/learning-paths' as never)}
             testID="explore-learning-paths-button"
           />
@@ -310,7 +345,7 @@ export function ExploreScreen({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={[styles.chipsRow, { paddingRight: getHorizontalPadding(width) }]}
+        contentContainerStyle={[styles.chipsRow, { paddingRight: gutter }]}
       >
         <Chip
           label="Tümü"
@@ -337,8 +372,11 @@ export function ExploreScreen({
         />
       ) : null}
 
-      {filters.difficulty || filters.sort !== 'newest' ? (
-        <View style={styles.activeFiltersRow}>
+      <View style={styles.subToolbar}>
+        <View style={styles.subToolbarMeta}>
+          <Text variant="metadata" tone="secondary" tabular>
+            {displayedItems.length > 0 ? `${displayedItems.length} kurs` : SORT_LABELS[filters.sort]}
+          </Text>
           {filters.difficulty ? (
             <Badge label={DIFFICULTY_LABELS[filters.difficulty]} tone="accent" />
           ) : null}
@@ -346,19 +384,24 @@ export function ExploreScreen({
             <Badge label={SORT_LABELS[filters.sort]} tone="neutral" />
           ) : null}
         </View>
-      ) : null}
+        <IconButton
+          name={viewMode === 'grid' ? 'list-outline' : 'grid-outline'}
+          variant="surface"
+          accessibilityLabel={viewMode === 'grid' ? 'Liste görünümü' : 'Izgara görünümü'}
+          onPress={() => setViewModeOverride(viewMode === 'grid' ? 'list' : 'grid')}
+          testID="explore-view-toggle"
+        />
+      </View>
     </View>
   );
 
   return (
     <Screen
       scroll={false}
-      tabBarHeight={tabBarHeight}
-      safeBottomInset={safeBottomInset}
       testID="tab-slot-explore"
     >
       {!online && displayedItems.length === 0 ? (
-        <View style={styles.loadingWrap}>
+        <View style={[styles.loadingWrap, { paddingBottom: scrollBottomPadding }]}>
           {renderHeaderControls()}
           <ErrorState
             message="İnternet bağlantısı yok. Bağlantı kurulduğunda kurslar yeniden yüklenecek."
@@ -369,12 +412,12 @@ export function ExploreScreen({
           />
         </View>
       ) : browse.coursesQuery.isLoading && displayedItems.length === 0 ? (
-        <View style={styles.loadingWrap}>
+        <View style={[styles.loadingWrap, { paddingBottom: scrollBottomPadding }]}>
           {renderHeaderControls()}
           <ExploreSkeleton />
         </View>
       ) : browse.coursesQuery.error && displayedItems.length === 0 ? (
-        <View style={styles.loadingWrap}>
+        <View style={[styles.loadingWrap, { paddingBottom: scrollBottomPadding }]}>
           {renderHeaderControls()}
           <ErrorState
             message={browse.coursesQuery.error.safeMessage || TR_STRINGS.common.errorFallback}
@@ -387,33 +430,46 @@ export function ExploreScreen({
       ) : (
         <FlatList
           key={`explore-${viewMode}-${numColumns}`}
-          data={displayedItems}
+          data={gridData}
           numColumns={numColumns}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(cell) => (isGridSpacerCell(cell) ? cell.key : cell.id)}
           ListHeaderComponent={renderHeaderControls}
           columnWrapperStyle={numColumns > 1 ? styles.columnGap : undefined}
           contentContainerStyle={[
             styles.listContent,
             { paddingBottom: scrollBottomPadding },
           ]}
-          renderItem={({ item }) => (
-            <View style={numColumns > 1 ? styles.gridItem : undefined}>
-              <CourseCard
-                courseId={item.id}
-                variant={viewMode}
-                title={item.title}
-                categoryName={item.category?.name}
-                categorySlug={item.category?.slug}
-                difficultyLabel={DIFFICULTY_LABELS[item.difficulty]}
-                coverUrl={item.coverUrl}
-                estimatedMinutes={item.estimatedMinutes}
-                bookmarked={Boolean(accountId && !activePublicCatalogRepo && bookmarkLookup.has(item.id))}
-                onPress={() => router.push(`/course/${activePublicCatalogRepo ? item.slug : item.id}`)}
-                onBookmarkPress={accountId && !activePublicCatalogRepo ? () => handleBookmarkPress(item) : undefined}
-                testID={`explore-course-${item.id}`}
-              />
-            </View>
-          )}
+          renderItem={({ item }) => {
+            if (isGridSpacerCell(item)) {
+              return (
+                <View
+                  style={styles.gridSpacer}
+                  pointerEvents="none"
+                  accessible={false}
+                  importantForAccessibility="no-hide-descendants"
+                />
+              );
+            }
+            return (
+              <View style={numColumns > 1 ? styles.gridItem : undefined}>
+                <CourseCard
+                  courseId={item.id}
+                  variant={viewMode}
+                  title={item.title}
+                  categoryName={getDistinctCategoryLabel(item.category?.name, item.title)}
+                  categorySlug={item.category?.slug ?? item.category?.name}
+                  difficultyLabel={DIFFICULTY_LABELS[item.difficulty]}
+                  coverUrl={item.coverUrl}
+                  estimatedMinutes={item.estimatedMinutes}
+                  bookmarked={Boolean(accountId && !activePublicCatalogRepo && bookmarkLookup.has(item.id))}
+                  onPress={() => router.push(`/course/${activePublicCatalogRepo ? item.slug : item.id}`)}
+                  onBookmarkPress={accountId && !activePublicCatalogRepo ? () => handleBookmarkPress(item) : undefined}
+                  style={viewMode === 'list' ? styles.listCard : styles.gridCard}
+                  testID={`explore-course-${item.id}`}
+                />
+              </View>
+            );
+          }}
           ListEmptyComponent={
             <EmptyState
               title={hasActiveFilters ? 'Uygun kurs bulunamadı' : 'Henüz kurs bulunmuyor'}
@@ -459,20 +515,44 @@ export function ExploreScreen({
         testID="explore-sort-sheet"
       >
         <View style={styles.sortOptions}>
-          {(['newest', 'duration', 'title', 'liked'] as const).map((sortOption) => (
-            <Chip
-              key={sortOption}
-              label={SORT_LABELS[sortOption]}
-              selected={filters.sort === sortOption}
-              onPress={() => {
-                const next = { ...filters, sort: sortOption };
-                setFilters(next);
-                syncFiltersToUrl(next);
-                setSortSheetVisible(false);
-              }}
-              testID={`explore-sort-${sortOption}`}
-            />
-          ))}
+          {(['newest', 'duration', 'title', 'liked'] as const).map((sortOption) => {
+            const isSelected = filters.sort === sortOption;
+            return (
+              <Pressable
+                key={sortOption}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: isSelected }}
+                onPress={() => {
+                  const next = { ...filters, sort: sortOption };
+                  setFilters(next);
+                  syncFiltersToUrl(next);
+                  setSortSheetVisible(false);
+                }}
+                testID={`explore-sort-${sortOption}`}
+                style={({ pressed }) => [
+                  styles.sortOptionRow,
+                  {
+                    backgroundColor: isSelected ? colors.accent.subtle : colors.surface,
+                    borderColor: isSelected ? colors.accent.primary : colors.border.subtle,
+                    opacity: pressed ? 0.8 : 1,
+                  },
+                ]}
+              >
+                <Text
+                  variant="label"
+                  tone={isSelected ? 'accent' : 'primary'}
+                  style={styles.sortOptionLabel}
+                >
+                  {SORT_LABELS[sortOption]}
+                </Text>
+                <Icon
+                  name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
+                  size={20}
+                  tone={isSelected ? 'accent' : 'muted'}
+                />
+              </Pressable>
+            );
+          })}
         </View>
       </BottomSheet>
 
@@ -489,51 +569,99 @@ export function ExploreScreen({
 }
 
 const styles = StyleSheet.create({
-  pathsCard: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  pathsCopy: { flex: 1, gap: 2 },
+  pathsCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.md,
+    borderRadius: RADIUS.row,
+    padding: SPACING.md,
+  },
+  pathsCardStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
+  pathsLeading: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  pathsIconBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pathsCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: SPACING.xs,
+  },
   controlsBlock: {
     gap: SPACING.md,
-    marginBottom: SPACING.md,
+    marginBottom: SPACING.sm,
   },
   filterWrap: {
     position: 'relative',
   },
-  sortOptions: {
+  subToolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+    minHeight: 44,
+  },
+  subToolbarMeta: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignItems: 'center',
     gap: SPACING.sm,
+  },
+  sortOptions: {
+    gap: SPACING.sm,
+  },
+  sortOptionRow: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.control,
+    borderWidth: BORDER_WIDTH.thin,
+  },
+  sortOptionLabel: {
+    flex: 1,
+    minWidth: 0,
   },
   filterCount: {
     position: 'absolute',
-    top: -2,
-    right: -2,
-    minWidth: 16,
-    height: 16,
-    paddingHorizontal: 3,
-    borderRadius: 8,
+    top: -3,
+    right: -3,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: SPACING.xs,
+    borderRadius: RADIUS.pill,
+    borderWidth: BORDER_WIDTH.thin,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#B51224',
   },
   filterCountText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    lineHeight: 12,
+    fontSize: 11,
+    lineHeight: 14,
     fontWeight: '700',
   },
   chipsRow: {
     gap: SPACING.sm,
   },
-  activeFiltersRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.xs,
-  },
   loadingWrap: {
     flex: 1,
-    gap: SPACING.md,
-  },
-  skeletonList: {
     gap: SPACING.md,
   },
   listContent: {
@@ -544,5 +672,16 @@ const styles = StyleSheet.create({
   },
   gridItem: {
     flex: 1,
+    minWidth: 0,
+  },
+  gridSpacer: {
+    flex: 1,
+    minWidth: 0,
+  },
+  listCard: {
+    minHeight: 100,
+  },
+  gridCard: {
+    minHeight: 260,
   },
 });

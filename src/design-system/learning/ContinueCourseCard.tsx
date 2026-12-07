@@ -1,11 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { Animated as RNAnimated, Pressable, StyleSheet, View } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import { Animated as RNAnimated, Platform, Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useLanguage } from '@/localization/languageStore';
 import { getLearningStrings } from '@/localization/learningStrings';
-import { ELEVATION, RADIUS, SPACING } from '@/design-system/tokens';
-import { usePressMotion } from '@/design-system/motion';
+import {
+  BORDER_WIDTH,
+  LAYOUT_SPACING,
+  RADIUS,
+  SPACING,
+  getElevationStyle,
+} from '@/design-system/tokens';
+import { useMotionConfig, usePressMotion } from '@/design-system/motion';
 import { Progress } from '@/design-system/primitives/Progress';
 import { Text } from '@/design-system/primitives/Text';
 import { CourseCover } from './CourseCover';
@@ -27,7 +33,7 @@ export interface ContinueCourseCardProps {
   readonly testID?: string;
 }
 
-const BASE_HEIGHT = 142;
+const BASE_HEIGHT = 168;
 const BASE_WIDTH = 268;
 
 /**
@@ -53,10 +59,10 @@ export function ContinueCourseCard({
   onPress,
   testID,
 }: ContinueCourseCardProps) {
-  const { colors, fontScale } = useTheme();
+  const { colors, resolvedMode, fontScale } = useTheme();
   const language = useLanguage();
   const strings = getLearningStrings(language);
-  const reduceMotion = useReducedMotion();
+  const { reduceMotion, durationFor } = useMotionConfig();
   const pressMotion = usePressMotion({ disabled: false });
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const [imageOpacity] = useState(() => new RNAnimated.Value(0));
@@ -68,7 +74,7 @@ export function ContinueCourseCard({
     : progressPercent > 0
       ? strings.continue
       : strings.start;
-  const height = Math.min(220, Math.round(BASE_HEIGHT + Math.max(0, fontScale - 1) * 48));
+  const minHeight = Math.min(220, Math.round(BASE_HEIGHT + Math.max(0, fontScale - 1) * 48));
   const lessonProgress =
     typeof totalLessons === 'number' && totalLessons > 0 && typeof completedLessons === 'number'
       ? strings.lessonsProgress(completedLessons, totalLessons)
@@ -77,6 +83,9 @@ export function ContinueCourseCard({
 
   useEffect(() => {
     imageOpacity.setValue(0);
+    return () => {
+      imageOpacity.stopAnimation();
+    };
   }, [resolvedCoverUrl, imageOpacity]);
 
   return (
@@ -87,19 +96,18 @@ export function ContinueCourseCard({
         onPressIn={pressMotion.onPressIn}
         onPressOut={pressMotion.onPressOut}
         accessibilityRole="button"
-        accessibilityLabel={strings.cardAccessibility(title, action, progressPercent)}
-        style={({ pressed }) => [
+        accessibilityLabel={Platform.OS === 'web' ? undefined : strings.cardAccessibility(title, action, progressPercent)}
+        style={[
           styles.card,
-          ELEVATION.subtle,
+          getElevationStyle('card', resolvedMode),
           {
-            height,
+            minHeight,
             backgroundColor: colors.surface,
             borderColor: colors.border.subtle,
-            opacity: pressed ? 0.9 : 1,
           },
         ]}
       >
-        <View style={styles.cover}>
+        <View aria-hidden={Platform.OS === 'web' ? true : undefined} style={styles.cover}>
           <CourseCover aspectRatio={1} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} compact />
           {showCoverImage && resolvedCoverUrl ? (
             <RNAnimated.Image
@@ -111,7 +119,11 @@ export function ContinueCourseCard({
                   imageOpacity.setValue(1);
                   return;
                 }
-                RNAnimated.timing(imageOpacity, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+                RNAnimated.timing(imageOpacity, {
+                  toValue: 1,
+                  duration: durationFor('contentReveal'),
+                  useNativeDriver: true,
+                }).start();
               }}
               onError={() => { imageOpacity.setValue(0); setFailedCoverUrl(resolvedCoverUrl); }}
             />
@@ -119,36 +131,40 @@ export function ContinueCourseCard({
         </View>
 
         <View style={styles.body}>
-          <Text variant="cardTitle" numberOfLines={2}>
-            {title}
-          </Text>
-          {secondaryLine ? (
-            <Text variant="caption" tone="secondary" numberOfLines={1}>
-              {secondaryLine}
+          <View style={styles.headerBlock}>
+            <Text variant="cardTitle" numberOfLines={2} ellipsizeMode="tail">
+              {title}
             </Text>
-          ) : null}
-
-          <View style={styles.progressBlock}>
-            <View style={styles.progressRow}>
-              {lessonProgress ? (
-                <Text variant="caption" tone="secondary" tabular numberOfLines={1}>
-                  {lessonProgress}
-                </Text>
-              ) : (
-                <View />
-              )}
-              <Text variant="caption" tone="accent" tabular>
-                {strings.percent(progressPercent)}
+            {secondaryLine ? (
+              <Text variant="caption" tone="secondary" numberOfLines={1} ellipsizeMode="tail">
+                {secondaryLine}
               </Text>
-            </View>
-            <Progress value={progressPercent} showPercent={false} height={4} />
+            ) : null}
           </View>
 
-          <View style={styles.footer}>
-            <View style={[styles.cta, { backgroundColor: colors.accent.fill }]}>
-              <Text variant="caption" style={{ color: colors.accent.onFill }}>
-                {action}
-              </Text>
+          <View style={styles.bottomSection}>
+            <View style={styles.progressBlock}>
+              <View style={styles.progressRow}>
+                {lessonProgress ? (
+                  <Text variant="metadata" tone="secondary" tabular numberOfLines={1}>
+                    {lessonProgress}
+                  </Text>
+                ) : (
+                  <View />
+                )}
+                <Text variant="metadata" tone="accent" tabular>
+                  {strings.percent(progressPercent)}
+                </Text>
+              </View>
+              <Progress value={progressPercent} showPercent={false} height={5} />
+            </View>
+
+            <View style={styles.footer}>
+              <View style={[styles.cta, { backgroundColor: colors.primaryAction.background }]}>
+                <Text variant="caption" style={{ color: colors.primaryAction.foreground, fontWeight: '600' }}>
+                  {action}
+                </Text>
+              </View>
             </View>
           </View>
         </View>
@@ -162,9 +178,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'stretch',
     gap: SPACING.md,
-    padding: SPACING.md,
-    borderWidth: 1,
-    borderRadius: RADIUS.row,
+    padding: LAYOUT_SPACING.cardPadding,
+    borderWidth: BORDER_WIDTH.thin,
+    borderRadius: RADIUS.card,
   },
   cover: {
     width: 72,
@@ -184,11 +200,19 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
     minWidth: 0,
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  headerBlock: {
     gap: 2,
   },
+  bottomSection: {
+    flexShrink: 0,
+    gap: SPACING.sm,
+  },
   progressBlock: {
-    marginTop: SPACING.xs,
-    gap: 4,
+    flexShrink: 0,
+    gap: SPACING.xs,
   },
   progressRow: {
     flexDirection: 'row',
@@ -197,13 +221,11 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   footer: {
-    flex: 1,
-    justifyContent: 'flex-end',
+    flexShrink: 0,
     alignItems: 'flex-start',
-    marginTop: SPACING.xs,
   },
   cta: {
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.control,
     paddingHorizontal: SPACING.md,
     paddingVertical: 6,
   },

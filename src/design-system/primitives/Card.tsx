@@ -1,7 +1,14 @@
 import React from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useTheme } from '@/providers/ThemeProvider';
-import { ELEVATION, RADIUS, SPACING } from '@/design-system/tokens';
+import { usePressMotion } from '@/design-system/motion';
+import {
+  BORDER_WIDTH,
+  LAYOUT_SPACING,
+  RADIUS,
+  getElevationStyle,
+} from '@/design-system/tokens';
 
 export interface CardProps {
   children: React.ReactNode;
@@ -22,15 +29,16 @@ export function Card({
   testID,
   style,
 }: CardProps) {
-  const { colors } = useTheme();
+  const { colors, resolvedMode } = useTheme();
+  const press = usePressMotion({ disabled: !onPress, pressedScale: 0.985, pressedOpacity: 0.94 });
 
   const baseStyle: ViewStyle = {
     backgroundColor: elevated ? colors.surfaceElevated : colors.surface,
     borderColor: colors.border.subtle,
-    borderWidth: 1,
+    borderWidth: BORDER_WIDTH.thin,
     borderRadius: RADIUS.card,
-    padding: padded ? SPACING.lg : 0,
-    ...(elevated ? ELEVATION.card : ELEVATION.subtle),
+    padding: padded ? LAYOUT_SPACING.cardPadding : 0,
+    ...getElevationStyle(elevated ? 'card' : 'subtle', resolvedMode),
   };
 
   if (!onPress) {
@@ -42,20 +50,19 @@ export function Card({
   }
 
   return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [
-        baseStyle,
-        styles.pressable,
-        { opacity: pressed ? 0.92 : 1 },
-        style,
-      ]}
-    >
-      {children}
-    </Pressable>
+    <Animated.View style={press.animatedStyle}>
+      <Pressable
+        testID={testID}
+        onPress={onPress}
+        onPressIn={press.onPressIn}
+        onPressOut={press.onPressOut}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        style={[baseStyle, styles.pressable, style]}
+      >
+        {children}
+      </Pressable>
+    </Animated.View>
   );
 }
 

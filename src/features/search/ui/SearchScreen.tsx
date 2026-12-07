@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import type { AppError } from '@/contracts/errors';
@@ -17,15 +17,20 @@ import {
 } from '@/features/search/recentSearchesStorage';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
+import { useTheme } from '@/providers/ThemeProvider';
 import { logSearchTerm } from '@/features/search/data/searchHistoryRepository';
 import { TR_STRINGS } from '@/localization';
+import { translateText, useLanguage } from '@/localization/languageStore';
+import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useTabBarInset } from '@/design-system/navigation';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import {
+  Button,
   Chip,
   EmptyState,
   ErrorState,
   Header,
+  Icon,
   OfflineBanner,
   Screen,
   SearchField,
@@ -34,12 +39,13 @@ import {
   Text,
 } from '@/design-system/primitives';
 import { CourseCard } from '@/design-system/learning';
-import { SPACING } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import {
   buildBookmarkLookup,
   createUiOperationId,
   getDefaultBookmarkRepo,
   getDefaultCatalogRepo,
+  getDistinctCategoryLabel,
   isOfflineError,
   DIFFICULTY_LABELS,
 } from '@/features/discovery/ui/catalogUiHelpers';
@@ -64,10 +70,14 @@ export function SearchScreen({
   isOffline = false,
 }: SearchScreenProps) {
   const router = useRouter();
+  const { colors } = useTheme();
+  const language = useLanguage();
+  const clearLabel = translateText(TR_STRINGS.common.clear, language);
+  const { gutter } = useWindowSizeClass();
   const { session } = useAuthGate();
   const accountId = accountIdOverride !== undefined ? accountIdOverride : (session?.user.id ?? null);
   const accountScopeKey = accountId ?? 'anonymous';
-  const { tabBarHeight, safeBottomInset, scrollBottomPadding } = useTabBarInset();
+  const { scrollBottomPadding } = useTabBarInset();
   const online = useOnlineStatus();
 
   const appServices = useOptionalAppServices();
@@ -231,11 +241,16 @@ export function SearchScreen({
     setSearchError(null);
   };
 
+  const hasActiveFilters = categoryFilter !== 'all' || difficultyFilter !== 'all';
+
+  const handleResetFilters = () => {
+    setCategoryFilter('all');
+    setDifficultyFilter('all');
+  };
+
   return (
     <Screen
       scroll={false}
-      tabBarHeight={tabBarHeight}
-      safeBottomInset={safeBottomInset}
       testID="tab-slot-search"
     >
       <View style={styles.topBlock}>
@@ -251,9 +266,27 @@ export function SearchScreen({
           placeholder="Kurs veya konu ara..."
           testID="search-input"
         />
+
         <View style={styles.filters}>
-          <Text variant="label" tone="secondary">Kategori filtresi</Text>
-          <View style={styles.recentChips}>
+          <View style={styles.filterHeaderRow}>
+            <Text variant="label" tone="secondary">Kategori filtresi</Text>
+            {hasActiveFilters ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${clearLabel}, ${translateText('Kategori filtresi', language)}`}
+                onPress={handleResetFilters}
+                style={({ pressed }) => [styles.inlineAction, pressed ? styles.inlineActionPressed : null]}
+                testID="search-reset-filters"
+              >
+                <Text variant="caption" tone="accent">{TR_STRINGS.common.clear}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={[styles.horizontalChips, { paddingRight: gutter }]}
+          >
             <Chip
               label="Tümü"
               selected={categoryFilter === 'all'}
@@ -269,10 +302,20 @@ export function SearchScreen({
                 testID={`search-filter-category-${category.slug}`}
               />
             ))}
-          </View>
+          </ScrollView>
+
           <Text variant="label" tone="secondary">Seviye</Text>
-          <View style={styles.recentChips}>
-            <Chip label="Tümü" selected={difficultyFilter === 'all'} onPress={() => setDifficultyFilter('all')} testID="search-filter-level-all" />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={[styles.horizontalChips, { paddingRight: gutter }]}
+          >
+            <Chip
+              label="Tümü"
+              selected={difficultyFilter === 'all'}
+              onPress={() => setDifficultyFilter('all')}
+              testID="search-filter-level-all"
+            />
             {(['beginner', 'intermediate', 'advanced'] as const).map((level) => (
               <Chip
                 key={level}
@@ -282,26 +325,34 @@ export function SearchScreen({
                 testID={`search-filter-level-${level}`}
               />
             ))}
-          </View>
+          </ScrollView>
         </View>
       </View>
 
       {!debouncedQuery ? (
-        <View style={styles.idleBlock}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.idleBlock, { paddingBottom: scrollBottomPadding }]}
+        >
           {recentSearches.length > 0 ? (
             <View style={styles.recentSection} testID="search-recent-section">
               <View style={styles.recentHeader}>
                 <Text variant="label" tone="secondary">
                   Son Aramalar
                 </Text>
-                <Chip
-                  label={TR_STRINGS.common.clear}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${clearLabel}, ${translateText('Son Aramalar', language)}`}
                   onPress={() => {
                     writeRecentSearches(accountScopeKey, []);
                     setRecentByAccount((prev) => ({ ...prev, [accountScopeKey]: [] }));
                   }}
+                  style={({ pressed }) => [styles.inlineAction, pressed ? styles.inlineActionPressed : null]}
                   testID="search-clear-recent"
-                />
+                >
+                  <Text variant="label" tone="accent">{TR_STRINGS.common.clear}</Text>
+                </Pressable>
               </View>
               <View style={styles.recentChips}>
                 {recentSearches.map((term) => (
@@ -319,32 +370,39 @@ export function SearchScreen({
             </View>
           ) : null}
 
-          {categoriesQuery.data && categoriesQuery.data.length > 0 ? (
-            <View style={styles.recentSection} testID="search-categories">
-              <Text variant="label" tone="secondary">Popüler kategoriler</Text>
-              <View style={styles.recentChips}>
-                {categoriesQuery.data.map((category) => (
-                  <Chip
-                    key={category.slug}
-                    label={category.name}
-                    onPress={() => router.push({ pathname: '/(tabs)/explore', params: { category: category.slug } })}
-                  />
-                ))}
-              </View>
+          <View
+            style={[
+              styles.idleHintCard,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border.subtle,
+              },
+            ]}
+            testID="search-empty-state"
+          >
+            <View style={[styles.idleIconBadge, { backgroundColor: colors.brand.soft }]}>
+              <Icon name="search-outline" size={24} color={colors.brand.primary} />
             </View>
-          ) : null}
-
-          <View style={styles.idleHint} testID="search-empty-state">
-            <Text variant="body" tone="secondary" align="center">
+            <Text variant="cardTitle" align="center">
+              Öğrenmek istediğiniz konuyu arayın
+            </Text>
+            <Text variant="bodySmall" tone="secondary" align="center" style={styles.idleHintText}>
               Kurs adı, kategori veya konu başlığı yazarak arayın.
             </Text>
+            <Button
+              label={TR_STRINGS.learning.exploreCourses}
+              variant="secondary"
+              size="sm"
+              onPress={() => router.push('/(tabs)/explore')}
+              testID="search-explore-cta"
+            />
           </View>
-        </View>
+        </ScrollView>
       ) : isSearching ? (
-        <View style={styles.skeletonList} testID="search-loading-skeleton">
-          <Skeleton height={84} />
-          <Skeleton height={84} />
-          <Skeleton height={84} />
+        <View style={[styles.skeletonList, { paddingBottom: scrollBottomPadding }]} testID="search-loading-skeleton">
+          <Skeleton height={100} radius={RADIUS.row} />
+          <Skeleton height={100} radius={RADIUS.row} />
+          <Skeleton height={100} radius={RADIUS.row} />
         </View>
       ) : searchError ? (
         <ErrorState
@@ -368,6 +426,11 @@ export function SearchScreen({
           data={results}
           keyExtractor={(item) => item.id}
           keyboardShouldPersistTaps="handled"
+          ListHeaderComponent={
+            <Text variant="metadata" tone="secondary" tabular style={styles.resultsCount}>
+              {results.length} sonuç
+            </Text>
+          }
           contentContainerStyle={[
             styles.resultsList,
             { paddingBottom: scrollBottomPadding },
@@ -377,8 +440,8 @@ export function SearchScreen({
               courseId={item.id}
               variant="list"
               title={item.title}
-              categoryName={item.category?.name}
-              categorySlug={item.category?.slug}
+              categoryName={getDistinctCategoryLabel(item.category?.name, item.title)}
+              categorySlug={item.category?.slug ?? item.category?.name}
               difficultyLabel={DIFFICULTY_LABELS[item.difficulty]}
               coverUrl={item.coverUrl}
               lessonCount={'lessonCount' in item ? item.lessonCount : null}
@@ -386,6 +449,7 @@ export function SearchScreen({
               bookmarked={bookmarkLookup.has(item.id)}
               onPress={() => router.push(`/course/${activePublicCatalogRepo ? item.slug : item.id}`)}
               onBookmarkPress={accountId && !activePublicCatalogRepo ? () => handleBookmarkPress(item) : undefined}
+              style={styles.resultCard}
               testID={`search-result-${item.id}`}
             />
           )}
@@ -406,18 +470,51 @@ export function SearchScreen({
 const styles = StyleSheet.create({
   topBlock: {
     gap: SPACING.md,
-    marginBottom: SPACING.md,
+    marginBottom: SPACING.sm,
   },
   filters: {
     gap: SPACING.sm,
   },
+  filterHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  horizontalChips: {
+    gap: SPACING.sm,
+    paddingVertical: SPACING.xs / 2,
+  },
+  inlineAction: {
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.xs,
+  },
+  inlineActionPressed: {
+    opacity: 0.72,
+  },
   idleBlock: {
     gap: SPACING.lg,
+    paddingTop: SPACING.xs,
   },
-  idleHint: {
-    paddingTop: SPACING.xl,
-    paddingHorizontal: SPACING.lg,
+  idleHintCard: {
     alignItems: 'center',
+    gap: SPACING.sm,
+    padding: SPACING.xl,
+    borderRadius: RADIUS.card,
+    borderWidth: BORDER_WIDTH.thin,
+  },
+  idleIconBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: SPACING.xs,
+  },
+  idleHintText: {
+    maxWidth: 320,
+    marginBottom: SPACING.xs,
   },
   recentSection: {
     gap: SPACING.sm,
@@ -426,6 +523,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: SPACING.sm,
   },
   recentChips: {
     flexDirection: 'row',
@@ -435,7 +533,13 @@ const styles = StyleSheet.create({
   skeletonList: {
     gap: SPACING.md,
   },
+  resultsCount: {
+    marginBottom: SPACING.xs,
+  },
   resultsList: {
     gap: SPACING.md,
+  },
+  resultCard: {
+    minHeight: 100,
   },
 });

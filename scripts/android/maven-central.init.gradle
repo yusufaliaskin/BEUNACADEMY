@@ -1,0 +1,18 @@
+// The alternate official Maven Central address is scoped to this Gradle invocation.
+def useAlternateCentral = { repositories ->
+    repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach { repository ->
+        if (repository.url?.host == "repo.maven.apache.org") {
+            repository.url = java.net.URI.create("https://repo1.maven.org/maven2/")
+        }
+    }
+}
+
+gradle.beforeSettings { settings ->
+    useAlternateCentral(settings.pluginManagement.repositories)
+    useAlternateCentral(settings.dependencyResolutionManagement.repositories)
+}
+
+gradle.beforeProject { project ->
+    useAlternateCentral(project.buildscript.repositories)
+    useAlternateCentral(project.repositories)
+}

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import {
   cancelAnimation,
   useSharedValue,
@@ -6,11 +6,11 @@ import {
   type SharedValue,
   type WithSpringConfig,
 } from 'react-native-reanimated';
-import { SPRING_PRESETS } from './springs';
+import { SPRING_PRESETS, type SpringPresetName } from './springs';
 import { useMotionConfig } from './useMotionConfig';
 
 export interface UseInterruptibleSpringOptions {
-  preset?: keyof typeof SPRING_PRESETS;
+  preset?: SpringPresetName;
   springConfig?: WithSpringConfig;
   reduceMotionOverride?: boolean;
   /**
@@ -73,8 +73,12 @@ export function useInterruptibleSpring(
     };
   }, [sharedValue]);
 
+  const cancel = useCallback(() => {
+    cancelAnimation(sharedValue);
+  }, [sharedValue]);
+
   return {
     sharedValue,
-    cancel: () => cancelAnimation(sharedValue),
+    cancel,
   };
 }

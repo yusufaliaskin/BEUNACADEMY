@@ -14,20 +14,27 @@ import {
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
-import { RADIUS, SPACING } from '@/design-system/tokens';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import {
   Badge,
   Button,
   Card,
+  Chip,
+  Divider,
   EmptyState,
   ErrorState,
   Header,
+  Icon,
   ListRow,
+  OfflineBanner,
   Screen,
   Snackbar,
   Text,
 } from '@/design-system/primitives';
 import { NotificationListSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
+
+type NotificationFilter = 'all' | 'unread';
 
 export interface NotificationsScreenProps {
   readonly notificationRepo?: SupabaseNotificationRepository;
@@ -42,6 +49,7 @@ export function NotificationsScreen({
 }: NotificationsScreenProps) {
   const router = useRouter();
   const { colors } = useTheme();
+  const online = useOnlineStatus();
   const { session } = useAuthGate();
   const accountId = accountIdProp !== undefined ? accountIdProp : (session?.user.id ?? null);
 
@@ -54,6 +62,7 @@ export function NotificationsScreen({
   const markReadMutation = useMarkNotificationRead(repo, accountId);
   const markAllMutation = useMarkAllNotificationsRead(repo, accountId);
 
+  const [filter, setFilter] = useState<NotificationFilter>('all');
   const [routeNotice, setRouteNotice] = useState<string | null>(null);
   const announcementsQuery = useQuery({
     queryKey: ['announcements', 'feed', accountId],
@@ -62,7 +71,12 @@ export function NotificationsScreen({
   });
   const announcements = announcementsQuery.data ?? [];
 
-  const items = notificationsQuery.data?.items ?? [];
+  const items = useMemo(() => notificationsQuery.data?.items ?? [], [notificationsQuery.data?.items]);
+  const unreadCount = useMemo(() => items.filter((i) => !i.read).length, [items]);
+  const filteredItems = useMemo(
+    () => (filter === 'unread' ? items.filter((i) => !i.read) : items),
+    [filter, items],
+  );
 
   const handlePressNotification = async (item: AppNotification) => {
     setRouteNotice(null);
@@ -98,16 +112,18 @@ export function NotificationsScreen({
         showBack
         onBack={() => router.back()}
         rightSlot={
-          items.some((i) => !i.read) ? (
+          unreadCount > 0 ? (
             <Button
               label="Tümünü Oku"
               variant="ghost"
-              size="md"
+              size="sm"
               onPress={() => markAllMutation.mutate()}
             />
           ) : undefined
         }
       />
+
+      <OfflineBanner visible={!online} />
 
       {!pushProviderAvailable ? (
         <View
@@ -116,11 +132,12 @@ export function NotificationsScreen({
             {
               backgroundColor: colors.surfaceMuted,
               borderColor: colors.border.subtle,
-              borderRadius: RADIUS.md,
+              borderRadius: RADIUS.row,
             },
           ]}
         >
-          <Text variant="caption" tone="secondary">
+          <Icon name="information-circle-outline" size={18} tone="secondary" />
+          <Text variant="caption" tone="secondary" style={styles.flex1}>
             Push bildirimleri bu cihazda etkin değil — bildirimler uygulama içinden güncellenir.
           </Text>
         </View>
@@ -129,17 +146,40 @@ export function NotificationsScreen({
       {announcements.length > 0 ? (
         <Card style={styles.card} testID="announcements-feed">
           <View style={styles.sectionHeader}>
-            <Text variant="sectionTitle">Duyurular</Text>
-            <Button label="Tümü" variant="ghost" size="md" onPress={() => router.push('/announcements' as never)} />
+            <View style={styles.sectionTitleRow}>
+              <View style={[styles.iconBadge, { backgroundColor: colors.brand.soft }]}>
+                <Icon name="megaphone-outline" size={16} color={colors.brand.primary} />
+              </View>
+              <Text variant="sectionTitle">Duyurular</Text>
+            </View>
+            <Button label="Tümü" variant="ghost" size="sm" onPress={() => router.push('/announcements' as never)} />
           </View>
-          {announcements.map((item) => (
-            <View key={item.id} style={styles.announcement}>
-              <Text variant="label">{item.title}</Text>
-              <Text variant="body" tone="secondary">{item.body}</Text>
-              <Text variant="caption" tone="muted">{item.createdAt.slice(0, 10)}</Text>
+          {announcements.map((item, idx) => (
+            <View key={item.id}>
+              {idx > 0 ? <Divider /> : null}
+              <View style={styles.announcement}>
+                <Text variant="label">{item.title}</Text>
+                <Text variant="body" tone="secondary">{item.body}</Text>
+                <Text variant="caption" tone="muted">{item.createdAt.slice(0, 10)}</Text>
+              </View>
             </View>
           ))}
         </Card>
+      ) : null}
+
+      {items.length > 0 ? (
+        <View style={styles.filterRow} testID="notifications-filter-row">
+          <Chip
+            label={`Tümü (${items.length})`}
+            selected={filter === 'all'}
+            onPress={() => setFilter('all')}
+          />
+          <Chip
+            label={`Okunmamış (${unreadCount})`}
+            selected={filter === 'unread'}
+            onPress={() => setFilter('unread')}
+          />
+        </View>
       ) : null}
 
       {notificationsQuery.isLoading ? (
@@ -155,26 +195,50 @@ export function NotificationsScreen({
           description="Yeni ders ve ilerleme bildirimleriniz burada listelenir."
           icon="notifications-outline"
         />
+      ) : filteredItems.length === 0 ? (
+        <EmptyState
+          title="Okunmamış bildirim yok"
+          description="Tüm bildirimlerinizi okudunuz."
+          icon="checkmark-circle-outline"
+          actionLabel="Tümünü Göster"
+          onAction={() => setFilter('all')}
+        />
       ) : (
-        <Card style={styles.card}>
-          {items.map((item) => (
-            <ListRow
-              key={item.id}
-              title={item.title}
-              subtitle={item.body ?? undefined}
-              trailing={
-                <View style={styles.notificationMeta}>
-                  <Badge
-                    label={item.read ? 'Okundu' : 'Yeni'}
-                    tone={item.read ? 'neutral' : 'accent'}
-                  />
-                  <Text variant="caption" tone="muted">
-                    {item.createdAt ? new Date(item.createdAt).toLocaleDateString('tr-TR') : ''}
-                  </Text>
-                </View>
-              }
-              onPress={() => void handlePressNotification(item)}
-            />
+        <Card style={styles.listCard}>
+          {filteredItems.map((item, idx) => (
+            <View key={item.id}>
+              {idx > 0 ? <Divider /> : null}
+              <ListRow
+                title={item.title}
+                subtitle={item.body ?? undefined}
+                leading={(
+                  <View
+                    style={[
+                      styles.iconBadge,
+                      { backgroundColor: item.read ? colors.surfaceMuted : colors.brand.soft },
+                    ]}
+                  >
+                    <Icon
+                      name={item.kind === 'course' ? 'book-outline' : 'notifications-outline'}
+                      size={18}
+                      color={item.read ? colors.text.secondary : colors.brand.primary}
+                    />
+                  </View>
+                )}
+                trailing={
+                  <View style={styles.notificationMeta}>
+                    <Badge
+                      label={item.read ? 'Okundu' : 'Yeni'}
+                      tone={item.read ? 'neutral' : 'accent'}
+                    />
+                    <Text variant="caption" tone="muted">
+                      {item.createdAt ? new Date(item.createdAt).toLocaleDateString('tr-TR') : ''}
+                    </Text>
+                  </View>
+                }
+                onPress={() => void handlePressNotification(item)}
+              />
+            </View>
           ))}
         </Card>
       )}
@@ -189,11 +253,31 @@ const styles = StyleSheet.create({
     gap: SPACING.lg,
   },
   infoBanner: {
-    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    borderWidth: BORDER_WIDTH.thin,
     padding: SPACING.md,
   },
+  flex1: { flex: 1 },
   card: {
     gap: SPACING.xs,
+  },
+  listCard: {
+    paddingVertical: SPACING.xs,
+    gap: 0,
+  },
+  filterRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
+  },
+  iconBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   announcement: {
     gap: SPACING.xs,
@@ -204,5 +288,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
   },
 });

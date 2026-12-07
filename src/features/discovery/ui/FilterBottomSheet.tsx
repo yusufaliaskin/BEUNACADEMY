@@ -45,6 +45,7 @@ function FilterSheetContent({
 
   const handleClear = () => {
     setDraftCategory(undefined);
+    setDraftDifficulty(undefined);
     onClear();
     onClose();
   };
@@ -103,6 +104,7 @@ function FilterSheetContent({
         <Button
           label={TR_STRINGS.common.clear}
           variant="secondary"
+          size="md"
           onPress={handleClear}
           testID="filter-clear-button"
           style={styles.actionButton}
@@ -110,6 +112,7 @@ function FilterSheetContent({
         <Button
           label="Uygula"
           variant="primary"
+          size="md"
           onPress={handleApply}
           testID="filter-apply-button"
           style={styles.actionButton}

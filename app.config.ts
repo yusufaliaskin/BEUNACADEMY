@@ -3,10 +3,10 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 // Duplicated intentionally: Expo transpiles only this entry file, so a relative
 // TypeScript import would fail at config load time. The runtime counterpart is
 // src/config/distributionCore.ts and the same cases are covered by tests.
-type DistributionChannel = 'development' | 'github' | 'play';
+type DistributionChannel = 'development' | 'github' | 'play' | 'internal';
 
 function resolveDistributionChannel(raw: string | undefined, isDevelopmentBuild: boolean): DistributionChannel {
-  if (raw === 'github' || raw === 'play') return raw;
+  if (raw === 'github' || raw === 'play' || raw === 'internal') return raw;
   if (raw === 'development') {
     if (!isDevelopmentBuild) throw new Error('EXPO_PUBLIC_DISTRIBUTION_CHANNEL=development is not allowed in a production build.');
     return 'development';
@@ -19,13 +19,18 @@ function isApkUpdateSupported(channel: DistributionChannel): boolean {
   return channel === 'development' || channel === 'github';
 }
 
-const APP_ENV = process.env.EXPO_PUBLIC_APP_ENV === 'production' ? 'production' : 'development';
+const rawAppEnv = process.env.EXPO_PUBLIC_APP_ENV;
+const APP_ENV = rawAppEnv === 'production' || rawAppEnv === 'staging' ? rawAppEnv : 'development';
 const DISTRIBUTION_CHANNEL = resolveDistributionChannel(
   process.env.EXPO_PUBLIC_DISTRIBUTION_CHANNEL,
   APP_ENV !== 'production',
 );
 if (APP_ENV === 'production' && DISTRIBUTION_CHANNEL === 'development') {
   throw new Error('APP_ENV=production requires a github or play distribution channel.');
+}
+const IS_INTERNAL_QA = DISTRIBUTION_CHANNEL === 'internal';
+if (IS_INTERNAL_QA && APP_ENV !== 'staging') {
+  throw new Error('The internal distribution channel requires APP_ENV=staging.');
 }
 // Google Play forbids self-updating binaries: the installer permission is removed
 // explicitly through blockedPermissions as well as omitted from permissions.
@@ -70,7 +75,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   version: '1.0.0',
   // Separate deep-link schemes prevent OAuth callbacks from crossing between the
   // development client and the standalone app. Standalone builds set APP_ENV=production.
-  scheme: APP_ENV === 'production' ? 'beunacademy' : 'beunacademy-dev',
+  scheme: IS_INTERNAL_QA ? 'beunacademy-qa' : APP_ENV === 'production' ? 'beunacademy' : 'beunacademy-dev',
   icon: './assets/brand/kurumsallogo-tr.png',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
@@ -109,6 +114,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ['expo-router', { root: './src/app' }],
     './plugins/with-release-signing.js',
     './plugins/with-dev-application-id.js',
+    './plugins/with-internal-qa.js',
     'expo-status-bar',
     ['expo-splash-screen', {
       backgroundColor: '#0B1530',

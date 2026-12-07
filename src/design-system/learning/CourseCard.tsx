@@ -1,10 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { Animated as RNAnimated, PixelRatio, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated as RNAnimated, PixelRatio, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
-import { ELEVATION, FIGMA_REFERENCE, RADIUS, SPACING } from '@/design-system/tokens';
-import { usePressMotion } from '@/design-system/motion';
+import {
+  BORDER_WIDTH,
+  FIGMA_REFERENCE,
+  LAYOUT_SPACING,
+  RADIUS,
+  SPACING,
+  getElevationStyle,
+} from '@/design-system/tokens';
+import { useMotionConfig, usePressMotion } from '@/design-system/motion';
 import { IconButton } from '@/design-system/primitives/IconButton';
 import { Progress } from '@/design-system/primitives/Progress';
 import { Text } from '@/design-system/primitives/Text';
@@ -77,7 +84,8 @@ export function CourseCard({
   testID,
   style,
 }: CourseCardProps) {
-  const { colors } = useTheme();
+  const { colors, resolvedMode } = useTheme();
+  const { reduceMotion, durationFor } = useMotionConfig();
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const pressMotion = usePressMotion({ disabled: !onPress });
   const [imageOpacity] = useState(() => new RNAnimated.Value(0));
@@ -92,7 +100,22 @@ export function CourseCard({
   const resolvedCoverUrl = courseCoverVariant(coverUrl, coverWidth);
   useEffect(() => {
     imageOpacity.setValue(0);
+    return () => {
+      imageOpacity.stopAnimation();
+    };
   }, [resolvedCoverUrl, imageOpacity]);
+
+  const fadeInCover = () => {
+    if (reduceMotion) {
+      imageOpacity.setValue(1);
+      return;
+    }
+    RNAnimated.timing(imageOpacity, {
+      toValue: 1,
+      duration: durationFor('contentReveal'),
+      useNativeDriver: true,
+    }).start();
+  };
 
   const showCoverImage = Boolean(resolvedCoverUrl && failedCoverUrl !== resolvedCoverUrl);
   const coverTestID = testID ? `${testID}-cover-image` : 'course-card-cover-image';
@@ -109,7 +132,7 @@ export function CourseCard({
       <Animated.View
         style={[
           styles.listOuter,
-          ELEVATION.subtle,
+          getElevationStyle('subtle', resolvedMode),
           {
             backgroundColor: colors.surface,
             borderColor: colors.border.subtle,
@@ -125,33 +148,33 @@ export function CourseCard({
           onPressIn={pressMotion.onPressIn}
           onPressOut={pressMotion.onPressOut}
           accessibilityRole="button"
-          accessibilityLabel={title}
-          style={({ pressed }) => [styles.listMain, { opacity: pressed ? 0.88 : 1 }]}
+          accessibilityLabel={Platform.OS === 'web' ? undefined : title}
+          style={styles.listMain}
         >
-          <View style={styles.listThumb}>
+          <View aria-hidden={Platform.OS === 'web' ? true : undefined} style={styles.listThumb}>
             <CourseCover aspectRatio={1} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} compact testID={`${coverTestID}-fallback`} />
             {showCoverImage && resolvedCoverUrl ? (
               <RNAnimated.Image
                 testID={coverTestID}
                 source={{ uri: resolvedCoverUrl }}
-                style={[{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: RADIUS.md, opacity: imageOpacity }]}
+                style={[styles.coverFill, { borderRadius: RADIUS.md, opacity: imageOpacity }]}
                 resizeMode="cover"
-                onLoad={() => RNAnimated.timing(imageOpacity, { toValue: 1, duration: 220, useNativeDriver: true }).start()}
+                onLoad={fadeInCover}
                 onError={() => { imageOpacity.setValue(0); setFailedCoverUrl(resolvedCoverUrl); }}
               />
             ) : null}
           </View>
           <View style={styles.listBody}>
             {categoryName ? (
-              <Text variant="caption" numberOfLines={1} style={{ color: colors.accent.secondary }}>
+              <Text variant="caption" numberOfLines={1} ellipsizeMode="tail" style={{ color: colors.accent.secondary }}>
                 {categoryName}
               </Text>
             ) : null}
-            <Text variant="cardTitle" numberOfLines={2}>
+            <Text variant="cardTitle" numberOfLines={2} ellipsizeMode="tail">
               {title}
             </Text>
             {metadata ? (
-              <Text variant="caption" tone="secondary" tabular>
+              <Text variant="metadata" tone="secondary" numberOfLines={1} ellipsizeMode="tail" tabular>
                 {metadata}
               </Text>
             ) : null}
@@ -159,7 +182,7 @@ export function CourseCard({
               <Progress value={progressPercent} showPercent height={6} />
             ) : null}
             {progressCaption ? (
-              <Text variant="caption" tone="secondary" numberOfLines={1} tabular>
+              <Text variant="caption" tone="secondary" numberOfLines={1} ellipsizeMode="tail" tabular>
                 {progressCaption}
               </Text>
             ) : null}
@@ -200,11 +223,11 @@ export function CourseCard({
     variant === 'rail'
       ? {
           width: FIGMA_REFERENCE.railCourseCard.width,
-          height: FIGMA_REFERENCE.railCourseCard.height + 80,
+          minHeight: FIGMA_REFERENCE.railCourseCard.height + 80,
         }
       : {
           flex: 1,
-          minHeight: 210,
+          minHeight: 220,
         };
 
   return (
@@ -212,7 +235,7 @@ export function CourseCard({
       style={[
         styles.cardOuter,
         cardSizeStyle,
-        ELEVATION.card,
+        getElevationStyle('card', resolvedMode),
         {
           backgroundColor: colors.surface,
           borderColor: colors.border.subtle,
@@ -228,19 +251,19 @@ export function CourseCard({
         onPressIn={pressMotion.onPressIn}
         onPressOut={pressMotion.onPressOut}
         accessibilityRole="button"
-        accessibilityLabel={title}
-        style={({ pressed }) => [styles.cardPressable, { opacity: pressed ? 0.9 : 1 }]}
+        accessibilityLabel={Platform.OS === 'web' ? undefined : title}
+        style={styles.cardPressable}
       >
-        <View style={styles.coverWrap}>
+        <View aria-hidden={Platform.OS === 'web' ? true : undefined} style={styles.coverWrap}>
           <View style={styles.coverInner}>
             <CourseCover aspectRatio={16 / 9} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} testID={`${coverTestID}-fallback`} />
             {showCoverImage && resolvedCoverUrl ? (
               <RNAnimated.Image
                 testID={coverTestID}
                 source={{ uri: resolvedCoverUrl }}
-                style={[{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: RADIUS.md, opacity: imageOpacity }]}
+                style={[styles.coverFill, { borderRadius: RADIUS.md, opacity: imageOpacity }]}
                 resizeMode="cover"
-                onLoad={() => RNAnimated.timing(imageOpacity, { toValue: 1, duration: 220, useNativeDriver: true }).start()}
+                onLoad={fadeInCover}
                 onError={() => { imageOpacity.setValue(0); setFailedCoverUrl(resolvedCoverUrl); }}
               />
             ) : null}
@@ -248,15 +271,15 @@ export function CourseCard({
         </View>
         <View style={styles.cardBody}>
           {categoryName ? (
-            <Text variant="caption" numberOfLines={1} style={{ color: colors.accent.secondary }}>
+            <Text variant="caption" numberOfLines={1} ellipsizeMode="tail" style={{ color: colors.accent.secondary }}>
               {categoryName}
             </Text>
           ) : null}
-          <Text variant="cardTitle" numberOfLines={2}>
+          <Text variant="cardTitle" numberOfLines={2} ellipsizeMode="tail">
             {title}
           </Text>
           {metadata ? (
-            <Text variant="caption" tone="secondary" tabular>
+            <Text variant="metadata" tone="secondary" numberOfLines={1} ellipsizeMode="tail" tabular>
               {metadata}
             </Text>
           ) : null}
@@ -264,7 +287,7 @@ export function CourseCard({
             <Progress value={progressPercent} showPercent height={6} />
           ) : null}
           {progressCaption ? (
-            <Text variant="caption" tone="secondary" numberOfLines={1} tabular>
+            <Text variant="caption" tone="secondary" numberOfLines={1} ellipsizeMode="tail" tabular>
               {progressCaption}
             </Text>
           ) : null}
@@ -304,7 +327,7 @@ export function CourseCard({
 
 const styles = StyleSheet.create({
   cardOuter: {
-    borderWidth: 1,
+    borderWidth: BORDER_WIDTH.thin,
     overflow: 'hidden',
   },
   cardPressable: {
@@ -316,6 +339,15 @@ const styles = StyleSheet.create({
   },
   coverInner: {
     width: '100%',
+    borderRadius: RADIUS.md,
+    overflow: 'hidden',
+  },
+  coverFill: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
   },
   coverImg: {
     width: '100%',
@@ -324,15 +356,16 @@ const styles = StyleSheet.create({
   },
   actionChip: {
     alignSelf: 'flex-start',
-    borderWidth: 1,
+    borderWidth: BORDER_WIDTH.thin,
     borderRadius: RADIUS.pill,
     paddingHorizontal: SPACING.md,
     paddingVertical: 5,
   },
   cardBody: {
-    padding: SPACING.md,
+    padding: LAYOUT_SPACING.cardPaddingCompact,
     gap: SPACING.xs,
     flex: 1,
+    minWidth: 0,
     justifyContent: 'space-between',
   },
   floatingActions: {
@@ -350,12 +383,13 @@ const styles = StyleSheet.create({
   listOuter: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    padding: SPACING.md,
+    borderWidth: BORDER_WIDTH.thin,
+    padding: LAYOUT_SPACING.cardPaddingCompact,
     gap: SPACING.sm,
   },
   listMain: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
@@ -368,6 +402,7 @@ const styles = StyleSheet.create({
   },
   listBody: {
     flex: 1,
+    minWidth: 0,
     gap: SPACING.xs,
   },
 });

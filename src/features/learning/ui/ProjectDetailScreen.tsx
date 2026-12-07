@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { AppError } from '@/contracts/errors';
 import type { MiniProject } from '@/features/learning/domain/studentExtrasTypes';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { Badge, Button, Card, ErrorState, Header, Icon, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
-import { RADIUS, SPACING } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
 
 const LEVELS: Record<string, string> = { beginner: 'Başlangıç', intermediate: 'Orta', advanced: 'İleri seviye' };
 
@@ -26,6 +27,7 @@ function CodeBlock({ code, language, testID }: { code: string; language: string;
 
 export function ProjectDetailScreen({ slug }: { slug: string }) {
   const router = useRouter();
+  const safeBottomInset = useSafeBottomInset();
   const queryClient = useQueryClient();
   const services = useOptionalAppServices();
   const { session } = useAuthGate();
@@ -62,16 +64,16 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
     onError: (error: AppError) => setMessage(error.safeMessage),
   });
 
-  const header = <Header title="Mini Proje" showBack onBack={() => router.back()} />;
+  const header = <Header title="Mini Proje" centerTitle showBack onBack={() => router.back()} />;
 
   if (!repo || !session) {
-    return <Screen scroll>{header}<ErrorState message="Mini proje ilerlemesi için giriş yapmanız gerekiyor." /></Screen>;
+    return <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} testID="project-detail-screen">{header}<ErrorState message="Mini proje ilerlemesi için giriş yapmanız gerekiyor." /></Screen>;
   }
   if (query.isLoading) {
-    return <Screen scroll>{header}<Skeleton height={120} /><Skeleton height={220} /></Screen>;
+    return <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} testID="project-detail-screen">{header}<Skeleton height={140} radius={RADIUS.card} /><Skeleton height={220} radius={RADIUS.card} /></Screen>;
   }
   if (query.error || !project) {
-    return <Screen scroll>{header}<ErrorState message={query.error?.safeMessage ?? 'Proje açılamadı.'} onRetry={() => void query.refetch()} /></Screen>;
+    return <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} testID="project-detail-screen">{header}<ErrorState message={query.error?.safeMessage ?? 'Proje açılamadı.'} onRetry={() => void query.refetch()} /></Screen>;
   }
 
   const checked = checkedOverride && checkedOverride.projectId === project.id
@@ -88,19 +90,26 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
   };
 
   return (
-    <Screen scroll testID="project-detail-screen">
+    <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} testID="project-detail-screen">
       {header}
-      <Card style={styles.hero}>
+      <Card elevated style={styles.hero}>
         <View style={styles.rowBetween}>
           <Badge label={LEVELS[project.level] ?? project.level} tone="neutral" />
-          <Text variant="caption" tone="secondary">~{project.estimatedMinutes} dk</Text>
+          <Text variant="caption" tone="secondary" tabular>~{project.estimatedMinutes} dk</Text>
         </View>
         <Text variant="pageTitle">{project.title}</Text>
         <Text variant="body" tone="secondary">{project.description}</Text>
-        {project.progress.completed ? <Badge label="Kendi beyanınızla tamamlandı" tone="success" icon="checkmark-circle" /> : null}
+        {project.progress.completed ? (
+          <View style={[styles.completedBanner, { backgroundColor: colors.successSubtle, borderColor: colors.success }]}>
+            <Icon name="checkmark-circle" size={18} tone="success" />
+            <Text variant="label" tone="success">Kendi beyanınızla tamamlandı</Text>
+          </View>
+        ) : null}
       </Card>
 
-      <Progress value={progressPercent} label="Tamamlanma kontrol listesi" showPercent testID="project-progress" />
+      <Card style={styles.section}>
+        <Progress value={progressPercent} label="Tamamlanma kontrol listesi" showPercent testID="project-progress" />
+      </Card>
 
       {project.goals.length > 0 ? (
         <Card style={styles.section}>
@@ -128,11 +137,13 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
           {(() => {
             const step = project.steps[Math.min(stepIndex, project.steps.length - 1)]!;
             return (
-              <View style={styles.step} testID={`project-step-${stepIndex}`}>
-                <Text variant="label" tone="muted">{String(stepIndex + 1).padStart(2, '0')}</Text>
+              <View style={[styles.step, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]} testID={`project-step-${stepIndex}`}>
+                <View style={[styles.stepBadge, { backgroundColor: colors.brand.soft }]}>
+                  <Text variant="label" tone="primary" tabular>{String(stepIndex + 1).padStart(2, '0')}</Text>
+                </View>
                 <View style={styles.flex1}>
                   <Text variant="label">{step.title}</Text>
-                  <Text variant="caption" tone="secondary">{step.description}</Text>
+                  <Text variant="bodySmall" tone="secondary">{step.description}</Text>
                 </View>
               </View>
             );
@@ -142,17 +153,21 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
               label="Önceki"
               variant="secondary"
               size="md"
+              leadingIcon="chevron-back"
               disabled={stepIndex === 0}
               onPress={() => setStepIndex((index) => Math.max(0, index - 1))}
               testID="project-step-prev"
+              style={styles.flex1}
             />
             <Button
               label={stepIndex >= project.steps.length - 1 ? 'Son adım' : 'Sonraki'}
               variant="primary"
               size="md"
+              trailingIcon={stepIndex >= project.steps.length - 1 ? undefined : 'chevron-forward'}
               disabled={stepIndex >= project.steps.length - 1}
               onPress={() => setStepIndex((index) => Math.min(project.steps.length - 1, index + 1))}
               testID="project-step-next"
+              style={styles.flex1}
             />
           </View>
         </Card>
@@ -213,7 +228,15 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
               accessibilityState={{ checked: isChecked }}
               aria-checked={isChecked}
               accessibilityLabel={item}
-              style={[styles.checkRow, { borderColor: colors.border.subtle, minHeight: 44 }]}
+              style={({ pressed }) => [
+                styles.checkRow,
+                {
+                  borderColor: isChecked ? colors.success : colors.border.subtle,
+                  backgroundColor: isChecked ? colors.successSubtle : colors.surface,
+                  minHeight: Math.max(48, getMinTouchTarget()),
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}
               testID={`project-check-${index}`}
             >
               <Icon name={isChecked ? 'checkmark-circle' : 'ellipse-outline'} size={20} tone={isChecked ? 'success' : 'muted'} />
@@ -254,14 +277,46 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
 }
 
 const styles = StyleSheet.create({
-  hero: { gap: SPACING.sm },
+  hero: { gap: SPACING.md },
   section: { gap: SPACING.sm },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
-  step: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },
-  hintRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.xs },
-  stepNav: { flexDirection: 'row', gap: SPACING.sm, flexWrap: 'wrap' },
-  codeBlock: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACING.sm, gap: SPACING.xs },
+  completedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
+    borderWidth: BORDER_WIDTH.thin,
+  },
+  step: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SPACING.sm,
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    borderWidth: BORDER_WIDTH.hairline,
+  },
+  stepBadge: {
+    minWidth: 32,
+    height: 32,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.xs,
+  },
+  hintRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },
+  stepNav: { flexDirection: 'row', gap: SPACING.sm },
+  codeBlock: { borderWidth: BORDER_WIDTH.thin, borderRadius: RADIUS.md, padding: SPACING.md, gap: SPACING.xs },
   codeText: { fontFamily: 'monospace', fontSize: 13, lineHeight: 19 },
-  checkRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: SPACING.xs },
-  flex1: { flex: 1 },
+  checkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    borderWidth: BORDER_WIDTH.thin,
+    borderRadius: RADIUS.control,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+  },
+  flex1: { flex: 1, minWidth: 0 },
 });

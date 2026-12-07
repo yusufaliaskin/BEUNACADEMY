@@ -1,7 +1,13 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
-import { RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import {
+  BORDER_WIDTH,
+  RADIUS,
+  SPACING,
+  getElevationStyle,
+  getMinTouchTarget,
+} from '@/design-system/tokens';
 import { Text } from './Text';
 
 export interface SegmentOption<T extends string> {
@@ -27,7 +33,11 @@ export function Segment<T extends string>({
 }: SegmentProps<T>) {
   const { colors, resolvedMode } = useTheme();
   const minTarget = getMinTouchTarget();
-  const selectedBackground = resolvedMode === 'dark' ? colors.surfaceElevated : colors.surface;
+  const isDark = resolvedMode === 'dark';
+  const trackBackground = isDark ? colors.canvas : colors.surfaceMuted;
+  const selectedBackground = isDark ? colors.surfaceElevated : colors.surface;
+  const selectedBorder = isDark ? colors.border.strong : colors.border.subtle;
+  const activeElevation = getElevationStyle('subtle', resolvedMode);
   const scrollable = options.length > SCROLLABLE_OPTION_THRESHOLD;
 
   const track = (
@@ -37,7 +47,7 @@ export function Segment<T extends string>({
       style={[
         styles.container,
         {
-          backgroundColor: colors.surfaceMuted,
+          backgroundColor: trackBackground,
           borderRadius: RADIUS.control,
           borderColor: colors.border.subtle,
         },
@@ -55,10 +65,13 @@ export function Segment<T extends string>({
             style={({ pressed }) => [
               styles.option,
               scrollable ? styles.optionIntrinsic : styles.optionFlex,
+              selected ? activeElevation : null,
               {
                 minHeight: minTarget,
                 borderRadius: RADIUS.control - 2,
                 backgroundColor: selected ? selectedBackground : 'transparent',
+                borderWidth: selected ? BORDER_WIDTH.thin : 0,
+                borderColor: selected ? selectedBorder : 'transparent',
                 opacity: pressed ? 0.85 : 1,
               },
             ]}
@@ -67,7 +80,10 @@ export function Segment<T extends string>({
               variant="label"
               tone={selected ? 'primary' : 'secondary'}
               numberOfLines={scrollable ? 1 : 2}
-              style={styles.optionLabel}
+              style={[
+                styles.optionLabel,
+                selected ? styles.optionLabelSelected : styles.optionLabelIdle,
+              ]}
             >
               {option.label}
             </Text>
@@ -95,7 +111,7 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     padding: SPACING.xs,
-    borderWidth: 1,
+    borderWidth: BORDER_WIDTH.thin,
     gap: SPACING.xs,
   },
   scrollContent: {
@@ -115,5 +131,11 @@ const styles = StyleSheet.create({
   },
   optionLabel: {
     textAlign: 'center',
+  },
+  optionLabelSelected: {
+    fontWeight: '700',
+  },
+  optionLabelIdle: {
+    fontWeight: '500',
   },
 });

@@ -1,5 +1,5 @@
-export type DistributionChannel = 'development' | 'github' | 'play';
-export type AppEnvironment = 'development' | 'production';
+export type DistributionChannel = 'development' | 'github' | 'play' | 'internal';
+export type AppEnvironment = 'development' | 'staging' | 'production';
 
 /**
  * Fail-closed channel resolution shared by app.config.ts and the runtime bundle.
@@ -12,7 +12,7 @@ export function resolveDistributionChannel(
   raw: string | undefined,
   isDevelopmentBuild: boolean,
 ): DistributionChannel {
-  if (raw === 'github' || raw === 'play') return raw;
+  if (raw === 'github' || raw === 'play' || raw === 'internal') return raw;
   if (raw === 'development') {
     if (!isDevelopmentBuild) {
       throw new Error('EXPO_PUBLIC_DISTRIBUTION_CHANNEL=development is not allowed in a production build.');
@@ -26,6 +26,9 @@ export function resolveDistributionChannel(
 export function assertChannelMatchesAppEnv(channel: DistributionChannel, appEnv: AppEnvironment): void {
   if (appEnv === 'production' && channel === 'development') {
     throw new Error('APP_ENV=production requires a github or play distribution channel.');
+  }
+  if (channel === 'internal' && appEnv !== 'staging') {
+    throw new Error('The internal distribution channel requires APP_ENV=staging.');
   }
 }
 

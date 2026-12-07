@@ -9,7 +9,7 @@ import { publishAuthenticatedSession, useAuthGate } from '@/providers/AuthGateCo
 import { consumePendingProtectedPath } from '@/providers/AuthSceneBoundary';
 import { authCallbackUrl } from '@/services/auth/pkce';
 import { SPACING } from '@/design-system/tokens';
-import { Button, Card, ErrorState, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { BrandLogo, Button, Card, ErrorState, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { ResetPasswordScreen } from './ResetPasswordScreen';
 
 export interface AuthCallbackScreenProps {
@@ -107,8 +107,9 @@ export function AuthCallbackScreen({ authRepo, callbackUrl }: AuthCallbackScreen
         </View>
       ) : (
         <Card style={styles.loadingCard}>
+          <BrandLogo size={56} />
           <Skeleton height={20} width="75%" />
-          <Text variant="body" tone="secondary">
+          <Text variant="body" tone="secondary" align="center">
             Oturum bağlantısı doğrulanıyor…
           </Text>
         </Card>
@@ -124,7 +125,9 @@ const styles = StyleSheet.create({
     gap: SPACING.lg,
   },
   loadingCard: {
+    alignItems: 'center',
     gap: SPACING.md,
+    paddingVertical: SPACING.xl,
   },
   errorWrap: {
     gap: SPACING.md,

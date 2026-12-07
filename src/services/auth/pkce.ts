@@ -6,7 +6,8 @@ import { env } from '@/config/env';
  * otherwise OAuth callbacks can be delivered to the wrong installation.
  */
 export const AUTH_SCHEME =
-  env.EXPO_PUBLIC_APP_ENV === 'production' ? 'beunacademy' : 'beunacademy-dev';
+  process.env.EXPO_PUBLIC_DISTRIBUTION_CHANNEL === 'internal' ? 'beunacademy-qa' :
+    env.EXPO_PUBLIC_APP_ENV === 'production' ? 'beunacademy' : 'beunacademy-dev';
 
 export const ALLOWED_AUTH_CALLBACK_URL = `${AUTH_SCHEME}://auth/callback`;
 

@@ -18,8 +18,12 @@ import {
   Skeleton,
 } from '@/design-system/primitives';
 import { CategoryCard } from '@/design-system/learning';
-import { SPACING } from '@/design-system/tokens';
-import { getDefaultCatalogRepo } from '@/features/discovery/ui/catalogUiHelpers';
+import { RADIUS, SPACING } from '@/design-system/tokens';
+import {
+  getDefaultCatalogRepo,
+  isGridSpacerCell,
+  padGridItems,
+} from '@/features/discovery/ui/catalogUiHelpers';
 
 export interface CategoriesScreenProps {
   readonly publicCatalogRepo?: PublicCatalogRepository | null;
@@ -37,14 +41,22 @@ export function CategoriesScreen({
   const services = useOptionalAppServices();
   const { session } = useAuthGate();
   const accountId = accountIdOverride !== undefined ? accountIdOverride : (session?.user.id ?? null);
-  const { tabBarHeight, safeBottomInset, scrollBottomPadding } = useTabBarInset();
-  const { columns } = useWindowSizeClass();
+  const { scrollBottomPadding } = useTabBarInset();
+  const { isNarrow, isExpandedOrLarger } = useWindowSizeClass();
+  const numColumns = isNarrow ? 1 : isExpandedOrLarger ? 3 : 2;
 
   const publicRepo = publicCatalogRepo ?? services?.publicCatalog ?? null;
   const fallbackRepo = catalogRepo ?? services?.catalog ?? getDefaultCatalogRepo();
   const browse = useCatalogBrowse(publicRepo, fallbackRepo, { limit: 50, sort: 'title' }, true, accountId);
 
-  const categories = browse.categoriesQuery.data ?? [];
+  const categories = useMemo(
+    () => browse.categoriesQuery.data ?? [],
+    [browse.categoriesQuery.data],
+  );
+  const gridData = useMemo(
+    () => padGridItems(categories, numColumns),
+    [categories, numColumns],
+  );
   const courseCounts = useMemo(() => {
     const map = new Map<string, number>();
     for (const course of browse.coursesQuery.data?.items ?? []) {
@@ -58,13 +70,13 @@ export function CategoriesScreen({
   const isLoading = browse.categoriesQuery.isLoading || browse.coursesQuery.isLoading;
 
   return (
-    <Screen scroll={false} tabBarHeight={tabBarHeight} safeBottomInset={safeBottomInset} testID="categories-screen">
+    <Screen scroll={false} testID="categories-screen">
       <Header title="Kategoriler" subtitle="Tüm öğrenme alanları" showBack onBack={() => router.back()} />
       {isLoading ? (
-        <View testID="categories-loading" style={styles.list}>
-          <Skeleton height={64} />
-          <Skeleton height={64} />
-          <Skeleton height={64} />
+        <View testID="categories-loading" style={[styles.list, { paddingBottom: scrollBottomPadding }]}>
+          <Skeleton height={96} radius={RADIUS.row} />
+          <Skeleton height={96} radius={RADIUS.row} />
+          <Skeleton height={96} radius={RADIUS.row} />
         </View>
       ) : error && categories.length === 0 ? (
         <ErrorState
@@ -76,22 +88,34 @@ export function CategoriesScreen({
         />
       ) : (
         <FlatList
-          key={`categories-${columns}`}
-          data={categories}
-          keyExtractor={(item) => item.slug}
-          numColumns={2}
-          columnWrapperStyle={styles.columnGap}
+          key={`categories-${numColumns}`}
+          data={gridData}
+          keyExtractor={(cell) => (isGridSpacerCell(cell) ? cell.key : cell.slug)}
+          numColumns={numColumns}
+          columnWrapperStyle={numColumns > 1 ? styles.columnGap : undefined}
           contentContainerStyle={[styles.list, { paddingBottom: scrollBottomPadding }]}
-          renderItem={({ item }) => (
-            <View style={styles.item}>
-              <CategoryCard
-                title={item.name}
-                courseCount={courseCounts.get(item.slug) ?? 0}
-                onPress={() => router.push(`/category/${item.slug}`)}
-                testID={`categories-item-${item.slug}`}
-              />
-            </View>
-          )}
+          renderItem={({ item }) => {
+            if (isGridSpacerCell(item)) {
+              return (
+                <View
+                  style={styles.spacer}
+                  pointerEvents="none"
+                  accessible={false}
+                  importantForAccessibility="no-hide-descendants"
+                />
+              );
+            }
+            return (
+              <View style={numColumns > 1 ? styles.item : undefined}>
+                <CategoryCard
+                  title={item.name}
+                  courseCount={courseCounts.get(item.slug) ?? 0}
+                  onPress={() => router.push(`/category/${item.slug}`)}
+                  testID={`categories-item-${item.slug}`}
+                />
+              </View>
+            );
+          }}
           ListEmptyComponent={
             <EmptyState
               title="Kategori bulunamadı"
@@ -107,12 +131,17 @@ export function CategoriesScreen({
 
 const styles = StyleSheet.create({
   list: {
-    gap: SPACING.sm,
+    gap: SPACING.md,
   },
   columnGap: {
     gap: SPACING.md,
   },
   item: {
     flex: 1,
+    minWidth: 0,
+  },
+  spacer: {
+    flex: 1,
+    minWidth: 0,
   },
 });

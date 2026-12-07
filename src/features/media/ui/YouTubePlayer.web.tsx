@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { parseYouTubeVideoSource } from '../youtubeSource';
 import { buildNocookieEmbedUrl, canonicalYouTubeWatchUrl, isYouTubeVideoId } from '../youtubeEmbed';
 import { Text } from '@/design-system/primitives';
+import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import { useTheme } from '@/providers/ThemeProvider';
 
 type YouTubeState = 'loading' | 'unstarted' | 'buffering' | 'playing' | 'paused' | 'ended';
 type YouTubeError = { code: number; message: string };
@@ -133,6 +135,7 @@ export function YouTubePlayer({
   onError,
   testID = 'youtube-player',
 }: YouTubePlayerProps) {
+  const { colors } = useTheme();
   const parsedSource = sourceUrl ? parseYouTubeVideoSource(sourceUrl) : null;
   const videoId = isYouTubeVideoId(videoIdProp)
     ? videoIdProp.trim()
@@ -240,7 +243,7 @@ export function YouTubePlayer({
   return (
     <View testID={testID} style={styles.container}>
       {videoId && embedUrl ? (
-        <View style={styles.frame}>
+        <View style={[styles.frame, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
           <iframe
             key={`${videoId}:${retryNonce}`}
             ref={iframeRef}
@@ -256,7 +259,7 @@ export function YouTubePlayer({
         </View>
       ) : null}
 
-      <Text accessibilityLiveRegion="polite" style={styles.status}>
+      <Text accessibilityLiveRegion="polite" variant="caption" tone="secondary" style={styles.status}>
         {errorMessage ??
           (state === 'loading'
             ? 'YouTube oynatıcı yükleniyor…'
@@ -267,8 +270,21 @@ export function YouTubePlayer({
 
       {errorMessage && canonicalUrl ? (
         <View style={styles.actions}>
-          <Pressable accessibilityRole="link" accessibilityLabel="YouTube uygulamasında aç" onPress={openYouTube} style={styles.action}>
-            <Text style={styles.actionLabel}>YouTube’da Aç</Text>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="YouTube uygulamasında aç"
+            onPress={openYouTube}
+            style={({ pressed }) => [
+              styles.action,
+              {
+                backgroundColor: colors.primaryAction.background,
+                opacity: pressed ? 0.85 : 1,
+              },
+            ]}
+          >
+            <Text variant="button" style={{ color: colors.primaryAction.foreground }}>
+              YouTube’da Aç
+            </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -277,9 +293,19 @@ export function YouTubePlayer({
               setReportedError(null);
               setRetryNonce((value) => value + 1);
             }}
-            style={styles.action}
+            style={({ pressed }) => [
+              styles.action,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border.strong,
+                borderWidth: BORDER_WIDTH.thin,
+                opacity: pressed ? 0.85 : 1,
+              },
+            ]}
           >
-            <Text style={styles.actionLabel}>Yeniden Dene</Text>
+            <Text variant="button" tone="primary">
+              Yeniden Dene
+            </Text>
           </Pressable>
         </View>
       ) : null}
@@ -288,12 +314,26 @@ export function YouTubePlayer({
 }
 
 const iframeStyle: React.CSSProperties = { width: '100%', height: '100%', border: 0 };
+const minTarget = getMinTouchTarget();
 
 const styles = StyleSheet.create({
   container: { width: '100%', minWidth: 200 },
-  frame: { width: '100%', aspectRatio: 16 / 9, minWidth: 200, minHeight: 200, backgroundColor: '#000' },
-  status: { minHeight: 20, paddingTop: 6, color: '#50545A', fontSize: 13 },
-  actions: { flexDirection: 'row', gap: 12, paddingTop: 8 },
-  action: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 10, backgroundColor: '#F5F6F7' },
-  actionLabel: { color: '#9E1B32', fontWeight: '600' },
+  frame: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+    minWidth: 200,
+    minHeight: 180,
+    borderRadius: RADIUS.md,
+    borderWidth: BORDER_WIDTH.hairline,
+    overflow: 'hidden',
+  },
+  status: { minHeight: 20, paddingTop: SPACING.xs },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, paddingTop: SPACING.sm },
+  action: {
+    minHeight: minTarget,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.lg,
+    borderRadius: RADIUS.control,
+  },
 });

@@ -7,8 +7,8 @@ import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthReposit
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
-import { Button, Card, ErrorState, Header, PasswordField, Screen, Text } from '@/design-system/primitives';
-import { SPACING } from '@/design-system/tokens';
+import { Button, Card, ErrorState, Header, Icon, PasswordField, SafeKeyboardContainer, Screen, Text } from '@/design-system/primitives';
+import { RADIUS, SPACING } from '@/design-system/tokens';
 
 export interface ChangePasswordScreenProps {
   readonly authRepo?: AuthRepository;
@@ -102,9 +102,12 @@ export function ChangePasswordScreen({ authRepo }: ChangePasswordScreenProps) {
     return (
       <Screen scroll contentStyle={styles.container} testID="change-password-success">
         <Header title="Parola Değiştir" showBack onBack={() => router.back()} />
-        <Card style={styles.card}>
-          <Text variant="pageTitle">Parolanız güncellendi</Text>
-          <Text variant="body" tone="secondary">
+        <Card style={styles.successCard}>
+          <View style={[styles.successIcon, { backgroundColor: colors.successSubtle }]}>
+            <Icon name="checkmark" size={28} color={colors.success} />
+          </View>
+          <Text variant="pageTitle" align="center">Parolanız güncellendi</Text>
+          <Text variant="body" tone="secondary" align="center">
             Yeni parolanız kaydedildi. Güvenliğiniz için bu cihaz dışındaki oturumlar kapatıldı.
           </Text>
           <Button label="Ayarlara Dön" fullWidth size="lg" onPress={() => router.back()} testID="change-password-done" />
@@ -114,61 +117,69 @@ export function ChangePasswordScreen({ authRepo }: ChangePasswordScreenProps) {
   }
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="change-password-screen">
-      <Header title="Parola Değiştir" showBack onBack={() => router.back()} />
+    <SafeKeyboardContainer>
+      <Screen scroll contentStyle={styles.container} testID="change-password-screen">
+        <Header title="Parola Değiştir" showBack onBack={() => router.back()} />
 
-      <Card style={styles.card}>
-        <Text variant="body" tone="secondary">
-          Güvenli doğrulama için önce mevcut parolanızı girin. Yeni parola en az {MIN_PASSWORD_LENGTH} karakter olmalıdır.
-        </Text>
-        <PasswordField
-          label="Mevcut Parola"
-          value={currentPassword}
-          onChangeText={setCurrentPassword}
-          autoComplete="current-password"
-          textContentType="password"
-          testID="change-password-current"
-        />
-        <PasswordField
-          label="Yeni Parola"
-          value={newPassword}
-          onChangeText={setNewPassword}
-          autoComplete="new-password"
-          textContentType="newPassword"
-          testID="change-password-new"
-        />
-        <PasswordField
-          label="Yeni Parola Tekrarı"
-          value={confirmPassword}
-          onChangeText={setConfirmPassword}
-          autoComplete="new-password"
-          textContentType="newPassword"
-          onSubmitEditing={() => void handleSubmit()}
-          testID="change-password-confirm"
-        />
-        {validationError ? (
-          <Text variant="caption" style={{ color: colors.danger }} testID="change-password-validation">
-            {validationError}
+        <Card style={styles.card}>
+          <Text variant="body" tone="secondary">
+            Güvenli doğrulama için önce mevcut parolanızı girin. Yeni parola en az {MIN_PASSWORD_LENGTH} karakter olmalıdır.
           </Text>
-        ) : null}
-        {errorMessage ? (
-          <View testID="change-password-error">
-            <Text variant="caption" style={{ color: colors.danger }}>
-              {errorMessage}
+          <PasswordField
+            label="Mevcut Parola"
+            placeholder="Mevcut parolanızı girin"
+            value={currentPassword}
+            onChangeText={setCurrentPassword}
+            autoComplete="current-password"
+            textContentType="password"
+            reserveMessageSpace
+            testID="change-password-current"
+          />
+          <PasswordField
+            label="Yeni Parola"
+            placeholder="En az 8 karakter"
+            value={newPassword}
+            onChangeText={setNewPassword}
+            autoComplete="new-password"
+            textContentType="newPassword"
+            reserveMessageSpace
+            testID="change-password-new"
+          />
+          <PasswordField
+            label="Yeni Parola Tekrarı"
+            placeholder="Yeni parolanızı tekrar girin"
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            autoComplete="new-password"
+            textContentType="newPassword"
+            onSubmitEditing={() => void handleSubmit()}
+            reserveMessageSpace
+            testID="change-password-confirm"
+          />
+          {validationError ? (
+            <Text variant="caption" tone="danger" testID="change-password-validation">
+              {validationError}
             </Text>
-          </View>
-        ) : null}
-        <Button
-          label="Parolayı Güncelle"
-          size="lg"
-          fullWidth
-          disabled={!canSubmit}
-          loading={saving}
-          onPress={() => void handleSubmit()}
-          testID="change-password-submit"
-        />
-      </Card>
-    </Screen>
+          ) : null}
+          {errorMessage ? (
+            <View testID="change-password-error">
+              <Text variant="caption" tone="danger" accessibilityRole="alert">
+                {errorMessage}
+              </Text>
+            </View>
+          ) : null}
+          <Button
+            label="Parolayı Güncelle"
+            size="lg"
+            fullWidth
+            disabled={!canSubmit}
+            loading={saving}
+            onPress={() => void handleSubmit()}
+            testID="change-password-submit"
+          />
+        </Card>
+      </Screen>
+    </SafeKeyboardContainer>
   );
 }
 
@@ -178,5 +189,17 @@ const styles = StyleSheet.create({
   },
   card: {
     gap: SPACING.md,
+  },
+  successCard: {
+    alignItems: 'center',
+    gap: SPACING.md,
+    paddingVertical: SPACING.xl,
+  },
+  successIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

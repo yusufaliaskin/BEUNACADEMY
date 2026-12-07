@@ -12,8 +12,9 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
+import { translateText, useLanguage } from '@/localization/languageStore';
 import { Icon, Text } from '@/design-system/primitives';
-import { ELEVATION, RADIUS, SPACING, Z_INDEX } from '@/design-system/tokens';
+import { getElevationStyle, RADIUS, SPACING, Z_INDEX } from '@/design-system/tokens';
 import { useInterruptibleSpring } from '@/design-system/motion';
 import { GlassSurface } from './GlassSurface';
 import { BEUN_TABS, getTabDisplayLabel, type BeunTabDefinition } from './tabsConfig';
@@ -40,6 +41,7 @@ export function FloatingCapsuleTabBar({
   glassEnabled = false,
 }: FloatingCapsuleTabBarProps) {
   const { colors, resolvedMode } = useTheme();
+  const language = useLanguage();
   const insets = useSafeAreaInsets();
   const { width: viewportWidth, fontScale, isShortLandscape } = useWindowSizeClass();
   const [keyboardVisible, setKeyboardVisible] = useState(false);
@@ -96,8 +98,15 @@ export function FloatingCapsuleTabBar({
 
   const capsuleHeight = isShortLandscape ? 52 : FLOATING_TAB_BAR_HEIGHT;
   const lensHeight = capsuleHeight - lensInset * 2;
-  const lensTint =
-    resolvedMode === 'dark' ? 'rgba(255,123,134,0.16)' : 'rgba(181,18,36,0.10)';
+  const lensTint = colors.glass.activeLensTint;
+  const lensBorder = colors.glass.activeLensBorder;
+  const glassElevation = getElevationStyle('glass', resolvedMode);
+  const bottomPadding =
+    insets.bottom > 0
+      ? insets.bottom + (isShortLandscape ? SPACING.xs : SPACING.sm)
+      : isShortLandscape
+        ? SPACING.xs
+        : FLOATING_TAB_BAR_BOTTOM_OFFSET;
   const shortLabels: Record<string, string> = {
     home: 'Ana',
     explore: 'Keşif',
@@ -131,16 +140,14 @@ export function FloatingCapsuleTabBar({
       style={[
         styles.wrapper,
         {
-          paddingBottom: Math.max(
-            insets.bottom,
-            isShortLandscape ? SPACING.xs : FLOATING_TAB_BAR_BOTTOM_OFFSET,
-          ),
+          paddingBottom: bottomPadding,
           paddingHorizontal: viewportWidth < 360 ? SPACING.md : SPACING.lg,
         },
       ]}
     >
       <GlassSurface
         enabled={glassEnabled}
+        variant="capsule"
         cornerRadius={RADIUS.pill}
         lensRect={{
           x: targetLensX,
@@ -151,10 +158,10 @@ export function FloatingCapsuleTabBar({
         }}
         style={[
           styles.capsule,
-          ELEVATION.elevated,
+          glassElevation,
           {
             height: capsuleHeight,
-            borderColor: colors.border.subtle,
+            borderColor: colors.glass.edge,
           },
         ]}
       >
@@ -165,6 +172,7 @@ export function FloatingCapsuleTabBar({
         >
           <Animated.View
             pointerEvents="none"
+            aria-hidden
             testID="beun-tab-bar-lens"
             style={[
               styles.activeLens,
@@ -173,6 +181,7 @@ export function FloatingCapsuleTabBar({
                 width: lensBaseWidth,
                 transformOrigin: 'left',
                 backgroundColor: lensTint,
+                borderColor: lensBorder,
               },
               lensAnimatedStyle,
             ]}
@@ -198,6 +207,11 @@ export function FloatingCapsuleTabBar({
               options?.tabBarAccessibilityLabel ??
               tabDef?.accessibilityLabel ??
               displayLabel;
+            const visibleName = translateText(renderedLabel, language);
+            const fullName = translateText(accessibilityLabel, language);
+            const webName = fullName === visibleName || fullName.startsWith(`${visibleName} `)
+              ? fullName
+              : `${visibleName}, ${fullName}`;
 
             const iconName = tabDef
               ? isFocused
@@ -230,7 +244,7 @@ export function FloatingCapsuleTabBar({
                 testID={`tab-item-${route.name}`}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: isFocused }}
-                accessibilityLabel={accessibilityLabel}
+                accessibilityLabel={Platform.OS === 'web' ? webName : accessibilityLabel}
                 focusable
                 onFocus={() => setFocusedTab(index)}
                 onBlur={() => setFocusedTab((current) => (current === index ? null : current))}
@@ -304,13 +318,15 @@ const styles = StyleSheet.create({
     left: 0,
     top: SPACING.sm,
     borderRadius: RADIUS.pill,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   tabItem: {
     flex: 1,
+    minWidth: 0,
     minHeight: Platform.OS === 'ios' ? 44 : 48,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: 3,
     paddingHorizontal: 2,
   },
   tabLabel: {

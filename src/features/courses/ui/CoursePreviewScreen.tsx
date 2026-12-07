@@ -16,6 +16,7 @@ import {
   getDefaultCatalogRepo,
 } from '@/features/discovery/ui/catalogUiHelpers';
 import { useAuthGate } from '@/providers/AuthGateContext';
+import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
 import {
   Badge,
@@ -24,6 +25,7 @@ import {
   EmptyState,
   ErrorState,
   Header,
+  Icon,
   OfflineBanner,
   Screen,
   Skeleton,
@@ -33,7 +35,7 @@ import { CourseCover, getSubjectVisual } from '@/design-system/learning';
 import { CourseLikeButton } from '@/design-system/learning/CourseLikeButton';
 import { useCourseLikeState } from '@/design-system/learning/CourseLikeContext';
 import { courseCoverVariant } from '@/design-system/learning/courseCoverVariants';
-import { RADIUS, SPACING } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 
 function isNetworkFailure(error: Error | null): boolean {
   return error instanceof AppError && error.code === 'NETWORK';
@@ -50,6 +52,7 @@ export interface CoursePreviewScreenProps {
  */
 export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenProps) {
   const router = useRouter();
+  const { colors } = useTheme();
   const { session } = useAuthGate();
   const services = useOptionalAppServices();
   const repo: PublicCatalogRepository = previewRepo ?? services?.publicCatalog ?? new SharedPublicCatalogRepository();
@@ -116,9 +119,9 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
 
       {courseQuery.isLoading ? (
         <View style={styles.skeleton} testID="course-preview-loading">
-          <Skeleton height={180} />
-          <Skeleton height={32} width="70%" />
-          <Skeleton height={120} />
+          <Skeleton height={180} radius={RADIUS.card} />
+          <Skeleton height={32} width="70%" radius={RADIUS.sm} />
+          <Skeleton height={120} radius={RADIUS.card} />
         </View>
       ) : courseQuery.error ? (
         <ErrorState
@@ -136,17 +139,21 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
         />
       ) : (
         <>
-          <View style={styles.coverWrap}>
+          <View style={[styles.coverWrap, { borderColor: colors.border.subtle }]}>
+            <CourseCover
+              aspectRatio={16 / 9}
+              radius={RADIUS.card}
+              icon={getSubjectVisual(course.category?.name ?? course.title).icon}
+              tone={getSubjectVisual(course.category?.name ?? course.title).tone}
+            />
             {course.coverUrl ? (
               <Image
                 source={{ uri: courseCoverVariant(course.coverUrl, 960) ?? course.coverUrl }}
-                style={styles.cover}
+                style={styles.coverOverlay}
                 resizeMode="cover"
                 accessibilityLabel={course.title}
               />
-            ) : (
-              <CourseCover aspectRatio={16 / 9} radius={RADIUS.card} icon={getSubjectVisual(course.category?.name ?? course.title).icon} tone={getSubjectVisual(course.category?.name ?? course.title).tone} />
-            )}
+            ) : null}
           </View>
 
           <View style={styles.titleBlock}>
@@ -160,9 +167,17 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
           </View>
 
           <View style={styles.metaRow}>
-            <Badge label={DIFFICULTY_LABELS[course.difficulty]} tone="neutral" />
+            <View style={[styles.metaPill, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
+              <Icon name="speedometer-outline" size={13} tone="secondary" />
+              <Text variant="metadata" tone="secondary">{DIFFICULTY_LABELS[course.difficulty]}</Text>
+            </View>
             {course.estimatedMinutes ? (
-              <Badge label={TR_STRINGS.learning.durationMinutes(course.estimatedMinutes)} tone="neutral" />
+              <View style={[styles.metaPill, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
+                <Icon name="time-outline" size={13} tone="secondary" />
+                <Text variant="metadata" tone="secondary" tabular>
+                  {TR_STRINGS.learning.durationMinutes(course.estimatedMinutes)}
+                </Text>
+              </View>
             ) : null}
           </View>
 
@@ -180,10 +195,10 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
           ) : null}
 
           {previewQuery.data?.available && previewQuery.data.lesson ? (
-            <Card testID="course-preview-player">
-              <Text variant="sectionTitle">Örnek Ders</Text>
+            <Card style={styles.sampleCard} testID="course-preview-player">
+              <Text variant="metadata" tone="accent">Örnek Ders</Text>
               <Text variant="cardTitle">{previewQuery.data.lesson.title}</Text>
-              <Text variant="caption" tone="secondary">
+              <Text variant="caption" tone="secondary" tabular>
                 {TR_STRINGS.learning.durationMinutes(previewQuery.data.lesson.estimatedMinutes)} · Önizleme
               </Text>
             </Card>
@@ -215,11 +230,17 @@ const styles = StyleSheet.create({
   },
   coverWrap: {
     width: '100%',
+    aspectRatio: 16 / 9,
+    borderRadius: RADIUS.card,
+    borderWidth: BORDER_WIDTH.hairline,
     overflow: 'hidden',
   },
-  cover: {
-    width: '100%',
-    aspectRatio: 16 / 9,
+  coverOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     borderRadius: RADIUS.card,
   },
   titleBlock: {
@@ -228,7 +249,21 @@ const styles = StyleSheet.create({
   metaRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignItems: 'center',
     gap: SPACING.sm,
+  },
+  metaPill: {
+    minHeight: 28,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+    borderRadius: RADIUS.pill,
+    borderWidth: BORDER_WIDTH.thin,
+  },
+  sampleCard: {
+    gap: SPACING.xs,
   },
   blocks: {
     gap: SPACING.md,

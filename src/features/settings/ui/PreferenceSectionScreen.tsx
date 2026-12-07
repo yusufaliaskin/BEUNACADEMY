@@ -13,7 +13,8 @@ import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { persistThemePreference } from '@/providers/themePreferenceStorage';
 import { SPACING } from '@/design-system/tokens';
-import { Card, Header, ListRow, Screen, Segment, Skeleton, Switch, Text } from '@/design-system/primitives';
+import { Card, Divider, ErrorState, Header, ListRow, Screen, Segment, Skeleton, Switch, Text } from '@/design-system/primitives';
+import { SettingsIconBadge } from './SettingsIconBadge';
 
 export type PreferenceSection = 'appearance' | 'accessibility' | 'notifications' | 'learning';
 
@@ -73,7 +74,20 @@ export function PreferenceSectionScreen({
   return (
     <Screen scroll contentStyle={styles.container} testID={`settings-${section}-screen`}>
       <Header title={meta.title} subtitle={meta.description} showBack onBack={() => router.back()} />
-      {preferencesQuery.isLoading || !prefs ? <Skeleton height={160} /> : (
+      {preferencesQuery.isLoading ? (
+        <Card style={styles.card}>
+          <Skeleton height={44} />
+          <Skeleton height={44} />
+          <Skeleton height={44} />
+        </Card>
+      ) : preferencesQuery.isError ? (
+        <ErrorState
+          message={preferencesQuery.error.safeMessage}
+          onRetry={() => void preferencesQuery.refetch()}
+        />
+      ) : !prefs ? (
+        <Skeleton height={160} />
+      ) : (
         <>
           {section === 'appearance' ? (
             <Card style={styles.card}>
@@ -189,7 +203,13 @@ export function PreferenceSectionScreen({
                 }}
                 disabled={busy || !remindersAvailable}
               />
-              <ListRow title="Hatırlatıcı günleri ve saati" subtitle="Ayrıntılı planlama" onPress={() => router.push('/settings/reminders' as never)} />
+              <Divider />
+              <ListRow
+                title="Hatırlatıcı günleri ve saati"
+                subtitle="Ayrıntılı planlama"
+                leading={<SettingsIconBadge name="alarm-outline" />}
+                onPress={() => router.push('/settings/reminders' as never)}
+              />
             </Card>
           ) : null}
 
@@ -230,12 +250,41 @@ export function PreferenceSectionScreen({
                   onChange={(next) => persist({ defaultVideoSpeed: Number(next) })}
                 />
               </Card>
-              <Card style={styles.card}>
-                <ListRow title="Öğrenim takvimi" subtitle="Aylık plan ve tamamlanan dersler" onPress={() => router.push('/settings/calendar' as never)} />
-                <ListRow title="Çalışma planı" subtitle="Haftalık gün bazlı hedefler" onPress={() => router.push('/settings/study-plan' as never)} />
-                <ListRow title="Öğrenim geçmişi" subtitle="Son konumlar ve etkinlikler" onPress={() => router.push('/settings/history' as never)} />
-                <ListRow title="Öğrenim istatistikleri" subtitle="Gerçek ilerleme özeti" onPress={() => router.push('/settings/stats' as never)} />
-                <ListRow title="Kaydedilen dersler" subtitle="Ders okuyucuda kaydedilenler" onPress={() => router.push('/settings/saved-lessons' as never)} />
+              <Card style={styles.listCard}>
+                <ListRow
+                  title="Öğrenim takvimi"
+                  subtitle="Aylık plan ve tamamlanan dersler"
+                  leading={<SettingsIconBadge name="calendar-outline" />}
+                  onPress={() => router.push('/settings/calendar' as never)}
+                />
+                <Divider />
+                <ListRow
+                  title="Çalışma planı"
+                  subtitle="Haftalık gün bazlı hedefler"
+                  leading={<SettingsIconBadge name="flag-outline" />}
+                  onPress={() => router.push('/settings/study-plan' as never)}
+                />
+                <Divider />
+                <ListRow
+                  title="Öğrenim geçmişi"
+                  subtitle="Son konumlar ve etkinlikler"
+                  leading={<SettingsIconBadge name="time-outline" />}
+                  onPress={() => router.push('/settings/history' as never)}
+                />
+                <Divider />
+                <ListRow
+                  title="Öğrenim istatistikleri"
+                  subtitle="Gerçek ilerleme özeti"
+                  leading={<SettingsIconBadge name="stats-chart-outline" />}
+                  onPress={() => router.push('/settings/stats' as never)}
+                />
+                <Divider />
+                <ListRow
+                  title="Kaydedilen dersler"
+                  subtitle="Ders okuyucuda kaydedilenler"
+                  leading={<SettingsIconBadge name="bookmark-outline" />}
+                  onPress={() => router.push('/settings/saved-lessons' as never)}
+                />
               </Card>
             </>
           ) : null}
@@ -249,4 +298,5 @@ export function PreferenceSectionScreen({
 const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
   card: { gap: SPACING.md },
+  listCard: { paddingVertical: SPACING.xs, gap: 0 },
 });

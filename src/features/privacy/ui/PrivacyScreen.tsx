@@ -3,7 +3,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { getLanguage, translateText } from '@/localization/languageStore';
 import { useRouter } from 'expo-router';
 import { SPACING } from '@/design-system/tokens';
-import { Badge, Button, Card, ErrorState, Header, Screen, Skeleton, Switch, Text } from '@/design-system/primitives';
+import { Badge, Button, Card, Divider, ErrorState, Header, Screen, Skeleton, Switch, Text } from '@/design-system/primitives';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
@@ -134,10 +134,15 @@ export function PrivacyScreen() {
           </Card>
           <Card style={styles.card}>
             <Text variant="cardTitle">Taleplerim</Text>
-            {requests.length === 0 ? <Text variant="body" tone="secondary">Henüz bir veri talebiniz yok.</Text> : requests.map((item) => (
-              <View key={item.id} style={styles.row}>
-                <Text variant="body" style={styles.flex1}>{REQUEST_LABELS[item.requestType] ?? item.requestType}</Text>
-                <Badge label={STATUS_LABELS[item.status] ?? item.status} tone={item.status === 'completed' ? 'success' : 'neutral'} />
+            {requests.length === 0 ? (
+              <Text variant="body" tone="secondary">Henüz bir veri talebiniz yok.</Text>
+            ) : requests.map((item, idx) => (
+              <View key={item.id}>
+                {idx > 0 ? <Divider /> : null}
+                <View style={styles.row}>
+                  <Text variant="body" style={styles.flex1}>{REQUEST_LABELS[item.requestType] ?? item.requestType}</Text>
+                  <Badge label={STATUS_LABELS[item.status] ?? item.status} tone={item.status === 'completed' ? 'success' : 'neutral'} />
+                </View>
               </View>
             ))}
           </Card>
@@ -160,7 +165,7 @@ export function PrivacyScreen() {
 
 const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
-  card: { gap: SPACING.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  flex1: { flex: 1 },
+  card: { gap: SPACING.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.xs },
+  flex1: { flex: 1, minWidth: 0 },
 });

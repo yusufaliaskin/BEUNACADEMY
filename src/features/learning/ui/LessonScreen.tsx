@@ -55,14 +55,19 @@ import {
   CONTENT_REPORT_CATEGORIES,
   type ContentReportCategory,
 } from '@/features/learning/domain/studentExtrasTypes';
-import { SPACING } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { TR_STRINGS } from '@/localization';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { ThemeProvider, useTheme } from '@/providers/ThemeProvider';
 import type { ThemeColors } from '@/design-system/tokens';
-import { readingProviderPreference as readingProviderPreferenceFor, resolveReadingMode } from '@/features/learning/readingTheme';
+import {
+  SEPIA_READING_PALETTE,
+  readingProviderPreference as readingProviderPreferenceFor,
+  resolveReadingMode,
+} from '@/features/learning/readingTheme';
 
 const HIGHLIGHTABLE_TYPES = new Set([
   'heading', 'paragraph', 'markdown', 'callout', 'key_concept', 'warning', 'quote',
@@ -114,6 +119,7 @@ function LessonScreenContent({
 }: LessonScreenProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const metrics = useWindowSizeClass();
   const { resolvedMode } = useTheme();
   const { session } = useAuthGate();
   const online = useOnlineStatus();
@@ -121,6 +127,7 @@ function LessonScreenContent({
     accountIdOverride !== undefined ? accountIdOverride : (session?.user.id ?? null);
 
   const appServices = useOptionalAppServices();
+  const accountScope = appServices?.accountScope;
   const { scale: readingScale, setScale: setReadingScale } = useReadingScale(accountId);
   const { lineHeightScale: readingLineHeight, setLineHeightScale: setReadingLineHeight } = useReadingLineHeight(accountId);
   const [reportOpen, setReportOpen] = useState(false);
@@ -219,24 +226,32 @@ function LessonScreenContent({
   };
 
   useEffect(() => {
-    if (!notesOpen || !accountId) return;
+    if (!accountId || !lessonId) return;
     let active = true;
-    void getLessonNote(accountId, lessonId)
+    void getLessonNote(accountId, lessonId, accountScope)
       .then((existing) => {
         if (!active) return;
         setNote(existing);
         setNoteBody(existing?.body ?? '');
       })
-      .catch(() => { if (active) setNoteStatus('Not yüklenemedi.'); });
+      .catch(() => {
+        if (active && notesOpen) setNoteStatus('Not yüklenemedi.');
+      });
     return () => { active = false; };
-  }, [notesOpen, accountId, lessonId]);
+    }, [notesOpen, accountId, lessonId, accountScope]);
 
   const saveNote = async () => {
     if (!accountId || !noteBody.trim()) return;
     setNoteBusy(true);
     setNoteStatus(null);
     try {
-      const saved = await saveLessonNote({ userId: accountId, courseId: detail?.course.id ?? courseId, lessonId, body: noteBody.trim(), existing: note });
+      const saved = await saveLessonNote({
+        userId: accountId,
+        courseId: detail?.course.id ?? courseId,
+        lessonId,
+        body: noteBody.trim(),
+        existing: note,
+      }, accountScope);
       setNote(saved);
       setNoteStatus('Not kaydedildi.');
     } catch {
@@ -250,7 +265,7 @@ function LessonScreenContent({
     if (!accountId || !note) return;
     setNoteBusy(true);
     try {
-      await deleteLessonNote(accountId, note.id);
+      await deleteLessonNote(accountId, note.id, accountScope);
       setNote(null);
       setNoteBody('');
       setNoteStatus('Not silindi.');
@@ -312,15 +327,7 @@ function LessonScreenContent({
   // dark system fall back to a light reader surface with dark chrome tokens mixed in.
   const readingMode = resolveReadingMode(readingPreference, resolvedMode);
   const readingProviderPreference = readingProviderPreferenceFor(readingMode);
-  const readingOverrides = readingPreference === 'sepia'
-    ? {
-        canvas: '#F4ECD8',
-        surface: '#FBF3E3',
-        surfaceMuted: '#EFE4CC',
-        text: { primary: '#3E2F1C', secondary: '#6B5744', muted: '#8A7460', inverse: '#FFFFFF' },
-        border: { subtle: '#E0D2B8', strong: '#C9B896' },
-      }
-    : undefined;
+  const readingOverrides = readingPreference === 'sepia' ? SEPIA_READING_PALETTE : undefined;
   const showOfflineBanner = !online
     ? Boolean(detail)
     : isOffline || Boolean(session?.isOfflineCached) || isNetworkOrPendingError(detailQuery.error);
@@ -475,6 +482,11 @@ function LessonScreenContent({
   );
   const isCompleted = completedLocally || detail.progress?.status === 'completed';
   const isInProgress = startedLocally || detail.progress?.status === 'in_progress';
+  const isCompactPhone = metrics.width < 360;
+  const isCompactFooter = metrics.width < 430;
+  const minTarget = getMinTouchTarget();
+  const footerButtonHeight = Math.max(44, minTarget);
+  const hasNote = Boolean(note && note.body.trim().length > 0);
   const primaryLabel =
     detail.lesson.completionRule === 'quiz_pass'
       ? 'Sınava Geç'
@@ -488,27 +500,51 @@ function LessonScreenContent({
       overrides={readingOverrides}
       modeKey={`${readingPreference}:${readingProviderPreference}`}
     >
-    {(colors) => (
+    {(colors) => {
+      const surfaceBg = colors.surface ?? colors.surfaceElevated;
+      const neutralText = colors.text.secondary;
+      const brandSoftBg = colors.brand?.soft ?? colors.accent.subtle;
+      const brandPrimary = colors.brand.primary;
+      const successBg = colors.successSubtle ?? colors.accent.subtle;
+      const successFg = colors.success ?? colors.brand.primary;
+      const footerBottomPad = Math.max(insets.bottom, SPACING.md);
+      const scrollBottomClearance = footerBottomPad + footerButtonHeight + SPACING.xxxl;
+
+      return (
     <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="lesson-screen">
+      <View style={styles.scrollRegion}>
       <Screen
         scroll
         maxWidth="reading"
         edges={['top', 'left', 'right']}
-        safeBottomInset={insets.bottom + 84}
+        safeBottomInset={scrollBottomClearance}
       >
         <Header
           title="Ders Okuyucu"
+          centerTitle
           showBack
           onBack={() => router.back()}
           rightSlot={
-            <Button
-              label="Aa"
-              variant="ghost"
-              size="md"
+            <Pressable
+              testID="lesson-reading-settings"
+              accessibilityRole="button"
               accessibilityLabel="Okuma ayarları"
               onPress={() => setReadingOpen(true)}
-              testID="lesson-reading-settings"
-            />
+              style={({ pressed }) => [
+                styles.readingSettingsBtn,
+                {
+                  width: minTarget,
+                  height: minTarget,
+                  backgroundColor: surfaceBg,
+                  borderColor: colors.border.subtle,
+                  opacity: pressed ? 0.78 : 1,
+                },
+              ]}
+            >
+              <Text variant="button" tone="primary">
+                Aa
+              </Text>
+            </Pressable>
           }
         />
 
@@ -533,7 +569,10 @@ function LessonScreenContent({
           {detail.lesson.objective ? (
             <View
               testID="lesson-objective-card"
-              style={[styles.objectiveBox, { backgroundColor: colors.surfaceMuted }]}
+              style={[
+                styles.objectiveBox,
+                { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle },
+              ]}
             >
               <Text variant="label" tone="secondary">
                 Ders Hedefi
@@ -559,43 +598,89 @@ function LessonScreenContent({
             testID="lesson-bookmark-toggle"
             accessibilityRole="button"
             accessibilityLabel={bookmarked ? 'Kaydedildi' : 'Kaydet'}
+            accessibilityState={{ selected: bookmarked, disabled: bookmarkBusy }}
             onPress={() => void toggleBookmark()}
             disabled={bookmarkBusy}
             style={({ pressed }) => [
               styles.toolbarItem,
-              { backgroundColor: bookmarked ? colors.accent.subtle : colors.surfaceMuted, borderColor: bookmarked ? colors.accent.primary : colors.border.subtle, opacity: pressed ? 0.85 : 1 },
+              isCompactPhone && styles.toolbarItemCompact,
+              {
+                backgroundColor: bookmarked ? colors.accent.subtle : surfaceBg,
+                borderColor: bookmarked ? colors.accent.primary : colors.border.subtle,
+                opacity: pressed ? 0.8 : 1,
+              },
             ]}
           >
-            <Icon name={bookmarked ? 'bookmark' : 'bookmark-outline'} size={20} color={colors.accent.primary} />
-            <Text variant="caption" numberOfLines={1} style={{ color: colors.accent.primary }}>{bookmarked ? 'Kaydedildi' : 'Kaydet'}</Text>
+            <Icon
+              name={bookmarked ? 'bookmark' : 'bookmark-outline'}
+              size={20}
+              color={bookmarked ? colors.accent.primary : neutralText}
+            />
+            <Text
+              variant="caption"
+              numberOfLines={1}
+              style={{ color: bookmarked ? colors.accent.primary : neutralText }}
+            >
+              {bookmarked ? 'Kaydedildi' : 'Kaydet'}
+            </Text>
           </Pressable>
           <Pressable
             testID="lesson-highlights-toggle"
             accessibilityRole="button"
             accessibilityLabel={highlights.length > 0 ? `Vurgular (${highlights.length})` : 'Vurgular'}
+            accessibilityState={{ selected: highlights.length > 0 }}
             onPress={() => setHighlightsOpen(true)}
             style={({ pressed }) => [
               styles.toolbarItem,
-              { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle, opacity: pressed ? 0.85 : 1 },
+              isCompactPhone && styles.toolbarItemCompact,
+              {
+                backgroundColor: highlights.length > 0 ? brandSoftBg : surfaceBg,
+                borderColor: highlights.length > 0 ? brandPrimary : colors.border.subtle,
+                opacity: pressed ? 0.8 : 1,
+              },
             ]}
           >
-            <Icon name="color-fill-outline" size={20} color={colors.accent.primary} />
-            <Text variant="caption" numberOfLines={1} style={{ color: colors.accent.primary }}>
+            <Icon
+              name={highlights.length > 0 ? 'color-fill' : 'color-fill-outline'}
+              size={20}
+              color={highlights.length > 0 ? brandPrimary : neutralText}
+            />
+            <Text
+              variant="caption"
+              numberOfLines={1}
+              style={{ color: highlights.length > 0 ? brandPrimary : neutralText }}
+            >
               {highlights.length > 0 ? `Vurgu (${highlights.length})` : 'Vurgular'}
             </Text>
           </Pressable>
           <Pressable
             testID="lesson-notes-toggle"
             accessibilityRole="button"
-            accessibilityLabel="Notlar"
+            accessibilityLabel={hasNote ? 'Notlar (kayıtlı)' : 'Notlar'}
+            accessibilityState={{ selected: hasNote }}
             onPress={() => { setNoteStatus(null); setNotesOpen(true); }}
             style={({ pressed }) => [
               styles.toolbarItem,
-              { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle, opacity: pressed ? 0.85 : 1 },
+              isCompactPhone && styles.toolbarItemCompact,
+              {
+                backgroundColor: hasNote ? brandSoftBg : surfaceBg,
+                borderColor: hasNote ? brandPrimary : colors.border.subtle,
+                opacity: pressed ? 0.8 : 1,
+              },
             ]}
           >
-            <Icon name="create-outline" size={20} color={colors.accent.primary} />
-            <Text variant="caption" numberOfLines={1} style={{ color: colors.accent.primary }}>Notlar</Text>
+            <Icon
+              name={hasNote ? 'create' : 'create-outline'}
+              size={20}
+              color={hasNote ? brandPrimary : neutralText}
+            />
+            <Text
+              variant="caption"
+              numberOfLines={1}
+              style={{ color: hasNote ? brandPrimary : neutralText }}
+            >
+              Notlar
+            </Text>
           </Pressable>
           <Pressable
             testID="lesson-report-toggle"
@@ -604,11 +689,18 @@ function LessonScreenContent({
             onPress={() => { setReportStatus(null); setReportOpen(true); }}
             style={({ pressed }) => [
               styles.toolbarItem,
-              { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle, opacity: pressed ? 0.85 : 1 },
+              isCompactPhone && styles.toolbarItemCompact,
+              {
+                backgroundColor: surfaceBg,
+                borderColor: colors.border.subtle,
+                opacity: pressed ? 0.8 : 1,
+              },
             ]}
           >
-            <Icon name="flag-outline" size={20} color={colors.accent.primary} />
-            <Text variant="caption" numberOfLines={1} style={{ color: colors.accent.primary }}>Bildir</Text>
+            <Icon name="flag-outline" size={20} color={neutralText} />
+            <Text variant="caption" numberOfLines={1} style={{ color: neutralText }}>
+              Bildir
+            </Text>
           </Pressable>
         </View>
 
@@ -703,13 +795,14 @@ function LessonScreenContent({
           </Card>
         ) : null}
       </Screen>
+      </View>
 
       <MiniVideoPlayer
         visible={Boolean(miniPlayer?.visible)}
         title={miniPlayer?.title ?? 'Ders Videosu'}
         isPlaying={Boolean(miniPlayer?.isPlaying)}
         positionSeconds={miniPlayer?.positionSeconds ?? 0}
-        bottomInset={insets.bottom + 76}
+        bottomInset={footerBottomPad + footerButtonHeight + SPACING.lg}
         onTogglePlay={() =>
           setMiniPlayer((prev) => (prev ? { ...prev, isPlaying: !prev.isPlaying } : prev))
         }
@@ -723,39 +816,70 @@ function LessonScreenContent({
           {
             backgroundColor: colors.surfaceElevated,
             borderTopColor: colors.border.subtle,
-            paddingBottom: Math.max(insets.bottom, SPACING.md),
+            paddingBottom: footerBottomPad,
+            paddingHorizontal: metrics.gutter,
           },
         ]}
       >
-        <Button
-          testID="lesson-prev-btn"
-          label="Önceki"
-          variant="secondary"
-          size="md"
-          disabled={!detail.previousLesson}
-          onPress={() => {
-            if (detail.previousLesson) navigateToLesson(detail.previousLesson.id);
-          }}
-        />
-        <Button
-          testID="lesson-complete-or-quiz-btn"
-          label={primaryLabel}
-          size="md"
-          loading={completeLessonMutation.isPending}
-          disabled={detail.lesson.completionRule === 'view' && isCompleted}
-          onPress={handleCompleteOrQuiz}
-          style={styles.flex1}
-        />
-        <Button
-          testID="lesson-next-btn"
-          label="Sonraki"
-          variant="secondary"
-          size="md"
-          disabled={!detail.nextLesson}
-          onPress={() => {
-            if (detail.nextLesson) navigateToLesson(detail.nextLesson.id);
-          }}
-        />
+        <View style={[styles.bottomBarInner, { maxWidth: metrics.readingMaxWidth }]}>
+          <Button
+            testID="lesson-prev-btn"
+            label="Önceki"
+            variant="secondary"
+            size="md"
+            leadingIcon={isCompactFooter ? undefined : 'chevron-back'}
+            disabled={!detail.previousLesson}
+            onPress={() => {
+              if (detail.previousLesson) navigateToLesson(detail.previousLesson.id);
+            }}
+            style={styles.footerSideBtn}
+          />
+          {detail.lesson.completionRule === 'view' && isCompleted ? (
+            <Pressable
+              testID="lesson-complete-or-quiz-btn"
+              disabled
+              accessibilityRole="button"
+              accessibilityLabel={primaryLabel}
+              accessibilityState={{ disabled: true }}
+              style={[
+                styles.completedPill,
+                {
+                  minHeight: footerButtonHeight,
+                  backgroundColor: successBg,
+                  borderColor: successFg,
+                },
+              ]}
+            >
+              {isCompactFooter ? null : <Icon name="checkmark-circle" size={18} color={successFg} />}
+              <Text variant="button" numberOfLines={1} style={{ color: successFg }}>
+                {primaryLabel}
+              </Text>
+            </Pressable>
+          ) : (
+            <Button
+              testID="lesson-complete-or-quiz-btn"
+              label={primaryLabel}
+              size="md"
+              leadingIcon={isCompactFooter ? undefined : detail.lesson.completionRule === 'quiz_pass' ? 'clipboard-outline' : 'checkmark-outline'}
+              loading={completeLessonMutation.isPending}
+              disabled={false}
+              onPress={handleCompleteOrQuiz}
+              style={styles.footerPrimaryBtn}
+            />
+          )}
+          <Button
+            testID="lesson-next-btn"
+            label="Sonraki"
+            variant="secondary"
+            size="md"
+            trailingIcon={isCompactFooter ? undefined : 'chevron-forward'}
+            disabled={!detail.nextLesson}
+            onPress={() => {
+              if (detail.nextLesson) navigateToLesson(detail.nextLesson.id);
+            }}
+            style={styles.footerSideBtn}
+          />
+        </View>
       </View>
 
 
@@ -867,6 +991,7 @@ function LessonScreenContent({
             label="Bildirimi Gönder"
             variant="primary"
             size="lg"
+            fullWidth
             loading={reportBusy}
             disabled={reportBusy || reportMessage.trim().length < 5 || !accountId}
             onPress={() => void submitReport()}
@@ -882,7 +1007,8 @@ function LessonScreenContent({
         onAction={() => setSnackbarMessage(null)}
       />
     </View>
-    )}
+      );
+    }}
     </LessonThemeSurface>
   );
 }
@@ -919,6 +1045,17 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
+  scrollRegion: {
+    flex: 1,
+    minHeight: 0,
+    overflow: 'hidden',
+  },
+  readingSettingsBtn: {
+    borderRadius: RADIUS.pill,
+    borderWidth: BORDER_WIDTH.thin,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   badgeRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -929,7 +1066,8 @@ const styles = StyleSheet.create({
     marginTop: SPACING.md,
     marginBottom: SPACING.md,
     padding: SPACING.md,
-    borderRadius: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: BORDER_WIDTH.hairline,
     gap: SPACING.xs,
   },
   blocksStack: {
@@ -948,23 +1086,51 @@ const styles = StyleSheet.create({
   toolbarItem: {
     flexGrow: 1,
     flexBasis: '22%',
-    minHeight: 52,
-    borderWidth: 1,
-    borderRadius: 12,
+    minWidth: 0,
+    minHeight: 54,
+    borderWidth: BORDER_WIDTH.thin,
+    borderRadius: RADIUS.control,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: SPACING.xs,
     paddingHorizontal: SPACING.xs,
+    paddingVertical: SPACING.sm,
+  },
+  toolbarItemCompact: {
+    flexBasis: '46%',
   },
   flex1: {
     flex: 1,
+    minWidth: 0,
   },
   bottomBar: {
+    paddingTop: SPACING.md,
+    borderTopWidth: BORDER_WIDTH.hairline,
+  },
+  bottomBarInner: {
+    width: '100%',
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.md,
-    borderTopWidth: 1,
+  },
+  footerSideBtn: {
+    flexShrink: 0,
+  },
+  footerPrimaryBtn: {
+    flex: 1,
+    minWidth: 0,
+  },
+  completedPill: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.xs,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.control,
+    borderWidth: BORDER_WIDTH.thin,
   },
 });

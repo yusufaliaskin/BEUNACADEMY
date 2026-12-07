@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import { useAuthGate } from '@/providers/AuthGateContext';
-import { SPACING, RADIUS } from '@/design-system/tokens';
-import { Button, Card, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
+import { Card, ErrorState, Header, IconButton, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { useTheme } from '@/providers/ThemeProvider';
 import { getLearningHistory, type HistoryItem } from '../data/learningInsightsRepository';
 import { getStudyPlan, type StudyPlanDay } from '../data/studyPlanRepository';
@@ -14,6 +15,7 @@ const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz'
 
 export function StudyCalendarScreen() {
   const router = useRouter();
+  const safeBottomInset = useSafeBottomInset();
   const { colors } = useTheme();
   const { session } = useAuthGate();
   const userId = session?.user.id ?? null;
@@ -65,17 +67,27 @@ export function StudyCalendarScreen() {
   }
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="study-calendar-screen">
-      <Header title="Öğrenim Takvimi" showBack onBack={() => router.back()} />
+    <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} contentStyle={styles.container} testID="study-calendar-screen">
+      <Header title="Öğrenim Takvimi" centerTitle showBack onBack={() => router.back()} />
       {!userId ? <ErrorState message="Takvim için oturum açın." /> : loading ? (
         <Card style={styles.card}><Skeleton height={280} /></Card>
       ) : error ? <ErrorState message={error} /> : (
         <>
           <Card style={styles.card}>
             <View style={styles.monthRow}>
-              <Button label="‹" variant="ghost" size="md" onPress={() => setMonthOffset((value) => value - 1)} accessibilityLabel="Önceki ay" />
+              <IconButton
+                name="chevron-back"
+                variant="surface"
+                onPress={() => setMonthOffset((value) => value - 1)}
+                accessibilityLabel="Önceki ay"
+              />
               <Text variant="sectionTitle">{MONTHS[monthDate.getMonth()]} {monthDate.getFullYear()}</Text>
-              <Button label="›" variant="ghost" size="md" onPress={() => setMonthOffset((value) => value + 1)} accessibilityLabel="Sonraki ay" />
+              <IconButton
+                name="chevron-forward"
+                variant="surface"
+                onPress={() => setMonthOffset((value) => value + 1)}
+                accessibilityLabel="Sonraki ay"
+              />
             </View>
             <View style={styles.weekRow}>
               {WEEKDAYS.map((label) => (
@@ -99,7 +111,7 @@ export function StudyCalendarScreen() {
                       completed > 0 ? { backgroundColor: colors.accent.subtle } : null,
                     ]}
                   >
-                    <Text variant="caption">{cell.day}</Text>
+                    <Text variant="caption" tabular>{cell.day}</Text>
                     {studied > 0 ? (
                       <Text variant="caption" tone="accent" style={styles.mini}>{`${studied} dk`}</Text>
                     ) : planned > 0 ? (
@@ -130,12 +142,12 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: '14.2857%', alignItems: 'center', paddingVertical: SPACING.xs },
   dayCell: {
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: BORDER_WIDTH.hairline,
     borderRadius: RADIUS.sm,
-    marginVertical: 2,
+    marginVertical: SPACING.xs / 2,
     paddingVertical: SPACING.xs,
     minHeight: 52,
     justifyContent: 'center',
   },
-  mini: { fontSize: 9 },
+  mini: { fontSize: 10, lineHeight: 13 },
 });

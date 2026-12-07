@@ -17,7 +17,7 @@ import { resolveYouTubeVideoId, sanitizeMediaUri } from '@/features/learning/dom
 import { LessonVideoPlayer } from '@/features/media/ui/LessonVideoPlayer';
 import { YouTubePlayer } from '@/features/media/ui/YouTubePlayer';
 import { Badge, BottomSheet, Button, Card, Icon, Text } from '@/design-system/primitives';
-import { RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
 import { useTheme } from '@/providers/ThemeProvider';
 
 export type ExtendedLessonBlock =
@@ -354,6 +354,7 @@ function ExpandableBlock({ block }: { block: Extract<ExtendedLessonBlock, { type
 }
 
 function TermBlock({ block }: { block: Extract<ExtendedLessonBlock, { type: 'term' }> }) {
+  const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -362,7 +363,14 @@ function TermBlock({ block }: { block: Extract<ExtendedLessonBlock, { type: 'ter
         accessibilityRole="button"
         accessibilityHint="Teknik terim açıklamasını açar"
         accessibilityLabel={block.term}
-        style={styles.termChip}
+        style={({ pressed }) => [
+          styles.termChip,
+          {
+            backgroundColor: colors.surfaceMuted,
+            borderColor: colors.border.subtle,
+            opacity: pressed ? 0.8 : 1,
+          },
+        ]}
         testID={`lesson-block-term-${block.id}`}
       >
         <Icon name="book-outline" size={15} tone="accent" />
@@ -1005,25 +1013,55 @@ const styles = StyleSheet.create({
   stackGap: {
     gap: SPACING.sm,
   },
-  expandedText: { marginTop: 8 },
-  termChip: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 6, minHeight: 44 },
-  table: { borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
+  expandedText: { marginTop: SPACING.sm },
+  termChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    alignSelf: 'flex-start',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs,
+    minHeight: getMinTouchTarget(),
+    borderWidth: BORDER_WIDTH.thin,
+    borderRadius: RADIUS.pill,
+  },
+  table: { borderWidth: BORDER_WIDTH.thin, borderRadius: RADIUS.md, overflow: 'hidden' },
   tableFluid: { width: '100%' },
-  tableRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
-  tableCell: { paddingHorizontal: 10, paddingVertical: 8 },
+  tableRow: { flexDirection: 'row', borderBottomWidth: BORDER_WIDTH.hairline },
+  tableCell: { paddingHorizontal: SPACING.sm + 2, paddingVertical: SPACING.sm },
   tableCellFlex: { flex: 1, minWidth: 0 },
-  knowledgeCard: { gap: 10 },
-  hintRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  knowledgeOption: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, minHeight: 44 },
-  predictOutput: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 4 },
-  referenceRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
-  comparison: { borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
-  comparisonRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
-  comparisonLabel: { width: 110, paddingHorizontal: 8, paddingVertical: 8 },
-  comparisonCell: { width: 170, paddingHorizontal: 8, paddingVertical: 8 },
-  codeBlock: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 6 },
+  knowledgeCard: { gap: SPACING.md },
+  hintRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },
+  knowledgeOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    borderWidth: BORDER_WIDTH.thin,
+    borderRadius: RADIUS.control,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    minHeight: getMinTouchTarget(),
+  },
+  predictOutput: {
+    borderWidth: BORDER_WIDTH.thin,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    gap: SPACING.xs,
+  },
+  referenceRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: getMinTouchTarget() },
+  comparison: { borderWidth: BORDER_WIDTH.thin, borderRadius: RADIUS.md, overflow: 'hidden' },
+  comparisonRow: { flexDirection: 'row', borderBottomWidth: BORDER_WIDTH.hairline },
+  comparisonLabel: { width: 112, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.sm },
+  comparisonCell: { width: 172, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.sm },
+  codeBlock: {
+    borderWidth: BORDER_WIDTH.thin,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    gap: SPACING.xs,
+  },
   flex1: {
     flex: 1,
+    minWidth: 0,
   },
   imageWrap: {
     width: '100%',

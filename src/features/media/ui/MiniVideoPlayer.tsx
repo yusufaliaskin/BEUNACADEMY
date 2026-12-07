@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AnimatedPresence } from '@/design-system/motion';
 import { Icon, IconButton, Progress, Text } from '@/design-system/primitives';
-import { ELEVATION, RADIUS, SPACING, Z_INDEX, getMinTouchTarget } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING, Z_INDEX, getElevationStyle, getMinTouchTarget } from '@/design-system/tokens';
 import { formatMediaTime } from '@/features/learning/ui/learningUiHelpers';
 import { useTheme } from '@/providers/ThemeProvider';
 
@@ -34,7 +34,7 @@ export function MiniVideoPlayer({
   onDismiss,
   testID = 'mini-video-player',
 }: MiniVideoPlayerProps) {
-  const { colors } = useTheme();
+  const { colors, resolvedMode } = useTheme();
   const progressPercent =
     durationSeconds > 0 ? Math.min(100, (positionSeconds / durationSeconds) * 100) : 0;
 
@@ -44,11 +44,11 @@ export function MiniVideoPlayer({
         testID={testID}
         style={[
           styles.container,
-          ELEVATION.elevated,
+          getElevationStyle('elevated', resolvedMode),
           {
             bottom: bottomInset + SPACING.md,
             backgroundColor: colors.surfaceElevated,
-            borderColor: colors.border.strong,
+            borderColor: colors.border.subtle,
             borderRadius: RADIUS.row,
             zIndex: Z_INDEX.floatingNav,
           },
@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: SPACING.lg,
     right: SPACING.lg,
-    borderWidth: 1,
+    borderWidth: BORDER_WIDTH.thin,
     overflow: 'hidden',
     padding: SPACING.sm,
     gap: SPACING.xs,

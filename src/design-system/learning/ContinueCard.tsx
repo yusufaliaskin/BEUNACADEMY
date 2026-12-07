@@ -2,7 +2,14 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
-import { ELEVATION, FIGMA_REFERENCE, RADIUS, SPACING } from '@/design-system/tokens';
+import {
+  BORDER_WIDTH,
+  FIGMA_REFERENCE,
+  LAYOUT_SPACING,
+  RADIUS,
+  SPACING,
+  getElevationStyle,
+} from '@/design-system/tokens';
 import { Badge } from '@/design-system/primitives/Badge';
 import { Button } from '@/design-system/primitives/Button';
 import { Progress } from '@/design-system/primitives/Progress';
@@ -32,7 +39,7 @@ export function ContinueCard({
   onContinue,
   testID,
 }: ContinueCardProps) {
-  const { colors } = useTheme();
+  const { colors, resolvedMode } = useTheme();
   const subject = getSubjectVisual(categoryName ?? courseTitle);
 
   return (
@@ -40,7 +47,7 @@ export function ContinueCard({
       testID={testID}
       style={[
         styles.card,
-        ELEVATION.card,
+        getElevationStyle('card', resolvedMode),
         {
           minHeight: FIGMA_REFERENCE.continueCard.height,
           backgroundColor: colors.surface,
@@ -56,14 +63,14 @@ export function ContinueCard({
         <View style={styles.headText}>
           <View style={styles.topRow}>
             {categoryName ? <Badge label={categoryName} tone="info" /> : <View />}
-            <Text variant="caption" tone="accent" tabular>
+            <Text variant="metadata" tone="accent" tabular>
               {TR_STRINGS.learning.progressPercent(progressPercent)}
             </Text>
           </View>
-          <Text variant="cardTitle" numberOfLines={2}>
+          <Text variant="cardTitle" numberOfLines={2} ellipsizeMode="tail">
             {courseTitle}
           </Text>
-          <Text variant="caption" tone="secondary" numberOfLines={1}>
+          <Text variant="caption" tone="secondary" numberOfLines={1} ellipsizeMode="tail">
             {lessonTitle}
           </Text>
         </View>
@@ -79,8 +86,8 @@ export function ContinueCard({
 const styles = StyleSheet.create({
   card: {
     width: '100%',
-    padding: SPACING.lg,
-    borderWidth: 1,
+    padding: LAYOUT_SPACING.cardPadding,
+    borderWidth: BORDER_WIDTH.thin,
     gap: SPACING.md,
     justifyContent: 'space-between',
   },
@@ -92,9 +99,12 @@ const styles = StyleSheet.create({
   coverThumb: {
     width: 64,
     height: 64,
+    borderRadius: RADIUS.md,
+    overflow: 'hidden',
   },
   headText: {
     flex: 1,
+    minWidth: 0,
     gap: 6,
   },
   topRow: {

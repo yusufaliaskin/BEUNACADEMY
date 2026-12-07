@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { UserId } from '@/contracts/models';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { SPACING } from '@/design-system/tokens';
-import { Badge, Button, Card, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { Badge, Button, Card, EmptyState, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { useLegalConsent } from '../hooks/useLegal';
 
 export function ConsentsScreen({ accountId }: { accountId?: UserId | null }) {
@@ -25,23 +25,27 @@ export function ConsentsScreen({ accountId }: { accountId?: UserId | null }) {
       ) : legal.error ? (
         <ErrorState message={legal.error} onRetry={() => void legal.reload()} />
       ) : legal.documents.length === 0 ? (
-        <Card style={styles.card}>
-          <Text variant="body" tone="secondary">
-            Henüz yayımlanmış yasal belge bulunmuyor. Belgeler üniversite onayıyla yayımlandığında burada listelenir.
-          </Text>
-        </Card>
+        <EmptyState
+          title="Yayımlanmış belge yok"
+          description="Henüz yayımlanmış yasal belge bulunmuyor. Belgeler üniversite onayıyla yayımlandığında burada listelenir."
+          icon="document-text-outline"
+        />
       ) : (
         <>
           {legal.documents.map((doc) => {
             const acceptedAt = acceptanceMap.get(doc.id);
             return (
               <Card key={doc.id} style={styles.card}>
-                <Text variant="cardTitle">{doc.title}</Text>
-                <Text variant="caption" tone="secondary">Sürüm v{doc.version} · {doc.locale.toUpperCase()}</Text>
-                <Badge
-                  label={acceptedAt ? `Kabul edildi: ${acceptedAt.slice(0, 10)}` : 'Kabul gerekli'}
-                  tone={acceptedAt ? 'success' : 'warning'}
-                />
+                <View style={styles.headerRow}>
+                  <View style={styles.flex1}>
+                    <Text variant="cardTitle">{doc.title}</Text>
+                    <Text variant="caption" tone="secondary">Sürüm v{doc.version} · {doc.locale.toUpperCase()}</Text>
+                  </View>
+                  <Badge
+                    label={acceptedAt ? `Kabul edildi: ${acceptedAt.slice(0, 10)}` : 'Kabul gerekli'}
+                    tone={acceptedAt ? 'success' : 'warning'}
+                  />
+                </View>
                 <Button
                   label="Belgeyi Görüntüle"
                   variant="secondary"
@@ -70,5 +74,7 @@ export function ConsentsScreen({ accountId }: { accountId?: UserId | null }) {
 
 const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
-  card: { gap: SPACING.sm },
+  card: { gap: SPACING.md },
+  headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: SPACING.sm },
+  flex1: { flex: 1, minWidth: 0, gap: 2 },
 });

@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import Constants from 'expo-constants';
 import * as Application from 'expo-application';
 import { useRouter } from 'expo-router';
-import { BrandLogo, Card, Header, Screen, Text } from '@/design-system/primitives';
+import { Badge, BrandLogo, Card, Header, Screen, Text } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
 
 export function AboutScreen() {
@@ -15,13 +15,16 @@ export function AboutScreen() {
     <Screen scroll contentStyle={styles.container} testID="about-screen">
       <Header title="Uygulama Hakkında" showBack onBack={() => router.back()} />
 
-      <Card style={styles.card}>
-        <BrandLogo variant="crest" size={64} />
-        <Text variant="pageTitle">Beün Academy</Text>
-        <Text variant="body" tone="secondary">
+      <Card style={styles.heroCard}>
+        <BrandLogo variant="crest" size={68} />
+        <Text variant="pageTitle" align="center">BEÜN Academy</Text>
+        <Text variant="body" tone="secondary" align="center">
           Zonguldak Bülent Ecevit Üniversitesi için ücretsiz eğitim uygulaması.
         </Text>
-        <Text variant="caption" tone="secondary">Uygulama sürümü {version}{build ? ` (${build})` : ''}</Text>
+        <Badge
+          label={`Uygulama sürümü ${version}${build ? ` (${build})` : ''}`}
+          tone="neutral"
+        />
       </Card>
 
       <Card style={styles.card}>
@@ -50,6 +53,11 @@ export function AboutScreen() {
 const styles = StyleSheet.create({
   container: {
     gap: SPACING.lg,
+  },
+  heroCard: {
+    alignItems: 'center',
+    gap: SPACING.md,
+    paddingVertical: SPACING.xl,
   },
   card: {
     gap: SPACING.md,

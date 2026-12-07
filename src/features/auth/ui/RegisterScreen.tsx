@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { env } from '@/config/env';
@@ -13,7 +13,8 @@ import { useSignUp } from '@/features/auth/hooks/useAuth';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { publishAuthenticatedSession, useAuthGate } from '@/providers/AuthGateContext';
 import { consumePendingProtectedPath } from '@/providers/AuthSceneBoundary';
-import { SPACING } from '@/design-system/tokens';
+import { useTheme } from '@/providers/ThemeProvider';
+import { RADIUS, SPACING } from '@/design-system/tokens';
 import { SocialAuthButtons } from './SocialAuthButtons';
 import { AuthLayout, AuthNotice } from './AuthLayout';
 import { acceptLegalDocuments, listPublishedLegalDocuments, markPendingLegalAcceptance } from '@/features/legal/data/legalRepository';
@@ -33,6 +34,7 @@ export interface RegisterScreenProps {
 
 export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenProps) {
   const router = useRouter();
+  const { colors } = useTheme();
   const legalDocsQuery = useQuery({
     queryKey: ['legal', 'published'],
     queryFn: () => listPublishedLegalDocuments(),
@@ -193,8 +195,8 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
         subtitle="Hesabınız oluşturuldu."
       >
         <View style={styles.successStack}>
-          <View style={styles.successBadge}>
-            <Icon name="checkmark" size={36} tone="success" />
+          <View style={[styles.successBadge, { backgroundColor: colors.successSubtle }]}>
+            <Icon name="checkmark" size={36} color={colors.success} />
           </View>
           <Button
             label="Devam Et"
@@ -232,13 +234,17 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
             <Text variant="body" tone="secondary">
               Zaten hesabınız var mı?
             </Text>
-            <Button
-              label="Giriş yap"
-              variant="ghost"
-              size="md"
-              style={styles.textButton}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Giriş yap"
+              hitSlop={8}
               onPress={() => router.replace('/(auth)/login')}
-            />
+              style={({ pressed }) => [styles.inlineLink, { opacity: pressed ? 0.65 : 1 }]}
+            >
+              <Text variant="label" tone="accent">
+                Giriş yap
+              </Text>
+            </Pressable>
           </View>
         ) : null
       }
@@ -292,6 +298,7 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
           <PasswordField
             label="Parola"
             accessibilityLabel="Parola"
+            placeholder="En az 8 karakter"
             helperText="En az 8 karakter"
             value={password}
             onChangeText={(value) => {
@@ -301,10 +308,12 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
             autoComplete="new-password"
             textContentType="newPassword"
             returnKeyType="next"
+            reserveMessageSpace
           />
           <PasswordField
             label="Parola tekrarı"
             accessibilityLabel="Parola tekrarı"
+            placeholder="Parolanızı tekrar girin"
             error={passwordConfirmationError}
             value={confirmPassword}
             onChangeText={(value) => {
@@ -315,6 +324,7 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
             textContentType="newPassword"
             returnKeyType="done"
             onSubmitEditing={() => void handleSignUp()}
+            reserveMessageSpace
           />
 
           <Checkbox
@@ -327,14 +337,18 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
           {legalDocsQuery.data && legalDocsQuery.data.length > 0 ? (
             <View style={styles.legalLinks}>
               {legalDocsQuery.data.map((doc) => (
-                <Text
+                <Pressable
                   key={doc.id}
-                  variant="caption"
-                  tone="accent"
+                  accessibilityRole="button"
+                  accessibilityLabel={`${doc.title} (v${doc.version})`}
+                  hitSlop={4}
                   onPress={() => router.push(`/legal/${doc.id}` as Href)}
+                  style={({ pressed }) => [styles.inlineLink, { opacity: pressed ? 0.65 : 1 }]}
                 >
-                  {doc.title} (v{doc.version})
-                </Text>
+                  <Text variant="caption" tone="accent">
+                    {doc.title} (v{doc.version})
+                  </Text>
+                </Pressable>
               ))}
             </View>
           ) : null}
@@ -367,7 +381,7 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
 const styles = StyleSheet.create({
   legalLinks: { gap: SPACING.xs },
   successStack: { alignItems: 'center', gap: SPACING.lg },
-  successBadge: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center' },
+  successBadge: { width: 80, height: 80, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
   closedBlock: { gap: SPACING.md },
   footer: {
     flexDirection: 'row',
@@ -376,8 +390,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: SPACING.xs,
   },
-  textButton: {
+  inlineLink: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: SPACING.xs,
-    paddingVertical: 0,
   },
 });

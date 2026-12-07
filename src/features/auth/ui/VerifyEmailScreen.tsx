@@ -5,8 +5,10 @@ import type { AuthRepository } from '@/contracts/repositories';
 import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
 import { Button, Icon, Text } from '@/design-system/primitives';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { useTheme } from '@/providers/ThemeProvider';
 import { useLanguage } from '@/localization/languageStore';
-import { AuthLayout } from './AuthLayout';
+import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
+import { AuthLayout, AuthNotice } from './AuthLayout';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -16,6 +18,7 @@ const RESEND_COOLDOWN_SECONDS = 60;
  */
 export function VerifyEmailScreen({ email, authRepo }: { email: string; authRepo?: AuthRepository }) {
   const router = useRouter();
+  const { colors } = useTheme();
   const language = useLanguage();
   const services = useOptionalAppServices();
   const repo = useMemo(
@@ -60,14 +63,32 @@ export function VerifyEmailScreen({ email, authRepo }: { email: string; authRepo
       showBack
       onBack={() => router.back()}
     >
-      <View style={styles.iconRow}>
-        <Icon name="mail-outline" size={26} tone="accent" />
+      <View
+        style={[
+          styles.infoCard,
+          { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle },
+        ]}
+      >
+        <View style={[styles.iconBadge, { backgroundColor: colors.brand.soft }]}>
+          <Icon name="mail-outline" size={28} color={colors.brand.primary} />
+        </View>
+        <Text variant="body" tone="secondary" align="center">
+          {language === 'en'
+            ? `Tap the verification link sent to ${email || 'your email address'} to complete registration. When the link opens, the app will securely establish your session.`
+            : `Kayıt işlemini tamamlamak için ${email || 'e-posta adresinize'} gönderilen doğrulama bağlantısına dokunun. Bağlantı açıldığında uygulama oturumu güvenli şekilde kuracaktır.`}
+        </Text>
       </View>
-      <Text variant="body" tone="secondary">
-        {language === 'en'
-          ? `Tap the verification link sent to ${email || 'your email address'} to complete registration. When the link opens, the app will securely establish your session.`
-          : `Kayıt işlemini tamamlamak için ${email || 'e-posta adresinize'} gönderilen doğrulama bağlantısına dokunun. Bağlantı açıldığında uygulama oturumu güvenli şekilde kuracaktır.`}
-      </Text>
+
+      <View style={styles.messageSlot}>
+        {message ? (
+          <AuthNotice
+            tone={failed ? 'danger' : 'success'}
+            message={message}
+            testID="verify-message"
+          />
+        ) : null}
+      </View>
+
       {canResend ? (
         <Button
           label={cooldown > 0 ? `Tekrar gönder (${cooldown} sn)` : busy ? 'Gönderiliyor…' : 'E-postayı tekrar gönder'}
@@ -80,15 +101,11 @@ export function VerifyEmailScreen({ email, authRepo }: { email: string; authRepo
           testID="verify-resend-btn"
         />
       ) : (
-        <Text variant="caption" tone="secondary" testID="verify-local-note">
+        <Text variant="caption" tone="secondary" align="center" testID="verify-local-note">
           Doğrulama e-postasını gelen kutunuzda bulamazsanız spam klasörünü kontrol edin.
         </Text>
       )}
-      {message ? (
-        <Text variant="caption" tone={failed ? 'danger' : 'success'} testID="verify-message">
-          {message}
-        </Text>
-      ) : null}
+
       <Button
         label="Giriş ekranına dön"
         variant="primary"
@@ -102,5 +119,21 @@ export function VerifyEmailScreen({ email, authRepo }: { email: string; authRepo
 }
 
 const styles = StyleSheet.create({
-  iconRow: { alignItems: 'flex-start' },
+  infoCard: {
+    alignItems: 'center',
+    gap: SPACING.md,
+    padding: SPACING.lg,
+    borderRadius: RADIUS.card,
+    borderWidth: BORDER_WIDTH.thin,
+  },
+  iconBadge: {
+    width: 56,
+    height: 56,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  messageSlot: {
+    minHeight: 20,
+  },
 });

@@ -1,9 +1,21 @@
 import React, { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { useMotionConfig } from '@/design-system/motion';
+import Animated, {
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
+import { SPRING_PRESETS, useMotionConfig } from '@/design-system/motion';
 import { useTheme } from '@/providers/ThemeProvider';
-import { RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import {
+  BORDER_WIDTH,
+  BRAND_COLORS,
+  ELEVATION,
+  RADIUS,
+  SPACING,
+  getMinTouchTarget,
+} from '@/design-system/tokens';
 import { Text } from './Text';
 
 export interface SwitchProps {
@@ -23,23 +35,41 @@ export function Switch({
   disabled = false,
   testID,
 }: SwitchProps) {
-  const { colors } = useTheme();
+  const { colors, resolvedMode } = useTheme();
   const { reduceMotion } = useMotionConfig();
   const minTarget = getMinTouchTarget();
   const progress = useSharedValue(value ? 1 : 0);
+  const isDark = resolvedMode === 'dark';
 
   useEffect(() => {
+    cancelAnimation(progress);
     if (reduceMotion) {
       // Reduce Motion: the thumb lands on its final position without travel.
       progress.value = value ? 1 : 0;
       return;
     }
-    progress.value = withSpring(value ? 1 : 0, { damping: 18, stiffness: 240, mass: 0.7 });
+    progress.value = withSpring(value ? 1 : 0, SPRING_PRESETS.snappy);
   }, [progress, reduceMotion, value]);
+
+  useEffect(() => {
+    return () => {
+      cancelAnimation(progress);
+    };
+  }, [progress]);
 
   const thumbStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: progress.value * 20 }],
   }));
+
+  const trackBackground = value ? colors.primaryAction.background : colors.border.strong;
+  const trackBorder = value
+    ? colors.primaryAction.background
+    : isDark
+      ? colors.text.muted
+      : colors.border.strong;
+  const thumbColor = colors.highContrast && value
+    ? colors.primaryAction.foreground
+    : BRAND_COLORS.white.source;
 
   return (
     <View style={[styles.row, { minHeight: minTarget }]}>
@@ -57,26 +87,40 @@ export function Switch({
         testID={testID}
         onPress={() => onValueChange?.(!value)}
         disabled={disabled}
-        hitSlop={8}
         accessibilityRole="switch"
         accessibilityLabel={label}
         accessibilityState={{ checked: value, disabled }}
         aria-checked={value}
         style={[
-          styles.track,
+          styles.touchWrap,
           {
-            backgroundColor: value ? colors.accent.primary : colors.border.strong,
-            opacity: disabled ? 0.5 : 1,
+            minWidth: Math.max(48, minTarget),
+            minHeight: minTarget,
           },
         ]}
       >
-        <Animated.View
+        <View
           style={[
-            styles.thumb,
-            { backgroundColor: colors.surface, borderColor: colors.border.subtle },
-            thumbStyle,
+            styles.track,
+            {
+              backgroundColor: trackBackground,
+              borderColor: trackBorder,
+              opacity: disabled ? 0.5 : 1,
+            },
           ]}
-        />
+        >
+          <Animated.View
+            style={[
+              styles.thumb,
+              ELEVATION.subtle,
+              {
+                backgroundColor: thumbColor,
+                borderColor: value ? 'transparent' : colors.border.subtle,
+              },
+              thumbStyle,
+            ]}
+          />
+        </View>
       </Pressable>
     </View>
   );
@@ -92,12 +136,18 @@ const styles = StyleSheet.create({
   },
   textBlock: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
+  touchWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   track: {
-    width: 48,
-    height: 28,
+    width: 50,
+    height: 30,
     borderRadius: RADIUS.pill,
+    borderWidth: BORDER_WIDTH.thin,
     padding: 2,
     justifyContent: 'center',
   },
@@ -105,6 +155,6 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    borderWidth: 1,
+    borderWidth: BORDER_WIDTH.hairline,
   },
 });

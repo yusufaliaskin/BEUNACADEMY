@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { Link, Stack } from 'expo-router';
 import { TR_STRINGS } from '@/localization';
+import { SPACING } from '@/design-system/tokens';
 import { Button, EmptyState, Screen } from '@/design-system/primitives';
 
 export default function NotFoundScreen() {
@@ -27,6 +28,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 16,
+    gap: SPACING.lg,
   },
 });

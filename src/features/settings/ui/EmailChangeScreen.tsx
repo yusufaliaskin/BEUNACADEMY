@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { AuthRepository } from '@/contracts/repositories';
 import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
-import { SPACING } from '@/design-system/tokens';
+import { useTheme } from '@/providers/ThemeProvider';
+import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import { Button, Card, ErrorState, Header, PasswordField, SafeKeyboardContainer, Screen, Text, TextField } from '@/design-system/primitives';
 
 export interface EmailChangeScreenProps {
@@ -14,6 +15,7 @@ export interface EmailChangeScreenProps {
 
 export function EmailChangeScreen({ authRepo }: EmailChangeScreenProps) {
   const router = useRouter();
+  const { colors } = useTheme();
   const { session } = useAuthGate();
   const appServices = useOptionalAppServices();
   const repo = useMemo(
@@ -75,8 +77,10 @@ export function EmailChangeScreen({ authRepo }: EmailChangeScreenProps) {
       <Screen scroll contentStyle={styles.container} testID="email-change-screen">
         <Header title="E-posta Değiştir" showBack onBack={() => router.back()} />
         <Card style={styles.card}>
-          <Text variant="caption" tone="secondary">Mevcut e-posta</Text>
-          <Text variant="body" testID="settings-current-email">{session.user.email ?? '—'}</Text>
+          <View style={[styles.currentEmailBox, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
+            <Text variant="caption" tone="secondary">Mevcut e-posta</Text>
+            <Text variant="label" testID="settings-current-email">{session.user.email ?? '—'}</Text>
+          </View>
           <TextField
             label="Yeni e-posta"
             accessibilityLabel="Yeni e-posta"
@@ -87,19 +91,22 @@ export function EmailChangeScreen({ authRepo }: EmailChangeScreenProps) {
             autoCapitalize="none"
             autoCorrect={false}
             autoComplete="email"
+            reserveMessageSpace
           />
           <PasswordField
             label="Mevcut Parola"
             accessibilityLabel="Mevcut Parola"
+            placeholder="Mevcut parolanızı girin"
             value={password}
             onChangeText={setPassword}
             autoComplete="current-password"
             textContentType="password"
+            reserveMessageSpace
           />
           <Text variant="caption" tone="secondary">
             Yeni adrese bir doğrulama bağlantısı gönderilir. Onaylanana kadar mevcut e-posta kullanılmaya devam eder.
           </Text>
-          {error ? <Text variant="caption" tone="danger">{error}</Text> : null}
+          {error ? <Text variant="caption" tone="danger" accessibilityRole="alert">{error}</Text> : null}
           {sent ? <Text variant="caption" tone="success">Doğrulama bağlantısı gönderildi.</Text> : null}
           <Button
             label="Doğrulama Bağlantısı Gönder"
@@ -119,4 +126,10 @@ export function EmailChangeScreen({ authRepo }: EmailChangeScreenProps) {
 const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
   card: { gap: SPACING.md },
+  currentEmailBox: {
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    borderWidth: BORDER_WIDTH.thin,
+    gap: SPACING.xs,
+  },
 });

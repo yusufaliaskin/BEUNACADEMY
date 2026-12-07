@@ -26,7 +26,7 @@ import {
   Skeleton,
   Text,
 } from '@/design-system/primitives';
-import { SPACING } from '@/design-system/tokens';
+import { RADIUS, SPACING } from '@/design-system/tokens';
 import { TR_STRINGS } from '@/localization';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
@@ -169,25 +169,28 @@ export function QuizResultScreen({
 
   if (standaloneLoading) {
     return (
-      <Screen testID="quiz-result-loading">
-        <Header title={quizTitle} showBack onBack={() => router.back()} />
-        <View style={{ gap: 12 }}>
-          <Skeleton height={168} radius={16} />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Skeleton height={64} width="31%" radius={12} />
-            <Skeleton height={64} width="31%" radius={12} />
-            <Skeleton height={64} width="31%" radius={12} />
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-result-screen">
+        <Screen maxWidth="quiz" testID="quiz-result-loading">
+          <Header title={quizTitle} centerTitle showBack onBack={() => router.back()} />
+          <View style={styles.stack}>
+            <Skeleton height={168} radius={RADIUS.row} />
+            <View style={styles.skeletonRow}>
+              <Skeleton height={64} width="31%" radius={RADIUS.md} />
+              <Skeleton height={64} width="31%" radius={RADIUS.md} />
+              <Skeleton height={64} width="31%" radius={RADIUS.md} />
+            </View>
+            <Skeleton height={52} radius={RADIUS.control} />
+            <Skeleton height={44} radius={RADIUS.control} />
           </View>
-          <Skeleton height={52} radius={14} />
-          <Skeleton height={44} radius={14} />
-        </View>
-      </Screen>
+        </Screen>
+      </View>
     );
   }
 
   return (
-    <Screen scroll maxWidth="quiz" safeBottomInset={insets.bottom}>
-      <Header title={quizTitle} showBack onBack={handleBackToLesson} />
+    <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-result-screen">
+      <Screen scroll maxWidth="quiz" safeBottomInset={insets.bottom}>
+        <Header title={quizTitle} centerTitle showBack onBack={handleBackToLesson} />
 
       {effectiveState === 'VERIFIED' && effectiveReceipt ? (
         <View testID="quiz-result-verified" style={styles.stack}>
@@ -385,11 +388,19 @@ export function QuizResultScreen({
           />
         </View>
       ) : null}
-    </Screen>
+      </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+  skeletonRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
   stack: {
     gap: SPACING.md,
   },

@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import type { AppError } from '@/contracts/errors';
 import type { OperationId } from '@/contracts/models';
 import { SupabaseAssessmentRepository } from '@/features/assessment/data/supabaseAssessmentRepository';
@@ -48,4 +50,10 @@ export function formatMediaTime(seconds: number): string {
   const mins = Math.floor(total / 60);
   const secs = total % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+/** Reads the bottom safe-area inset safely even in unit tests rendered without SafeAreaProvider. */
+export function useSafeBottomInset(): number {
+  const insets = useContext(SafeAreaInsetsContext);
+  return insets?.bottom ?? 0;
 }

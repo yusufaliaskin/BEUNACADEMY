@@ -5,11 +5,13 @@ function loadConfig(env: Record<string, string | undefined>) {
     else process.env[key] = value;
   }
   jest.resetModules();
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const mod = require('../../app.config');
-  const config = mod.default({ config: {} });
-  process.env = previous;
-  return config;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require('../../app.config');
+    return mod.default({ config: {} });
+  } finally {
+    process.env = previous;
+  }
 }
 
 describe('app.config distribution permission separation', () => {
@@ -30,6 +32,8 @@ describe('app.config distribution permission separation', () => {
     });
     expect(config.android.permissions).toContain('REQUEST_INSTALL_PACKAGES');
     expect(config.android.blockedPermissions).not.toContain('android.permission.REQUEST_INSTALL_PACKAGES');
+    expect(config.android.package).toBe('dev.beun.academy');
+    expect(config.scheme).toBe('beunacademy');
     expect(config.extra.distributionChannel).toBe('github');
   });
 
@@ -40,5 +44,20 @@ describe('app.config distribution permission separation', () => {
         EXPO_PUBLIC_DISTRIBUTION_CHANNEL: undefined,
       }),
     ).toThrow(/must be explicitly set/);
+  });
+
+  it('uses an isolated internal QA scheme and disables the installer permission', () => {
+    const config = loadConfig({
+      EXPO_PUBLIC_APP_ENV: 'staging',
+      EXPO_PUBLIC_DISTRIBUTION_CHANNEL: 'internal',
+    });
+    expect(config.extra.distributionChannel).toBe('internal');
+    expect(config.scheme).toBe('beunacademy-qa');
+    expect(config.android.permissions).toEqual([]);
+    expect(config.android.blockedPermissions).toContain('android.permission.REQUEST_INSTALL_PACKAGES');
+    expect(() => loadConfig({
+      EXPO_PUBLIC_APP_ENV: 'production',
+      EXPO_PUBLIC_DISTRIBUTION_CHANNEL: 'internal',
+    })).toThrow(/staging/);
   });
 });

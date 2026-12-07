@@ -41,7 +41,7 @@ export function ModuleHeader({
         {
           minHeight: Math.max(56, getMinTouchTarget()),
           backgroundColor: colors.surfaceMuted,
-          borderColor: 'transparent',
+          borderColor: colors.border.subtle,
           borderRadius: RADIUS.row,
           opacity: pressed ? 0.88 : 1,
         },
@@ -53,11 +53,11 @@ export function ModuleHeader({
         </Text>
       </View>
       <View style={styles.body}>
-        <Text variant="cardTitle" numberOfLines={2}>
+        <Text variant="cardTitle" numberOfLines={2} ellipsizeMode="tail">
           {title}
         </Text>
         {typeof lessonCount === 'number' ? (
-          <Text variant="caption" tone="secondary" tabular>
+          <Text variant="metadata" tone="secondary" tabular>
             {TR_STRINGS.learning.lessonsCount(lessonCount)}
           </Text>
         ) : null}
@@ -86,6 +86,7 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
 });

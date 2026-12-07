@@ -6,8 +6,9 @@ import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfi
 import { usePreferences, useUpdatePreferences } from '@/features/profile/hooks/useProfile';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
-import { SPACING } from '@/design-system/tokens';
-import { Button, Card, Chip, ErrorState, Header, Screen, Skeleton, Switch, Text, TextField } from '@/design-system/primitives';
+import { useTheme } from '@/providers/ThemeProvider';
+import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
+import { Button, Card, Chip, ErrorState, Header, Icon, SafeKeyboardContainer, Screen, Skeleton, Switch, Text, TextField } from '@/design-system/primitives';
 import { hasLocalNotifications, syncReminderSchedule, type ReminderScheduleStatus } from '@/services/device/reminderScheduler';
 
 const DAYS = [
@@ -17,6 +18,7 @@ const DAYS = [
 
 export function ReminderScreen({ accountId }: { accountId?: UserId | null }) {
   const router = useRouter();
+  const { colors } = useTheme();
   const { session } = useAuthGate();
   const userId = accountId !== undefined ? accountId : (session?.user.id ?? null);
   const appServices = useOptionalAppServices();
@@ -65,74 +67,89 @@ export function ReminderScreen({ accountId }: { accountId?: UserId | null }) {
   };
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="reminders-screen">
-      <Header title="Öğrenim Hatırlatıcıları" showBack onBack={() => router.back()} />
-      {!notificationsAvailable ? (
-        <Card style={styles.card}>
-          <Text variant="label">Cihaz desteği sınırlı</Text>
-          <Text variant="caption" tone="secondary">
-            Tercihiniz hesabınızda kaydedilir; bu cihazda yerel bildirim planlama henüz uygulanamıyor.
-          </Text>
-        </Card>
-      ) : null}
-      {!userId ? <ErrorState message="Hatırlatıcıları yönetmek için oturum açın." /> : preferences.isLoading ? (
-        <Card style={styles.card}><Skeleton height={100} /></Card>
-      ) : preferences.isError ? (
-        <ErrorState message={preferences.error.safeMessage} onRetry={() => void preferences.refetch()} />
-      ) : (
-        <Card style={styles.card}>
-          <Switch
-            label="Hatırlatıcıları etkinleştir"
-            description="Seçilen gün ve saatte öğrenim hatırlatması planlanır"
-            value={enabled}
-            onValueChange={setEnabledOverride}
-          />
-          <TextField
-            label="Saat"
-            value={time}
-            onChangeText={setTimeOverride}
-            placeholder="SS:DD"
-            keyboardType="numbers-and-punctuation"
-            maxLength={5}
-          />
-          <Text variant="caption" tone="secondary">Günler</Text>
-          <View style={styles.days}>
-            {DAYS.map((day) => (
-              <Chip
-                key={day.value}
-                label={day.label}
-                selected={days.includes(day.value)}
-                onPress={() => toggleDay(day.value)}
-              />
-            ))}
+    <SafeKeyboardContainer>
+      <Screen scroll contentStyle={styles.container} testID="reminders-screen">
+        <Header title="Öğrenim Hatırlatıcıları" showBack onBack={() => router.back()} />
+        {!notificationsAvailable ? (
+          <View style={[styles.infoBanner, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
+            <Icon name="information-circle-outline" size={18} tone="secondary" />
+            <View style={styles.flex1}>
+              <Text variant="label">Cihaz desteği sınırlı</Text>
+              <Text variant="caption" tone="secondary">
+                Tercihiniz hesabınızda kaydedilir; bu cihazda yerel bildirim planlama henüz uygulanamıyor.
+              </Text>
+            </View>
           </View>
-          {update.error ? <Text variant="caption" tone="danger">{update.error.safeMessage}</Text> : null}
-          {message ? <Text variant="caption" tone={message.includes('kaydedildi') ? 'success' : 'danger'}>{message}</Text> : null}
-          <Button label="Kaydet" variant="primary" size="lg" fullWidth loading={update.isPending} disabled={update.isPending} onPress={save} />
-          <Text variant="caption" tone="muted">
-            Tercih hesabınızda saklanır. Cihazda yerel bildirim zamanlaması için native bildirim modülü gerekir.
-          </Text>
-          {scheduleStatus ? (
-            <Text variant="caption" tone={scheduleStatus === 'scheduled' ? 'success' : 'secondary'} testID="reminder-schedule-status">
-              {scheduleStatus === 'scheduled'
-                ? 'Bildirimler bu cihazda planlandı.'
-                : scheduleStatus === 'disabled'
-                  ? 'Hatırlatıcılar kapalı.'
-                  : scheduleStatus === 'denied'
-                    ? 'Bildirim izni verilmedi; sistem ayarlarından izin verebilirsiniz.'
-                    : scheduleStatus === 'unsupported'
-                      ? 'Bu özellik mevcut uygulama sürümünde kullanılamıyor; tercihiniz hesabınızda saklandı.'
-                      : 'Bildirim zamanlaması tamamlanamadı; tercih hesabınızda saklandı.'}
+        ) : null}
+        {!userId ? <ErrorState message="Hatırlatıcıları yönetmek için oturum açın." /> : preferences.isLoading ? (
+          <Card style={styles.card}><Skeleton height={100} /></Card>
+        ) : preferences.isError ? (
+          <ErrorState message={preferences.error.safeMessage} onRetry={() => void preferences.refetch()} />
+        ) : (
+          <Card style={styles.card}>
+            <Switch
+              label="Hatırlatıcıları etkinleştir"
+              description="Seçilen gün ve saatte öğrenim hatırlatması planlanır"
+              value={enabled}
+              onValueChange={setEnabledOverride}
+            />
+            <TextField
+              label="Saat"
+              value={time}
+              onChangeText={setTimeOverride}
+              placeholder="SS:DD"
+              keyboardType="numbers-and-punctuation"
+              maxLength={5}
+              reserveMessageSpace
+            />
+            <Text variant="label" tone="secondary">Günler</Text>
+            <View style={styles.days}>
+              {DAYS.map((day) => (
+                <Chip
+                  key={day.value}
+                  label={day.label}
+                  selected={days.includes(day.value)}
+                  onPress={() => toggleDay(day.value)}
+                />
+              ))}
+            </View>
+            {update.error ? <Text variant="caption" tone="danger">{update.error.safeMessage}</Text> : null}
+            {message ? <Text variant="caption" tone={message.includes('kaydedildi') ? 'success' : 'danger'}>{message}</Text> : null}
+            <Button label="Kaydet" variant="primary" size="lg" fullWidth loading={update.isPending} disabled={update.isPending} onPress={save} />
+            <Text variant="caption" tone="muted">
+              Tercih hesabınızda saklanır. Cihazda yerel bildirim zamanlaması için native bildirim modülü gerekir.
             </Text>
-          ) : null}
-        </Card>
-      )}
-    </Screen>
+            {scheduleStatus ? (
+              <Text variant="caption" tone={scheduleStatus === 'scheduled' ? 'success' : 'secondary'} testID="reminder-schedule-status">
+                {scheduleStatus === 'scheduled'
+                  ? 'Bildirimler bu cihazda planlandı.'
+                  : scheduleStatus === 'disabled'
+                    ? 'Hatırlatıcılar kapalı.'
+                    : scheduleStatus === 'denied'
+                      ? 'Bildirim izni verilmedi; sistem ayarlarından izin verebilirsiniz.'
+                      : scheduleStatus === 'unsupported'
+                        ? 'Bu özellik mevcut uygulama sürümünde kullanılamıyor; tercihiniz hesabınızda saklandı.'
+                        : 'Bildirim zamanlaması tamamlanamadı; tercih hesabınızda saklandı.'}
+              </Text>
+            ) : null}
+          </Card>
+        )}
+      </Screen>
+    </SafeKeyboardContainer>
   );
 }
 
 const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
-  card: { gap: SPACING.sm },
+  card: { gap: SPACING.md },
+  infoBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SPACING.sm,
+    padding: SPACING.md,
+    borderRadius: RADIUS.row,
+    borderWidth: BORDER_WIDTH.thin,
+  },
+  flex1: { flex: 1, gap: SPACING.xs },
   days: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
 });

@@ -10,7 +10,7 @@ import { clearPendingProtectedPath } from '@/providers/AuthSceneBoundary';
 import { useTheme } from '@/providers/ThemeProvider';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { authCallbackUrl } from '@/services/auth/pkce';
-import { AuthLayout } from './AuthLayout';
+import { AuthLayout, AuthNotice } from './AuthLayout';
 import {
   Button,
   CodeInput,
@@ -176,22 +176,7 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false }: ResetPas
   };
 
   const noticeBox = (tone: 'danger' | 'success', text: string) => (
-    <View
-      accessibilityRole="alert"
-      accessibilityLiveRegion="polite"
-      style={[
-        styles.noticeBox,
-        {
-          backgroundColor: tone === 'danger' ? colors.dangerSubtle : colors.successSubtle,
-          borderColor: tone === 'danger' ? colors.danger : colors.success,
-          borderRadius: RADIUS.md,
-        },
-      ]}
-    >
-      <Text variant="caption" tone={tone}>
-        {text}
-      </Text>
-    </View>
+    <AuthNotice tone={tone} message={text} />
   );
 
   return (
@@ -219,7 +204,7 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false }: ResetPas
         </>
       ) : (
         <>
-          <Text variant="body" tone="secondary">
+          <Text variant="body" tone="secondary" align="center">
             {step === 'complete'
               ? linkRecovery
                 ? passwordUpdated ? 'Parolanız güncellendi. Kurtarma oturumunu kapatın.' : 'Yeni parolanızı girin.'
@@ -241,6 +226,7 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false }: ResetPas
             autoCorrect={false}
             autoComplete="email"
             textContentType="emailAddress"
+            reserveMessageSpace
           /> : null}
 
           {step === 'complete' && !passwordUpdated ? (
@@ -256,7 +242,7 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false }: ResetPas
                   <Text variant="caption" tone="secondary">
                     Doğrulama kodunuz:
                   </Text>
-                  <Text variant="cardTitle" testID="reset-password-dev-code">
+                  <Text variant="cardTitle" tabular testID="reset-password-dev-code">
                     {devCode}
                   </Text>
                 </View>
@@ -268,6 +254,7 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false }: ResetPas
                 onChangeText={setCode}
                 label="Kurtarma kodu"
                 helperText="Size iletilen 8 karakterlik tek kullanımlık kod."
+                reserveMessageSpace
                 testID="reset-password-code-input"
               /> : null}
               <PasswordField
@@ -278,6 +265,7 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false }: ResetPas
                 onChangeText={setNewPassword}
                 autoComplete="new-password"
                 textContentType="newPassword"
+                reserveMessageSpace
               />
               <PasswordField
                 label="Yeni parola (tekrar)"
@@ -287,6 +275,7 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false }: ResetPas
                 onChangeText={setConfirmPassword}
                 autoComplete="new-password"
                 textContentType="newPassword"
+                reserveMessageSpace
               />
             </>
           ) : null}

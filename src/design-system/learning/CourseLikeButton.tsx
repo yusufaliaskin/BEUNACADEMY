@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Animated as RNAnimated, Pressable, StyleSheet, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 import { triggerLightHaptic } from '@/services/device/deviceCapabilities';
 import { useTheme } from '@/providers/ThemeProvider';
+import { useMotionConfig } from '@/design-system/motion';
 import { Icon } from '../primitives/Icon';
 import { Text } from '../primitives/Text';
-import { RADIUS, SPACING } from '../tokens';
+import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '../tokens';
 
 export interface CourseLikeButtonProps {
   readonly liked: boolean;
@@ -18,15 +18,23 @@ export interface CourseLikeButtonProps {
 
 export function CourseLikeButton({ liked, count, onPress, busy = false, disabled = false, testID }: CourseLikeButtonProps) {
   const { colors } = useTheme();
-  const reduceMotion = useReducedMotion();
+  const { reduceMotion, durationFor } = useMotionConfig();
+  const minTarget = getMinTouchTarget();
   const [scale] = useState(() => new RNAnimated.Value(1));
+
+  useEffect(() => {
+    return () => {
+      scale.stopAnimation();
+    };
+  }, [scale]);
 
   const handlePress = () => {
     if (disabled) return;
     if (!reduceMotion) {
+      scale.stopAnimation();
       RNAnimated.sequence([
-        RNAnimated.timing(scale, { toValue: 1.18, duration: 110, useNativeDriver: true }),
-        RNAnimated.spring(scale, { toValue: 1, friction: 5, tension: 160, useNativeDriver: true }),
+        RNAnimated.timing(scale, { toValue: 1.16, duration: durationFor('press'), useNativeDriver: true }),
+        RNAnimated.spring(scale, { toValue: 1, friction: 6, tension: 180, useNativeDriver: true }),
       ]).start();
     }
     void triggerLightHaptic();
@@ -41,40 +49,56 @@ export function CourseLikeButton({ liked, count, onPress, busy = false, disabled
       accessibilityState={{ selected: liked, disabled: busy || disabled }}
       disabled={busy || disabled}
       onPress={handlePress}
-      hitSlop={8}
       style={({ pressed }) => [
-        styles.button,
+        styles.touchWrap,
         {
-          backgroundColor: colors.surfaceElevated,
-          borderColor: liked ? colors.accent.primary : colors.border.subtle,
+          minHeight: minTarget,
+          minWidth: minTarget,
           opacity: busy ? 0.6 : disabled ? 0.72 : pressed ? 0.85 : 1,
         },
       ]}
     >
-      <RNAnimated.View style={{ transform: [{ scale }] }}>
-        <Icon
-          name={liked ? 'heart' : 'heart-outline'}
-          size={16}
-          color={liked ? colors.accent.primary : colors.text.secondary}
-        />
-      </RNAnimated.View>
-      <View style={{ minWidth: 10 }}>
-        <Text variant="caption" tone={liked ? 'accent' : 'secondary'} tabular>{count}</Text>
+      <View
+        style={[
+          styles.pill,
+          {
+            backgroundColor: liked ? colors.brand.redSoft : colors.surfaceElevated,
+            borderColor: liked ? colors.accent.primary : colors.border.subtle,
+          },
+        ]}
+      >
+        <RNAnimated.View style={{ transform: [{ scale }] }}>
+          <Icon
+            name={liked ? 'heart' : 'heart-outline'}
+            size={14}
+            color={liked ? colors.accent.primary : colors.text.secondary}
+          />
+        </RNAnimated.View>
+        <View style={styles.countWrap}>
+          <Text variant="metadata" tone={liked ? 'accent' : 'secondary'} tabular>{count}</Text>
+        </View>
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  button: {
-    minHeight: 34,
-    minWidth: 34,
+  touchWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pill: {
+    height: 28,
+    minWidth: 44,
     paddingHorizontal: SPACING.sm,
-    borderRadius: RADIUS.control,
-    borderWidth: 1,
+    borderRadius: RADIUS.pill,
+    borderWidth: BORDER_WIDTH.thin,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+    gap: SPACING.xs,
+  },
+  countWrap: {
+    minWidth: 10,
   },
 });

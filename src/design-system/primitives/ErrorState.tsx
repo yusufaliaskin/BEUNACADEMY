@@ -4,7 +4,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useMotionConfig } from '@/design-system/motion';
 import { TR_STRINGS } from '@/localization';
-import { RADIUS, SPACING } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING, getElevationStyle } from '@/design-system/tokens';
 import { Button } from './Button';
 import { Icon } from './Icon';
 import { Text } from './Text';
@@ -24,16 +24,17 @@ export function ErrorState({
   onRetry,
   testID,
 }: ErrorStateProps) {
-  const { colors } = useTheme();
-  const { reduceMotion } = useMotionConfig();
+  const { colors, resolvedMode } = useTheme();
+  const { reduceMotion, durationFor } = useMotionConfig();
 
   return (
-    <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(180)}>
+    <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(durationFor('contentReveal'))}>
       <View
         testID={testID}
         accessibilityRole="alert"
         style={[
           styles.container,
+          getElevationStyle('subtle', resolvedMode),
           {
             backgroundColor: colors.surface,
             borderColor: colors.danger,
@@ -44,10 +45,10 @@ export function ErrorState({
         <View style={[styles.iconWrap, { backgroundColor: colors.dangerSubtle }]}>
           <Icon name="alert-circle-outline" size={28} tone="danger" />
         </View>
-        <Text variant="cardTitle" align="center">
+        <Text variant="cardTitle" align="center" style={styles.copy}>
           {title}
         </Text>
-        <Text variant="body" tone="secondary" align="center">
+        <Text variant="bodySmall" tone="secondary" align="center" style={styles.copy}>
           {message}
         </Text>
         {onRetry ? <Button label={retryLabel} onPress={onRetry} size="md" /> : null}
@@ -62,7 +63,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: SPACING.xxl,
     gap: SPACING.md,
-    borderWidth: 1,
+    borderWidth: BORDER_WIDTH.thin,
   },
   iconWrap: {
     width: 56,
@@ -70,5 +71,8 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  copy: {
+    maxWidth: 420,
   },
 });

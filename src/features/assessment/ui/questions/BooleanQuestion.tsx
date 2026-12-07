@@ -1,10 +1,11 @@
 import React from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import type { PublicOptionDto, PublicQuestionDto, QuizAnswerPayload } from '@/contracts/models';
+import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { usePressMotion } from '@/design-system/motion';
 import { Icon, Text } from '@/design-system/primitives';
-import { RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
 import { useTheme } from '@/providers/ThemeProvider';
 
 export interface BooleanQuestionProps {
@@ -47,7 +48,9 @@ function BooleanOptionTile({
             minHeight: Math.max(64, minTarget),
             borderRadius: RADIUS.row,
             borderColor: selected ? colors.accent.primary : colors.border.subtle,
-            borderWidth: selected ? 2 : 1,
+            borderWidth: selected ? BORDER_WIDTH.focus : BORDER_WIDTH.thin,
+            paddingHorizontal: selected ? SPACING.lg - 1 : SPACING.lg,
+            paddingVertical: selected ? SPACING.md - 1 : SPACING.md,
             backgroundColor: selected ? colors.accent.subtle : colors.surface,
           },
         ]}
@@ -71,7 +74,7 @@ export function BooleanQuestion({
   onChange,
   disabled = false,
 }: BooleanQuestionProps) {
-  const { width } = useWindowDimensions();
+  const { width } = useWindowSizeClass();
   const orderedOptions = [...question.options].sort((a, b) => a.position - b.position);
   const stacked = width < 340;
 
@@ -112,7 +115,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: SPACING.sm,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.md,
   },
 });

@@ -63,6 +63,12 @@ export function Screen({
       }
     : undefined;
 
+  const sectionGap = metrics.isShortLandscape ? SPACING.md : SPACING.lg;
+  const hasExplicitBottomClearance = tabBarHeight > 0 || safeBottomInset > 0;
+  const nonScrollBottomPadding = hasExplicitBottomClearance
+    ? getScrollBottomPadding(tabBarHeight, safeBottomInset)
+    : 0;
+
   return (
     <SafeAreaView
       testID={testID}
@@ -78,7 +84,7 @@ export function Screen({
             {
               paddingHorizontal: padX,
               paddingBottom: getScrollBottomPadding(tabBarHeight, safeBottomInset),
-              gap: metrics.isShortLandscape ? SPACING.md : SPACING.lg,
+              gap: sectionGap,
             },
             adaptiveContainerStyle,
             contentStyle,
@@ -90,7 +96,11 @@ export function Screen({
         <View
           style={[
             styles.flex,
-            { paddingHorizontal: padX },
+            {
+              paddingHorizontal: padX,
+              paddingBottom: nonScrollBottomPadding,
+              gap: sectionGap,
+            },
             adaptiveContainerStyle,
             contentStyle,
           ]}

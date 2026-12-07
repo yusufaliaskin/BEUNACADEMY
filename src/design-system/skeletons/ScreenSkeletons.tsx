@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View, type DimensionValue } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
-import { FIGMA_REFERENCE, RADIUS, SPACING } from '@/design-system/tokens';
+import { BORDER_WIDTH, FIGMA_REFERENCE, LAYOUT_SPACING, RADIUS, SPACING } from '@/design-system/tokens';
 import { Skeleton } from '@/design-system/primitives/Skeleton';
 
 export interface ScreenSkeletonProps {
@@ -314,17 +314,22 @@ export function GenericListSkeleton({ active = true, rows = 5 }: ScreenSkeletonP
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: SPACING.md },
-  card: { borderRadius: RADIUS.card, borderWidth: 1, padding: SPACING.md, gap: SPACING.sm },
+  stack: { gap: LAYOUT_SPACING.cardGap },
+  card: {
+    borderRadius: RADIUS.card,
+    borderWidth: BORDER_WIDTH.thin,
+    padding: LAYOUT_SPACING.cardPadding,
+    gap: SPACING.sm,
+  },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACING.xs },
   rail: { flexDirection: 'row', gap: SPACING.md, overflow: 'hidden' },
   railCard: { width: FIGMA_REFERENCE.railCourseCard.width, minHeight: 300 },
   continueRail: { flexDirection: 'row', gap: SPACING.md, overflow: 'hidden' },
-  continueCard: { width: 268, padding: SPACING.md },
+  continueCard: { width: 268, minHeight: 142, padding: LAYOUT_SPACING.cardPadding, borderRadius: RADIUS.card },
   continueRow: { flexDirection: 'row', gap: SPACING.md, alignItems: 'flex-start' },
   categoryRow: { flexDirection: 'row', gap: SPACING.md, overflow: 'hidden' },
-  categoryCard: { width: 118, minHeight: 86, justifyContent: 'center' },
-  featureRow: { flexDirection: 'row', alignItems: 'center' },
+  categoryCard: { width: 118, minHeight: 88, borderRadius: RADIUS.row, padding: LAYOUT_SPACING.cardPaddingCompact, justifyContent: 'center' },
+  featureRow: { flexDirection: 'row', alignItems: 'center', borderRadius: RADIUS.row, padding: LAYOUT_SPACING.cardPaddingCompact },
   featureBody: { flex: 1, gap: SPACING.xs },
   chipRow: { flexDirection: 'row', gap: SPACING.sm, flexWrap: 'wrap' },
   detailCard: { gap: SPACING.md },

@@ -15,9 +15,11 @@ import { RootProviders } from '@/providers/RootProviders';
 import { useAppServices } from '@/providers/AppServicesProvider';
 
 jest.mock('react-native-safe-area-context', () => {
+  const actual = jest.requireActual<typeof import('react-native-safe-area-context')>('react-native-safe-area-context');
   const ReactActual = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...actual,
     SafeAreaProvider: ({ children }: { children: React.ReactNode }) =>
       ReactActual.createElement(View, null, children),
     SafeAreaView: ({

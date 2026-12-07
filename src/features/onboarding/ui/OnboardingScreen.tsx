@@ -21,7 +21,7 @@ import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useMotionConfig } from '@/design-system/motion/useMotionConfig';
-import { SPACING } from '@/design-system/tokens';
+import { getMinTouchTarget, SPACING } from '@/design-system/tokens';
 import { BrandLogo, Button, Card, Screen, Text } from '@/design-system/primitives';
 
 interface OnboardingStep {
@@ -235,7 +235,6 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
             accessibilityRole="button"
             accessibilityLabel={`${idx + 1}. adım: ${step.shortLabel}`}
             accessibilityState={{ selected: idx === stepIndex }}
-            hitSlop={8}
             style={styles.dotButton}
           >
             <AnimatedDot
@@ -320,9 +319,8 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   dotButton: {
-    minHeight: 44,
-    minWidth: 24,
-    paddingHorizontal: SPACING.xs + 2,
+    minHeight: getMinTouchTarget(),
+    minWidth: getMinTouchTarget(),
     alignItems: 'center',
     justifyContent: 'center',
   },

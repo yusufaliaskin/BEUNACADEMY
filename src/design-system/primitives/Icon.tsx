@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/providers/ThemeProvider';
 import type { TextColorTone } from './Text';
@@ -22,6 +23,7 @@ export function Icon({ name, size = 20, tone = 'primary', color, accessibilityLa
     muted: colors.text.muted,
     inverse: colors.text.inverse,
     accent: colors.accent.primary,
+    brand: colors.brand.primary,
     onPrimary: colors.accent.onPrimary,
     success: colors.success,
     warning: colors.warning,
@@ -35,6 +37,7 @@ export function Icon({ name, size = 20, tone = 'primary', color, accessibilityLa
       size={size}
       color={color ?? colorMap[tone]}
       accessibilityLabel={accessibilityLabel}
+      aria-hidden={Platform.OS === 'web' && !accessibilityLabel ? true : undefined}
       accessible={Boolean(accessibilityLabel)}
     />
   );

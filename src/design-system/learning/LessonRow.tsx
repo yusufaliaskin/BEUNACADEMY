@@ -88,11 +88,16 @@ export function LessonRow({
       </View>
 
       <View style={styles.body}>
-        <Text variant="label" tone={isLocked ? 'muted' : 'primary'} numberOfLines={2}>
+        <Text
+          variant="label"
+          tone={isLocked ? 'muted' : 'primary'}
+          numberOfLines={2}
+          ellipsizeMode="tail"
+        >
           {index}. {title}
         </Text>
         {typeof durationMinutes === 'number' && durationMinutes > 0 ? (
-          <Text variant="caption" tone="secondary" tabular>
+          <Text variant="metadata" tone="secondary" tabular>
             {TR_STRINGS.learning.durationMinutes(durationMinutes)}
           </Text>
         ) : null}
@@ -115,14 +120,15 @@ const styles = StyleSheet.create({
     marginLeft: SPACING.md,
   },
   iconCircle: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   body: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
 });

@@ -1,15 +1,22 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useTheme } from '@/providers/ThemeProvider';
-import { RADIUS, SPACING } from '@/design-system/tokens';
-import { Button, Card, Icon, Text } from '@/design-system/primitives';
+import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
+import { useMotionConfig } from '@/design-system/motion';
+import { BORDER_WIDTH, RADIUS, SPACING, getElevationStyle } from '@/design-system/tokens';
+import { Button, Icon, Text } from '@/design-system/primitives';
 import { useAppUpdate } from '../providers/UpdateProvider';
 
 function formatMegabytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function UpdateAvailableModal() {  const { colors } = useTheme();
+export function UpdateAvailableModal() {
+  const { colors, resolvedMode } = useTheme();
+  const { reduceMotion } = useMotionConfig();
+  const { dialogMaxWidth, height, isShortLandscape } = useWindowSizeClass();
+  const insets = useContext(SafeAreaInsetsContext) ?? { top: 0, right: 0, bottom: 0, left: 0 };
   const {
     modalVisible,
     phase,
@@ -38,13 +45,47 @@ export function UpdateAvailableModal() {  const { colors } = useTheme();
           ? 'Güncelleme doğrulanamadı'
           : 'Güncelleme Mevcut';
 
+  const maxDialogHeight = Math.max(
+    280,
+    height - Math.max(insets.top + insets.bottom, SPACING.xxxl * 2),
+  );
+
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={busy ? () => undefined : closeModal}>
-      <View style={styles.backdrop}>
-        <Card style={styles.card} testID="update-modal">
+    <Modal
+      visible
+      transparent
+      animationType={reduceMotion ? 'none' : 'fade'}
+      onRequestClose={busy ? () => undefined : closeModal}
+    >
+      <View
+        style={[
+          styles.backdrop,
+          {
+            backgroundColor: colors.scrim,
+            paddingTop: Math.max(insets.top, isShortLandscape ? SPACING.md : SPACING.xl),
+            paddingBottom: Math.max(insets.bottom, isShortLandscape ? SPACING.md : SPACING.xl),
+            paddingHorizontal: isShortLandscape ? SPACING.md : SPACING.xl,
+          },
+        ]}
+      >
+        <View
+          accessibilityViewIsModal
+          testID="update-modal"
+          style={[
+            styles.dialog,
+            getElevationStyle('elevated', resolvedMode),
+            {
+              maxWidth: dialogMaxWidth,
+              maxHeight: maxDialogHeight,
+              backgroundColor: colors.surfaceElevated,
+              borderColor: colors.border.subtle,
+              borderRadius: RADIUS.dialog,
+            },
+          ]}
+        >
           <View style={styles.headerRow}>
-            <View style={[styles.iconBadge, { backgroundColor: colors.accent.subtle }]}>
-              <Icon name="cloud-download-outline" size={24} color={colors.accent.primary} />
+            <View style={[styles.iconBadge, { backgroundColor: colors.brand.soft }]}>
+              <Icon name="cloud-download-outline" size={22} color={colors.brand.primary} />
             </View>
             <View style={styles.headerText}>
               <Text variant="sectionTitle">{title}</Text>
@@ -84,7 +125,7 @@ export function UpdateAvailableModal() {  const { colors } = useTheme();
                   ]}
                 />
               </View>
-              <Text variant="caption" tone="secondary">
+              <Text variant="caption" tone="secondary" tabular>
                 {phase === 'VERIFYING'
                   ? 'Dosya doğrulanıyor…'
                   : `${formatMegabytes(progress.received)} / ${formatMegabytes(progress.total)} (%${progress.percent})`}
@@ -92,7 +133,7 @@ export function UpdateAvailableModal() {  const { colors } = useTheme();
             </View>
           ) : null}
 
-          {error ? <Text variant="caption" tone="danger">{error}</Text> : null}
+          {error ? <Text variant="caption" tone="danger" accessibilityRole="alert">{error}</Text> : null}
 
           <View style={styles.actions}>
             {phase === 'DOWNLOADING' || phase === 'VERIFYING' ? (
@@ -127,7 +168,7 @@ export function UpdateAvailableModal() {  const { colors } = useTheme();
               </>
             )}
           </View>
-        </Card>
+        </View>
       </View>
     </Modal>
   );
@@ -136,14 +177,14 @@ export function UpdateAvailableModal() {  const { colors } = useTheme();
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(4, 10, 22, 0.62)',
+    alignItems: 'center',
     justifyContent: 'center',
-    padding: SPACING.xl,
   },
-  card: {
+  dialog: {
+    width: '100%',
+    borderWidth: BORDER_WIDTH.thin,
+    padding: SPACING.xl,
     gap: SPACING.md,
-    borderRadius: RADIUS.card,
-    maxHeight: '82%',
   },
   headerRow: {
     flexDirection: 'row',
@@ -159,6 +200,7 @@ const styles = StyleSheet.create({
   },
   headerText: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   fixtureBadge: {

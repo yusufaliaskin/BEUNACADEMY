@@ -4,13 +4,15 @@ import { getLanguage, localeTag } from '@/localization/languageStore';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
+import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { CourseId } from '@/contracts/models';
 import type { CourseCompletionDto } from '@/features/learning/domain/studentExtrasTypes';
 import { useMotionConfig } from '@/design-system/motion';
 import { Badge, Button, Card, EmptyState, ErrorState, Header, Icon, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
-import { MOTION_DURATION, SPACING } from '@/design-system/tokens';
+import { MOTION_DURATION, RADIUS, SPACING } from '@/design-system/tokens';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
+import { useTheme } from '@/providers/ThemeProvider';
 
 interface CourseCompletionSource {
   getCourseCompletion(courseId: CourseId): Promise<{ readonly ok: boolean; readonly data?: CourseCompletionDto; readonly error?: unknown }>;
@@ -22,6 +24,8 @@ interface CourseCompletionSource {
  */
 export function CourseCompletionScreen({ courseId, completionRepo }: { courseId: CourseId; completionRepo?: CourseCompletionSource | null }) {
   const router = useRouter();
+  const safeBottomInset = useSafeBottomInset();
+  const { colors } = useTheme();
   const services = useOptionalAppServices();
   const { session } = useAuthGate();
   const accountId = session?.user.id ?? null;
@@ -52,26 +56,26 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
 
   if (!accountId) {
     return (
-      <Screen>
-        <Header title="Kurs Tamamlanması" showBack onBack={() => router.back()} />
+      <Screen maxWidth="reading" testID="course-completion-screen">
+        <Header title="Kurs Tamamlanması" centerTitle showBack onBack={() => router.back()} />
         <ErrorState message="Kurs tamamlanmasını görmek için öğrenci oturumu gerekli." />
       </Screen>
     );
   }
   if (!repo?.getCourseCompletion) {
     return (
-      <Screen>
-        <Header title="Kurs Tamamlanması" showBack onBack={() => router.back()} />
+      <Screen maxWidth="reading" testID="course-completion-screen">
+        <Header title="Kurs Tamamlanması" centerTitle showBack onBack={() => router.back()} />
         <ErrorState message="Bu ortamda kurs tamamlanma özeti kullanılamıyor." />
       </Screen>
     );
   }
   if (completionQuery.isLoading) {
     return (
-      <Screen>
-        <Header title="Kurs Tamamlanması" showBack onBack={() => router.back()} />
-        <Skeleton height={180} />
-        <Skeleton height={120} />
+      <Screen maxWidth="reading" testID="course-completion-screen">
+        <Header title="Kurs Tamamlanması" centerTitle showBack onBack={() => router.back()} />
+        <Skeleton height={180} radius={RADIUS.card} />
+        <Skeleton height={120} radius={RADIUS.card} />
       </Screen>
     );
   }
@@ -79,8 +83,8 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
     const errorCode = (completionQuery.error as { code?: string } | null)?.code;
     if (errorCode === 'NOT_FOUND') {
       return (
-        <Screen>
-          <Header title="Kurs Tamamlanması" showBack onBack={() => router.back()} />
+        <Screen maxWidth="reading" testID="course-completion-screen">
+          <Header title="Kurs Tamamlanması" centerTitle showBack onBack={() => router.back()} />
           <EmptyState
             title="Kurs bulunamadı"
             description="Bu kurs yayından kaldırılmış veya erişiminiz sona ermiş olabilir."
@@ -93,8 +97,8 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
       );
     }
     return (
-      <Screen>
-        <Header title="Kurs Tamamlanması" showBack onBack={() => router.back()} />
+      <Screen maxWidth="reading" testID="course-completion-screen">
+        <Header title="Kurs Tamamlanması" centerTitle showBack onBack={() => router.back()} />
         <ErrorState
           message={(completionQuery.error as { safeMessage?: string } | null)?.safeMessage ?? 'Kurs tamamlanma özeti okunamadı.'}
           onRetry={() => void completionQuery.refetch()}
@@ -104,16 +108,16 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
   }
 
   return (
-    <Screen scroll>
-      <Header title={summary.completed ? 'Kurs Tamamlandı' : 'Kurs Tamamlanması'} showBack onBack={() => router.back()} />
+    <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} testID="course-completion-screen">
+      <Header title={summary.completed ? 'Kurs Tamamlandı' : 'Kurs Tamamlanması'} centerTitle showBack onBack={() => router.back()} />
 
       <Animated.View
         entering={reduceMotion ? undefined : FadeInDown.duration(MOTION_DURATION.success.default)}
       >
-        <Card elevated testID="course-completion-hero">
+        <Card elevated testID="course-completion-hero" style={styles.heroCard}>
         <View style={styles.heroTop}>
-          <View style={styles.heroIcon}>
-            <Icon name={summary.completed ? 'trophy-outline' : 'flag-outline'} size={30} tone={summary.completed ? 'success' : 'accent'} />
+          <View style={[styles.heroIcon, { backgroundColor: summary.completed ? colors.successSubtle : colors.accent.subtle }]}>
+            <Icon name={summary.completed ? 'trophy-outline' : 'flag-outline'} size={28} tone={summary.completed ? 'success' : 'accent'} />
           </View>
           <Badge
             label={summary.completed ? 'Tamamlandı' : 'Devam ediyor'}
@@ -139,16 +143,16 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
       <View style={styles.statRow}>
         <Card style={styles.statCard}>
           <Text variant="caption" tone="secondary">Dersler</Text>
-          <Text variant="cardTitle">{summary.lessonsCompleted}/{summary.lessonsTotal}</Text>
+          <Text variant="cardTitle" tabular>{summary.lessonsCompleted}/{summary.lessonsTotal}</Text>
         </Card>
         <Card style={styles.statCard}>
           <Text variant="caption" tone="secondary">Sınavlar</Text>
-          <Text variant="cardTitle">{summary.quizzesPassed}/{summary.quizzesTotal}</Text>
+          <Text variant="cardTitle" tabular>{summary.quizzesPassed}/{summary.quizzesTotal}</Text>
         </Card>
         {summary.projectsTotal > 0 ? (
           <Card style={styles.statCard}>
             <Text variant="caption" tone="secondary">Projeler</Text>
-            <Text variant="cardTitle">{summary.projectsCompleted}/{summary.projectsTotal}</Text>
+            <Text variant="cardTitle" tabular>{summary.projectsCompleted}/{summary.projectsTotal}</Text>
           </Card>
         ) : null}
         <Card style={styles.statCard}>
@@ -210,11 +214,12 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
 }
 
 const styles = StyleSheet.create({
+  heroCard: { gap: SPACING.md },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heroIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+  heroIcon: { width: 52, height: 52, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
   statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
-  statCard: { flexGrow: 1, flexBasis: '46%', gap: 2 },
+  statCard: { flexGrow: 1, flexBasis: '46%', minWidth: 0, gap: SPACING.xs },
   requirementRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   nextCard: { gap: SPACING.sm },
-  flex1: { flex: 1 },
+  flex1: { flex: 1, minWidth: 0 },
 });

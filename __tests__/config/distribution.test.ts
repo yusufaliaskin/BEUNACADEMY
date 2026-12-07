@@ -45,4 +45,14 @@ describe('distribution channel', () => {
     expect(isUpdatePreviewAllowed(false, 'development')).toBe(false);
     expect(isUpdatePreviewAllowed(true, 'play')).toBe(false);
   });
+
+  it('isolates internal Android QA from production APK updates', () => {
+    expect(resolveDistributionChannel('internal', false)).toBe('internal');
+    expect(() => assertChannelMatchesAppEnv('internal', 'staging')).not.toThrow();
+    expect(() => assertChannelMatchesAppEnv('internal', 'production')).toThrow(/staging/);
+    expect(isInAppApkUpdateSupported('internal')).toBe(false);
+    expect(resolveAndroidPermissions('internal')).toEqual([]);
+    expect(resolveBlockedAndroidPermissions('internal')).toContain('android.permission.REQUEST_INSTALL_PACKAGES');
+    expect(isUpdatePreviewAllowed(true, 'internal')).toBe(false);
+  });
 });

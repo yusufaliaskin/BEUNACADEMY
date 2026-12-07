@@ -2,7 +2,14 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
 import { AnimatedPresence } from '@/design-system/motion';
-import { ELEVATION, RADIUS, SPACING, Z_INDEX, getMinTouchTarget } from '@/design-system/tokens';
+import {
+  BORDER_WIDTH,
+  RADIUS,
+  SPACING,
+  Z_INDEX,
+  getElevationStyle,
+  getMinTouchTarget,
+} from '@/design-system/tokens';
 import { Icon } from './Icon';
 import { Text } from './Text';
 
@@ -25,7 +32,7 @@ export function Snackbar({
   onAction,
   testID,
 }: SnackbarProps) {
-  const { colors } = useTheme();
+  const { colors, resolvedMode } = useTheme();
 
   const iconByTone = {
     neutral: 'information-circle-outline',
@@ -34,17 +41,24 @@ export function Snackbar({
     danger: 'alert-circle-outline',
   } as const;
 
+  const borderColorByTone: Record<SnackbarTone, string> = {
+    neutral: colors.border.subtle,
+    success: colors.success,
+    warning: colors.warning,
+    danger: colors.danger,
+  };
+
   return (
-    <AnimatedPresence visible={visible} family="sheet" slideOffset={12}>
+    <AnimatedPresence visible={visible} family="standard" slideOffset={12}>
       <View
         testID={testID}
         accessibilityLiveRegion="polite"
         style={[
           styles.container,
-          ELEVATION.elevated,
+          getElevationStyle('elevated', resolvedMode),
           {
             backgroundColor: colors.surfaceElevated,
-            borderColor: colors.border.strong,
+            borderColor: borderColorByTone[tone],
             borderRadius: RADIUS.row,
             zIndex: Z_INDEX.toast,
           },
@@ -82,10 +96,11 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
-    borderWidth: 1,
+    borderWidth: BORDER_WIDTH.thin,
   },
   message: {
     flex: 1,
+    minWidth: 0,
   },
   action: {
     justifyContent: 'center',

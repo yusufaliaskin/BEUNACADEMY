@@ -2,10 +2,11 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { Button, Screen, Text } from '@/design-system/primitives';
+import { SPACING } from '@/design-system/tokens';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 
-const PUBLIC_ROOT_SCENES = new Set(['index', '(auth)']);
+const PUBLIC_ROOT_SCENES = new Set(['index', '(auth)', 'session-expired']);
 let pendingProtectedPath: string | null = null;
 
 export function consumePendingProtectedPath(): string | null {
@@ -81,6 +82,6 @@ export function AuthSceneLayout({ route, children }: AuthSceneLayoutProps) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 24, padding: 24 },
-  message: { alignItems: 'center', gap: 12, maxWidth: 420 },
+  container: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACING.xxl, padding: SPACING.xxl },
+  message: { alignItems: 'center', gap: SPACING.md, maxWidth: 420 },
 });

@@ -1,14 +1,18 @@
 import React from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
+import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { AppError } from '@/contracts/errors';
 import type { MiniProject } from '@/features/learning/domain/studentExtrasTypes';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
-import { Badge, EmptyState, ErrorState, Header, ListRow, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { Badge, Card, EmptyState, ErrorState, Header, ListRow, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { RADIUS, SPACING } from '@/design-system/tokens';
 
 export function MyProjectsScreen() {
   const router = useRouter();
+  const safeBottomInset = useSafeBottomInset();
   const services = useOptionalAppServices();
   const { session } = useAuthGate();
   const repo = services?.miniProjects ?? null;
@@ -22,35 +26,58 @@ export function MyProjectsScreen() {
     },
   });
 
-  const header = <Header title="Mini Projelerim" showBack onBack={() => router.back()} />;
+  const header = <Header title="Mini Projelerim" centerTitle showBack onBack={() => router.back()} />;
   if (!repo || !session) {
-    return <Screen scroll>{header}<EmptyState title="Giriş gerekli" description="Mini proje ilerlemeniz hesabınıza bağlıdır." icon="hammer-outline" /></Screen>;
+    return (
+      <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} testID="my-projects-screen">
+        {header}
+        <EmptyState title="Giriş gerekli" description="Mini proje ilerlemeniz hesabınıza bağlıdır." icon="hammer-outline" />
+      </Screen>
+    );
   }
 
+  const projects = query.data ?? [];
+  const completedCount = projects.filter((project) => project.progress.completed).length;
+  const completionPercent = projects.length === 0 ? 0 : Math.round((completedCount * 100) / projects.length);
+
   return (
-    <Screen scroll testID="my-projects-screen">
+    <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} testID="my-projects-screen">
       {header}
-      {query.isLoading ? <Skeleton height={120} /> : query.error ? (
+      {query.isLoading ? (
+        <View style={styles.list}>
+          <Skeleton height={88} radius={RADIUS.card} />
+          <Skeleton height={76} radius={RADIUS.row} />
+          <Skeleton height={76} radius={RADIUS.row} />
+        </View>
+      ) : query.error ? (
         <ErrorState message={query.error.safeMessage} onRetry={() => void query.refetch()} />
-      ) : query.data && query.data.length > 0 ? (
+      ) : projects.length > 0 ? (
         <>
-          {query.data.map((project) => (
-            <ListRow
-              key={project.id}
-              title={project.title}
-              subtitle={`${project.progress.checkedIndexes.length}/${project.checklist.length} adım · ${project.progress.completed ? 'Tamamlandı' : 'Devam ediyor'}`}
-              trailing={<Badge label={project.progress.completed ? 'Bitti' : 'Devam'} tone={project.progress.completed ? 'success' : 'warning'} />}
-              onPress={() => router.push(`/projects/${project.slug}` as never)}
-            />
-          ))}
-          <Progress
-            value={query.data.length === 0 ? 0 : Math.round((query.data.filter((project) => project.progress.completed).length * 100) / query.data.length)}
-            label="Tamamlanan projeler"
-            showPercent
-          />
+          <Card elevated style={styles.summaryCard}>
+            <View style={styles.rowBetween}>
+              <Text variant="cardTitle">Genel İlerleme</Text>
+              <Badge label={`${completedCount}/${projects.length} tamamlandı`} tone={completedCount === projects.length ? 'success' : 'accent'} />
+            </View>
+            <Progress value={completionPercent} label="Tamamlanan projeler" showPercent />
+          </Card>
+          <View style={styles.list}>
+            {projects.map((project) => (
+              <ListRow
+                key={project.id}
+                title={project.title}
+                subtitle={`${project.progress.checkedIndexes.length}/${project.checklist.length} adım · ${project.progress.completed ? 'Tamamlandı' : 'Devam ediyor'}`}
+                trailing={<Badge label={project.progress.completed ? 'Bitti' : 'Devam'} tone={project.progress.completed ? 'success' : 'warning'} />}
+                onPress={() => router.push(`/projects/${project.slug}` as never)}
+              />
+            ))}
+          </View>
         </>
       ) : (
-        <EmptyState title="Henüz proje yok" description="Bir kursun mini projelerine katıldığınızda ilerlemeniz burada görünür." icon="hammer-outline" />
+        <EmptyState
+          title="Henüz proje yok"
+          description="Bir kursun mini projelerine katıldığınızda ilerlemeniz burada görünür."
+          icon="hammer-outline"
+        />
       )}
       <Text variant="caption" tone="muted">
         Mini proje tamamlaması kendi beyanınıza dayanır; otomatik kod doğrulaması değildir.
@@ -58,3 +85,9 @@ export function MyProjectsScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  summaryCard: { gap: SPACING.sm },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  list: { gap: SPACING.sm },
+});

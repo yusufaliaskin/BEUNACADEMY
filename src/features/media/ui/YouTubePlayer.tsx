@@ -3,6 +3,8 @@ import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-n
 import { parseYouTubeVideoSource } from '../youtubeSource';
 import { buildNocookieEmbedUrl, canonicalYouTubeWatchUrl, isYouTubeVideoId } from '../youtubeEmbed';
 import { Text } from '@/design-system/primitives';
+import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import { useTheme } from '@/providers/ThemeProvider';
 
 export interface YouTubePlayerProps {
   sourceUrl?: string | null;
@@ -26,6 +28,7 @@ export function YouTubePlayer({
   onError,
   testID = 'youtube-player',
 }: YouTubePlayerProps) {
+  const { colors } = useTheme();
   const [WebViewComponent, setWebViewComponent] = useState<ComponentType<Record<string, unknown>> | null>(null);
   const [moduleFailed, setModuleFailed] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -83,7 +86,7 @@ export function YouTubePlayer({
       accessibilityLabel={`${title} — YouTube video oynatıcısı`}
     >
       {showPlayer && WebViewComponent ? (
-        <View style={styles.frame}>
+        <View style={[styles.frame, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
           <WebViewComponent
             key={`${videoId}:${retryNonce}`}
             source={{ uri: embedUrl }}
@@ -102,20 +105,24 @@ export function YouTubePlayer({
             testID={`${testID}-webview`}
           />
           {loading ? (
-            <View pointerEvents="none" style={styles.loadingOverlay}>
-              <ActivityIndicator size="small" color="#9E1B32" />
-              <Text style={styles.status}>Video yükleniyor…</Text>
+            <View pointerEvents="none" style={[styles.loadingOverlay, { backgroundColor: colors.scrim }]}>
+              <ActivityIndicator size="small" color={colors.primaryAction.foreground} />
+              <Text variant="caption" style={{ color: colors.primaryAction.foreground }}>
+                Video yükleniyor…
+              </Text>
             </View>
           ) : null}
         </View>
       ) : !loadFailed && !moduleFailed && embedUrl ? (
-        <View style={styles.fallback}>
-          <ActivityIndicator size="small" color="#9E1B32" />
-          <Text style={styles.message}>Video oynatıcı hazırlanıyor…</Text>
+        <View style={[styles.fallback, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
+          <ActivityIndicator size="small" color={colors.accent.primary} />
+          <Text variant="bodySmall" tone="secondary" align="center">
+            Video oynatıcı hazırlanıyor…
+          </Text>
         </View>
       ) : (
-        <View style={styles.fallback}>
-          <Text accessibilityRole="text" style={styles.message}>
+        <View style={[styles.fallback, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
+          <Text accessibilityRole="text" variant="bodySmall" tone="secondary" align="center">
             {videoId
               ? 'Video şu anda kullanılamıyor.'
               : 'Geçerli bir YouTube video bağlantısı bulunamadı.'}
@@ -125,9 +132,17 @@ export function YouTubePlayer({
               accessibilityRole="link"
               accessibilityLabel="YouTube’da Aç"
               onPress={() => void Linking.openURL(canonicalUrl)}
-              style={styles.action}
+              style={({ pressed }) => [
+                styles.action,
+                {
+                  backgroundColor: colors.primaryAction.background,
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}
             >
-              <Text style={styles.actionText}>YouTube’da Aç</Text>
+              <Text variant="button" style={{ color: colors.primaryAction.foreground }}>
+                YouTube’da Aç
+              </Text>
             </Pressable>
           ) : null}
         </View>
@@ -143,17 +158,35 @@ export function YouTubePlayer({
               setLoading(true);
               setRetryNonce((value) => value + 1);
             }}
-            style={styles.action}
+            style={({ pressed }) => [
+              styles.action,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border.strong,
+                borderWidth: BORDER_WIDTH.thin,
+                opacity: pressed ? 0.85 : 1,
+              },
+            ]}
           >
-            <Text style={styles.actionText}>Yeniden Dene</Text>
+            <Text variant="button" tone="primary">
+              Yeniden Dene
+            </Text>
           </Pressable>
           <Pressable
             accessibilityRole="link"
             accessibilityLabel="YouTube’da Aç"
             onPress={() => void Linking.openURL(canonicalUrl)}
-            style={styles.action}
+            style={({ pressed }) => [
+              styles.action,
+              {
+                backgroundColor: colors.primaryAction.background,
+                opacity: pressed ? 0.85 : 1,
+              },
+            ]}
           >
-            <Text style={styles.actionText}>YouTube’da Aç</Text>
+            <Text variant="button" style={{ color: colors.primaryAction.foreground }}>
+              YouTube’da Aç
+            </Text>
           </Pressable>
         </View>
       ) : null}
@@ -161,34 +194,42 @@ export function YouTubePlayer({
   );
 }
 
+const minTarget = getMinTouchTarget();
+
 const styles = StyleSheet.create({
   container: { width: '100%', minWidth: 200 },
-  frame: { width: '100%', aspectRatio: 16 / 9, minHeight: 200, backgroundColor: '#000' },
-  webview: { flex: 1, backgroundColor: '#000' },
+  frame: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+    minHeight: 180,
+    borderRadius: RADIUS.md,
+    borderWidth: BORDER_WIDTH.hairline,
+    overflow: 'hidden',
+  },
+  webview: { flex: 1 },
   loadingOverlay: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(0,0,0,0.35)',
+    gap: SPACING.sm,
   },
-  status: { color: '#FFFFFF', fontSize: 13 },
   fallback: {
-    minHeight: 200,
+    width: '100%',
+    aspectRatio: 16 / 9,
+    minHeight: 180,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
-    padding: 20,
-    backgroundColor: '#F6F7F8',
+    gap: SPACING.md,
+    padding: SPACING.xl,
+    borderRadius: RADIUS.md,
+    borderWidth: BORDER_WIDTH.hairline,
   },
-  message: { color: '#50545A', textAlign: 'center', fontSize: 14 },
-  actions: { flexDirection: 'row', gap: 12, paddingTop: 8 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, paddingTop: SPACING.sm },
   action: {
-    minHeight: 44,
+    minHeight: minTarget,
     justifyContent: 'center',
-    paddingHorizontal: 16,
-    borderRadius: 10,
-    backgroundColor: '#9E1B32',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.lg,
+    borderRadius: RADIUS.control,
   },
-  actionText: { color: '#FFFFFF', fontWeight: '600' },
 });

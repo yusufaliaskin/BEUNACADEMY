@@ -36,7 +36,7 @@ import { CourseCover, getSubjectVisual } from '@/design-system/learning';
 import { courseCoverVariant } from '@/design-system/learning/courseCoverVariants';
 import { CourseLikeButton } from '@/design-system/learning/CourseLikeButton';
 import { useCourseLikeState } from '@/design-system/learning/CourseLikeContext';
-import { RADIUS, SPACING } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import {
   buildBookmarkLookup,
   createUiOperationId,
@@ -64,6 +64,34 @@ export interface CourseDetailScreenProps {
 
 type DetailTab = 'about' | 'curriculum';
 
+function CourseMetaChip({
+  icon,
+  label,
+  tabular,
+}: {
+  readonly icon: React.ComponentProps<typeof Icon>['name'];
+  readonly label: string;
+  readonly tabular?: boolean;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={[
+        styles.metaPill,
+        {
+          backgroundColor: colors.surfaceMuted,
+          borderColor: colors.border.subtle,
+        },
+      ]}
+    >
+      <Icon name={icon} size={13} tone="secondary" />
+      <Text variant="metadata" tone="secondary" tabular={tabular ?? /\d/.test(label)}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
 function AuthenticatedCourseDetailScreen({
   courseId,
   catalogRepo,
@@ -72,6 +100,7 @@ function AuthenticatedCourseDetailScreen({
   isOffline = false,
 }: CourseDetailScreenProps) {
   const router = useRouter();
+  const { colors } = useTheme();
   const { session } = useAuthGate();
   const accountId = accountIdOverride !== undefined ? accountIdOverride : (session?.user.id ?? null);
 
@@ -231,6 +260,7 @@ function AuthenticatedCourseDetailScreen({
             <>
               <IconButton
                 name="share-outline"
+                variant="surface"
                 accessibilityLabel="Paylaş"
                 onPress={() => {
                   void handleShare();
@@ -239,6 +269,7 @@ function AuthenticatedCourseDetailScreen({
               />
               <IconButton
                 name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
+                variant="surface"
                 selected={isBookmarked}
                 accessibilityLabel={
                   isBookmarked
@@ -285,7 +316,7 @@ function AuthenticatedCourseDetailScreen({
         />
       ) : (
         <>
-          <View style={styles.coverWrap}>
+          <View style={[styles.coverWrap, { borderColor: colors.border.subtle }]}>
             <CourseCover
               aspectRatio={16 / 9}
               radius={RADIUS.card}
@@ -314,21 +345,26 @@ function AuthenticatedCourseDetailScreen({
             ) : null}
           </View>
 
-          <View style={styles.metaRow}>
-            <Badge label={DIFFICULTY_LABELS[detail.course.difficulty]} tone="neutral" />
-            {typeof detail.course.lessonCount === 'number' && detail.course.lessonCount > 0 ? (
-              <Badge
-                label={TR_STRINGS.learning.lessonsCount(detail.course.lessonCount)}
-                tone="neutral"
+          <View style={styles.metaBar}>
+            <View style={styles.metaChips}>
+              <CourseMetaChip
+                icon="speedometer-outline"
+                label={DIFFICULTY_LABELS[detail.course.difficulty]}
               />
-            ) : null}
-            {typeof detail.course.estimatedMinutes === 'number' &&
-            detail.course.estimatedMinutes > 0 ? (
-              <Badge
-                label={TR_STRINGS.learning.durationMinutes(detail.course.estimatedMinutes)}
-                tone="neutral"
-              />
-            ) : null}
+              {typeof detail.course.lessonCount === 'number' && detail.course.lessonCount > 0 ? (
+                <CourseMetaChip
+                  icon="book-outline"
+                  label={TR_STRINGS.learning.lessonsCount(detail.course.lessonCount)}
+                />
+              ) : null}
+              {typeof detail.course.estimatedMinutes === 'number' &&
+              detail.course.estimatedMinutes > 0 ? (
+                <CourseMetaChip
+                  icon="time-outline"
+                  label={TR_STRINGS.learning.durationMinutes(detail.course.estimatedMinutes)}
+                />
+              ) : null}
+            </View>
             <CourseLikeButton
               liked={likeState.liked}
               count={likeState.count}
@@ -340,13 +376,13 @@ function AuthenticatedCourseDetailScreen({
           </View>
 
           {detail.instructorName ? (
-            <Card testID="course-instructor-card">
+            <Card style={styles.instructorCard} testID="course-instructor-card">
               <Text variant="caption" tone="secondary">
                 Eğitmen
               </Text>
               <Text variant="cardTitle">{detail.instructorName}</Text>
               {detail.instructorTitle ? (
-                <Text variant="caption" tone="secondary">
+                <Text variant="bodySmall" tone="secondary">
                   {detail.instructorTitle}
                 </Text>
               ) : null}
@@ -354,7 +390,14 @@ function AuthenticatedCourseDetailScreen({
           ) : null}
 
           {detail.enrollment && detail.progress ? (
-            <Progress value={detail.progress.percent} showPercent label="İlerleme" />
+            <Card style={styles.progressCard}>
+              <Progress value={detail.progress.percent} showPercent label="İlerleme" />
+              {detail.progress.totalLessons > 0 ? (
+                <Text variant="metadata" tone="secondary" tabular>
+                  {detail.progress.completedLessons}/{detail.progress.totalLessons} ders tamamlandı
+                </Text>
+              ) : null}
+            </Card>
           ) : null}
 
           {detail.enrollment?.completedAt ? (
@@ -391,7 +434,7 @@ function AuthenticatedCourseDetailScreen({
           {activeTab === 'about' ? (
             <View style={styles.tabContent}>
               {detail.course.description ? (
-                <Card>
+                <Card style={styles.sectionCard}>
                   <Text variant="sectionTitle">Açıklama</Text>
                   <Text variant="body" tone="secondary">
                     {detail.course.description}
@@ -400,33 +443,39 @@ function AuthenticatedCourseDetailScreen({
               ) : null}
 
               {detail.outcomes.length > 0 ? (
-                <Card>
+                <Card style={styles.sectionCard}>
                   <Text variant="sectionTitle">Kazanımlar</Text>
                   <View style={styles.bulletList}>
                     {detail.outcomes.map((item) => (
-                      <Text key={item} variant="body" tone="secondary">
-                        • {item}
-                      </Text>
+                      <View key={item} style={styles.bulletRow}>
+                        <Icon name="checkmark-circle-outline" size={18} tone="success" />
+                        <Text variant="body" tone="secondary" style={styles.bulletText}>
+                          {item}
+                        </Text>
+                      </View>
                     ))}
                   </View>
                 </Card>
               ) : null}
 
               {detail.prerequisites.length > 0 ? (
-                <Card>
+                <Card style={styles.sectionCard}>
                   <Text variant="sectionTitle">Ön Koşullar</Text>
                   <View style={styles.bulletList}>
                     {detail.prerequisites.map((item) => (
-                      <Text key={item} variant="body" tone="secondary">
-                        • {item}
-                      </Text>
+                      <View key={item} style={styles.bulletRow}>
+                        <Icon name="arrow-forward-circle-outline" size={18} color={colors.brand.primary} />
+                        <Text variant="body" tone="secondary" style={styles.bulletText}>
+                          {item}
+                        </Text>
+                      </View>
                     ))}
                   </View>
                 </Card>
               ) : null}
 
               {detail.targetAudience ? (
-                <Card>
+                <Card style={styles.sectionCard}>
                   <Text variant="sectionTitle">Hedef Kitle</Text>
                   <Text variant="body" tone="secondary">
                     {detail.targetAudience}
@@ -563,15 +612,6 @@ function PublicCourseDetailScreen({
           onAction={() => router.push('/(tabs)/explore')}
           testID="course-not-found-state"
         />
-      ) : (detailQuery.error as { code?: string } | null | undefined)?.code === 'NOT_FOUND' ? (
-        <EmptyState
-          title="Kurs bulunamadı"
-          description="Bu kurs yayından kaldırılmış veya erişime kapalı olabilir."
-          icon="book-outline"
-          actionLabel={TR_STRINGS.learning.exploreCourses}
-          onAction={() => router.push('/(tabs)/explore')}
-          testID="course-not-found-state"
-        />
       ) : detailQuery.error ? (
         <ErrorState
           message={detailQuery.error.safeMessage || TR_STRINGS.common.errorFallback}
@@ -649,10 +689,13 @@ function PublicCourseMetadata({
 }) {
   const [activeTab, setActiveTab] = useState<DetailTab>('about');
   const { colors } = useTheme();
-  const onLessonOpen = undefined as ((lessonId: string) => void) | undefined;
+  const totalLessons = useMemo(
+    () => detail.modules.reduce((count, module) => count + module.lessons.length, 0),
+    [detail.modules],
+  );
   return (
     <>
-      <View style={styles.coverWrap}>
+      <View style={[styles.coverWrap, { borderColor: colors.border.subtle }]}>
         <CourseCover
           aspectRatio={16 / 9}
           radius={RADIUS.card}
@@ -660,7 +703,12 @@ function PublicCourseMetadata({
           tone={getSubjectVisual(detail.category?.name ?? detail.title).tone}
         />
         {detail.coverUrl ? (
-          <Image source={{ uri: courseCoverVariant(detail.coverUrl, 960) ?? detail.coverUrl }} style={styles.coverOverlay} resizeMode="cover" accessibilityLabel={detail.title} />
+          <Image
+            source={{ uri: courseCoverVariant(detail.coverUrl, 960) ?? detail.coverUrl }}
+            style={styles.coverOverlay}
+            resizeMode="cover"
+            accessibilityLabel={detail.title}
+          />
         ) : null}
       </View>
       <View style={styles.titleBlock}>
@@ -668,19 +716,31 @@ function PublicCourseMetadata({
         <Text variant="pageTitle">{detail.title}</Text>
         {detail.subtitle ? <Text variant="body" tone="secondary">{detail.subtitle}</Text> : null}
       </View>
-      <View style={styles.metaRow}>
-        <Badge label={DIFFICULTY_LABELS[detail.difficulty]} tone="neutral" />
-        {typeof detail.modules.reduce((count, module) => count + module.lessons.length, 0) === 'number' ? (
-          <Badge label={TR_STRINGS.learning.lessonsCount(detail.modules.reduce((count, module) => count + module.lessons.length, 0))} tone="neutral" />
+      <View style={styles.metaChips}>
+        <CourseMetaChip
+          icon="speedometer-outline"
+          label={DIFFICULTY_LABELS[detail.difficulty]}
+        />
+        {totalLessons > 0 ? (
+          <CourseMetaChip
+            icon="book-outline"
+            label={TR_STRINGS.learning.lessonsCount(totalLessons)}
+          />
         ) : null}
         {typeof detail.estimatedMinutes === 'number' && detail.estimatedMinutes > 0 ? (
-          <Badge label={TR_STRINGS.learning.durationMinutes(detail.estimatedMinutes)} tone="neutral" />
+          <CourseMetaChip
+            icon="time-outline"
+            label={TR_STRINGS.learning.durationMinutes(detail.estimatedMinutes)}
+          />
         ) : null}
       </View>
       <Button label={primaryLabel} onPress={onSignIn} loading={primaryLoading} disabled={primaryDisabled} fullWidth size="lg" testID="course-primary-cta" />
       {onPreview ? <Button label="Dersi önizle" variant="secondary" onPress={onPreview} fullWidth /> : null}
-      
-      {primaryLabel === 'Giriş Yap' ? <Text variant="caption" tone="secondary">Kursun açıklaması ve müfredat başlıkları herkese açıktır. Ders içeriğine erişmek için hesabınızla giriş yapın.</Text> : null}
+      {primaryLabel === 'Giriş Yap' ? (
+        <Text variant="caption" tone="secondary">
+          Kursun açıklaması ve müfredat başlıkları herkese açıktır. Ders içeriğine erişmek için hesabınızla giriş yapın.
+        </Text>
+      ) : null}
       <Segment
         options={[{ value: 'about', label: 'Hakkında' }, { value: 'curriculum', label: 'Müfredat' }]}
         value={activeTab}
@@ -689,7 +749,10 @@ function PublicCourseMetadata({
       />
       {activeTab === 'about' ? (
         detail.description ? (
-          <Card><Text variant="sectionTitle">Açıklama</Text><Text variant="body" tone="secondary">{detail.description}</Text></Card>
+          <Card style={styles.sectionCard}>
+            <Text variant="sectionTitle">Açıklama</Text>
+            <Text variant="body" tone="secondary">{detail.description}</Text>
+          </Card>
         ) : <EmptyState title="Kurs açıklaması bulunmuyor" icon="information-circle-outline" />
       ) : detail.modules.length === 0 ? (
         <EmptyState title="Müfredat henüz eklenmedi" icon="list-outline" testID="course-empty-curriculum" />
@@ -698,55 +761,57 @@ function PublicCourseMetadata({
           {detail.modules.map((module, index) => (
             <View key={module.id} style={styles.publicModule}>
               <View
-                style={[styles.publicModuleHeader, { backgroundColor: colors.surfaceMuted }]}
+                style={[
+                  styles.publicModuleHeader,
+                  {
+                    backgroundColor: colors.surfaceMuted,
+                    borderColor: colors.border.subtle,
+                  },
+                ]}
                 testID="course-public-module-header"
               >
-                <Text variant="caption" tone="secondary">MODÜL {index + 1}</Text>
+                <Text variant="metadata" tone="secondary" tabular>MODÜL {index + 1}</Text>
                 <Text variant="cardTitle">{module.title}</Text>
                 {module.description ? (
-                  <Text variant="body" tone="secondary">{module.description}</Text>
+                  <Text variant="bodySmall" tone="secondary">{module.description}</Text>
                 ) : null}
               </View>
               <View
-                style={[styles.publicLessonRail, { borderLeftColor: colors.border.subtle }]}
+                style={styles.publicLessonList}
                 testID="course-public-lesson-list"
               >
                 {module.lessons.map((lesson, lessonIndex) => (
                   <Pressable
                     key={lesson.id}
                     testID="course-public-lesson-header"
-                    accessibilityRole={onLessonOpen ? 'button' : undefined}
                     accessibilityLabel={`${index + 1}.${lessonIndex + 1} ${lesson.title}`}
-                    accessibilityState={{ disabled: !onLessonOpen }}
-                    disabled={!onLessonOpen}
-                    onPress={onLessonOpen ? () => onLessonOpen(lesson.id) : undefined}
-                    style={({ pressed }) => [styles.publicLessonRow, pressed && onLessonOpen ? styles.publicLessonPressed : null]}
+                    accessibilityState={{ disabled: true }}
+                    disabled
+                    style={[
+                      styles.publicLessonRow,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: colors.border.subtle,
+                      },
+                    ]}
                   >
                     <View
                       style={[
                         styles.publicLessonIcon,
-                        { backgroundColor: onLessonOpen ? colors.accent.subtle : colors.surface },
+                        { backgroundColor: colors.surfaceMuted },
                       ]}
                     >
-                      <Icon
-                        name={onLessonOpen ? 'play' : 'lock-closed-outline'}
-                        size={14}
-                        tone={onLessonOpen ? 'accent' : 'muted'}
-                      />
+                      <Icon name="lock-closed-outline" size={14} tone="muted" />
                     </View>
                     <View style={styles.publicLessonBody}>
-                      <Text variant="caption" tone="secondary" tabular>
+                      <Text variant="metadata" tone="secondary" tabular>
                         {index + 1}.{lessonIndex + 1}
                       </Text>
-                      <Text variant="body" tone={onLessonOpen ? 'primary' : 'secondary'}>
+                      <Text variant="body" tone="secondary" numberOfLines={2}>
                         {lesson.title}
                       </Text>
                     </View>
-                    {onLessonOpen ? (
-                      <Icon name="chevron-forward" size={18} tone="muted" />
-                    ) : (
-                      <Text variant="caption" tone="muted">Kayıt gerekli</Text>
-                    )}
+                    <Text variant="caption" tone="muted">Kayıt gerekli</Text>
                   </Pressable>
                 ))}
               </View>
@@ -779,17 +844,12 @@ export function CourseDetailScreen(props: CourseDetailScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  skeletonBlock: {
-    gap: SPACING.lg,
-  },
   coverWrap: {
-    width: '100%',
-    overflow: 'hidden',
-  },
-  coverImage: {
     width: '100%',
     aspectRatio: 16 / 9,
     borderRadius: RADIUS.card,
+    borderWidth: BORDER_WIDTH.hairline,
+    overflow: 'hidden',
   },
   coverOverlay: {
     position: 'absolute',
@@ -802,17 +862,53 @@ const styles = StyleSheet.create({
   titleBlock: {
     gap: SPACING.sm,
   },
-  metaRow: {
+  metaBar: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  metaChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    flexShrink: 1,
+  },
+  metaPill: {
+    minHeight: 28,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+    borderRadius: RADIUS.pill,
+    borderWidth: BORDER_WIDTH.thin,
+  },
+  instructorCard: {
+    gap: SPACING.xs,
+  },
+  progressCard: {
+    gap: SPACING.sm,
+  },
+  sectionCard: {
     gap: SPACING.sm,
   },
   tabContent: {
     gap: SPACING.md,
   },
   bulletList: {
-    gap: SPACING.xs,
-    marginTop: SPACING.xs,
+    gap: SPACING.sm,
+  },
+  bulletRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SPACING.sm,
+  },
+  bulletText: {
+    flex: 1,
+    minWidth: 0,
   },
   publicCurriculum: {
     gap: SPACING.lg,
@@ -822,24 +918,22 @@ const styles = StyleSheet.create({
   },
   publicModuleHeader: {
     borderRadius: RADIUS.row,
+    borderWidth: BORDER_WIDTH.hairline,
     padding: SPACING.md,
-    gap: 2,
-  },
-  publicLessonRail: {
-    marginLeft: SPACING.sm,
-    paddingLeft: SPACING.md,
-    borderLeftWidth: 2,
     gap: SPACING.xs,
+  },
+  publicLessonList: {
+    gap: SPACING.sm,
   },
   publicLessonRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-    minHeight: 52,
-    paddingVertical: SPACING.xs,
-  },
-  publicLessonPressed: {
-    opacity: 0.72,
+    minHeight: 56,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.row,
+    borderWidth: BORDER_WIDTH.thin,
   },
   publicLessonIcon: {
     width: 32,
@@ -850,6 +944,7 @@ const styles = StyleSheet.create({
   },
   publicLessonBody: {
     flex: 1,
-    gap: 2,
+    minWidth: 0,
+    gap: SPACING.xs,
   },
 });

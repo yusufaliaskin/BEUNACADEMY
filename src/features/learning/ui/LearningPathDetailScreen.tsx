@@ -2,16 +2,18 @@ import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { AppError } from '@/contracts/errors';
 import type { LearningPathDetail } from '@/features/learning/domain/studentExtrasTypes';
 import { GuestAuthSheet } from '@/components/GuestAuthSheet';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
-import { Badge, Button, Card, EmptyState, ErrorState, Header, ListRow, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
-import { SPACING } from '@/design-system/tokens';
+import { Badge, Button, Card, Divider, EmptyState, ErrorState, Header, ListRow, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { RADIUS, SPACING } from '@/design-system/tokens';
 
 export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
   const router = useRouter();
+  const safeBottomInset = useSafeBottomInset();
   const queryClient = useQueryClient();
   const services = useOptionalAppServices();
   const { session } = useAuthGate();
@@ -45,17 +47,17 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
     onError: (error: AppError) => setMessage(error.safeMessage),
   });
 
-  const header = <Header title="Öğrenme Yolu" showBack onBack={() => router.back()} />;
+  const header = <Header title="Öğrenme Yolu" centerTitle showBack onBack={() => router.back()} />;
 
   if (!repo) {
-    return <Screen scroll>{header}<EmptyState title="Öğrenme yolları kapalı" description="Yerel backend etkin değil." icon="map-outline" /></Screen>;
+    return <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset}>{header}<EmptyState title="Öğrenme yolları kapalı" description="Yerel backend etkin değil." icon="map-outline" /></Screen>;
   }
   if (query.isLoading) {
-    return <Screen scroll>{header}<Skeleton height={120} /><Skeleton height={220} /></Screen>;
+    return <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset}>{header}<Skeleton height={160} radius={RADIUS.card} /><Skeleton height={220} radius={RADIUS.card} /></Screen>;
   }
   if (query.error || !query.data) {
     return (
-      <Screen scroll>
+      <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset}>
         {header}
         <ErrorState message={query.error?.safeMessage ?? 'Öğrenme yolu açılamadı.'} onRetry={() => void query.refetch()} />
       </Screen>
@@ -79,10 +81,10 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
   };
 
   return (
-    <Screen scroll testID="learning-path-detail">
+    <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} testID="learning-path-detail">
       {header}
 
-      <Card style={styles.hero}>
+      <Card elevated style={styles.hero}>
         <View style={styles.rowBetween}>
           <Badge label="Öğrenme yolu" tone="accent" icon="map-outline" />
           <Badge label={`${path.courseCount} kurs`} tone="neutral" />
@@ -146,26 +148,28 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
       </Card>
 
       {path.nextSteps ? (
-        <Card testID="learning-path-next-steps">
+        <Card testID="learning-path-next-steps" style={styles.metaBlock}>
           <Text variant="cardTitle">Sonraki Adım</Text>
-          <Text variant="caption" tone="secondary">{path.nextSteps}</Text>
+          <Text variant="bodySmall" tone="secondary">{path.nextSteps}</Text>
         </Card>
       ) : null}
 
       <Text variant="sectionTitle">Yol Haritası</Text>
-      <Card>
+      <View style={styles.roadmapList}>
         {path.courses.map((course, index) => (
-          <ListRow
-            key={course.id}
-            leading={<Text variant="cardTitle" tone="muted">{String(index + 1).padStart(2, '0')}</Text>}
-            title={course.title}
-            subtitle={`${course.category.name} · ${course.completedLessons}/${course.totalLessons} ders · %${course.percent}`}
-            trailing={<Badge label={course.completed ? 'Tamamlandı' : 'Devam'} tone={course.completed ? 'success' : 'warning'} />}
-            onPress={() => router.push(`/course/${course.id}` as never)}
-            testID={`learning-path-course-${course.id}`}
-          />
+          <React.Fragment key={course.id}>
+            {index > 0 ? <Divider /> : null}
+            <ListRow
+              leading={<Text variant="cardTitle" tone="muted" tabular>{String(index + 1).padStart(2, '0')}</Text>}
+              title={course.title}
+              subtitle={`${course.category.name} · ${course.completedLessons}/${course.totalLessons} ders · %${course.percent}`}
+              trailing={<Badge label={course.completed ? 'Tamamlandı' : 'Devam'} tone={course.completed ? 'success' : 'warning'} />}
+              onPress={() => router.push(`/course/${course.id}` as never)}
+              testID={`learning-path-course-${course.id}`}
+            />
+          </React.Fragment>
         ))}
-      </Card>
+      </View>
 
       <GuestAuthSheet
         visible={gateVisible}
@@ -183,5 +187,6 @@ const styles = StyleSheet.create({
   hero: { gap: SPACING.md },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   progressBlock: { gap: SPACING.xs },
-  metaBlock: { gap: 2 },
+  metaBlock: { gap: SPACING.xs },
+  roadmapList: { gap: SPACING.sm },
 });

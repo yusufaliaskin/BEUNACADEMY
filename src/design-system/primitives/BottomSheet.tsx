@@ -16,8 +16,14 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
-import { SPRING_PRESETS } from '@/design-system/motion/springs';
-import { ELEVATION, MOTION_DURATION, RADIUS, SPACING } from '@/design-system/tokens';
+import { SPRING_PRESETS, useMotionConfig } from '@/design-system/motion';
+import {
+  BORDER_WIDTH,
+  MOTION_DURATION,
+  RADIUS,
+  SPACING,
+  getElevationStyle,
+} from '@/design-system/tokens';
 import { IconButton } from './IconButton';
 import { Text } from './Text';
 
@@ -33,6 +39,7 @@ const OPEN_RISE = 48;
 const CLOSE_DISTANCE = 240;
 const DISMISS_DISTANCE = 80;
 const DISMISS_VELOCITY = 900;
+const EXIT_FALLBACK_BUFFER_MS = MOTION_DURATION.micro.max;
 
 /**
  * Gesture-driven sheet: the backdrop fades with the drag, the sheet tracks the
@@ -41,13 +48,15 @@ const DISMISS_VELOCITY = 900;
  * pan so inner scrolling never fights the dismiss gesture.
  */
 export function BottomSheet({ visible, title, onClose, children, testID }: BottomSheetProps) {
-  const { colors, reduceMotion } = useTheme();
+  const { colors, resolvedMode } = useTheme();
+  const { reduceMotion } = useMotionConfig();
   const { height, isShortLandscape, isMediumOrLarger, dialogMaxWidth } = useWindowSizeClass();
   const insets = useContext(SafeAreaInsetsContext) ?? { top: 0, right: 0, bottom: 0, left: 0 };
   const maxSheetHeight = Math.max(220, Math.round(height * (isShortLandscape ? 0.9 : 0.85)));
 
   const [mounted, setMounted] = useState(visible);
   const closingRef = useRef(false);
+  const closeFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const translateY = useSharedValue(visible ? 0 : OPEN_RISE);
   const fade = useSharedValue(visible ? 1 : 0);
   const sheetHeight = useSharedValue(CLOSE_DISTANCE * 3);
@@ -57,17 +66,26 @@ export function BottomSheet({ visible, title, onClose, children, testID }: Botto
     onCloseRef.current = onClose;
   }, [onClose]);
 
+  const clearCloseTimer = useCallback(() => {
+    if (closeFallbackTimerRef.current) {
+      clearTimeout(closeFallbackTimerRef.current);
+      closeFallbackTimerRef.current = null;
+    }
+  }, []);
+
   const finishClose = useCallback(() => {
+    clearCloseTimer();
     // A reopen during the exit animation cancels this callback; never unmount the new sheet.
     if (!closingRef.current) return;
     closingRef.current = false;
     translateY.value = OPEN_RISE;
     setMounted(false);
-  }, [translateY]);
+  }, [clearCloseTimer, translateY]);
 
   const requestClose = useCallback(() => {
     if (closingRef.current) return;
     closingRef.current = true;
+    clearCloseTimer();
     if (reduceMotion) {
       fade.value = 0;
       translateY.value = OPEN_RISE;
@@ -75,21 +93,24 @@ export function BottomSheet({ visible, title, onClose, children, testID }: Botto
       finishClose();
       return;
     }
+    const exitDuration = MOTION_DURATION.standard.default;
     fade.value = withTiming(0, {
-      duration: MOTION_DURATION.press.max,
+      duration: MOTION_DURATION.micro.max,
       easing: Easing.in(Easing.quad),
     });
     translateY.value = withTiming(sheetHeight.value, {
-      duration: MOTION_DURATION.select.max,
+      duration: exitDuration,
       easing: Easing.in(Easing.cubic),
     }, (finished) => {
       if (finished) runOnJS(finishClose)();
     });
+    closeFallbackTimerRef.current = setTimeout(finishClose, exitDuration + EXIT_FALLBACK_BUFFER_MS);
     onCloseRef.current();
-  }, [fade, finishClose, reduceMotion, sheetHeight, translateY]);
+  }, [clearCloseTimer, fade, finishClose, reduceMotion, sheetHeight, translateY]);
 
   useEffect(() => {
     if (visible) {
+      clearCloseTimer();
       // eslint-disable-next-line react-hooks/set-state-in-effect -- mount gate for the exit animation.
       setMounted(true);
       cancelAnimation(fade);
@@ -101,15 +122,23 @@ export function BottomSheet({ visible, title, onClose, children, testID }: Botto
         return;
       }
       fade.value = withTiming(1, {
-        duration: MOTION_DURATION.select.max,
+        duration: MOTION_DURATION.standard.default,
         easing: Easing.out(Easing.quad),
       });
-      translateY.value = withSpring(0, SPRING_PRESETS.gentle);
+      translateY.value = withSpring(0, SPRING_PRESETS.sheet);
     } else if (mounted) {
       requestClose();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, reduceMotion]);
+
+  useEffect(() => {
+    return () => {
+      clearCloseTimer();
+      cancelAnimation(fade);
+      cancelAnimation(translateY);
+    };
+  }, [clearCloseTimer, fade, translateY]);
 
   useEffect(() => {
     if (!visible || typeof document === 'undefined') return;
@@ -130,7 +159,7 @@ export function BottomSheet({ visible, title, onClose, children, testID }: Botto
         runOnJS(requestClose)();
         return;
       }
-      translateY.value = withSpring(0, SPRING_PRESETS.gentle);
+      translateY.value = withSpring(0, SPRING_PRESETS.sheet);
     });
 
   const backdropStyle = useAnimatedStyle(() => ({
@@ -156,7 +185,7 @@ export function BottomSheet({ visible, title, onClose, children, testID }: Botto
           accessibilityLabel={TR_STRINGS.common.close}
         />
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           pointerEvents="box-none"
           style={styles.keyboardWrap}
         >
@@ -169,7 +198,7 @@ export function BottomSheet({ visible, title, onClose, children, testID }: Botto
           }}
           style={[
             styles.sheet,
-            ELEVATION.elevated,
+            getElevationStyle('elevated', resolvedMode),
             {
               maxHeight: maxSheetHeight,
               maxWidth: isMediumOrLarger ? dialogMaxWidth : undefined,
@@ -193,6 +222,8 @@ export function BottomSheet({ visible, title, onClose, children, testID }: Botto
                 </Text>
                 <IconButton
                   name="close"
+                  size={20}
+                  variant="surface"
                   accessibilityLabel={TR_STRINGS.common.close}
                   onPress={requestClose}
                 />
@@ -223,7 +254,7 @@ const styles = StyleSheet.create({
   sheet: {
     paddingTop: SPACING.sm,
     paddingHorizontal: SPACING.xl,
-    borderTopWidth: 1,
+    borderTopWidth: BORDER_WIDTH.thin,
     gap: SPACING.md,
   },
   dragArea: {

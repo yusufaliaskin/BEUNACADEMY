@@ -1,6 +1,6 @@
 import React from 'react';
-import { AdminSupportScreen } from '@/features/support/ui/AdminSupportScreen';
+import { StudioSupportScreen } from '@/features/studio/ui/StudioSupportScreen';
 
 export default function StudioSupportRoute() {
-  return <AdminSupportScreen />;
+  return <StudioSupportScreen />;
 }

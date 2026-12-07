@@ -24,6 +24,7 @@ export function PasswordField({
         <IconButton
           name={revealed ? 'eye-off-outline' : 'eye-outline'}
           size={20}
+          selected={revealed}
           accessibilityLabel={
             revealed ? TR_STRINGS.common.hidePassword : TR_STRINGS.common.showPassword
           }

@@ -12,7 +12,7 @@ import type { OptionId, PublicOptionDto, PublicQuestionDto, QuizAnswerPayload } 
 import { seededShuffle } from '@/features/assessment/domain/canonicalHash';
 import { SPRING_PRESETS, useMotionConfig } from '@/design-system/motion';
 import { Button, Card, Icon, IconButton, Text } from '@/design-system/primitives';
-import { RADIUS, SPACING } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import { useTheme } from '@/providers/ThemeProvider';
 
 /** Vertical gap between ordering rows (single source for list `gap` and settle geometry). */
@@ -116,7 +116,7 @@ function DraggableOrderingRow({
           elevated={isDragging}
           style={[
             styles.rowCard,
-            isDragging ? { borderColor: colors.accent.primary, borderWidth: 2 } : undefined,
+            isDragging ? { borderColor: colors.accent.primary, borderWidth: BORDER_WIDTH.focus } : undefined,
           ]}
         >
           <View style={styles.rowLeft}>
@@ -266,6 +266,7 @@ const styles = StyleSheet.create({
   },
   flex1: {
     flex: 1,
+    minWidth: 0,
   },
   a11yButtons: {
     flexDirection: 'row',

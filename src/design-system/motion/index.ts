@@ -4,6 +4,7 @@ export {
   createTimingConfig,
   getReducedMotionDuration,
   type MotionFamily,
+  type SpringPresetName,
 } from './springs';
 export {
   MOTION_PRESETS,

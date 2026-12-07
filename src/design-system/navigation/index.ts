@@ -5,7 +5,11 @@ export {
   type BeunTabDefinition,
   type BeunTabName,
 } from './tabsConfig';
-export { GlassSurface, type GlassSurfaceProps } from './GlassSurface';
+export {
+  GlassSurface,
+  type GlassSurfaceProps,
+  type GlassSurfaceVariant,
+} from './GlassSurface';
 export { BeunTabBar } from './BeunTabBar';
 export {
   AdaptiveNavigationRail,

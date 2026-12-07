@@ -3,11 +3,15 @@ import type { TextStyle } from 'react-native';
 export type TypographyVariant =
   | 'display'
   | 'pageTitle'
+  | 'screenTitle'
   | 'sectionTitle'
   | 'cardTitle'
   | 'body'
+  | 'bodySmall'
   | 'label'
-  | 'caption';
+  | 'button'
+  | 'caption'
+  | 'metadata';
 
 export interface TypographyToken {
   readonly fontSize: number;
@@ -24,11 +28,17 @@ export interface TypographyToken {
 export const TYPOGRAPHY_SCALE: Record<TypographyVariant, TypographyToken> = {
   display: {
     fontSize: 32,
-    lineHeight: 40,
+    lineHeight: 42,
     fontWeight: '700',
-    letterSpacing: -0.4,
+    letterSpacing: -0.45,
   },
   pageTitle: {
+    fontSize: 26,
+    lineHeight: 34,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+  },
+  screenTitle: {
     fontSize: 26,
     lineHeight: 34,
     fontWeight: '700',
@@ -44,21 +54,43 @@ export const TYPOGRAPHY_SCALE: Record<TypographyVariant, TypographyToken> = {
     fontSize: 17,
     lineHeight: 24,
     fontWeight: '600',
+    letterSpacing: -0.1,
   },
   body: {
     fontSize: 16,
     lineHeight: 24,
     fontWeight: '400',
+    letterSpacing: 0,
+  },
+  bodySmall: {
+    fontSize: 14,
+    lineHeight: 21,
+    fontWeight: '400',
+    letterSpacing: 0,
   },
   label: {
     fontSize: 14,
     lineHeight: 20,
     fontWeight: '600',
+    letterSpacing: 0,
+  },
+  button: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '600',
+    letterSpacing: 0.1,
   },
   caption: {
     fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '500',
+    letterSpacing: 0.1,
+  },
+  metadata: {
+    fontSize: 12,
     lineHeight: 16,
     fontWeight: '500',
+    letterSpacing: 0.15,
   },
 } as const;
 

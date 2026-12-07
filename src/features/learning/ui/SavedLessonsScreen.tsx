@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import { useAuthGate } from '@/providers/AuthGateContext';
-import { SPACING } from '@/design-system/tokens';
+import { RADIUS, SPACING } from '@/design-system/tokens';
 import { Button, Card, EmptyState, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { listLessonBookmarks, type SavedLesson } from '@/features/learning/data/lessonBookmarksRepository';
 
 export function SavedLessonsScreen() {
   const router = useRouter();
+  const safeBottomInset = useSafeBottomInset();
   const { session } = useAuthGate();
   const userId = session?.user.id ?? null;
   const [items, setItems] = useState<SavedLesson[]>([]);
@@ -25,26 +27,37 @@ export function SavedLessonsScreen() {
   }, [userId]);
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="saved-lessons-screen">
-      <Header title="Kaydedilen Dersler" showBack onBack={() => router.back()} />
+    <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} contentStyle={styles.container} testID="saved-lessons-screen">
+      <Header title="Kaydedilen Dersler" centerTitle showBack onBack={() => router.back()} />
       {!userId ? <ErrorState message="Kaydedilen dersler için oturum açın." /> : loading ? (
-        <Card style={styles.card}><Skeleton height={72} /><Skeleton height={72} /></Card>
+        <View style={styles.list}>
+          <Skeleton height={84} radius={RADIUS.card} />
+          <Skeleton height={84} radius={RADIUS.card} />
+        </View>
       ) : error ? <ErrorState message={error} /> : items.length === 0 ? (
-        <EmptyState title="Kaydedilen ders yok" description="Ders okuyucudaki Kaydet düğmesiyle dersleri buraya ekleyin." />
+        <EmptyState title="Kaydedilen ders yok" description="Ders okuyucudaki Kaydet düğmesiyle dersleri buraya ekleyin." icon="bookmark-outline" />
       ) : items.map((item) => (
         <Card key={item.lessonId} style={styles.card}>
-          <Text variant="label">{item.lessonTitle}</Text>
+          <Text variant="cardTitle">{item.lessonTitle}</Text>
           <Text variant="caption" tone="secondary">{item.courseTitle}</Text>
-          <Button
-            label="Derse Git"
-            variant="secondary"
-            size="md"
-            onPress={() => router.push({ pathname: '/lesson/[id]', params: { id: item.lessonId, courseId: item.courseId } })}
-          />
+          <View style={styles.cardFooter}>
+            <Button
+              label="Derse Git"
+              variant="secondary"
+              size="sm"
+              trailingIcon="chevron-forward"
+              onPress={() => router.push({ pathname: '/lesson/[id]', params: { id: item.lessonId, courseId: item.courseId } })}
+            />
+          </View>
         </Card>
       ))}
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({ container: { gap: SPACING.md }, card: { gap: SPACING.xs } });
+const styles = StyleSheet.create({
+  container: { gap: SPACING.md },
+  list: { gap: SPACING.md },
+  card: { gap: SPACING.xs },
+  cardFooter: { alignItems: 'flex-start', marginTop: SPACING.xs },
+});

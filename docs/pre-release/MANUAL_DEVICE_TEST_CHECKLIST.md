@@ -1,6 +1,16 @@
-# Manual Android Test Checklist (no ADB in this session)
+# Android cihaz kabul listesi
 
-Use the existing Expo Development Client at `http://<LAN-IP>:18081` or a later approved signed RC. Do not install over a differently signed build without backing up/confirming data.
+V15 için `artifacts/v15/android-qa/BEUN-Academy-V15-QA.apk` dosyasını ve aynı klasördeki `SHA256SUMS.txt` ile `APK-QA.json` kayıtlarını kullanın. Yerel üretim komutu `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\android\build-internal-qa.ps1`. Android SDK ve CMake 3.31.6 gerekli. Gradle bağımlılıkları önbellekteyse `-Offline`, Maven Central ana adresi erişilemiyorsa `-AlternateCentral` kullanılabilir.
+
+QA paketi `dev.beun.academy.qa`, bağlantı şeması `beunacademy-qa` ve imzası Android Debug sertifikasıdır. Paket Metro kapalıyken açılır ve ARM64 Android cihaza kurulur. `APK-QA.json` asgari Android SDK seviyesini gösterir. Aşağıdaki kurulum komutunu USB hata ayıklaması açık bir test cihazıyla kullanın.
+
+```powershell
+adb devices -l
+Get-FileHash artifacts/v15/android-qa/BEUN-Academy-V15-QA.apk -Algorithm SHA256
+adb install -r artifacts/v15/android-qa/BEUN-Academy-V15-QA.apk
+```
+
+Mevcut QA kurulumunun imzası farklıysa test verisini koruyun ve cihaz sahibinin kararıyla ilerleyin. Sürümde üretim GitHub güncelleyicisi ve APK yükleme izni kapalıdır. Hosted yönlendirme listesi değişmeden, bağlantı tabanlı OAuth ve parola kurtarma QA şeması için açık kabul maddeleridir. E-posta/parola oturumu ve sunulan kod tabanlı doğrulama akışları yetkili QA hesabıyla denenebilir.
 
 ## Auth / theme
 - [ ] Cold start shows splash → Login (or Home with restored session); no white flash.
@@ -30,11 +40,14 @@ Use the existing Expo Development Client at `http://<LAN-IP>:18081` or a later a
 - [ ] Admin: publish/draft, manage students (masked evidence), announcements, support response.
 
 ## Native-only
-- [ ] Liquid Glass full/reduced/flat; active lens; dark mode fallback.
+- [ ] Metro kapalıyken ve USB çekiliyken soğuk başlatma; misafir katalog, yetkili öğrenci ve yönetici oturumu; başlatıcıda QA etiketi.
+- [ ] Üretim ve geliştirme paketleriyle yan yana kurulum; QA bağlantı şeması yalnız QA uygulamasına açılır.
+- [ ] API 33+ cihazda Liquid Glass tam, azaltılmış ve düz modları; sekme merceği, arka plan kırılması ve koyu tema. Eski API veya azaltılmış saydamlıkta okunabilir yedek görünüm.
+- [ ] Cihaz destekliyorsa 60/120 Hz ekran modunda sekme, liste ve açılır panel geçişlerini çalıştırın. Ölçülen kare süreleri, kaçırılan kareler ve etkin saydamlık/hareket ayarını kaydedin.
 - [ ] Haptics, biometric/app lock, notifications/reminders (only if capability present).
 - [ ] Background/foreground, screen lock/resume: study time stops in background; skeleton loop stops.
-- [ ] Update flow on two signed builds with increasing versionCode: available popup → download → verify → install; wrong hash/signer/ABI/version rejected; cancel/retry.
+- [ ] QA sürümünde otomatik GitHub sorgusu ve APK yükleme eylemi bulunmuyor. İmzalı sürüm güncelleme akışı ayrı yayın kabulünde denenecek.
 - [ ] Backup/restore: SecureStore tokens excluded; app remains functional.
-- [ ] TalkBack, 200% font, 320/390/430dp, portrait; safe areas and tab bar.
+- [ ] TalkBack, %200 yazı boyutu, 320/390/430 dp telefon ve 768 dp üzeri tablet. Güvenli alanlar, sekme çubuğu ve kaydırmalı/üç düğmeli sistem gezinmesi.
 
-Record device model, Android version, build/versionCode, tester, date, and pass/fail for each item. Expo Web results are not native PASS.
+Her adım için cihaz modeli, Android sürümü, uygulama sürümü ve versionCode, tarih, test eden kişi, sonuç ve varsa ekran/ölçüm kaydını yazın. Çalıştırılamayan cihaz adımlarını `NOT_RUN_DEVICE` olarak işaretleyin.

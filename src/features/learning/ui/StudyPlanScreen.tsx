@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useLanguage } from '@/localization/languageStore';
 import { SPACING } from '@/design-system/tokens';
-import { Card, Chip, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { Card, Chip, Divider, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { getStudyPlan, setStudyPlanDay, type StudyPlanDay } from '../data/studyPlanRepository';
 
 /** ISO weekday ids (1 = Monday … 7 = Sunday) with explicit locale labels. */
@@ -21,6 +22,7 @@ const OPTIONS = [0, 15, 30, 45, 60, 90].map((value) => ({ value: String(value), 
 
 export function StudyPlanScreen() {
   const router = useRouter();
+  const safeBottomInset = useSafeBottomInset();
   const language = useLanguage();
   const { session } = useAuthGate();
   const userId = session?.user.id ?? null;
@@ -51,8 +53,8 @@ export function StudyPlanScreen() {
   };
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="study-plan-screen">
-      <Header title="Çalışma Planı" showBack onBack={() => router.back()} />
+    <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} contentStyle={styles.container} testID="study-plan-screen">
+      <Header title="Çalışma Planı" centerTitle showBack onBack={() => router.back()} />
       {!userId ? <ErrorState message="Plan için oturum açın." /> : loading ? (
         <Card style={styles.card}><Skeleton height={180} /></Card>
       ) : (
@@ -74,6 +76,7 @@ export function StudyPlanScreen() {
               );
             })}
           </View>
+          <Divider />
           <Text variant="cardTitle">{DAYS.find((day) => day.id === selectedDay)?.[language].full}</Text>
           <View style={styles.valueChips}>
             {OPTIONS.map((option) => (

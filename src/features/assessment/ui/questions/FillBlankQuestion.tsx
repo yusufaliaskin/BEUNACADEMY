@@ -42,6 +42,7 @@ export function FillBlankQuestion({
         maxLength={question.maxLength}
         autoCapitalize="none"
         autoCorrect={false}
+        reserveMessageSpace
         error={hasOnlyWhitespace ? 'Boşluk alanı yalnızca boşluk karakteri olamaz.' : null}
         helperText={
           question.caseSensitive

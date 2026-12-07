@@ -1,5 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { Modal, StyleSheet, View } from 'react-native';
+import React, { useContext, useMemo, useRef, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import type { AuthProviderId } from '@/contracts/models';
@@ -9,14 +10,19 @@ import { useSignIn } from '@/features/auth/hooks/useAuth';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { publishAuthenticatedSession, useAuthGate } from '@/providers/AuthGateContext';
 import { consumePendingProtectedPath } from '@/providers/AuthSceneBoundary';
+import { useTheme } from '@/providers/ThemeProvider';
 import { markOnboardingCompleted } from '@/features/onboarding/onboardingStorage';
-import { SPACING } from '@/design-system/tokens';
+import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
+import { useMotionConfig } from '@/design-system/motion';
+import { BORDER_WIDTH, RADIUS, SPACING, getElevationStyle } from '@/design-system/tokens';
 import { SocialAuthButtons } from './SocialAuthButtons';
 import { AuthLayout, AuthNotice } from './AuthLayout';
 import {
   Button,
-  Card,
+  CodeInput,
+  Icon,
   PasswordField,
+  SafeKeyboardContainer,
   Text,
   TextField,
 } from '@/design-system/primitives';
@@ -27,6 +33,10 @@ export interface LoginScreenProps {
 
 export function LoginScreen({ authRepo }: LoginScreenProps) {
   const router = useRouter();
+  const { colors, resolvedMode } = useTheme();
+  const { reduceMotion } = useMotionConfig();
+  const { dialogMaxWidth, height, isShortLandscape } = useWindowSizeClass();
+  const insets = useContext(SafeAreaInsetsContext) ?? { top: 0, right: 0, bottom: 0, left: 0 };
   const { setSessionState, setRestoreError } = useAuthGate();
   const appServices = useOptionalAppServices();
   const repo = useMemo(() => authRepo ?? appServices?.auth ?? new SupabaseAuthRepository(), [authRepo, appServices]);
@@ -184,7 +194,7 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
           accessibilityLabel="Parola"
           placeholder="Parolanızı girin"
           value={password}
-          autoComplete="password"
+          autoComplete="current-password"
           textContentType="password"
           returnKeyType="done"
           onChangeText={(value) => {
@@ -195,13 +205,17 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
         />
 
         <View style={styles.forgotRow}>
-          <Button
-            label="Şifremi unuttum"
-            variant="ghost"
-            size="md"
-            style={styles.textButton}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Şifremi unuttum"
+            hitSlop={8}
             onPress={() => router.push('/(auth)/reset-password')}
-          />
+            style={({ pressed }) => [styles.inlineLink, { opacity: pressed ? 0.65 : 1 }]}
+          >
+            <Text variant="label" tone="accent">
+              Şifremi unuttum
+            </Text>
+          </Pressable>
         </View>
 
         {formError ? <AuthNotice message={formError} /> : null}
@@ -228,13 +242,17 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
           <Text variant="body" tone="secondary">
             Hesabınız yok mu?
           </Text>
-          <Button
-            label="Hesap oluştur"
-            variant="ghost"
-            size="md"
-            style={styles.textButton}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Hesap oluştur"
+            hitSlop={8}
             onPress={() => router.push('/(auth)/register')}
-          />
+            style={({ pressed }) => [styles.inlineLink, { opacity: pressed ? 0.65 : 1 }]}
+          >
+            <Text variant="label" tone="accent">
+              Hesap oluştur
+            </Text>
+          </Pressable>
         </View>
 
         <Button
@@ -250,33 +268,70 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
         />
       </AuthLayout>
 
-      <Modal visible={Boolean(mfaFactorId)} transparent animationType="fade" onRequestClose={() => void handleMfaCancel()}>
-        <View style={styles.mfaBackdrop}>
-          <Card style={styles.mfaCard} testID="login-mfa-modal">
-            <Text variant="sectionTitle" align="center">İki Aşamalı Doğrulama</Text>
-            <Text variant="body" tone="secondary" align="center">
-              Kimlik doğrulayıcı uygulamanızdaki 6 haneli kodu girin.
-            </Text>
-            <TextField
-              label="Doğrulama kodu"
-              value={mfaCode}
-              onChangeText={setMfaCode}
-              keyboardType="number-pad"
-              maxLength={6}
-            />
-            {mfaError ? <Text variant="caption" tone="danger">{mfaError}</Text> : null}
-            <Button
-              label="Doğrula"
-              variant="primary"
-              size="lg"
-              fullWidth
-              loading={mfaBusy}
-              disabled={mfaBusy || mfaCode.trim().length < 6}
-              onPress={() => void handleMfaVerify()}
-            />
-            <Button label="Vazgeç" variant="ghost" size="md" fullWidth onPress={() => void handleMfaCancel()} />
-          </Card>
-        </View>
+      <Modal
+        visible={Boolean(mfaFactorId)}
+        transparent
+        animationType={reduceMotion ? 'none' : 'fade'}
+        onRequestClose={() => void handleMfaCancel()}
+      >
+        <SafeKeyboardContainer>
+          <View
+            style={[
+              styles.mfaBackdrop,
+              {
+                backgroundColor: colors.scrim,
+                paddingTop: Math.max(insets.top, isShortLandscape ? SPACING.md : SPACING.xl),
+                paddingBottom: Math.max(insets.bottom, isShortLandscape ? SPACING.md : SPACING.xl),
+                paddingHorizontal: isShortLandscape ? SPACING.md : SPACING.xl,
+              },
+            ]}
+          >
+            <View
+              accessibilityViewIsModal
+              testID="login-mfa-modal"
+              style={[
+                styles.mfaDialog,
+                getElevationStyle('elevated', resolvedMode),
+                {
+                  maxWidth: dialogMaxWidth,
+                  maxHeight: Math.max(260, height - Math.max(insets.top + insets.bottom, SPACING.xxxl * 2)),
+                  backgroundColor: colors.surfaceElevated,
+                  borderColor: colors.border.subtle,
+                  borderRadius: RADIUS.dialog,
+                },
+              ]}
+            >
+              <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.mfaCard}>
+                <View style={[styles.mfaIconBadge, { backgroundColor: colors.brand.soft }]}>
+                  <Icon name="shield-checkmark-outline" size={24} color={colors.brand.primary} />
+                </View>
+                <Text variant="sectionTitle" align="center">İki Aşamalı Doğrulama</Text>
+                <Text variant="body" tone="secondary" align="center">
+                  Kimlik doğrulayıcı uygulamanızdaki 6 haneli kodu girin.
+                </Text>
+                <CodeInput
+                  length={6}
+                  label="Doğrulama kodu"
+                  value={mfaCode}
+                  onChangeText={setMfaCode}
+                  error={mfaError}
+                  reserveMessageSpace
+                  testID="login-mfa-code-input"
+                />
+                <Button
+                  label="Doğrula"
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  loading={mfaBusy}
+                  disabled={mfaBusy || mfaCode.trim().length < 6}
+                  onPress={() => void handleMfaVerify()}
+                />
+                <Button label="Vazgeç" variant="ghost" size="md" fullWidth onPress={() => void handleMfaCancel()} />
+              </ScrollView>
+            </View>
+          </View>
+        </SafeKeyboardContainer>
       </Modal>
     </>
   );
@@ -287,9 +342,10 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     marginTop: -SPACING.xs,
   },
-  textButton: {
+  inlineLink: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: SPACING.xs,
-    paddingVertical: 0,
   },
   footerLinks: {
     flexDirection: 'row',
@@ -301,11 +357,23 @@ const styles = StyleSheet.create({
   },
   mfaBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(4,10,22,0.72)',
+    alignItems: 'center',
     justifyContent: 'center',
+  },
+  mfaDialog: {
+    width: '100%',
+    borderWidth: BORDER_WIDTH.thin,
     padding: SPACING.xl,
   },
   mfaCard: {
     gap: SPACING.md,
+  },
+  mfaIconBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.pill,
+    alignSelf: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppError } from '@/contracts/errors';
@@ -17,26 +17,83 @@ import {
 } from '@/features/studio/hooks/useStudio';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
-import { SPACING } from '@/design-system/tokens';
+import { useTheme } from '@/providers/ThemeProvider';
+import { useWindowSizeClass } from '@/design-system/layout';
+import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
 import {
   Badge,
   BottomSheet,
   Button,
   Card,
   Dialog,
+  Divider,
   EmptyState,
   ErrorState,
   Header,
+  Icon,
   IconButton,
   ListRow,
+  Progress,
   Screen,
   Skeleton,
   Text,
   TextField,
+  type IconName,
 } from '@/design-system/primitives';
 import { AdminAnalyticsSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
+import {
+  StudioKpiTile,
+  StudioSectionHeader,
+  StudioStatusBanner,
+  type StudioKpiTone,
+} from '@/features/studio/ui/StudioPrimitives';
 
 const STUDIO_ALLOWED_ROLES: readonly UserRole[] = ['admin', 'creator', 'moderator'];
+
+interface KpiItem {
+  readonly key: string;
+  readonly label: string;
+  readonly value: string;
+  readonly icon: IconName;
+  readonly tone: StudioKpiTone;
+}
+
+interface KpiGroup {
+  readonly title: string;
+  readonly items: readonly [KpiItem, KpiItem, KpiItem, KpiItem];
+}
+
+function buildKpiGroups(data: StudioAnalytics): readonly KpiGroup[] {
+  return [
+    {
+      title: 'İçerik',
+      items: [
+        { key: 'modules', label: 'Modül', value: String(data.modules), icon: 'layers-outline', tone: 'brand' },
+        { key: 'lessons', label: 'Ders', value: String(data.lessons), icon: 'book-outline', tone: 'brand' },
+        { key: 'quizzes', label: 'Quiz', value: String(data.quizzes), icon: 'help-circle-outline', tone: 'info' },
+        { key: 'questions', label: 'Soru', value: String(data.questions), icon: 'list-outline', tone: 'info' },
+      ],
+    },
+    {
+      title: 'Öğrenim ve Değerlendirme',
+      items: [
+        { key: 'enrollments', label: 'Kayıt', value: String(data.enrollments), icon: 'people-outline', tone: 'success' },
+        { key: 'completedLessons', label: 'Tamamlanan ders', value: String(data.completedLessons), icon: 'checkmark-done-outline', tone: 'success' },
+        { key: 'quizAttempts', label: 'Quiz denemesi', value: String(data.quizAttempts), icon: 'clipboard-outline', tone: 'info' },
+        { key: 'finalAttempts', label: 'Final denemesi', value: String(data.finalAttempts), icon: 'ribbon-outline', tone: 'info' },
+      ],
+    },
+    {
+      title: 'Etkileşim ve Destek',
+      items: [
+        { key: 'supportRequests', label: 'Destek talebi', value: String(data.supportRequests), icon: 'chatbubbles-outline', tone: 'warning' },
+        { key: 'courseLikes', label: 'Kurs beğenisi', value: String(data.courseLikes), icon: 'heart-outline', tone: 'brand' },
+        { key: 'bookmarks', label: 'Kaydedilen', value: String(data.bookmarks), icon: 'bookmark-outline', tone: 'neutral' },
+        { key: 'unreadNotifications', label: 'Bildirim', value: String(data.unreadNotifications), icon: 'notifications-outline', tone: 'neutral' },
+      ],
+    },
+  ];
+}
 
 export interface StudioScreenProps {
   readonly studioRepo?: StudioAdminRepository;
@@ -50,6 +107,8 @@ export function StudioScreen({
   role = 'user',
 }: StudioScreenProps) {
   const router = useRouter();
+  const { colors } = useTheme();
+  const { isMediumOrLarger, isNarrow } = useWindowSizeClass();
   const { session } = useAuthGate();
   const accountId = accountIdProp !== undefined ? accountIdProp : (session?.user.id ?? null);
   const isAuthorized = Boolean(role && STUDIO_ALLOWED_ROLES.includes(role));
@@ -59,6 +118,9 @@ export function StudioScreen({
     () => studioRepo ?? appServices?.studio ?? new SupabaseStudioRepository(),
     [studioRepo, appServices],
   );
+  const supportsAnalytics = typeof repo?.getAnalytics === 'function';
+  const supportsCategories = typeof repo?.listCategories === 'function';
+
   const coursesQuery = useManagedCourses(repo, isAuthorized ? accountId : null);
   const saveDraftMutation = useSaveStudioDraft(repo, accountId);
   const publishMutation = useSetCoursePublished(repo, accountId);
@@ -72,7 +134,7 @@ export function StudioScreen({
   const queryClient = useQueryClient();
   const analyticsQuery = useQuery<StudioAnalytics, AppError>({
     queryKey: ['studio', 'analytics'],
-    enabled: Boolean(repo && isAuthorized),
+    enabled: Boolean(repo && isAuthorized && supportsAnalytics),
     queryFn: async () => {
       const result = await repo.getAnalytics();
       if (!result.ok) throw result.error;
@@ -81,7 +143,7 @@ export function StudioScreen({
   });
   const categoriesQuery = useQuery<readonly StudioCategory[], AppError>({
     queryKey: ['studio', 'categories'],
-    enabled: Boolean(repo && isAuthorized),
+    enabled: Boolean(repo && isAuthorized && supportsCategories),
     queryFn: async () => {
       const result = await repo.listCategories();
       if (!result.ok) throw result.error;
@@ -91,6 +153,7 @@ export function StudioScreen({
   const [categoryName, setCategoryName] = useState('');
   const [categorySlug, setCategorySlug] = useState('');
   const [categoryMessage, setCategoryMessage] = useState<string | null>(null);
+  const [categoryMessageTone, setCategoryMessageTone] = useState<'info' | 'success' | 'danger'>('info');
   const [categoryBusy, setCategoryBusy] = useState(false);
   const categoryLock = useRef(false);
   // Declared before the authorization early-return below so the hook order stays stable
@@ -101,6 +164,7 @@ export function StudioScreen({
     if (!repo || categoryBusy || categoryLock.current) return;
     if (!categoryName.trim() || !/^[a-z0-9-]{2,80}$/.test(categorySlug.trim().toLowerCase())) {
       setCategoryMessage('Kategori adı ve geçerli bir kısa ad girin.');
+      setCategoryMessageTone('danger');
       return;
     }
     categoryLock.current = true;
@@ -113,11 +177,13 @@ export function StudioScreen({
       });
       if (!result.ok) {
         setCategoryMessage(result.error.safeMessage);
+        setCategoryMessageTone('danger');
         return;
       }
       setCategoryName('');
       setCategorySlug('');
       setCategoryMessage('Kategori eklendi.');
+      setCategoryMessageTone('success');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['studio', 'categories'] }),
         queryClient.invalidateQueries({ queryKey: ['studio', 'analytics'] }),
@@ -143,10 +209,10 @@ export function StudioScreen({
 
   const handleCreateDraft = async () => {
     if (
-      !title.trim() ||
-      !slug.trim() ||
-      saveDraftMutation.isPending ||
-      saveDraftLock.current
+      !title.trim()
+      || !slug.trim()
+      || saveDraftMutation.isPending
+      || saveDraftLock.current
     ) return;
     saveDraftLock.current = true;
     try {
@@ -194,113 +260,177 @@ export function StudioScreen({
   };
 
   const courses = coursesQuery.data ?? [];
+  const kpiGroups = analyticsQuery.data ? buildKpiGroups(analyticsQuery.data) : [];
+  const publishRatio =
+    analyticsQuery.data && analyticsQuery.data.courses > 0
+      ? Math.round((analyticsQuery.data.publishedCourses / analyticsQuery.data.courses) * 100)
+      : 0;
 
   return (
     <Screen scroll contentStyle={styles.container} testID="studio-screen">
       <Header title="İçerik Stüdyosu" showBack onBack={() => router.back()} />
-      <Button
-        label="Yeni Taslak"
-        variant="primary"
-        leadingIcon="add"
-        fullWidth
-        onPress={() => setDraftSheetVisible(true)}
-        testID="studio-new-draft"
-      />
 
-      {repo ? (
-        <Card style={styles.card} testID="studio-analytics-card">
-          <Text variant="cardTitle">Analitik</Text>
+      <View style={[styles.primaryActionRow, isMediumOrLarger ? styles.primaryActionRowWide : null]}>
+        <Button
+          label="Yeni Taslak"
+          variant="primary"
+          size="lg"
+          leadingIcon="add"
+          fullWidth={!isMediumOrLarger}
+          onPress={() => setDraftSheetVisible(true)}
+          testID="studio-new-draft"
+          style={isMediumOrLarger ? styles.flexAction : undefined}
+        />
+        {repo ? (
+          <View
+            style={[
+              styles.quickGovRow,
+              isNarrow ? styles.quickGovColumn : null,
+              isMediumOrLarger ? styles.quickGovWide : null,
+            ]}
+            testID="studio-governance-card"
+          >
+            {(
+              [
+                {
+                  testID: 'studio-open-manage',
+                  label: 'Stüdyo Yönetimi',
+                  icon: 'people-outline' as IconName,
+                  route: '/studio/manage',
+                },
+                {
+                  testID: 'studio-open-support',
+                  label: 'Destek Talepleri',
+                  icon: 'chatbubbles-outline' as IconName,
+                  route: '/studio/support',
+                },
+              ] as const
+            ).map((item) => (
+              <Pressable
+                key={item.testID}
+                testID={item.testID}
+                accessibilityRole="button"
+                accessibilityLabel={item.label}
+                onPress={() => router.push(item.route as never)}
+                style={({ pressed }) => [
+                  !isNarrow ? styles.flexAction : null,
+                  styles.govButton,
+                  {
+                    minHeight: Math.max(44, getMinTouchTarget()),
+                    backgroundColor: colors.surface,
+                    borderColor: colors.accent.secondary,
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                ]}
+              >
+                <Icon name={item.icon} size={18} color={colors.accent.secondary} />
+                <Text
+                  variant="button"
+                  numberOfLines={1}
+                  style={{ color: colors.accent.secondary, flexShrink: 1 }}
+                >
+                  {item.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+      </View>
+
+      {repo && supportsAnalytics ? (
+        <View style={styles.analyticsSection} testID="studio-analytics-card">
           {analyticsQuery.isLoading ? (
-            <AdminAnalyticsSkeleton />
+            <Card style={styles.card}>
+              <StudioSectionHeader title="Analitik" />
+              <AdminAnalyticsSkeleton />
+            </Card>
           ) : analyticsQuery.isError ? (
-            <ErrorState message={analyticsQuery.error.safeMessage} onRetry={() => void analyticsQuery.refetch()} />
-          ) : analyticsQuery.data ? (
-            <View style={styles.statGrid}>
-              {[
-                ['Kurs', `${analyticsQuery.data.publishedCourses}/${analyticsQuery.data.courses} yayında`],
-                ['Modül', String(analyticsQuery.data.modules)],
-                ['Ders', String(analyticsQuery.data.lessons)],
-                ['Quiz', String(analyticsQuery.data.quizzes)],
-                ['Soru', String(analyticsQuery.data.questions)],
-                ['Kayıt', String(analyticsQuery.data.enrollments)],
-                ['Tamamlanan ders', String(analyticsQuery.data.completedLessons)],
-                ['Quiz denemesi (toplam)', String(analyticsQuery.data.quizAttempts)],
-                ['Final denemesi (toplam)', String(analyticsQuery.data.finalAttempts)],
-                ['Destek talebi', String(analyticsQuery.data.supportRequests)],
-                ['Kurs beğenisi', String(analyticsQuery.data.courseLikes)],
-                ['Kaydedilen', String(analyticsQuery.data.bookmarks)],
-                ['Bildirim (toplam)', String(analyticsQuery.data.unreadNotifications)],
-              ].map(([label, value]) => (
-                <View key={label} style={styles.statItem}>
-                  <Text variant="caption" tone="secondary">{label}</Text>
-                  <Text variant="cardTitle">{value}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-        </Card>
-      ) : null}
-
-      {repo ? (
-        <Card style={styles.card} testID="studio-governance-card">
-          <Text variant="cardTitle">Yönetim</Text>
-          <Text variant="caption" tone="secondary">
-            Öğrenci listesi, duyurular ve denetim kayıtları.
-          </Text>
-          <Button
-            label="Stüdyo Yönetimi"
-            variant="secondary"
-            size="md"
-            leadingIcon="people-outline"
-            onPress={() => router.push('/studio/manage' as never)}
-            testID="studio-open-manage"
-          />
-          <Button
-            label="Destek Talepleri"
-            variant="secondary"
-            size="md"
-            leadingIcon="chatbubbles-outline"
-            onPress={() => router.push('/studio/support' as never)}
-            testID="studio-open-support"
-          />
-        </Card>
-      ) : null}
-
-      {repo ? (
-        <Card style={styles.card} testID="studio-categories-card">
-          <Text variant="cardTitle">Kategoriler</Text>
-          {categoriesQuery.isError ? (
-            <ErrorState message={categoriesQuery.error.safeMessage} onRetry={() => void categoriesQuery.refetch()} />
-          ) : categoriesQuery.data?.length ? (
-            categoriesQuery.data.map((category) => (
-              <ListRow
-                key={category.id}
-                title={category.name}
-                subtitle={`/${category.slug} · sıra ${category.position}`}
-                trailing={<Badge label={category.accent} />}
+            <Card style={styles.card}>
+              <StudioSectionHeader title="Analitik" />
+              <ErrorState
+                message={analyticsQuery.error?.safeMessage ?? 'Analitik yüklenemedi.'}
+                onRetry={() => void analyticsQuery.refetch()}
               />
-            ))
-          ) : categoriesQuery.isLoading ? <Skeleton height={40} /> : (
-            <Text variant="caption" tone="secondary">Henüz kategori yok.</Text>
-          )}
-          <TextField label="Kategori adı" value={categoryName} onChangeText={setCategoryName} testID="studio-category-name" />
-          <TextField label="Kategori kısa adı" value={categorySlug} onChangeText={setCategorySlug} autoCapitalize="none" testID="studio-category-slug" />
-          {categoryMessage ? <Text variant="caption" tone="secondary">{categoryMessage}</Text> : null}
-          <Button
-            label="Kategori Ekle"
-            variant="secondary"
-            loading={categoryBusy}
-            disabled={categoryBusy || !categoryName.trim() || !categorySlug.trim()}
-            onPress={() => void handleCreateCategory()}
-            testID="studio-create-category"
-          />
-        </Card>
+            </Card>
+          ) : analyticsQuery.data ? (
+            <>
+              {/* Hero Course Publication KPI (13th metric lifted into structured hero banner -> 0 orphans) */}
+              <Card style={styles.card}>
+                <StudioSectionHeader
+                  title="Yayın Özeti"
+                  subtitle="Katalogdaki aktif ve taslak kurs oranı"
+                  trailing={
+                    <Badge
+                      label={`${analyticsQuery.data.publishedCourses}/${analyticsQuery.data.courses} yayında`}
+                      tone={publishRatio === 100 ? 'success' : 'info'}
+                    />
+                  }
+                />
+                <View style={styles.heroProgressRow}>
+                  <Progress
+                    value={publishRatio}
+                    label="Aktif katalog oranı"
+                  />
+                </View>
+              </Card>
+
+              {/* 3 balanced 4-tile KPI Cards (2x2 on phone, 4x1 on tablet -> zero awkward single orphans) */}
+              {kpiGroups.map((group) => (
+                <Card key={group.title} style={styles.card}>
+                  <StudioSectionHeader title={group.title} />
+                  {isMediumOrLarger ? (
+                    <View style={styles.kpiRow}>
+                      {group.items.map((item) => (
+                        <StudioKpiTile
+                          key={item.key}
+                          label={item.label}
+                          value={item.value}
+                          icon={item.icon}
+                          tone={item.tone}
+                          style={styles.kpiCell}
+                        />
+                      ))}
+                    </View>
+                  ) : (
+                    <View style={styles.kpiStack}>
+                      <View style={styles.kpiRow}>
+                        {group.items.slice(0, 2).map((item) => (
+                          <StudioKpiTile
+                            key={item.key}
+                            label={item.label}
+                            value={item.value}
+                            icon={item.icon}
+                            tone={item.tone}
+                            style={styles.kpiCell}
+                          />
+                        ))}
+                      </View>
+                      <View style={styles.kpiRow}>
+                        {group.items.slice(2, 4).map((item) => (
+                          <StudioKpiTile
+                            key={item.key}
+                            label={item.label}
+                            value={item.value}
+                            icon={item.icon}
+                            tone={item.tone}
+                            style={styles.kpiCell}
+                          />
+                        ))}
+                      </View>
+                    </View>
+                  )}
+                </Card>
+              ))}
+            </>
+          ) : null}
+        </View>
       ) : null}
 
       {coursesQuery.isLoading ? (
         <Card style={styles.card}>
-          <Skeleton height={24} width="70%" />
-          <Skeleton height={24} width="50%" />
+          <StudioSectionHeader title="Kurslar" />
+          <Skeleton height={44} />
+          <Skeleton height={44} />
         </Card>
       ) : coursesQuery.isError ? (
         <ErrorState
@@ -315,7 +445,12 @@ export function StudioScreen({
           onAction={() => setDraftSheetVisible(true)}
         />
       ) : (
-        <Card style={styles.card}>
+        <Card style={styles.card} testID="studio-courses-card">
+          <StudioSectionHeader
+            title="Kurslar"
+            subtitle="Düzenlemek için bir kurs seçin"
+            trailing={<Badge label={`${courses.length} kurs`} tone="neutral" />}
+          />
           {publishMutation.isError ? (
             <ErrorState
               testID="studio-publish-error"
@@ -328,13 +463,14 @@ export function StudioScreen({
               }}
             />
           ) : null}
-          {courses.map((course) => (
+          {courses.map((course, index) => (
             <View key={course.id} style={styles.courseItem}>
+              {index > 0 ? <Divider /> : null}
               <View style={styles.courseRow}>
                 <View style={styles.flex1}>
                   <ListRow
                     title={course.title}
-                    subtitle={`/${course.slug} · v${course.contentVersion}`}
+                    subtitle={`/${course.slug} · v${course.contentVersion} · ${course.moduleCount} modül · ${course.lessonCount} ders`}
                     onPress={() => router.push(`/studio/${course.id}` as never)}
                     trailing={
                       <Badge
@@ -346,7 +482,11 @@ export function StudioScreen({
                 </View>
                 <IconButton
                   name={course.published ? 'eye-off-outline' : 'eye-outline'}
-                  accessibilityLabel={course.published ? `${course.title} kursunu yayından kaldır` : `${course.title} kursunu yayınla`}
+                  accessibilityLabel={
+                    course.published
+                      ? `${course.title} kursunu yayından kaldır`
+                      : `${course.title} kursunu yayınla`
+                  }
                   variant="surface"
                   disabled={publishMutation.isPending}
                   onPress={() => handleTogglePublish(course)}
@@ -358,10 +498,97 @@ export function StudioScreen({
         </Card>
       )}
 
+      {repo && supportsCategories ? (
+        <Card style={styles.card} testID="studio-categories-card">
+          <StudioSectionHeader
+            title="Kategoriler"
+            subtitle="Katalog kategori sırası ve vurgu renkleri"
+            trailing={
+              categoriesQuery.data ? (
+                <Badge label={`${categoriesQuery.data.length} kategori`} tone="neutral" />
+              ) : undefined
+            }
+          />
+          {categoriesQuery.isError ? (
+            <ErrorState
+              message={categoriesQuery.error?.safeMessage ?? 'Kategoriler yüklenemedi.'}
+              onRetry={() => void categoriesQuery.refetch()}
+            />
+          ) : categoriesQuery.data?.length ? (
+            <View style={styles.categoryList}>
+              {categoriesQuery.data.map((category, index) => (
+                <View key={category.id}>
+                  {index > 0 ? <Divider /> : null}
+                  <ListRow
+                    title={category.name}
+                    subtitle={`/${category.slug} · sıra ${category.position}`}
+                    trailing={
+                      <View style={styles.accentBadgeRow}>
+                        <View
+                          style={[
+                            styles.accentSwatch,
+                            {
+                              backgroundColor: category.accent || colors.brand.primary,
+                              borderColor: colors.border.subtle,
+                            },
+                          ]}
+                        />
+                        <Badge label={category.accent} />
+                      </View>
+                    }
+                  />
+                </View>
+              ))}
+            </View>
+          ) : categoriesQuery.isLoading ? (
+            <Skeleton height={44} />
+          ) : (
+            <Text variant="caption" tone="secondary">
+              Henüz kategori yok.
+            </Text>
+          )}
+          <Divider />
+          <View style={isMediumOrLarger ? styles.twoColRow : styles.formStack}>
+            <TextField
+              label="Kategori adı"
+              value={categoryName}
+              onChangeText={setCategoryName}
+              containerStyle={isMediumOrLarger ? styles.flex1 : undefined}
+              testID="studio-category-name"
+            />
+            <TextField
+              label="Kategori kısa adı"
+              value={categorySlug}
+              onChangeText={setCategorySlug}
+              autoCapitalize="none"
+              containerStyle={isMediumOrLarger ? styles.flex1 : undefined}
+              testID="studio-category-slug"
+            />
+          </View>
+          {categoryMessage ? (
+            <StudioStatusBanner message={categoryMessage} tone={categoryMessageTone} />
+          ) : null}
+          <Button
+            label="Kategori Ekle"
+            variant="secondary"
+            size="md"
+            leadingIcon="add-outline"
+            loading={categoryBusy}
+            disabled={categoryBusy || !categoryName.trim() || !categorySlug.trim()}
+            onPress={() => void handleCreateCategory()}
+            testID="studio-create-category"
+          />
+        </Card>
+      ) : null}
+
       <Dialog
         visible={confirmUnpublish !== null}
         title="Yayından Kaldır"
-        message={confirmUnpublish ? `"${confirmUnpublish.title}" öğrenci kataloğundan gizlenir ve yeni katılım kabul etmez. Mevcut öğrenci ilerlemesi korunur.` : ''}
+        message={
+          confirmUnpublish
+            ? `"${confirmUnpublish.title}" öğrenci kataloğundan gizlenir ve yeni katılım kabul etmez. Mevcut öğrenci ilerlemesi korunur.`
+            : ''
+        }
         confirmLabel="Yayından Kaldır"
         destructive
         onConfirm={() => {
@@ -392,6 +619,7 @@ export function StudioScreen({
             accessibilityLabel="Kurs Başlığı"
             value={title}
             onChangeText={setTitle}
+            reserveMessageSpace
           />
           <TextField
             label="Kısa Ad (Slug)"
@@ -399,6 +627,7 @@ export function StudioScreen({
             value={slug}
             onChangeText={setSlug}
             autoCapitalize="none"
+            reserveMessageSpace
           />
           <Button
             label="Taslak Oluştur"
@@ -418,7 +647,55 @@ export function StudioScreen({
 
 const styles = StyleSheet.create({
   container: {
-    gap: SPACING.lg,
+    gap: SPACING.md,
+  },
+  primaryActionRow: {
+    gap: SPACING.sm,
+  },
+  primaryActionRowWide: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  quickGovRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: SPACING.sm,
+  },
+  quickGovColumn: {
+    flexDirection: 'column',
+  },
+  quickGovWide: {
+    flex: 2,
+  },
+  flexAction: {
+    flex: 1,
+    minWidth: 0,
+  },
+  govButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.xs,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.control,
+    borderWidth: BORDER_WIDTH.thin,
+  },
+  analyticsSection: {
+    gap: SPACING.md,
+  },
+  heroProgressRow: {
+    gap: SPACING.xs,
+  },
+  kpiStack: {
+    gap: SPACING.sm,
+  },
+  kpiRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  kpiCell: {
+    flex: 1,
   },
   card: {
     gap: SPACING.md,
@@ -431,20 +708,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.sm,
   },
+  categoryList: {
+    gap: SPACING.xs,
+  },
+  accentBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+  },
+  accentSwatch: {
+    width: 12,
+    height: 12,
+    borderRadius: RADIUS.pill,
+    borderWidth: BORDER_WIDTH.hairline,
+  },
+  twoColRow: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+  },
+  formStack: {
+    gap: SPACING.md,
+  },
   flex1: {
     flex: 1,
+    minWidth: 0,
   },
   sheetForm: {
-    gap: SPACING.md,
-  },
-  statGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.md,
-  },
-  statItem: {
-    flexBasis: '45%',
-    flexGrow: 1,
-    gap: SPACING.xs,
+    gap: SPACING.sm,
   },
 });

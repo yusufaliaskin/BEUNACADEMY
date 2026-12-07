@@ -1,19 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { localeTag, useLanguage } from '@/localization/languageStore';
-import { SPACING } from '@/design-system/tokens';
-import { Card, ErrorState, Header, Progress, Screen, Text } from '@/design-system/primitives';
+import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
+import { Badge, Card, ErrorState, Header, Progress, Screen, Text } from '@/design-system/primitives';
 import { StatisticsSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 import { getLearningStats, type LearningStats } from '../data/learningInsightsRepository';
 import { getStudyMinutesByDay, getStudyProgress, type StudyProgress } from '../data/studySessionRepository';
 
 function StatCell({ label, value }: { label: string; value: string | number }) {
+  const { colors } = useTheme();
   return (
-    <View style={styles.cell}>
-      <Text variant="pageTitle" style={styles.value}>{value}</Text>
+    <View style={[styles.cell, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
+      <Text variant="pageTitle" tabular style={styles.value}>{value}</Text>
       <Text variant="caption" tone="secondary" align="center">{label}</Text>
     </View>
   );
@@ -21,6 +23,7 @@ function StatCell({ label, value }: { label: string; value: string | number }) {
 
 export function LearningStatsScreen() {
   const router = useRouter();
+  const safeBottomInset = useSafeBottomInset();
   const { session } = useAuthGate();
   const { colors } = useTheme();
   const language = useLanguage();
@@ -50,9 +53,22 @@ export function LearningStatsScreen() {
     return () => { active = false; };
   }, [userId]);
 
+  const last7Days = Array.from({ length: 7 }, (_, offset) => {
+    const date = new Date();
+    date.setDate(date.getDate() - (6 - offset));
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    return {
+      key,
+      label: date.toLocaleDateString(localeTag(language), { weekday: 'short' }),
+      minutes: minutesByDay[key] ?? 0,
+    };
+  });
+  const last7Total = last7Days.reduce((sum, day) => sum + day.minutes, 0);
+  const last7Max = Math.max(1, ...last7Days.map((day) => day.minutes));
+
   return (
-    <Screen scroll contentStyle={styles.container} testID="learning-stats-screen">
-      <Header title="Öğrenim İstatistikleri" showBack onBack={() => router.back()} />
+    <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} contentStyle={styles.container} testID="learning-stats-screen">
+      <Header title="Öğrenim İstatistikleri" centerTitle showBack onBack={() => router.back()} />
       {!userId ? <ErrorState message="İstatistikler için oturum açın." /> : loading ? (
         <StatisticsSkeleton />
       ) : error || !stats ? <ErrorState message={error ?? 'İstatistikler yüklenemedi.'} /> : (
@@ -63,7 +79,7 @@ export function LearningStatsScreen() {
               <StatCell label="Kayıtlı kurs" value={stats.enrolledCourses} />
               <StatCell label="Devam eden" value={stats.activeCourses} />
               <StatCell label="Tamamlanan" value={stats.completedCourses} />
-              <StatCell label="Ortalama ilerleme" value={`${stats.averagePercent}%`} />
+              <StatCell label="Ortalama ilerleme" value={`%${stats.averagePercent}`} />
             </View>
           </Card>
           <Card style={styles.card}>
@@ -71,7 +87,7 @@ export function LearningStatsScreen() {
             <View style={styles.grid}>
               <StatCell label="Bugün" value={`${study?.todayMinutes ?? 0} / ${study?.dailyGoalMinutes ?? 15} dk`} />
               <StatCell
-                label="Bu hafta"
+                label="Bu hafta (Pzt–Paz)"
                 value={study && study.weeklyGoalMinutes > 0
                   ? `${study.weekMinutes} / ${study.weeklyGoalMinutes} dk`
                   : `${study?.weekMinutes ?? 0} dk`}
@@ -99,35 +115,43 @@ export function LearningStatsScreen() {
             ) : null}
           </Card>
           <Card style={styles.card} testID="stats-weekly-chart">
-            <Text variant="cardTitle">Bu hafta gerçek çalışma</Text>
-            {(() => {
-              const days = Array.from({ length: 7 }, (_, offset) => {
-                const date = new Date();
-                date.setDate(date.getDate() - (6 - offset));
-                const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-                return {
-                  key,
-                  label: date.toLocaleDateString(localeTag(language), { weekday: 'short' }),
-                  minutes: minutesByDay[key] ?? 0,
-                };
-              });
-              const max = Math.max(1, ...days.map((day) => day.minutes));
-              return days.some((day) => day.minutes > 0) ? (
-                <View style={styles.chart} accessibilityLabel="Son yedi gün çalışma dakikaları">
-                  {days.map((day) => (
+            <View style={styles.chartHeader}>
+              <Text variant="cardTitle">Son 7 gün gerçek çalışma</Text>
+              <Badge label={`${last7Total} dk`} tone={last7Total > 0 ? 'accent' : 'neutral'} />
+            </View>
+            {last7Total > 0 ? (
+              <View style={styles.chart} accessibilityLabel="Son yedi gün çalışma dakikaları">
+                {last7Days.map((day) => {
+                  const hasMinutes = day.minutes > 0;
+                  const barHeight = hasMinutes
+                    ? Math.max(8, Math.round((day.minutes / last7Max) * 72))
+                    : 3;
+                  return (
                     <View key={day.key} style={styles.chartColumn}>
-                      <Text variant="caption" tone="secondary">{day.minutes}</Text>
-                      <View style={[styles.chartTrack, { height: 72 }]}>
-                        <View style={[styles.chartBar, { height: Math.max(3, Math.round((day.minutes / max) * 72)), backgroundColor: colors.accent.primary }]} />
+                      <Text variant="caption" tone={hasMinutes ? 'primary' : 'muted'} tabular>
+                        {day.minutes}
+                      </Text>
+                      <View style={styles.chartTrack}>
+                        <View
+                          style={[
+                            styles.chartBar,
+                            {
+                              height: barHeight,
+                              backgroundColor: hasMinutes ? colors.accent.primary : colors.border.subtle,
+                            },
+                          ]}
+                        />
                       </View>
                       <Text variant="caption" tone="muted">{day.label}</Text>
                     </View>
-                  ))}
-                </View>
-              ) : (
-                <Text variant="body" tone="secondary">Bu hafta için gerçek çalışma kaydı yok. Ders okuyucuda geçirilen süre burada görünecek.</Text>
-              );
-            })()}
+                  );
+                })}
+              </View>
+            ) : (
+              <Text variant="bodySmall" tone="secondary">
+                Son 7 gün için gerçek çalışma kaydı yok. Ders okuyucuda geçirilen süre burada görünecek.
+              </Text>
+            )}
           </Card>
           <Card style={styles.card}>
             <Text variant="cardTitle">Dersler ve Sınavlar</Text>
@@ -151,11 +175,28 @@ export function LearningStatsScreen() {
 const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
   card: { gap: SPACING.md },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: SPACING.lg },
-  cell: { width: '50%', alignItems: 'center', gap: 2 },
-  value: { fontSize: 28 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  cell: {
+    flexGrow: 1,
+    flexBasis: '46%',
+    minWidth: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: SPACING.md,
+    paddingHorizontal: SPACING.sm,
+    borderRadius: RADIUS.md,
+    borderWidth: BORDER_WIDTH.hairline,
+    gap: SPACING.xs,
+  },
+  value: { fontSize: 24, lineHeight: 30 },
+  chartHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
   chart: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: SPACING.xs },
-  chartColumn: { flex: 1, alignItems: 'center', gap: 2 },
-  chartTrack: { width: '70%', justifyContent: 'flex-end', backgroundColor: 'transparent' },
-  chartBar: { width: '100%', borderRadius: 4 },
+  chartColumn: { flex: 1, minWidth: 0, alignItems: 'center', gap: SPACING.xs },
+  chartTrack: { width: '68%', height: 72, justifyContent: 'flex-end', backgroundColor: 'transparent' },
+  chartBar: { width: '100%', borderRadius: RADIUS.xs },
 });

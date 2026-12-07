@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -7,6 +7,7 @@ import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useMotionConfig } from '@/design-system/motion';
 import { BrandLogo, Icon, Text } from '@/design-system/primitives';
 import { RADIUS, SPACING } from '@/design-system/tokens';
+import { translateText, useLanguage } from '@/localization/languageStore';
 import { BEUN_TABS, type BeunTabName } from './tabsConfig';
 
 export interface AdaptiveNavigationRailProps {
@@ -25,9 +26,10 @@ export function AdaptiveNavigationRail({
   testID = 'adaptive-nav-rail',
 }: AdaptiveNavigationRailProps) {
   const { colors } = useTheme();
+  const language = useLanguage();
   const insets = useSafeAreaInsets();
   const { navigationMode, isShortLandscape } = useWindowSizeClass();
-  const { reduceMotion } = useMotionConfig();
+  const { reduceMotion, durationFor } = useMotionConfig();
 
   const isSidebar = navigationMode === 'sidebar';
   const railWidth = isSidebar ? 228 : 84;
@@ -36,7 +38,6 @@ export function AdaptiveNavigationRail({
   return (
     <View
       testID={testID}
-      accessibilityRole="tablist"
       style={[
         styles.rail,
         {
@@ -60,55 +61,62 @@ export function AdaptiveNavigationRail({
       <ScrollView
         bounces={false}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.items}
       >
-        {BEUN_TABS.map((tab) => {
-          const isSelected = activeTab === tab.name;
-          return (
-            <Pressable
-              key={tab.name}
-              testID={`rail-item-${tab.name}`}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isSelected }}
-              accessibilityLabel={tab.accessibilityLabel}
-              onPress={() => onSelectTab(tab.name)}
-              style={({ pressed }) => [
-                styles.item,
-                isSidebar ? styles.itemExpanded : styles.itemCompact,
-                {
-                  backgroundColor: pressed ? colors.surfaceMuted : 'transparent',
-                },
-              ]}
-            >
-              {isSelected ? (
-                <Animated.View
-                  pointerEvents="none"
-                  entering={reduceMotion ? undefined : FadeIn.duration(180)}
-                  exiting={reduceMotion ? undefined : FadeOut.duration(120)}
-                  style={[StyleSheet.absoluteFill, styles.selectedTint, { backgroundColor: activeBg }]}
-                />
-              ) : null}
-              <Icon
-                name={isSelected ? tab.icon.selected : tab.icon.default}
-                size={20}
-                color={isSelected ? colors.accent.primary : colors.text.secondary}
-              />
-              <Text
-                variant="caption"
-                numberOfLines={1}
-                style={[
-                  isSidebar ? styles.labelExpanded : styles.labelCompact,
+        <View accessibilityRole="tablist" style={styles.items}>
+          {BEUN_TABS.map((tab) => {
+            const isSelected = activeTab === tab.name;
+            const displayLabel = isSidebar ? tab.label : tab.compactLabel;
+            const visibleName = translateText(displayLabel, language);
+            const fullName = translateText(tab.accessibilityLabel, language);
+            const webName = fullName === visibleName || fullName.startsWith(`${visibleName} `)
+              ? fullName
+              : `${visibleName}, ${fullName}`;
+            return (
+              <Pressable
+                key={tab.name}
+                testID={`rail-item-${tab.name}`}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isSelected }}
+                accessibilityLabel={Platform.OS === 'web' ? webName : tab.accessibilityLabel}
+                onPress={() => onSelectTab(tab.name)}
+                style={({ pressed }) => [
+                  styles.item,
+                  isSidebar ? styles.itemExpanded : styles.itemCompact,
                   {
-                    color: isSelected ? colors.accent.primary : colors.text.secondary,
-                    fontWeight: isSelected ? '700' : '500',
+                    backgroundColor: pressed ? colors.surfaceMuted : 'transparent',
                   },
                 ]}
               >
-                {isSidebar ? tab.label : tab.compactLabel}
-              </Text>
-            </Pressable>
-          );
-        })}
+                {isSelected ? (
+                  <Animated.View
+                    pointerEvents="none"
+                    entering={reduceMotion ? undefined : FadeIn.duration(durationFor('micro'))}
+                    exiting={reduceMotion ? undefined : FadeOut.duration(durationFor('press'))}
+                    style={[StyleSheet.absoluteFill, styles.selectedTint, { backgroundColor: activeBg }]}
+                  />
+                ) : null}
+                <Icon
+                  name={isSelected ? tab.icon.selected : tab.icon.default}
+                  size={20}
+                  color={isSelected ? colors.accent.primary : colors.text.secondary}
+                />
+                <Text
+                  variant="caption"
+                  numberOfLines={1}
+                  style={[
+                    isSidebar ? styles.labelExpanded : styles.labelCompact,
+                    {
+                      color: isSelected ? colors.accent.primary : colors.text.secondary,
+                      fontWeight: isSelected ? '700' : '500',
+                    },
+                  ]}
+                >
+                  {displayLabel}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </ScrollView>
     </View>
   );

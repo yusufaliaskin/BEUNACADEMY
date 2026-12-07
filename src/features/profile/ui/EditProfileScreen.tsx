@@ -15,6 +15,7 @@ import { RADIUS, SPACING } from '@/design-system/tokens';
 import {
   Button,
   Card,
+  Dialog,
   ErrorState,
   Header,
   SafeKeyboardContainer,
@@ -52,6 +53,7 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
   const removeAvatarMutation = useRemoveAvatar(repo, accountId);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [removeAvatarDialogVisible, setRemoveAvatarDialogVisible] = useState(false);
 
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
@@ -144,20 +146,16 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
   };
 
   const handleRemoveAvatar = () => {
-    Alert.alert(translateText('Profil fotoğrafını kaldır', getLanguage()), translateText('Varsayılan avatara dönmek istiyor musunuz?', getLanguage()), [
-      { text: 'Vazgeç', style: 'cancel' },
-      {
-        text: 'Kaldır',
-        style: 'destructive',
-        onPress: () => {
-          setAvatarError(null);
-          removeAvatarMutation.mutate(undefined, {
-            onSuccess: () => setSavedVisible(true),
-            onError: (error) => setAvatarError(error.safeMessage || 'Fotoğraf kaldırılamadı.'),
-          });
-        },
-      },
-    ]);
+    setRemoveAvatarDialogVisible(true);
+  };
+
+  const confirmRemoveAvatar = () => {
+    setRemoveAvatarDialogVisible(false);
+    setAvatarError(null);
+    removeAvatarMutation.mutate(undefined, {
+      onSuccess: () => setSavedVisible(true),
+      onError: (error) => setAvatarError(error.safeMessage || 'Fotoğraf kaldırılamadı.'),
+    });
   };
 
   const handleSave = async () => {
@@ -248,25 +246,33 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
             <TextField
               label="Görünen Ad"
               accessibilityLabel="Görünen Ad"
+              placeholder="Adınız ve soyadınız"
               value={displayName}
               onChangeText={setDisplayName}
               autoComplete="name"
+              reserveMessageSpace
             />
             <TextField
               label="Kullanıcı Adı"
               accessibilityLabel="Kullanıcı Adı"
+              placeholder="kullaniciadi"
               value={username}
               onChangeText={setUsername}
               autoCapitalize="none"
               autoCorrect={false}
+              reserveMessageSpace
             />
             <TextField
               label="Biyografi"
               accessibilityLabel="Biyografi"
+              placeholder="Kendinizden kısaca bahsedin"
               value={bio}
               onChangeText={setBio}
               multiline
-              numberOfLines={3}
+              numberOfLines={4}
+              textAlignVertical="top"
+              inputWrapperStyle={styles.bioInputWrapper}
+              reserveMessageSpace
             />
 
             {errorMsg ? (
@@ -300,6 +306,17 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
         )}
 
         <Snackbar visible={savedVisible} message="Profil kaydedildi." tone="success" />
+        <Dialog
+          visible={removeAvatarDialogVisible}
+          title="Profil fotoğrafını kaldır"
+          message="Varsayılan avatara dönmek istiyor musunuz?"
+          confirmLabel="Kaldır"
+          cancelLabel="Vazgeç"
+          destructive
+          onConfirm={confirmRemoveAvatar}
+          onCancel={() => setRemoveAvatarDialogVisible(false)}
+          testID="edit-profile-remove-avatar-dialog"
+        />
       </Screen>
     </SafeKeyboardContainer>
   );
@@ -325,6 +342,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.xs,
+  },
+  bioInputWrapper: {
+    minHeight: 104,
+    alignItems: 'flex-start',
+    paddingVertical: SPACING.md,
   },
   errorBox: {
     borderWidth: 1,

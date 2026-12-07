@@ -9,14 +9,17 @@ import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { TR_STRINGS } from '@/localization';
 import {
+  Card,
   EmptyState,
   ErrorState,
   Header,
   OfflineBanner,
+  Progress,
   Screen,
   Skeleton,
+  Text,
 } from '@/design-system/primitives';
-import { SPACING } from '@/design-system/tokens';
+import { RADIUS, SPACING } from '@/design-system/tokens';
 import {
   getDefaultCatalogRepo,
   isOfflineError,
@@ -83,9 +86,9 @@ function RemoteCurriculumScreen({
 
       {detailQuery.isLoading ? (
         <View style={styles.list} testID="curriculum-loading-skeleton">
-          <Skeleton height={64} />
-          <Skeleton height={64} />
-          <Skeleton height={64} />
+          <Skeleton height={72} radius={RADIUS.row} />
+          <Skeleton height={72} radius={RADIUS.row} />
+          <Skeleton height={72} radius={RADIUS.row} />
         </View>
       ) : detailQuery.error ? (
         <ErrorState
@@ -104,6 +107,16 @@ function RemoteCurriculumScreen({
         />
       ) : (
         <View style={styles.list}>
+          {detail.enrollment && detail.progress ? (
+            <Card style={styles.progressCard}>
+              <Progress value={detail.progress.percent} showPercent label="Kurs İlerlemesi" />
+              {detail.progress.totalLessons > 0 ? (
+                <Text variant="metadata" tone="secondary" tabular>
+                  {detail.progress.completedLessons}/{detail.progress.totalLessons} ders tamamlandı
+                </Text>
+              ) : null}
+            </Card>
+          ) : null}
           {detail.modules.map((mod, idx) => (
             <ModuleAccordion
               key={mod.id}
@@ -132,9 +145,9 @@ export function CurriculumScreen(props: CurriculumScreenProps) {
 const styles = StyleSheet.create({
   list: {
     gap: SPACING.md,
+    paddingBottom: SPACING.lg,
   },
-  progressBlock: {
-    gap: SPACING.xs,
-    marginBottom: SPACING.md,
+  progressCard: {
+    gap: SPACING.sm,
   },
 });

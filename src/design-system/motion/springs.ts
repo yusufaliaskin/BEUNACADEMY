@@ -5,14 +5,37 @@ export type MotionFamily = keyof typeof MOTION_DURATION;
 
 export const MOTION_FAMILIES = MOTION_DURATION;
 
-export const SPRING_PRESETS: Record<
-  'gentle' | 'snappy' | 'activeLens' | 'reorder' | 'brand',
-  WithSpringConfig
-> = {
+export type SpringPresetName =
+  | 'micro'
+  | 'button'
+  | 'gentle'
+  | 'sheet'
+  | 'snappy'
+  | 'activeLens'
+  | 'reorder'
+  | 'brand';
+
+export const SPRING_PRESETS: Record<SpringPresetName, WithSpringConfig> = {
+  micro: {
+    damping: MOTION_SPRING.micro.damping,
+    stiffness: MOTION_SPRING.micro.stiffness,
+    mass: MOTION_SPRING.micro.mass,
+  },
+  button: {
+    damping: MOTION_SPRING.button.damping,
+    stiffness: MOTION_SPRING.button.stiffness,
+    mass: MOTION_SPRING.button.mass,
+  },
   gentle: {
     damping: MOTION_SPRING.gentle.damping,
     stiffness: MOTION_SPRING.gentle.stiffness,
     mass: MOTION_SPRING.gentle.mass,
+  },
+  sheet: {
+    // Critically damped Apple-grade sheet settle inside 300–420ms without rubbery bounce
+    damping: MOTION_SPRING.sheet.damping,
+    stiffness: MOTION_SPRING.sheet.stiffness,
+    mass: MOTION_SPRING.sheet.mass,
   },
   snappy: {
     damping: MOTION_SPRING.snappy.damping,
@@ -53,6 +76,6 @@ export function createTimingConfig(
 }
 
 export function getReducedMotionDuration(family: MotionFamily): number {
-  if (family === 'press') return 0;
+  if (family === 'press' || family === 'micro' || family === 'button') return 0;
   return Math.min(120, MOTION_DURATION[family].min);
 }

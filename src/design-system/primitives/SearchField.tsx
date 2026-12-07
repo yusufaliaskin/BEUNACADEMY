@@ -14,6 +14,7 @@ export interface SearchFieldProps
 
 /**
  * 52dp height search bar aligned with Figma reference node 5157:165 (335x52).
+ * Leading magnifying glass and trailing clear/action icons are optically centered.
  */
 export function SearchField({
   value,
@@ -33,7 +34,7 @@ export function SearchField({
       returnKeyType={returnKeyType}
       inputWrapperStyle={{
         minHeight: FIGMA_REFERENCE.controlBar.height,
-        borderRadius: RADIUS.control,
+        borderRadius: RADIUS.input,
         backgroundColor: colors.surfaceMuted,
       }}
       leading={<Icon name="search-outline" size={20} tone="muted" />}

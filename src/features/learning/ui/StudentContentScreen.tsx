@@ -2,14 +2,16 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
+import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { AppError } from '@/contracts/errors';
 import { useAuthGate } from '@/providers/AuthGateContext';
-import { SPACING } from '@/design-system/tokens';
+import { RADIUS, SPACING } from '@/design-system/tokens';
 import { Card, EmptyState, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { listStudentHighlights, listStudentNotes, type StudentHighlight, type StudentNote } from '../data/studentContentRepository';
 
 export function StudentContentScreen({ mode }: { readonly mode: 'notes' | 'highlights' }) {
   const router = useRouter();
+  const safeBottomInset = useSafeBottomInset();
   const { session } = useAuthGate();
   const accountId = session?.user.id ?? null;
   const isNotes = mode === 'notes';
@@ -31,16 +33,16 @@ export function StudentContentScreen({ mode }: { readonly mode: 'notes' | 'highl
     : (highlightsQuery.data ?? []);
 
   return (
-    <Screen scroll contentStyle={styles.container} testID={`student-${mode}-screen`}>
-      <Header title={isNotes ? 'Ders Notlarım' : 'Vurgularım'} showBack onBack={() => router.back()} />
+    <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} contentStyle={styles.container} testID={`student-${mode}-screen`}>
+      <Header title={isNotes ? 'Ders Notlarım' : 'Vurgularım'} centerTitle showBack onBack={() => router.back()} />
       {!accountId ? (
         <ErrorState message={isNotes ? 'Notlarınızı görmek için oturum açın.' : 'Vurgularınızı görmek için oturum açın.'} />
       ) : query.isLoading ? (
-        <Card style={styles.card}>
-          <Skeleton height={88} />
-          <Skeleton height={88} />
-          <Skeleton height={88} />
-        </Card>
+        <View style={styles.list}>
+          <Skeleton height={88} radius={RADIUS.card} />
+          <Skeleton height={88} radius={RADIUS.card} />
+          <Skeleton height={88} radius={RADIUS.card} />
+        </View>
       ) : query.isError ? (
         <ErrorState message={query.error.safeMessage} onRetry={() => void query.refetch()} />
       ) : items.length === 0 ? (

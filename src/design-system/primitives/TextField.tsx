@@ -11,13 +11,24 @@ import {
 } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
 import { translateText, useLanguage } from '@/localization/languageStore';
-import { MAX_FONT_SIZE_MULTIPLIER, RADIUS, SPACING, TYPOGRAPHY_SCALE } from '@/design-system/tokens';
+import {
+  BORDER_WIDTH,
+  MAX_FONT_SIZE_MULTIPLIER,
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY_SCALE,
+} from '@/design-system/tokens';
 import { Text } from './Text';
 
 export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   label?: string;
   helperText?: string;
   error?: string | null;
+  /**
+   * Reserves vertical height for the helper/error caption line so validation
+   * messages appear without jumping surrounding form buttons.
+   */
+  reserveMessageSpace?: boolean;
   leading?: React.ReactNode;
   trailing?: React.ReactNode;
   containerStyle?: StyleProp<ViewStyle>;
@@ -28,6 +39,7 @@ export function TextField({
   label,
   helperText,
   error,
+  reserveMessageSpace = false,
   leading,
   trailing,
   editable = true,
@@ -44,11 +56,15 @@ export function TextField({
   const [focused, setFocused] = useState(false);
 
   const hasError = Boolean(error);
+  const emphasizedBorder = focused || hasError;
+  const borderWidth = emphasizedBorder ? BORDER_WIDTH.focus : BORDER_WIDTH.thin;
+  const borderCompensation = emphasizedBorder ? 1 : 0;
   const borderColor = hasError
     ? colors.danger
     : focused
       ? colors.focus
       : colors.border.subtle;
+  const showMessageSlot = hasError || Boolean(helperText) || reserveMessageSpace;
 
   return (
     <View style={[styles.container, containerStyle]}>
@@ -62,10 +78,12 @@ export function TextField({
           styles.inputWrapper,
           {
             minHeight: 52,
-            borderRadius: RADIUS.control,
+            borderRadius: RADIUS.input,
             backgroundColor: editable ? colors.surface : colors.disabled.background,
             borderColor,
-            borderWidth: focused || hasError ? 2 : 1,
+            borderWidth,
+            paddingLeft: SPACING.md - borderCompensation,
+            paddingRight: (trailing ? SPACING.xs : SPACING.md) - borderCompensation,
           },
           inputWrapperStyle,
         ]}
@@ -98,16 +116,20 @@ export function TextField({
           {...rest}
           placeholder={placeholder ? translateText(placeholder, language) : undefined}
         />
-        {trailing ? <View style={styles.adornment}>{trailing}</View> : null}
+        {trailing ? <View style={styles.trailingAdornment}>{trailing}</View> : null}
       </View>
-      {hasError ? (
-        <Text variant="caption" tone="danger" accessibilityRole="alert">
-          {error}
-        </Text>
-      ) : helperText ? (
-        <Text variant="caption" tone="secondary">
-          {helperText}
-        </Text>
+      {showMessageSlot ? (
+        <View style={styles.messageSlot}>
+          {hasError ? (
+            <Text variant="caption" tone="danger" accessibilityRole="alert">
+              {error}
+            </Text>
+          ) : helperText ? (
+            <Text variant="caption" tone="secondary">
+              {helperText}
+            </Text>
+          ) : null}
+        </View>
       ) : null}
     </View>
   );
@@ -120,15 +142,24 @@ const styles = StyleSheet.create({
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: SPACING.md,
     gap: SPACING.sm,
   },
   input: {
     flex: 1,
+    minWidth: 0,
     paddingVertical: SPACING.sm,
   },
   adornment: {
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  trailingAdornment: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+  },
+  messageSlot: {
+    minHeight: 18,
     justifyContent: 'center',
   },
 });

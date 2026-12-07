@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { getLanguage, localeTag } from '@/localization/languageStore';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type {
   CourseId,
   FinalAssessmentDetailDto,
@@ -22,17 +23,22 @@ import {
   Button,
   Card,
   Dialog,
+  Divider,
   EmptyState,
   ErrorState,
   Header,
+  Icon,
   Progress,
+  SafeKeyboardContainer,
   Screen,
   Skeleton,
   Text,
 } from '@/design-system/primitives';
-import { SPACING } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
+import { useTheme } from '@/providers/ThemeProvider';
 import { createSupabaseFinalPort } from '@/features/assessment/data/supabaseFinalPort';
 
 type Phase = 'start' | 'taking' | 'result';
@@ -59,6 +65,9 @@ function isAnswered(question: PublicQuestionDto, answer: QuizAnswerPayload | und
 /** Course final assessment: start, resume, seven-type questions, submit, result and history. */
 export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: CourseId; finalPort?: FinalAssessmentPort | null }) {
   const router = useRouter();
+  const safeBottomInset = useSafeBottomInset();
+  const metrics = useWindowSizeClass();
+  const { colors } = useTheme();
   const queryClient = useQueryClient();
   const services = useOptionalAppServices();
   const { session } = useAuthGate();
@@ -194,65 +203,80 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
     }
   }, [repo]);
 
+  const isCompactPhone = metrics.width < 360;
+  const footerBottomPad = Math.max(safeBottomInset, SPACING.md);
+  const scrollBottomClearance = footerBottomPad + Math.max(44, getMinTouchTarget()) + SPACING.xxxl;
+
   if (!accountId) {
     return (
-      <Screen>
-        <Header title="Final Değerlendirmesi" showBack onBack={() => router.back()} />
-        <ErrorState message="Final değerlendirmesini açmak için öğrenci oturumu gerekli." />
-      </Screen>
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="final-screen">
+        <Screen maxWidth="quiz">
+          <Header title="Final Değerlendirmesi" centerTitle showBack onBack={() => router.back()} />
+          <ErrorState message="Final değerlendirmesini açmak için öğrenci oturumu gerekli." />
+        </Screen>
+      </View>
     );
   }
   if (!repo) {
     return (
-      <Screen>
-        <Header title="Final Değerlendirmesi" showBack onBack={() => router.back()} />
-        <ErrorState message="Bu ortamda final değerlendirmesi kullanılamıyor." />
-      </Screen>
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="final-screen">
+        <Screen maxWidth="quiz">
+          <Header title="Final Değerlendirmesi" centerTitle showBack onBack={() => router.back()} />
+          <ErrorState message="Bu ortamda final değerlendirmesi kullanılamıyor." />
+        </Screen>
+      </View>
     );
   }
   if (detailQuery.isLoading) {
     return (
-      <Screen>
-        <Header title="Final Değerlendirmesi" showBack onBack={() => router.back()} />
-        <View style={{ gap: 12 }}>
-          <Skeleton height={8} radius={4} />
-          <Skeleton height={28} width="64%" />
-          <Skeleton height={148} radius={16} />
-          {[0, 1, 2, 3].map((item) => <Skeleton key={item} height={54} radius={14} />)}
-          <Skeleton height={48} radius={14} />
-        </View>
-      </Screen>
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="final-screen">
+        <Screen maxWidth="quiz">
+          <Header title="Final Değerlendirmesi" centerTitle showBack onBack={() => router.back()} />
+          <View style={styles.stack}>
+            <Skeleton height={8} radius={RADIUS.xs} />
+            <Skeleton height={28} width="64%" />
+            <Skeleton height={148} radius={RADIUS.row} />
+            {[0, 1, 2, 3].map((item) => <Skeleton key={item} height={54} radius={RADIUS.control} />)}
+            <Skeleton height={48} radius={RADIUS.control} />
+          </View>
+        </Screen>
+      </View>
     );
   }
   if ((detailQuery.error as { code?: string } | null | undefined)?.code === 'NOT_FOUND') {
     return (
-      <Screen testID="final-not-found">
-        <Header title="Final Değerlendirmesi" showBack onBack={() => router.back()} />
-        <EmptyState
-          title="Final bulunamadı"
-          description="Bu kurs için yayınlanmış bir final değerlendirmesi yok."
-          icon="clipboard-outline"
-          actionLabel="Kursa Dön"
-          onAction={() => router.back()}
-        />
-      </Screen>
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="final-screen">
+        <Screen maxWidth="quiz" testID="final-not-found">
+          <Header title="Final Değerlendirmesi" centerTitle showBack onBack={() => router.back()} />
+          <EmptyState
+            title="Final bulunamadı"
+            description="Bu kurs için yayınlanmış bir final değerlendirmesi yok."
+            icon="clipboard-outline"
+            actionLabel="Kursa Dön"
+            onAction={() => router.back()}
+          />
+        </Screen>
+      </View>
     );
   }
   if (detailQuery.error) {
     return (
-      <Screen>
-        <Header title="Final Değerlendirmesi" showBack onBack={() => router.back()} />
-        <ErrorState
-          message={(detailQuery.error as { safeMessage?: string }).safeMessage ?? 'Final değerlendirmesi okunamadı.'}
-          onRetry={() => void detailQuery.refetch()}
-        />
-      </Screen>
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="final-screen">
+        <Screen maxWidth="quiz">
+          <Header title="Final Değerlendirmesi" centerTitle showBack onBack={() => router.back()} />
+          <ErrorState
+            message={(detailQuery.error as { safeMessage?: string }).safeMessage ?? 'Final değerlendirmesi okunamadı.'}
+            onRetry={() => void detailQuery.refetch()}
+          />
+        </Screen>
+      </View>
     );
   }
 
   const header = (
     <Header
       title={phase === 'taking' ? 'Final Sınavı' : phase === 'result' ? 'Final Sonucu' : 'Final Değerlendirmesi'}
+      centerTitle
       showBack
       onBack={() => {
         if (phase === 'taking' && !confirmOpen) {
@@ -271,81 +295,123 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
 
   if (!detail) {
     return (
-      <Screen scroll>
-        {header}
-        <EmptyState
-          title="Final değerlendirmesi yok"
-          description="Bu kurs için henüz yayınlanmış bir final değerlendirmesi bulunmuyor."
-        />
-      </Screen>
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="final-screen">
+        <Screen scroll maxWidth="quiz" safeBottomInset={safeBottomInset}>
+          {header}
+          <EmptyState
+            title="Final değerlendirmesi yok"
+            description="Bu kurs için henüz yayınlanmış bir final değerlendirmesi bulunmuyor."
+          />
+        </Screen>
+      </View>
     );
   }
 
   if (phase === 'result' && receipt) {
+    const correctCount = receipt.outcomes.filter((entry) => entry.correct).length;
+    const incorrectCount = receipt.outcomes.length - correctCount;
     return (
-      <Screen scroll>
-        {header}
-        <Card testID="final-result-card" elevated>
-          <View style={styles.badgeRow}>
-            <Badge
-              label={receipt.passed ? 'Geçtiniz' : 'Geçme notunun altında'}
-              tone={receipt.passed ? 'success' : 'warning'}
-              icon={receipt.passed ? 'checkmark-circle' : 'alert-circle'}
-            />
-            <Badge label={`%${receipt.percent}`} tone="accent" />
-            <Badge label={`Geçme: %${receipt.passPercent}`} />
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="final-screen">
+        <Screen scroll maxWidth="quiz" safeBottomInset={safeBottomInset}>
+          {header}
+          <Card
+            testID="final-result-card"
+            elevated
+            style={[
+              styles.cardStack,
+              { borderColor: receipt.passed ? colors.success : colors.warning },
+            ]}
+          >
+            <View style={styles.badgeRow}>
+              <Badge
+                label={receipt.passed ? 'Geçtiniz' : 'Geçme notunun altında'}
+                tone={receipt.passed ? 'success' : 'warning'}
+                icon={receipt.passed ? 'checkmark-circle' : 'alert-circle'}
+              />
+              <Badge label={`%${receipt.percent}`} tone="accent" />
+              <Badge label={`Geçme: %${receipt.passPercent}`} />
+            </View>
+            <Text variant="pageTitle">{detail.final.title}</Text>
+            <View style={styles.answerSummary}>
+              <View style={styles.answerCount}>
+                <Icon name="checkmark-circle-outline" size={18} tone="success" />
+                <Text variant="label" tone="success" tabular>{correctCount} doğru</Text>
+              </View>
+              <View style={styles.answerCount}>
+                <Icon name="close-circle-outline" size={18} tone="danger" />
+                <Text variant="label" tone="danger" tabular>{incorrectCount} yanlış</Text>
+              </View>
+              <Text variant="caption" tone="secondary" tabular>
+                {receipt.score} / {receipt.maxScore} puan
+              </Text>
+            </View>
+            <Text variant="bodySmall" tone="secondary">
+              Bu sonuç resmî final denemesidir; kurs tamamlanması ancak geçerli final ile sağlanır.
+            </Text>
+            <View style={styles.actionStack}>
+              <Button
+                label="Finali Tekrar Çöz"
+                variant="primary"
+                size="md"
+                fullWidth
+                onPress={() => {
+                  setReceipt(null);
+                  setAnswers({});
+                  setCurrentIndex(0);
+                  setPhase('start');
+                }}
+                testID="final-retake-btn"
+              />
+              {receipt.passed ? (
+                <Button
+                  label="Kurs Tamamlanma Özeti"
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                  onPress={() => router.push(`/course/${courseId}/completed` as never)}
+                  testID="final-open-completion"
+                />
+              ) : null}
+            </View>
+          </Card>
+
+          <View style={styles.stack}>
+            <Text variant="sectionTitle">Soru Özeti</Text>
+            {detail.questions.map((question, index) => {
+              const outcome = receipt.outcomes.find((entry) => entry.questionId === question.id);
+              return (
+                <Card key={question.id} testID={`final-outcome-${question.id}`} style={styles.cardStack}>
+                  <View style={styles.badgeRow}>
+                    <Badge label={`Soru ${index + 1}`} />
+                    <Badge
+                      label={outcome?.correct ? 'Doğru' : 'Yanlış'}
+                      tone={outcome?.correct ? 'success' : 'danger'}
+                      icon={outcome?.correct ? 'checkmark' : 'close'}
+                    />
+                    <Badge label={`${outcome?.pointsAwarded ?? 0}/${outcome?.maxPoints ?? question.points} puan`} />
+                  </View>
+                  <Text variant="body">{question.prompt}</Text>
+                  {outcome?.explanation ? (
+                    <>
+                      <Divider />
+                      <Text variant="bodySmall" tone="secondary">{outcome.explanation}</Text>
+                    </>
+                  ) : null}
+                </Card>
+              );
+            })}
           </View>
-          <Text variant="pageTitle">{detail.final.title}</Text>
-          <Text variant="body" tone="secondary">
-            {receipt.score} / {receipt.maxScore} puan. Bu sonuç resmî final denemesidir; kurs tamamlanması ancak geçerli final ile sağlanır.
-          </Text>
+
           <Button
-            label="Finali Tekrar Çöz"
-            variant="primary"
+            label="Kursa Dön"
+            variant="secondary"
             size="md"
-            onPress={() => {
-              setReceipt(null);
-              setAnswers({});
-              setCurrentIndex(0);
-              setPhase('start');
-            }}
-            testID="final-retake-btn"
+            fullWidth
+            onPress={() => router.back()}
+            testID="final-back-to-course"
           />
-          {receipt.passed ? (
-            <Button
-              label="Kurs Tamamlanma Özeti"
-              variant="secondary"
-              size="md"
-              onPress={() => router.push(`/course/${courseId}/completed` as never)}
-              testID="final-open-completion"
-            />
-          ) : null}
-        </Card>
-
-        <View style={styles.stack}>
-          {detail.questions.map((question, index) => {
-            const outcome = receipt.outcomes.find((entry) => entry.questionId === question.id);
-            return (
-              <Card key={question.id} testID={`final-outcome-${question.id}`}>
-                <View style={styles.badgeRow}>
-                  <Badge label={`Soru ${index + 1}`} />
-                  <Badge
-                    label={outcome?.correct ? 'Doğru' : 'Yanlış'}
-                    tone={outcome?.correct ? 'success' : 'danger'}
-                  />
-                  <Badge label={`${outcome?.pointsAwarded ?? 0}/${outcome?.maxPoints ?? question.points} puan`} />
-                </View>
-                <Text variant="body">{question.prompt}</Text>
-                {outcome?.explanation ? (
-                  <Text variant="caption" tone="secondary">{outcome.explanation}</Text>
-                ) : null}
-              </Card>
-            );
-          })}
-        </View>
-
-        <Button label="Kursa Dön" variant="secondary" size="md" onPress={() => router.back()} testID="final-back-to-course" />
-      </Screen>
+        </Screen>
+      </View>
     );
   }
 
@@ -353,83 +419,114 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
     const answer = answers[currentQuestion.id];
     const answered = isAnswered(currentQuestion, answer);
     return (
-      <Screen scroll>
-        {header}
-        <Card testID="final-progress-card">
-          <View style={styles.rowBetween}>
-            <Text variant="label" tone="secondary">
-              Soru {currentIndex + 1} / {questions.length}
-            </Text>
-            <Text variant="label" tone="secondary">{answeredCount} yanıtlandı</Text>
-          </View>
-          <Progress value={Math.round(progress * 100)} label="Final ilerlemesi" />
-          {message ? <Text variant="caption" tone="danger">{message}</Text> : null}
-        </Card>
+      <SafeKeyboardContainer>
+        <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="final-screen">
+          <View style={styles.scrollRegion}>
+            <Screen
+              scroll
+              maxWidth="quiz"
+              edges={['top', 'left', 'right']}
+              safeBottomInset={scrollBottomClearance}
+            >
+              {header}
+              <Card testID="final-progress-card" style={styles.cardStack}>
+                <View style={styles.rowBetween}>
+                  <Text variant="label" tone="secondary" tabular>
+                    Soru {currentIndex + 1} / {questions.length}
+                  </Text>
+                  <Text variant="label" tone="secondary" tabular>
+                    {answeredCount} yanıtlandı
+                  </Text>
+                </View>
+                <Progress value={Math.round(progress * 100)} label="Final ilerlemesi" />
+                {message ? <Text variant="caption" tone="danger">{message}</Text> : null}
+              </Card>
 
-        <Card elevated testID={`final-question-${currentQuestion.id}`}>
-          <View style={styles.badgeRow}>
-            <Badge label={`${currentQuestion.points} puan`} tone="accent" />
-            {answered ? <Badge label="Yanıtlandı" tone="success" /> : <Badge label="Yanıt bekliyor" tone="warning" />}
-          </View>
-          <Text variant="cardTitle">{currentQuestion.prompt}</Text>
-          {renderDynamicQuestion(
-            currentQuestion,
-            answer,
-            (payload) => setAnswers((previous) => ({ ...previous, [currentQuestion.id]: payload })),
-            () => setAnswers((previous) => {
-              const next = { ...previous };
-              delete next[currentQuestion.id];
-              return next;
-            }),
-            submitMutation.isPending,
-          )}
-        </Card>
+              <Card elevated testID={`final-question-${currentQuestion.id}`} style={styles.cardStack}>
+                <View style={styles.badgeRow}>
+                  <Badge label={`${currentQuestion.points} puan`} tone="accent" />
+                  {answered ? <Badge label="Yanıtlandı" tone="success" /> : <Badge label="Yanıt bekliyor" tone="warning" />}
+                </View>
+                <Text variant="sectionTitle">{currentQuestion.prompt}</Text>
+                {renderDynamicQuestion(
+                  currentQuestion,
+                  answer,
+                  (payload) => setAnswers((previous) => ({ ...previous, [currentQuestion.id]: payload })),
+                  () => setAnswers((previous) => {
+                    const next = { ...previous };
+                    delete next[currentQuestion.id];
+                    return next;
+                  }),
+                  submitMutation.isPending,
+                )}
+              </Card>
 
-        <View style={styles.navRow}>
-          <Button
-            label="Önceki"
-            variant="secondary"
-            size="md"
-            disabled={currentIndex === 0}
-            onPress={() => setCurrentIndex((index) => Math.max(0, index - 1))}
-            testID="final-prev-btn"
+              {!allAnswered ? (
+                <Text variant="caption" tone="secondary">
+                  Göndermek için tüm soruları yanıtlayın ({questions.length - answeredCount} kaldı).
+                </Text>
+              ) : null}
+            </Screen>
+          </View>
+
+          <View
+            style={[
+              styles.bottomBar,
+              {
+                backgroundColor: colors.surfaceElevated,
+                borderTopColor: colors.border.subtle,
+                paddingBottom: footerBottomPad,
+                paddingHorizontal: metrics.gutter,
+              },
+            ]}
+          >
+            <View style={[styles.bottomBarInner, { maxWidth: metrics.quizMaxWidth }]}>
+              <Button
+                label="Önceki"
+                variant="secondary"
+                size="md"
+                leadingIcon={isCompactPhone ? undefined : 'chevron-back'}
+                disabled={currentIndex === 0}
+                onPress={() => setCurrentIndex((index) => Math.max(0, index - 1))}
+                testID="final-prev-btn"
+              />
+              {currentIndex < questions.length - 1 ? (
+                <Button
+                  label="Sonraki"
+                  variant="primary"
+                  size="md"
+                  trailingIcon={isCompactPhone ? undefined : 'chevron-forward'}
+                  disabled={!answered}
+                  onPress={() => setCurrentIndex((index) => Math.min(questions.length - 1, index + 1))}
+                  testID="final-next-btn"
+                  style={styles.flex1}
+                />
+              ) : (
+                <Button
+                  label={submitMutation.isPending ? 'Gönderiliyor…' : 'Finali Gönder'}
+                  variant="primary"
+                  size="md"
+                  loading={submitMutation.isPending}
+                  disabled={!allAnswered || submitMutation.isPending}
+                  onPress={() => setConfirmOpen(true)}
+                  testID="final-submit-btn"
+                  style={styles.flex1}
+                />
+              )}
+            </View>
+          </View>
+
+          <Dialog
+            visible={confirmOpen}
+            title="Finali gönder"
+            message="Yanıtlarınız değerlendirilecek. Gönderdikten sonra bu deneme geçmişe kaydedilir."
+            confirmLabel={submitMutation.isPending ? 'Gönderiliyor…' : 'Gönder'}
+            cancelLabel="Vazgeç"
+            onConfirm={() => submitMutation.mutate({ answers })}
+            onCancel={() => setConfirmOpen(false)}
           />
-          {currentIndex < questions.length - 1 ? (
-            <Button
-              label="Sonraki"
-              variant="secondary"
-              size="md"
-              disabled={!answered}
-              onPress={() => setCurrentIndex((index) => Math.min(questions.length - 1, index + 1))}
-              testID="final-next-btn"
-            />
-          ) : (
-            <Button
-              label={submitMutation.isPending ? 'Gönderiliyor…' : 'Finali Gönder'}
-              variant="primary"
-              size="md"
-              disabled={!allAnswered || submitMutation.isPending}
-              onPress={() => setConfirmOpen(true)}
-              testID="final-submit-btn"
-            />
-          )}
         </View>
-        {!allAnswered ? (
-          <Text variant="caption" tone="secondary">
-            Göndermek için tüm soruları yanıtlayın ({questions.length - answeredCount} kaldı).
-          </Text>
-        ) : null}
-
-        <Dialog
-          visible={confirmOpen}
-          title="Finali gönder"
-          message="Yanıtlarınız değerlendirilecek. Gönderdikten sonra bu deneme geçmişe kaydedilir."
-          confirmLabel={submitMutation.isPending ? 'Gönderiliyor…' : 'Gönder'}
-          cancelLabel="Vazgeç"
-          onConfirm={() => submitMutation.mutate({ answers })}
-          onCancel={() => setConfirmOpen(false)}
-        />
-      </Screen>
+      </SafeKeyboardContainer>
     );
   }
 
@@ -439,82 +536,193 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
     : 0;
 
   return (
-    <Screen scroll>
-      {header}
-      <Card elevated testID="final-start-card">
-        <Text variant="pageTitle">{detail.final.title}</Text>
-        {detail.final.description ? <Text variant="body" tone="secondary">{detail.final.description}</Text> : null}
-        <View style={styles.badgeRow}>
-          <Badge label={`${detail.final.questionCount} soru`} icon="help-circle-outline" />
-          <Badge label={`Geçme: %${detail.final.passPercent}`} tone="accent" icon="trophy-outline" />
-          {detail.final.timeLimitSeconds ? (
-            <Badge label={`Süre: ${Math.round(detail.final.timeLimitSeconds / 60)} dk`} icon="time-outline" />
-          ) : null}
-        </View>
-        <Text variant="caption" tone="secondary">
-          Bu, modül quizlerinden ayrı bir kurs final değerlendirmesidir. Geçmek için en az %{detail.final.passPercent}
-          {' '}puan gerekir; geçme koşulu tek başına bu değerlendirmeye uygulanır, modül quizleri ayrıca puanlanır.
-        </Text>
-        {draftAnswers > 0 ? (
-          <Text variant="caption" tone="warning" testID="final-draft-notice">
-            Yarım kalan denemeniz var ({draftAnswers} yanıt). Devam edebilirsiniz.
-          </Text>
-        ) : null}
-        {message ? <Text variant="caption" tone="danger">{message}</Text> : null}
-        <View style={styles.navRow}>
-          <Button
-            label={draftAnswers > 0 ? 'Devam Et' : 'Finale Başla'}
-            variant="primary"
-            size="lg"
-            fullWidth
-            onPress={resumeDraft}
-            disabled={detail.final.questionCount === 0}
-            testID="final-start-btn"
-          />
-        </View>
-      </Card>
+    <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="final-screen">
+      <Screen scroll maxWidth="quiz" safeBottomInset={safeBottomInset}>
+        {header}
+        <Card elevated testID="final-start-card" style={styles.heroCard}>
+          <View style={styles.heroTitleBlock}>
+            <Text variant="pageTitle">{detail.final.title}</Text>
+            {detail.final.description ? (
+              <Text variant="body" tone="secondary">{detail.final.description}</Text>
+            ) : null}
+          </View>
 
-      <Text variant="sectionTitle">Geçmiş denemeler</Text>
-      {historyQuery.isLoading ? <Skeleton height={80} /> : null}
-      {historyQuery.error ? (
-        <ErrorState
-          message={(historyQuery.error as { safeMessage?: string }).safeMessage ?? 'Final geçmişi okunamadı.'}
-          onRetry={() => void historyQuery.refetch()}
-        />
-      ) : null}
-      {!historyQuery.isLoading && previousAttempts.length === 0 ? (
-        <EmptyState title="Henüz final denemesi yok" description="İlk finalinizi başlattığınızda sonuçlar burada listelenir." />
-      ) : null}
-      {previousAttempts.map((attempt) => (
-        <Card key={attempt.attemptId} testID={`final-history-${attempt.attemptId}`}>
-          <View style={styles.rowBetween}>
-            <View style={styles.flex1}>
-              <Text variant="cardTitle">{attempt.finalTitle ?? attempt.title}</Text>
-              <Text variant="caption" tone="secondary">
-                {attempt.courseTitle ? `${attempt.courseTitle} · ` : ''}%{attempt.percent} · {new Date(attempt.submittedAt).toLocaleString(localeTag(getLanguage()))}
+          <View style={styles.badgeRow}>
+            <Badge label={`${detail.final.questionCount} soru`} icon="help-circle-outline" />
+            <Badge label={`Geçme: %${detail.final.passPercent}`} tone="accent" icon="trophy-outline" />
+            {detail.final.timeLimitSeconds ? (
+              <Badge label={`Süre: ${Math.round(detail.final.timeLimitSeconds / 60)} dk`} icon="time-outline" />
+            ) : null}
+          </View>
+
+          <View
+            style={[
+              styles.disclaimerBox,
+              {
+                backgroundColor: colors.surfaceMuted,
+                borderColor: colors.border.subtle,
+              },
+            ]}
+          >
+            <Icon name="information-circle-outline" size={18} tone="secondary" />
+            <Text variant="caption" tone="secondary" style={styles.flex1}>
+              Bu, modül quizlerinden ayrı bir kurs final değerlendirmesidir. Geçmek için en az %{detail.final.passPercent}
+              {' '}puan gerekir; geçme koşulu tek başına bu değerlendirmeye uygulanır, modül quizleri ayrıca puanlanır.
+            </Text>
+          </View>
+
+          {draftAnswers > 0 ? (
+            <View
+              style={[
+                styles.disclaimerBox,
+                {
+                  backgroundColor: colors.warningSubtle,
+                  borderColor: colors.warning,
+                },
+              ]}
+            >
+              <Icon name="time-outline" size={18} tone="warning" />
+              <Text variant="caption" tone="warning" testID="final-draft-notice" style={styles.flex1}>
+                Yarım kalan denemeniz var ({draftAnswers} yanıt). Devam edebilirsiniz.
               </Text>
             </View>
-            <Badge label={attempt.passed ? 'Geçti' : 'Kaldı'} tone={attempt.passed ? 'success' : 'danger'} />
+          ) : null}
+
+          {message ? <Text variant="caption" tone="danger">{message}</Text> : null}
+
+          <View style={styles.heroCtaWrap}>
             <Button
-              label="Görüntüle"
-              variant="secondary"
-              size="md"
-              loading={historyLoadingId === attempt.attemptId}
-              onPress={() => void openHistoryAttempt(attempt.attemptId)}
-              testID={`final-history-view-${attempt.attemptId}`}
+              label={draftAnswers > 0 ? 'Devam Et' : 'Finale Başla'}
+              variant="primary"
+              size="lg"
+              fullWidth
+              leadingIcon="play-outline"
+              onPress={resumeDraft}
+              disabled={detail.final.questionCount === 0}
+              testID="final-start-btn"
             />
           </View>
         </Card>
-      ))}
 
-    </Screen>
+        <View style={styles.historySection}>
+          <Text variant="sectionTitle">Geçmiş denemeler</Text>
+          {historyQuery.isLoading ? <Skeleton height={88} radius={RADIUS.card} /> : null}
+          {historyQuery.error ? (
+            <ErrorState
+              message={(historyQuery.error as { safeMessage?: string }).safeMessage ?? 'Final geçmişi okunamadı.'}
+              onRetry={() => void historyQuery.refetch()}
+            />
+          ) : null}
+          {!historyQuery.isLoading && previousAttempts.length === 0 ? (
+            <EmptyState
+              title="Henüz final denemesi yok"
+              description="İlk finalinizi başlattığınızda sonuçlar burada listelenir."
+              icon="clipboard-outline"
+            />
+          ) : null}
+          {previousAttempts.map((attempt) => (
+            <Card key={attempt.attemptId} testID={`final-history-${attempt.attemptId}`} style={styles.attemptCard}>
+              <View style={styles.attemptTopRow}>
+                <Text variant="cardTitle" style={styles.flex1} numberOfLines={2}>
+                  {attempt.finalTitle ?? attempt.title}
+                </Text>
+                <Badge
+                  label={attempt.passed ? 'Geçti' : 'Kaldı'}
+                  tone={attempt.passed ? 'success' : 'danger'}
+                  icon={attempt.passed ? 'checkmark-circle' : 'close-circle'}
+                />
+              </View>
+              <View style={[styles.attemptFooterRow, isCompactPhone && styles.attemptFooterCompact]}>
+                <Text variant="caption" tone="secondary" tabular style={styles.flex1}>
+                  {attempt.courseTitle ? `${attempt.courseTitle} · ` : ''}%{attempt.percent} · {new Date(attempt.submittedAt).toLocaleString(localeTag(getLanguage()))}
+                </Text>
+                <Button
+                  label="Görüntüle"
+                  variant="secondary"
+                  size="sm"
+                  trailingIcon="chevron-forward"
+                  fullWidth={isCompactPhone}
+                  loading={historyLoadingId === attempt.attemptId}
+                  onPress={() => void openHistoryAttempt(attempt.attemptId)}
+                  testID={`final-history-view-${attempt.attemptId}`}
+                />
+              </View>
+            </Card>
+          ))}
+        </View>
+      </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
+  scrollRegion: { flex: 1, minHeight: 0, overflow: 'hidden' },
   stack: { gap: SPACING.md },
+  cardStack: { gap: SPACING.md },
+  heroCard: { gap: SPACING.md },
+  heroTitleBlock: { gap: SPACING.xs },
+  disclaimerBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SPACING.sm,
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    borderWidth: BORDER_WIDTH.hairline,
+  },
+  heroCtaWrap: {
+    marginTop: SPACING.xs,
+  },
+  historySection: {
+    gap: SPACING.md,
+  },
+  attemptCard: {
+    gap: SPACING.md,
+  },
+  attemptTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  attemptFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.md,
+  },
+  attemptFooterCompact: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: SPACING.sm,
+  },
+  actionStack: {
+    gap: SPACING.sm,
+    marginTop: SPACING.xs,
+  },
+  answerSummary: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  answerCount: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+  },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, alignItems: 'center' },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
-  navRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, flexWrap: 'wrap' },
-  flex1: { flex: 1 },
+  bottomBar: {
+    paddingTop: SPACING.md,
+    borderTopWidth: BORDER_WIDTH.hairline,
+  },
+  bottomBarInner: {
+    width: '100%',
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  flex1: { flex: 1, minWidth: 0 },
 });

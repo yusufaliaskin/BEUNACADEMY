@@ -1,13 +1,15 @@
 import React from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
+import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { AppError } from '@/contracts/errors';
 import type { QuizHistoryItem } from '@/features/assessment/data/supabaseQuizHistoryRepository';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { getLanguage, localeTag } from '@/localization/languageStore';
 import { Badge, EmptyState, ErrorState, Header, ListRow, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { RADIUS, SPACING } from '@/design-system/tokens';
 
 function formatDate(value: string): string {
   const date = new Date(value);
@@ -16,6 +18,7 @@ function formatDate(value: string): string {
 
 export function QuizHistoryScreen() {
   const router = useRouter();
+  const safeBottomInset = useSafeBottomInset();
   const services = useOptionalAppServices();
   const { session } = useAuthGate();
   const repo = services?.quizHistory ?? null;
@@ -30,11 +33,11 @@ export function QuizHistoryScreen() {
     },
   });
 
-  const header = <Header title="Sınav Geçmişi" showBack onBack={() => router.back()} />;
+  const header = <Header title="Sınav Geçmişi" centerTitle showBack onBack={() => router.back()} />;
 
   if (!repo || !session) {
     return (
-      <Screen scroll>
+      <Screen scroll maxWidth="quiz" safeBottomInset={safeBottomInset} testID="quiz-history-screen">
         {header}
         <EmptyState
           title="Sınav geçmişi için giriş yapın"
@@ -46,14 +49,18 @@ export function QuizHistoryScreen() {
   }
 
   return (
-    <Screen scroll testID="quiz-history-screen">
+    <Screen scroll maxWidth="quiz" safeBottomInset={safeBottomInset} testID="quiz-history-screen">
       {header}
       {query.isLoading ? (
-        <View style={{ gap: 8 }}>{[0, 1, 2, 3].map((item) => <Skeleton key={item} height={78} radius={14} />)}</View>
+        <View style={styles.list}>
+          {[0, 1, 2, 3].map((item) => (
+            <Skeleton key={item} height={78} radius={RADIUS.row} />
+          ))}
+        </View>
       ) : query.error ? (
         <ErrorState message={query.error.safeMessage} onRetry={() => void query.refetch()} />
       ) : query.data && query.data.length > 0 ? (
-        <View style={{ gap: 8 }}>
+        <View style={styles.list}>
           {query.data.map((item) => (
             <ListRow
               key={item.attemptId}
@@ -87,3 +94,9 @@ export function QuizHistoryScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  list: {
+    gap: SPACING.sm,
+  },
+});

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { OptionId, PublicQuestionDto, QuizAnswerPayload } from '@/contracts/models';
 import { Badge, Card, IconButton, Text } from '@/design-system/primitives';
-import { RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
 import { useTheme } from '@/providers/ThemeProvider';
 
 export interface MatchingQuestionProps {
@@ -96,7 +96,7 @@ export function MatchingQuestion({
                       : assignedTarget
                         ? colors.success
                         : colors.border.subtle,
-                    borderWidth: isActive ? 2 : 1,
+                    borderWidth: isActive ? BORDER_WIDTH.focus : BORDER_WIDTH.thin,
                     backgroundColor: isActive ? colors.accent.subtle : colors.surface,
                   },
                 ]}
@@ -186,10 +186,11 @@ const styles = StyleSheet.create({
   },
   flex1: {
     flex: 1,
+    minWidth: 0,
     gap: SPACING.xs,
   },
   assignedRow: {
-    marginTop: 2,
+    marginTop: SPACING.xs,
   },
   targetsWrap: {
     flexDirection: 'row',
@@ -199,7 +200,7 @@ const styles = StyleSheet.create({
   targetBtn: {
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.sm,
-    borderWidth: 1,
+    borderWidth: BORDER_WIDTH.thin,
     justifyContent: 'center',
     alignItems: 'center',
   },

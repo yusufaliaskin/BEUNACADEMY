@@ -2,10 +2,11 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
-  Badge, Button, Card, ErrorState, Header, SafeKeyboardContainer, Screen, Skeleton, Text, TextField,
+  Badge, Button, Card, Chip, EmptyState, ErrorState, Header, SafeKeyboardContainer, Screen, Skeleton, Text, TextField,
 } from '@/design-system/primitives';
-import { SPACING } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import { useAuthGate } from '@/providers/AuthGateContext';
+import { useTheme } from '@/providers/ThemeProvider';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import {
   createSupportRequest, listMySupportRequests, type SupportCategory, type SupportRequest,
@@ -23,8 +24,15 @@ const STATUS_LABELS: Record<string, string> = {
   open: 'Açık', in_review: 'İnceleniyor', answered: 'Yanıtlandı', resolved: 'Çözüldü', closed: 'Kapatıldı',
 };
 
+function statusBadgeTone(status: string): 'success' | 'accent' | 'neutral' {
+  if (status === 'resolved' || status === 'answered') return 'success';
+  if (status === 'open' || status === 'in_review') return 'accent';
+  return 'neutral';
+}
+
 export function SupportScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
   const { session } = useAuthGate();
   const userId = session?.user.id ?? null;
   const online = useOnlineStatus();
@@ -96,27 +104,38 @@ export function SupportScreen() {
           <>
             <Card style={styles.card}>
               <Text variant="cardTitle">Yeni Talep</Text>
+              <Text variant="caption" tone="secondary">Kategori</Text>
               <View style={styles.chips}>
                 {CATEGORIES.map((item) => (
-                  <Button
+                  <Chip
                     key={item.value}
                     label={item.label}
-                    variant={category === item.value ? 'primary' : 'secondary'}
-                    size="md"
+                    selected={category === item.value}
                     onPress={() => setCategory(item.value)}
                   />
                 ))}
               </View>
-              <TextField label="Konu" value={subject} onChangeText={setSubject} maxLength={160} />
+              <TextField
+                label="Konu"
+                placeholder="Kısa ve açıklayıcı başlık"
+                value={subject}
+                onChangeText={setSubject}
+                maxLength={160}
+                reserveMessageSpace
+              />
               <TextField
                 label="Açıklama"
+                placeholder="Karşılaştığınız durumu en az 10 karakterle açıklayın"
                 value={description}
                 onChangeText={setDescription}
                 multiline
                 numberOfLines={4}
+                textAlignVertical="top"
+                inputWrapperStyle={styles.descriptionInputWrapper}
                 maxLength={4000}
+                reserveMessageSpace
               />
-              {error ? <Text variant="caption" tone="danger">{error}</Text> : null}
+              {error ? <Text variant="caption" tone="danger" accessibilityRole="alert">{error}</Text> : null}
               <Button
                 label="Talebi Gönder"
                 variant="primary"
@@ -141,22 +160,34 @@ export function SupportScreen() {
                 <Button label="Tekrar Dene" variant="secondary" onPress={() => void load()} testID="support-retry" />
               </Card>
             ) : requests.length === 0 ? (
-              <Card style={styles.card}><Text variant="body" tone="secondary">Henüz bir destek talebiniz yok.</Text></Card>
+              <EmptyState
+                title="Henüz destek talebiniz yok"
+                description="Yukarıdaki formdan teknik sorun, içerik veya hesap talebi oluşturabilirsiniz."
+                icon="chatbubble-ellipses-outline"
+              />
             ) : requests.map((item) => (
               <Card key={item.id} style={styles.card}>
                 <View style={styles.row}>
                   <Text variant="label" style={styles.flex1}>{item.subject}</Text>
-                  <Badge label={STATUS_LABELS[item.status] ?? item.status} tone={item.status === 'resolved' ? 'success' : 'neutral'} />
+                  <Badge
+                    label={STATUS_LABELS[item.status] ?? item.status}
+                    tone={statusBadgeTone(item.status)}
+                  />
                 </View>
                 <Text variant="caption" tone="secondary">
                   Talep No: {item.id.slice(0, 8).toUpperCase()} · {CATEGORIES.find((c) => c.value === item.category)?.label ?? item.category} · {item.createdAt.slice(0, 10)}
                 </Text>
                 <Text variant="body" tone="secondary">{item.description}</Text>
                 {item.adminResponse ? (
-                  <Card style={styles.response}>
+                  <View
+                    style={[
+                      styles.response,
+                      { backgroundColor: colors.brand.soft, borderColor: colors.border.subtle },
+                    ]}
+                  >
                     <Text variant="caption" tone="accent">Destek yanıtı</Text>
                     <Text variant="body">{item.adminResponse}</Text>
-                  </Card>
+                  </View>
                 ) : null}
               </Card>
             ))}
@@ -171,7 +202,17 @@ const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
   card: { gap: SPACING.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
+  descriptionInputWrapper: {
+    minHeight: 112,
+    alignItems: 'flex-start',
+    paddingVertical: SPACING.md,
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  flex1: { flex: 1 },
-  response: { gap: SPACING.xs },
+  flex1: { flex: 1, minWidth: 0 },
+  response: {
+    gap: SPACING.xs,
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    borderWidth: BORDER_WIDTH.thin,
+  },
 });

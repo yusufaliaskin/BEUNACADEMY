@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
 import { RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
 import { Icon } from './Icon';
@@ -36,14 +36,29 @@ export function ListRow({
   const minTarget = getMinTouchTarget();
 
   const content = (
-    <View testID={!onPress ? testID : undefined} style={[styles.row, { minHeight: minTarget }, style]}>
+    <View
+      testID={!onPress ? testID : undefined}
+      style={[styles.row, { minHeight: Math.max(52, minTarget) }, style]}
+    >
       {leading ? <View style={styles.leading}>{leading}</View> : null}
       <View style={styles.body}>
-        <Text variant="body" tone={disabled ? 'muted' : 'primary'} numberOfLines={2} testID={titleTestID}>
+        <Text
+          variant="body"
+          tone={disabled ? 'muted' : 'primary'}
+          numberOfLines={2}
+          ellipsizeMode="tail"
+          testID={titleTestID}
+        >
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="caption" tone="secondary" numberOfLines={2} testID={subtitleTestID}>
+          <Text
+            variant="caption"
+            tone="secondary"
+            numberOfLines={2}
+            ellipsizeMode="tail"
+            testID={subtitleTestID}
+          >
             {subtitle}
           </Text>
         ) : null}
@@ -67,7 +82,7 @@ export function ListRow({
       disabled={disabled}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? title}
+      accessibilityLabel={accessibilityLabel ?? (Platform.OS === 'web' ? undefined : title)}
       accessibilityState={{ disabled }}
       style={({ pressed }) => [
         styles.pressable,
@@ -90,8 +105,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-    paddingVertical: SPACING.sm,
-    paddingHorizontal: SPACING.xs,
+    paddingVertical: SPACING.sm + 2,
+    paddingHorizontal: SPACING.sm,
   },
   leading: {
     alignItems: 'center',
@@ -99,6 +114,7 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   trailing: {
