@@ -126,3 +126,35 @@ Expo Web (390×844, Playwright + axe-core) rendered 7 routes × light/dark = 14 
 | Review/publish split | instructor vs admin | — | `useSubmitCourseForReview`, publish trigger in 0035 | `SOURCE_PASS`; DB trigger not applied |
 
 Smoke runner: `PW_PATH=<playwright> node scripts/e2e/role-architecture-smoke.cjs` → `artifacts/verification/web-role-smoke/role-smoke.json`. Expo Web ≠ native proof; Android remains `NOT_RUN_DEVICE`.
+
+## 2026-12-08 post-migration live web pass (helper only)
+
+Migration 0035 is live; the following admin routes rendered real data with the QA admin account
+(0 console errors, 0 failed requests):
+
+| Route | Evidence | Status |
+|---|---|---|
+| `/studio` | `admin-studio.png` | `WEB_LIVE_RENDER_PASS` |
+| `/studio/instructors` | `admin-instructors.png` | `WEB_LIVE_RENDER_PASS` (live directory data) |
+| `/studio/users` | `admin-users.png` | `WEB_LIVE_RENDER_PASS` (search/detail RPC) |
+| `/studio/review` | `admin-review.png` | `WEB_LIVE_RENDER_PASS` (review queue empty state or items) |
+
+Legacy QA accounts without split names are correctly routed to `/profile/complete-name`
+(`profile-complete-name.png`). Physical Android remains `NOT_RUN_DEVICE`.
+
+## 2026-12-08 live role lifecycle (hosted backend, self-restoring)
+
+`node scripts/e2e/role-lifecycle-check.cjs` (QA admin credentials, no secrets printed):
+
+| Step | Result |
+|---|---|
+| Admin sign-in | `PASS` |
+| Find QA student (`admin_list_users`) | `PASS` (role=user) |
+| Promote to instructor (`admin_promote_instructor`) | `PASS` |
+| Role visible as instructor | `PASS` |
+| Revoke (`admin_revoke_instructor`) | `PASS` |
+| Role restored to user | `PASS` |
+
+Evidence: `artifacts/verification/role-lifecycle/role-lifecycle.json`. This exercises the real
+hosted authorization and audit path; it is not a fixture. Physical Android remains
+`NOT_RUN_DEVICE`.

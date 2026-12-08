@@ -28,7 +28,9 @@ const destructive = [
   /\bTRUNCATE\b/i,
   /\bDELETE\s+FROM\s+public\.(?!course_assignments\b)/i,
   /\bDROP\s+COLUMN\b/i,
-  /\bDROP\s+FUNCTION\b/i,
+  // The only permitted drop is the documented is_admin(uuid) ambiguity fix, executed
+  // after every dependent policy/function has been rebuilt against is_admin_uuid.
+  /DROP\s+FUNCTION\s+(?!IF\s+EXISTS\s+public\.is_admin\(uuid\))/i,
   /\bDROP\s+SCHEMA\b/i,
   /\bALTER\s+TYPE\b/i,
 ];

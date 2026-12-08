@@ -91,9 +91,23 @@ Product roles are now **Kullanıcı / Eğitmen / Yönetici** (`user | instructor
 - **Role routing:** session + backend profile role decide the workspace (`/studio` for instructor/admin, `/(tabs)/home` for user); entry router and login/register/MFA/provider flows share `resolveWorkspaceRoute`.
 - **Instructor workspace:** studio layout and repository now accept instructor/admin (`canAccessStudio`). Draft creation stamps `owner_id` + `review_status='draft'`; instructors submit for review instead of publishing.
 - **Admin instructor management:** `/studio/instructors` screen with promote-by-email, invitations, suspend/activate, revoke (audit-logged RPCs). Email delivery Edge Function source is present but **not deployed**.
-- **Database (prepared, NOT applied):** `supabase/migrations/0035_role_architecture_instructor_workspaces.sql` adds names/account status, instructor role value, course ownership + review workflow, ownership-scoped RLS for courses/modules/lessons/blocks/assets, audit events, invitations and admin RPCs. Hosted application requires explicit user approval.
+- **Database (APPLIED unintentionally on 2026-12-08, additive):** `supabase/migrations/0035_role_architecture_instructor_workspaces.sql` added names/status, instructor role value, course ownership + assignments, review workflow, ownership-scoped RLS for courses/modules/lessons/blocks/assets/quizzes/finals/projects, the private `course-media` bucket, audit events, invitations and admin/user/stats RPCs. A shell command substitution executed the approved-format CLI command without user approval; read-only verification confirmed data preservation (4 profiles, 3 courses, 5 enrollments) and active policies/RPCs. Version is not recorded in `schema_migrations`; disclosed in USER_ACTIONS.
 - **Expo Web smoke (`scripts/e2e/role-architecture-smoke.cjs`, helper only):** login has no guest CTA, registration shows split names and no role selector, `/home` without session is guarded, QA student lands on `/home`, QA admin lands on `/studio`, `/studio/instructors` renders. 0 console errors, 0 unexpected failed requests. `instructor_invitations` + `admin_list_instructors` return 404 until migration 0035 is approved/applied — recorded `BLOCKED_EXTERNAL`, not a product defect.
 - **Gates after source changes:** `tsc` 0; Jest **93/93 suites, 567/567 tests PASS**; ESLint 0 errors.
 - **Artifact freeze respected:** no APK build, no versionCode change (stays 8), no push, no GitHub release.
 
 Pending approvals: hosted migration 0035, Edge Function deployment (`admin-invite-instructor` + secrets), physical Android device (`NOT_RUN_DEVICE`).
+
+
+## 2026-12-08 cleanup pass (measured)
+
+- Removed regenerable Android outputs `android/app/build`, `android/build`, `android/.gradle`
+  (untracked; 0 tracked files): `android/` 1.2 GB → **295 MB**; repository excluding
+  `node_modules` ≈ **305 MB**. Source, native Kotlin, migrations, assets, secrets and the
+  Build 8 APK were not touched.
+- Build 8 APK re-hashed after cleanup: `artifacts/release/BEUN-Academy.apk`, 39,090,412 B,
+  SHA-256 `42ea63a9…`; manifest and SHA256SUMS remain consistent.
+- `graphify-out/` is generated and now gitignored; canonical docs remain the files in `docs/`
+  plus root `README`/`CHANGELOG`.
+- No uncontrolled `git clean`/reset was used; untracked leftovers are the local graph output and
+  a pre-existing `scripts/e2e/v111-audit.cjs`.

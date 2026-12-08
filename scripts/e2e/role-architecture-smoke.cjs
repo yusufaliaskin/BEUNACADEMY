@@ -109,7 +109,19 @@ async function main() {
       await student.waitForTimeout(1500);
       const studentUrl = student.url();
       await student.screenshot({ path: path.join(OUT, 'student-home.png') });
-      record('student:lands-in-user-workspace', /\/home/.test(studentUrl) ? 'PASS' : 'FAIL', studentUrl.replace(WEB, ''));
+      record(
+        'student:lands-in-user-workspace',
+        /\/(home|profile\/complete-name)/.test(studentUrl) ? 'PASS' : 'FAIL',
+        studentUrl.replace(WEB, ''),
+      );
+      await student.goto(`${WEB}/profile/complete-name`, { waitUntil: 'domcontentloaded' });
+      await student.waitForTimeout(1500);
+      const completeBody = await student.locator('body').innerText();
+      await student.screenshot({ path: path.join(OUT, 'profile-complete-name.png') });
+      record(
+        'student:profile-completion-route',
+        /Profilini Tamamla|Kaydet ve Devam Et|Giriş gerekli/i.test(completeBody) ? 'PASS' : 'FAIL',
+      );
       await studentContext.close();
     } else {
       record('student:lands-in-user-workspace', 'BLOCKED_EXTERNAL', 'missing QA student credentials');
@@ -131,7 +143,11 @@ async function main() {
       await admin.waitForTimeout(1500);
       const adminUrl = admin.url();
       await admin.screenshot({ path: path.join(OUT, 'admin-studio.png') });
-      record('admin:lands-in-admin-workspace', /\/studio/.test(adminUrl) ? 'PASS' : 'FAIL', adminUrl.replace(WEB, ''));
+      record(
+        'admin:lands-in-admin-workspace',
+        /\/(studio|profile\/complete-name)/.test(adminUrl) ? 'PASS' : 'FAIL',
+        adminUrl.replace(WEB, ''),
+      );
 
       await admin.goto(`${WEB}/studio/instructors`, { waitUntil: 'domcontentloaded' });
       await admin.waitForTimeout(2500);
@@ -147,6 +163,16 @@ async function main() {
         rpcPending ? 'BLOCKED_EXTERNAL' : 'PASS',
         rpcPending ? 'migration 0035 not applied (approval required)' : '',
       );
+      for (const [name, route, marker] of [
+        ['users', '/studio/users', /Kullanıcı Yönetimi/],
+        ['review', '/studio/review', /İçerik İncelemesi/],
+      ]) {
+        await admin.goto(`${WEB}${route}`, { waitUntil: 'domcontentloaded' });
+        await admin.waitForTimeout(2500);
+        const body = await admin.locator('body').innerText();
+        await admin.screenshot({ path: path.join(OUT, `admin-${name}.png`) });
+        record(`admin:${name}-route`, marker.test(body) ? 'PASS' : 'FAIL', body.slice(0, 60).replace(/\s+/g, ' '));
+      }
       await adminContext.close();
     } else {
       record('admin:lands-in-admin-workspace', 'BLOCKED_EXTERNAL', 'missing QA admin credentials');

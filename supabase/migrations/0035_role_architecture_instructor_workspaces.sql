@@ -111,7 +111,7 @@ $$;
 -- 3. Role helpers honor account status; instructors join the content family
 -- ---------------------------------------------------------------------------
 
-CREATE OR REPLACE FUNCTION public.is_admin(p_uid uuid DEFAULT auth.uid())
+CREATE OR REPLACE FUNCTION public.is_admin_uuid(p_uid uuid)
 RETURNS boolean
 LANGUAGE sql
 STABLE
@@ -127,6 +127,19 @@ AS $$
       WHERE p.id = p_uid AND p.role = 'admin' AND p.account_status = 'active'
     )
   END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.profiles p
+    WHERE p.id = auth.uid() AND p.role = 'admin' AND p.account_status = 'active'
+  );
 $$;
 
 CREATE OR REPLACE FUNCTION public.is_content_manager(p_uid uuid DEFAULT auth.uid())
@@ -202,8 +215,8 @@ ALTER TABLE public.course_assignments ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS course_assignments_admin_all ON public.course_assignments;
 CREATE POLICY course_assignments_admin_all ON public.course_assignments
   FOR ALL TO authenticated
-  USING (public.is_admin(auth.uid()))
-  WITH CHECK (public.is_admin(auth.uid()));
+  USING (public.is_admin_uuid(auth.uid()))
+  WITH CHECK (public.is_admin_uuid(auth.uid()));
 DROP POLICY IF EXISTS course_assignments_instructor_read ON public.course_assignments;
 CREATE POLICY course_assignments_instructor_read ON public.course_assignments
   FOR SELECT TO authenticated
@@ -255,7 +268,7 @@ STABLE
 SECURITY DEFINER
 SET search_path = public, auth
 AS $$
-  SELECT public.is_admin(p_uid) OR (
+  SELECT public.is_admin_uuid(p_uid) OR (
     public.is_content_manager(p_uid) AND public.is_course_instructor(p_course_id, p_uid)
   );
 $$;
@@ -370,15 +383,15 @@ BEGIN
     RETURN NEW;
   END IF;
   IF TG_OP = 'INSERT' THEN
-    IF NEW.published = true AND NOT public.is_admin(auth.uid()) THEN
+    IF NEW.published = true AND NOT public.is_admin_uuid(auth.uid()) THEN
       RAISE EXCEPTION 'publish_requires_admin' USING ERRCODE = '42501';
     END IF;
     RETURN NEW;
   END IF;
-  IF NEW.published IS DISTINCT FROM OLD.published AND NOT public.is_admin(auth.uid()) THEN
+  IF NEW.published IS DISTINCT FROM OLD.published AND NOT public.is_admin_uuid(auth.uid()) THEN
     RAISE EXCEPTION 'publish_requires_admin' USING ERRCODE = '42501';
   END IF;
-  IF NEW.review_status = 'published' AND NOT public.is_admin(auth.uid()) THEN
+  IF NEW.review_status = 'published' AND NOT public.is_admin_uuid(auth.uid()) THEN
     RAISE EXCEPTION 'publish_requires_admin' USING ERRCODE = '42501';
   END IF;
   RETURN NEW;
@@ -397,19 +410,23 @@ CREATE TRIGGER trg_courses_guard_publish
 -- Courses: everyone reads published; owners read their drafts; admins all.
 DROP POLICY IF EXISTS courses_published_read ON public.courses;
 DROP POLICY IF EXISTS courses_owner_read ON public.courses;
+DROP POLICY IF EXISTS courses_read_scope ON public.courses;
 DROP POLICY IF EXISTS courses_manager_write ON public.courses;
 DROP POLICY IF EXISTS courses_admin_write ON public.courses;
 DROP POLICY IF EXISTS courses_owner_write ON public.courses;
 
+DROP POLICY IF EXISTS courses_read_scope ON public.courses;
 CREATE POLICY courses_read_scope ON public.courses
   FOR SELECT TO anon, authenticated
   USING (published = true OR public.can_edit_course(id, auth.uid()));
 
+DROP POLICY IF EXISTS courses_admin_write ON public.courses;
 CREATE POLICY courses_admin_write ON public.courses
   FOR ALL TO authenticated
-  USING (public.is_admin(auth.uid()))
-  WITH CHECK (public.is_admin(auth.uid()));
+  USING (public.is_admin_uuid(auth.uid()))
+  WITH CHECK (public.is_admin_uuid(auth.uid()));
 
+DROP POLICY IF EXISTS courses_owner_write ON public.courses;
 CREATE POLICY courses_owner_write ON public.courses
   FOR ALL TO authenticated
   USING (owner_id = auth.uid() AND public.is_content_manager(auth.uid()))
@@ -417,22 +434,25 @@ CREATE POLICY courses_owner_write ON public.courses
 
 -- Platform taxonomy stays admin-only.
 DROP POLICY IF EXISTS categories_manager_write ON public.categories;
+DROP POLICY IF EXISTS categories_admin_write ON public.categories;
 CREATE POLICY categories_admin_write ON public.categories
   FOR ALL TO authenticated
-  USING (public.is_admin(auth.uid()))
-  WITH CHECK (public.is_admin(auth.uid()));
+  USING (public.is_admin_uuid(auth.uid()))
+  WITH CHECK (public.is_admin_uuid(auth.uid()));
 
 DROP POLICY IF EXISTS learning_paths_manager_write ON public.learning_paths;
+DROP POLICY IF EXISTS learning_paths_admin_write ON public.learning_paths;
 CREATE POLICY learning_paths_admin_write ON public.learning_paths
   FOR ALL TO authenticated
-  USING (public.is_admin(auth.uid()))
-  WITH CHECK (public.is_admin(auth.uid()));
+  USING (public.is_admin_uuid(auth.uid()))
+  WITH CHECK (public.is_admin_uuid(auth.uid()));
 
 DROP POLICY IF EXISTS learning_path_courses_manager_write ON public.learning_path_courses;
+DROP POLICY IF EXISTS learning_path_courses_admin_write ON public.learning_path_courses;
 CREATE POLICY learning_path_courses_admin_write ON public.learning_path_courses
   FOR ALL TO authenticated
-  USING (public.is_admin(auth.uid()))
-  WITH CHECK (public.is_admin(auth.uid()));
+  USING (public.is_admin_uuid(auth.uid()))
+  WITH CHECK (public.is_admin_uuid(auth.uid()));
 
 -- Curriculum ownership follows the parent course.
 DROP POLICY IF EXISTS course_modules_manager_write ON public.course_modules;
@@ -440,8 +460,9 @@ DROP POLICY IF EXISTS course_modules_admin_write ON public.course_modules;
 DROP POLICY IF EXISTS course_modules_owner_write ON public.course_modules;
 CREATE POLICY course_modules_admin_write ON public.course_modules
   FOR ALL TO authenticated
-  USING (public.is_admin(auth.uid()))
-  WITH CHECK (public.is_admin(auth.uid()));
+  USING (public.is_admin_uuid(auth.uid()))
+  WITH CHECK (public.is_admin_uuid(auth.uid()));
+DROP POLICY IF EXISTS course_modules_owner_write ON public.course_modules;
 CREATE POLICY course_modules_owner_write ON public.course_modules
   FOR ALL TO authenticated
   USING (public.is_content_manager(auth.uid()) AND public.can_edit_course(course_id, auth.uid()))
@@ -452,8 +473,9 @@ DROP POLICY IF EXISTS lessons_admin_write ON public.lessons;
 DROP POLICY IF EXISTS lessons_owner_write ON public.lessons;
 CREATE POLICY lessons_admin_write ON public.lessons
   FOR ALL TO authenticated
-  USING (public.is_admin(auth.uid()))
-  WITH CHECK (public.is_admin(auth.uid()));
+  USING (public.is_admin_uuid(auth.uid()))
+  WITH CHECK (public.is_admin_uuid(auth.uid()));
+DROP POLICY IF EXISTS lessons_owner_write ON public.lessons;
 CREATE POLICY lessons_owner_write ON public.lessons
   FOR ALL TO authenticated
   USING (public.is_content_manager(auth.uid()) AND public.can_edit_module(module_id, auth.uid()))
@@ -464,8 +486,9 @@ DROP POLICY IF EXISTS lesson_blocks_admin_write ON public.lesson_blocks;
 DROP POLICY IF EXISTS lesson_blocks_owner_write ON public.lesson_blocks;
 CREATE POLICY lesson_blocks_admin_write ON public.lesson_blocks
   FOR ALL TO authenticated
-  USING (public.is_admin(auth.uid()))
-  WITH CHECK (public.is_admin(auth.uid()));
+  USING (public.is_admin_uuid(auth.uid()))
+  WITH CHECK (public.is_admin_uuid(auth.uid()));
+DROP POLICY IF EXISTS lesson_blocks_owner_write ON public.lesson_blocks;
 CREATE POLICY lesson_blocks_owner_write ON public.lesson_blocks
   FOR ALL TO authenticated
   USING (public.is_content_manager(auth.uid()) AND public.can_edit_lesson(lesson_id, auth.uid()))
@@ -476,8 +499,9 @@ DROP POLICY IF EXISTS lesson_assets_admin_write ON public.lesson_assets;
 DROP POLICY IF EXISTS lesson_assets_owner_write ON public.lesson_assets;
 CREATE POLICY lesson_assets_admin_write ON public.lesson_assets
   FOR ALL TO authenticated
-  USING (public.is_admin(auth.uid()))
-  WITH CHECK (public.is_admin(auth.uid()));
+  USING (public.is_admin_uuid(auth.uid()))
+  WITH CHECK (public.is_admin_uuid(auth.uid()));
+DROP POLICY IF EXISTS lesson_assets_owner_write ON public.lesson_assets;
 CREATE POLICY lesson_assets_owner_write ON public.lesson_assets
   FOR ALL TO authenticated
   USING (public.is_content_manager(auth.uid()) AND public.can_edit_lesson(lesson_id, auth.uid()))
@@ -490,12 +514,14 @@ DROP POLICY IF EXISTS quizzes_owner_write ON public.quizzes;
 DROP POLICY IF EXISTS quizzes_owner_read ON public.quizzes;
 CREATE POLICY quizzes_admin_write ON public.quizzes
   FOR ALL TO authenticated
-  USING (public.is_admin(auth.uid()))
-  WITH CHECK (public.is_admin(auth.uid()));
+  USING (public.is_admin_uuid(auth.uid()))
+  WITH CHECK (public.is_admin_uuid(auth.uid()));
+DROP POLICY IF EXISTS quizzes_owner_write ON public.quizzes;
 CREATE POLICY quizzes_owner_write ON public.quizzes
   FOR ALL TO authenticated
   USING (public.is_content_manager(auth.uid()) AND public.can_edit_course(course_id, auth.uid()))
   WITH CHECK (public.is_content_manager(auth.uid()) AND public.can_edit_course(course_id, auth.uid()));
+DROP POLICY IF EXISTS quizzes_owner_read ON public.quizzes;
 CREATE POLICY quizzes_owner_read ON public.quizzes
   FOR SELECT TO authenticated
   USING (public.can_edit_course(course_id, auth.uid()));
@@ -506,12 +532,14 @@ DROP POLICY IF EXISTS questions_owner_write ON public.questions;
 DROP POLICY IF EXISTS questions_owner_read ON public.questions;
 CREATE POLICY questions_admin_write ON public.questions
   FOR ALL TO authenticated
-  USING (public.is_admin(auth.uid()))
-  WITH CHECK (public.is_admin(auth.uid()));
+  USING (public.is_admin_uuid(auth.uid()))
+  WITH CHECK (public.is_admin_uuid(auth.uid()));
+DROP POLICY IF EXISTS questions_owner_write ON public.questions;
 CREATE POLICY questions_owner_write ON public.questions
   FOR ALL TO authenticated
   USING (public.is_content_manager(auth.uid()) AND public.can_edit_quiz(quiz_id, auth.uid()))
   WITH CHECK (public.is_content_manager(auth.uid()) AND public.can_edit_quiz(quiz_id, auth.uid()));
+DROP POLICY IF EXISTS questions_owner_read ON public.questions;
 CREATE POLICY questions_owner_read ON public.questions
   FOR SELECT TO authenticated
   USING (public.can_edit_quiz(quiz_id, auth.uid()));
@@ -521,8 +549,9 @@ DROP POLICY IF EXISTS answer_options_admin_write ON public.answer_options;
 DROP POLICY IF EXISTS answer_options_owner_write ON public.answer_options;
 CREATE POLICY answer_options_admin_write ON public.answer_options
   FOR ALL TO authenticated
-  USING (public.is_admin(auth.uid()))
-  WITH CHECK (public.is_admin(auth.uid()));
+  USING (public.is_admin_uuid(auth.uid()))
+  WITH CHECK (public.is_admin_uuid(auth.uid()));
+DROP POLICY IF EXISTS answer_options_owner_write ON public.answer_options;
 CREATE POLICY answer_options_owner_write ON public.answer_options
   FOR ALL TO authenticated
   USING (public.is_content_manager(auth.uid()) AND public.can_edit_question(question_id, auth.uid()))
@@ -560,12 +589,14 @@ DROP POLICY IF EXISTS p_projects_owner_write ON public.mini_projects;
 DROP POLICY IF EXISTS p_projects_owner_read ON public.mini_projects;
 CREATE POLICY p_projects_admin_write ON public.mini_projects
   FOR ALL TO authenticated
-  USING (public.is_admin(auth.uid()))
-  WITH CHECK (public.is_admin(auth.uid()));
+  USING (public.is_admin_uuid(auth.uid()))
+  WITH CHECK (public.is_admin_uuid(auth.uid()));
+DROP POLICY IF EXISTS p_projects_owner_write ON public.mini_projects;
 CREATE POLICY p_projects_owner_write ON public.mini_projects
   FOR ALL TO authenticated
   USING (public.is_content_manager(auth.uid()) AND public.can_edit_course(course_id, auth.uid()))
   WITH CHECK (public.is_content_manager(auth.uid()) AND public.can_edit_course(course_id, auth.uid()));
+DROP POLICY IF EXISTS p_projects_owner_read ON public.mini_projects;
 CREATE POLICY p_projects_owner_read ON public.mini_projects
   FOR SELECT TO authenticated
   USING (public.can_edit_course(course_id, auth.uid()));
@@ -589,7 +620,7 @@ CREATE POLICY course_media_read ON storage.objects
   FOR SELECT TO authenticated
   USING (
     bucket_id = 'course-media' AND (
-      public.is_admin(auth.uid())
+      public.is_admin_uuid(auth.uid())
       OR public.is_course_instructor(split_part(name, '/', 2), auth.uid())
       OR EXISTS (
         SELECT 1 FROM public.courses c
@@ -640,7 +671,7 @@ ALTER TABLE public.audit_events ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS audit_events_admin_read ON public.audit_events;
 CREATE POLICY audit_events_admin_read ON public.audit_events
   FOR SELECT TO authenticated
-  USING (public.is_admin(auth.uid()));
+  USING (public.is_admin_uuid(auth.uid()));
 
 CREATE TABLE IF NOT EXISTS public.instructor_invitations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -666,8 +697,8 @@ ALTER TABLE public.instructor_invitations ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS instructor_invitations_admin_all ON public.instructor_invitations;
 CREATE POLICY instructor_invitations_admin_all ON public.instructor_invitations
   FOR ALL TO authenticated
-  USING (public.is_admin(auth.uid()))
-  WITH CHECK (public.is_admin(auth.uid()));
+  USING (public.is_admin_uuid(auth.uid()))
+  WITH CHECK (public.is_admin_uuid(auth.uid()));
 
 CREATE OR REPLACE FUNCTION public.admin_promote_instructor(p_email text)
 RETURNS text
@@ -679,7 +710,7 @@ DECLARE
   v_actor uuid := auth.uid();
   v_profile public.profiles%ROWTYPE;
 BEGIN
-  IF NOT public.is_admin(v_actor) THEN
+  IF NOT public.is_admin_uuid(v_actor) THEN
     RAISE EXCEPTION 'admin_required' USING ERRCODE = '42501';
   END IF;
   IF p_email IS NULL OR btrim(p_email) = '' THEN
@@ -724,7 +755,7 @@ DECLARE
   v_actor uuid := auth.uid();
   v_previous text;
 BEGIN
-  IF NOT public.is_admin(v_actor) THEN
+  IF NOT public.is_admin_uuid(v_actor) THEN
     RAISE EXCEPTION 'admin_required' USING ERRCODE = '42501';
   END IF;
   IF p_profile_id = v_actor THEN
@@ -758,7 +789,7 @@ AS $$
 DECLARE
   v_actor uuid := auth.uid();
 BEGIN
-  IF NOT public.is_admin(v_actor) THEN
+  IF NOT public.is_admin_uuid(v_actor) THEN
     RAISE EXCEPTION 'admin_required' USING ERRCODE = '42501';
   END IF;
   IF p_profile_id = v_actor THEN
@@ -792,7 +823,7 @@ DECLARE
   v_owner_role text;
   v_owner_status text;
 BEGIN
-  IF NOT public.is_admin(v_actor) THEN
+  IF NOT public.is_admin_uuid(v_actor) THEN
     RAISE EXCEPTION 'admin_required' USING ERRCODE = '42501';
   END IF;
 
@@ -858,7 +889,7 @@ AS $$
 DECLARE
   v_actor uuid := auth.uid();
 BEGIN
-  IF NOT public.is_admin(v_actor) THEN
+  IF NOT public.is_admin_uuid(v_actor) THEN
     RAISE EXCEPTION 'admin_required' USING ERRCODE = '42501';
   END IF;
   IF p_decision NOT IN ('approve', 'request_changes', 'reject', 'publish', 'archive') THEN
@@ -930,7 +961,7 @@ AS $$
          (SELECT count(*) FROM public.courses c WHERE c.owner_id = p.id)
   FROM public.profiles p
   JOIN auth.users u ON u.id = p.id
-  WHERE public.is_admin(auth.uid())
+  WHERE public.is_admin_uuid(auth.uid())
     AND p.role IN ('instructor', 'creator', 'moderator', 'admin')
   ORDER BY p.updated_at DESC;
 $$;
@@ -947,7 +978,7 @@ SECURITY DEFINER
 SET search_path = public, auth
 AS $$
 BEGIN
-  IF NOT public.is_admin(auth.uid()) THEN
+  IF NOT public.is_admin_uuid(auth.uid()) THEN
     RAISE EXCEPTION 'admin_required' USING ERRCODE = '42501';
   END IF;
 
@@ -976,7 +1007,7 @@ SECURITY DEFINER
 SET search_path = public, auth
 AS $$
 BEGIN
-  IF NOT public.is_admin(auth.uid()) THEN
+  IF NOT public.is_admin_uuid(auth.uid()) THEN
     RAISE EXCEPTION 'admin_required' USING ERRCODE = '42501';
   END IF;
 
@@ -1008,7 +1039,7 @@ SECURITY DEFINER
 SET search_path = public, auth
 AS $$
 BEGIN
-  IF NOT public.is_admin(auth.uid()) THEN
+  IF NOT public.is_admin_uuid(auth.uid()) THEN
     RAISE EXCEPTION 'admin_required' USING ERRCODE = '42501';
   END IF;
 
@@ -1061,7 +1092,7 @@ AS $$
          (SELECT count(*) FROM public.enrollments e WHERE e.profile_id = p.id)
   FROM public.profiles p
   JOIN auth.users u ON u.id = p.id
-  WHERE public.is_admin(auth.uid())
+  WHERE public.is_admin_uuid(auth.uid())
     AND (p_search IS NULL OR btrim(p_search) = ''
       OR coalesce(p.display_name, '') ILIKE '%' || btrim(p_search) || '%'
       OR coalesce(u.email, '') ILIKE '%' || btrim(p_search) || '%'
@@ -1094,7 +1125,7 @@ AS $$
   )
   FROM public.profiles p
   JOIN auth.users u ON u.id = p.id
-  WHERE p.id = p_profile_id AND public.is_admin(auth.uid());
+  WHERE p.id = p_profile_id AND public.is_admin_uuid(auth.uid());
 $$;
 
 CREATE OR REPLACE FUNCTION public.instructor_course_stats(p_course_id text)
@@ -1137,6 +1168,10 @@ BEGIN
 END;
 $$;
 
+-- The previous DEFAULT-argument overload made zero-argument is_admin() ambiguous.
+-- All dependents above now use is_admin_uuid(uuid); the legacy zero-arg helper is unique.
+DROP FUNCTION IF EXISTS public.is_admin(uuid);
+
 -- ---------------------------------------------------------------------------
 -- 7. Grants
 -- ---------------------------------------------------------------------------
@@ -1161,6 +1196,7 @@ GRANT EXECUTE ON FUNCTION public.admin_update_instructor_profile(uuid, text, tex
 GRANT EXECUTE ON FUNCTION public.admin_assign_course_instructor(text, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_remove_course_instructor(text, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_course_instructor(text, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_admin_uuid(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.can_edit_quiz(text, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.can_edit_question(text, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.can_edit_final(text, uuid) TO authenticated;
