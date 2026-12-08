@@ -2,6 +2,8 @@ import type { Result } from '@/contracts/errors';
 import type { CourseId, CourseSummary, StudioCourseDraft } from '@/contracts/models';
 import type {
   StudioAnalytics,
+  StudioReviewDecision,
+  StudioReviewItem,
   StudioAnnouncement,
   StudioAuditEntry,
   StudioCategory,
@@ -29,6 +31,8 @@ export interface StudioAdminRepository {
   saveCourseDraft(draft: StudioCourseDraft): Promise<Result<CourseSummary>>;
   setCoursePublished(courseId: CourseId, published: boolean): Promise<Result<CourseSummary>>;
   submitCourseForReview?(courseId: CourseId): Promise<Result<void>>;
+  listReviewQueue?(): Promise<Result<readonly StudioReviewItem[]>>;
+  reviewCourse?(input: { readonly courseId: string; readonly decision: StudioReviewDecision; readonly note?: string | null }): Promise<Result<void>>;
 
   getCourse(courseId: string): Promise<Result<StudioCourseDetail>>;
   updateCourse(input: {

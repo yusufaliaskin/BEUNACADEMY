@@ -305,6 +305,14 @@ export function StudioScreen({
                     : null,
                   isAdmin
                     ? {
+                        testID: 'studio-open-review',
+                        label: 'İçerik İncelemesi',
+                        icon: 'shield-checkmark-outline' as IconName,
+                        route: '/studio/review',
+                      }
+                    : null,
+                  isAdmin
+                    ? {
                         testID: 'studio-open-instructors',
                         label: 'Eğitmenler',
                         icon: 'people-circle-outline' as IconName,

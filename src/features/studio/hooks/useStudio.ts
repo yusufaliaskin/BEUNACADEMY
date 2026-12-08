@@ -62,3 +62,38 @@ export function useSetCoursePublished(repo: StudioAdminRepository, accountId: Us
     },
   });
 }
+
+export function useReviewQueue(repo: StudioAdminRepository, accountId: UserId | null) {
+  return useQuery<readonly import('@/features/studio/data/studioTypes').StudioReviewItem[], AppError>({
+    queryKey: ['account', accountId ?? 'anonymous', 'studio', 'review-queue'],
+    enabled: Boolean(repo.listReviewQueue),
+    queryFn: async () => {
+      if (!repo.listReviewQueue) return [];
+      return unwrapResult(await repo.listReviewQueue());
+    },
+  });
+}
+
+export function useReviewCourse(repo: StudioAdminRepository, accountId: UserId | null) {
+  const queryClient = useQueryClient();
+  return useMutation<void, AppError, {
+    readonly courseId: string;
+    readonly decision: import('@/features/studio/data/studioTypes').StudioReviewDecision;
+    readonly note?: string | null;
+  }>({
+    mutationFn: async (input) => {
+      if (!repo.reviewCourse) {
+        throw new AppError({
+          code: 'UNKNOWN',
+          messageKey: 'studio.reviewUnsupported',
+          safeMessage: 'İnceleme işlemi bu sürümde kullanılamıyor.',
+        });
+      }
+      unwrapResult(await repo.reviewCourse(input));
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['account', accountId ?? 'anonymous', 'studio', 'review-queue'] });
+      void queryClient.invalidateQueries({ queryKey: studioQueryKeys(accountId) });
+    },
+  });
+}

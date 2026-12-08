@@ -225,3 +225,15 @@ export interface StudioCategory {
   readonly artworkKey: string;
   readonly position: number;
 }
+
+export interface StudioReviewItem {
+  readonly id: string;
+  readonly title: string;
+  readonly slug: string;
+  readonly ownerId: string | null;
+  readonly submittedAt: string | null;
+  readonly reviewStatus: 'draft' | 'submitted' | 'changes_requested' | 'approved' | 'published' | 'archived';
+  readonly reviewNote: string | null;
+}
+
+export type StudioReviewDecision = 'approve' | 'request_changes' | 'reject' | 'publish' | 'archive';

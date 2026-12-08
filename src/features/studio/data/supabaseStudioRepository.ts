@@ -28,6 +28,8 @@ import type {
   StudioQuizDetail,
   StudioQuizQuestionDetail,
   StudioQuizQuestionInput,
+  StudioReviewDecision,
+  StudioReviewItem,
   StudioStudent,
   StudioVersion,
 } from './studioTypes';
@@ -537,6 +539,60 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
       logSafeError(mapped);
       return err(mapped);
     }
+  }
+
+  async listReviewQueue(): Promise<Result<readonly StudioReviewItem[]>> {
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+    const client = clientRes.data;
+    const { epoch, signal } = this.accountScope.captureRequestContext();
+    const roleRes = await this.requireStudioRole(client, epoch, signal);
+    if (!roleRes.ok) return roleRes;
+    const { data, error } = await looseRows(client, 'courses')
+      .select('id,title,slug,owner_id,submitted_at,review_status,review_note')
+      .eq('review_status', 'submitted')
+      .order('submitted_at', { ascending: true })
+      .limit(100)
+      .abortSignal(signal);
+    if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
+    if (error) return err(mapSupabaseError(error));
+    const rows = Array.isArray(data) ? data : [];
+    return ok(rows.map((row) => {
+      const record = row as Record<string, unknown>;
+      const status = String(record.review_status ?? 'submitted');
+      return {
+        id: String(record.id),
+        title: String(record.title ?? ''),
+        slug: String(record.slug ?? ''),
+        ownerId: typeof record.owner_id === 'string' ? record.owner_id : null,
+        submittedAt: typeof record.submitted_at === 'string' ? record.submitted_at : null,
+        reviewStatus: (['draft', 'submitted', 'changes_requested', 'approved', 'published', 'archived'] as const).includes(status as never)
+          ? (status as StudioReviewItem['reviewStatus'])
+          : 'submitted',
+        reviewNote: typeof record.review_note === 'string' ? record.review_note : null,
+      };
+    }));
+  }
+
+  async reviewCourse(input: {
+    readonly courseId: string;
+    readonly decision: StudioReviewDecision;
+    readonly note?: string | null;
+  }): Promise<Result<void>> {
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+    const client = clientRes.data;
+    const { epoch, signal } = this.accountScope.captureRequestContext();
+    const roleRes = await this.requireStudioRole(client, epoch, signal);
+    if (!roleRes.ok) return roleRes;
+    const { error } = await (client as unknown as LooseRpcClient).rpc('admin_review_course', {
+      p_course_id: input.courseId,
+      p_decision: input.decision,
+      p_note: input.note ?? null,
+    });
+    if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
+    if (error) return err(mapSupabaseError(error));
+    return ok(undefined);
   }
 
   async submitCourseForReview(courseId: CourseId): Promise<Result<void>> {

@@ -51,3 +51,8 @@ Canonical product version. Tek ürün, tek repository.
   inceleme akışı, sahiplik tabanlı RLS, denetim kayıtları, eğitmen davetleri ve admin RPC'leri.
 - `admin-invite-instructor` Edge Function kaynağı (deploy onayı bekliyor).
 - Expo Web rol smoke: `scripts/e2e/role-architecture-smoke.cjs`.
+
+### Added (admin content review queue, source-only)
+- `/studio/review`: yönetici, eğitmenlerin incelemeye gönderdiği eğitimleri listeler; onaylama,
+  düzeltme isteme ve yayınlama `admin_review_course` RPC'sine bağlıdır (migration 0035 onayı
+  bekliyor). Eğitmenler yalnızca kendi taslaklarını incelemeye gönderebilir.

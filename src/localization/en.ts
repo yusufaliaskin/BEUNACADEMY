@@ -4,6 +4,13 @@
  * screens without touching every call site.
  */
 export const EN_STRINGS: Readonly<Record<string, string>> = {
+  'Düzeltme iste': 'Request changes',
+  'Eğitmenler incelenmeye gönderdiğinde eğitimler burada listelenir.': 'Courses appear here when instructors submit them for review.',
+  'Eğitmenlerin incelemeye gönderdiği eğitimler': 'Courses submitted for review by instructors',
+  'İncele': 'Review',
+  'İnceleme bekleyen eğitim yok': 'No courses awaiting review',
+  'İnceleme notu (isteğe bağlı)': 'Review note (optional)',
+  'İçerik İncelemesi': 'Content Review',
   'Kullanıcı Görünümü': 'Learner view',
   'Kullanıcı ara': 'Search users',
   'Kullanıcılar': 'Users',

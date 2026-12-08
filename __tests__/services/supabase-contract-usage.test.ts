@@ -27,6 +27,7 @@ const EXPECTED_RPCS = [
   'admin_list_instructors',
   'admin_promote_instructor',
   'admin_revoke_instructor',
+  'admin_review_course',
   'admin_set_account_status',
   'instructor_submit_review',
   'api_publish_course',
