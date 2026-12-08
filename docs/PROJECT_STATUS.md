@@ -34,19 +34,20 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 5
 
 ## Current automated baseline
 
-- TypeScript 0 errors; ESLint 0 errors (15 accepted test-mock warnings); Jest 92/92 suites, 565/565 tests PASS (2026-12-08 continuation adds `bootstrap-routing`, `authgate-restore-race`, `primitives-a11y-contract` and sign-in/SIGNED_OUT race cases) + config/native plugin tests (`__tests__/native/native-plugins-and-config.test.ts` 6/6 PASS after `versionCode: 7` bump).
+- TypeScript 0 errors; ESLint 0 errors (15 accepted test-mock warnings); Jest 92/92 suites, 566/566 tests PASS (2026-12-08 continuation adds `bootstrap-routing`, `authgate-restore-race`, `primitives-a11y-contract`, sign-in/SIGNED_OUT race cases, exact network-identity coverage) + config/native plugin tests (`__tests__/native/native-plugins-and-config.test.ts` 6/6 PASS after `versionCode: 8` bump).
 - P0/P1 real-device remediations included in this build: Kotlin `BeunLiquidGlassView.kt` layout fix, `BeunTabBar.android.tsx` static surface, `timedFetch` / `AuthGateContext` login-freeze fix, Guest Data Isolation, and `#0032A0` corporate blue root tokens.
 - Web responsive & accessibility audit: 0 responsive overflows, 0 missing input labels, 0 `<44dp` touch targets.
-- 0.1.2 internal APK: `artifacts/release/BEUN-Academy.apk`, 39,090,192 bytes,
-  SHA-256 `ddc466f6bd3bfb81bb134021185b067022befbe25458c29e26d178d2f171e8b2`,
-  package `dev.beun.academy.qa` (internal test), versionCode 7, label `BEÜN Academy`,
+- 0.1.2 internal APK: `artifacts/release/BEUN-Academy.apk`, 39,090,412 bytes,
+  SHA-256 `42ea63a92e5fcfef82cd2cdfb70131203b9c2a181908451493bf9a8fcf15b736`,
+  package `dev.beun.academy.qa` (internal test), versionCode 8, label `BEÜN Academy`,
   debug certificate `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`,
   arm64-v8a, minSdk 24 / targetSdk 36, `debuggable: false`,
-  embedded Hermes bundle (forced re-bundle), 4 widget receivers + `shortcuts.xml` + `Ionicons.ttf`.
-- Build provenance: the earlier `versionCode 6` build was byte-identical to the previous APK (JS bundle task stayed UP-TO-DATE), so it was rejected. The bundle cache was cleared and the final `versionCode 7` build produced a distinct hash (`ddc466f6…`), proving the current source is embedded. Source content was committed at `89a39a6` (docs-only edits after the build do not affect the bundle). File, `update-manifest.json` and `SHA256SUMS.txt` all report the same SHA/size/cert.
+  embedded Hermes bundle (force-rebundled and freshness-checked by the build script),
+  4 widget receivers + `shortcuts.xml` + `Ionicons.ttf`.
+- Build provenance: the earlier `versionCode 6` build was byte-identical to the previous APK (JS bundle task stayed UP-TO-DATE) and was rejected. The build script now deletes every generated bundle, fails closed if the bundle was not regenerated in that run, and then runs canonical `verify-apk.cjs`. Final `versionCode 8` build (4m52s) produced a distinct hash `42ea63a9…`; file, `update-manifest.json` and `SHA256SUMS.txt` all report the same SHA/size/cert.
 - Verification: `artifacts/verification/verification.json` + `report.md` (`verify-apk.cjs` 14/14 fail-closed checks PASS; legacy `verify-internal-qa.ps1` still expects superseded `Academy QA` label).
 - Physical device re-verification: `NOT_RUN_DEVICE` (`adb devices -l` empty). External blockers (`BLOCKED_EXTERNAL`): Firebase/EAS credentials, hosted `push_devices` migration approval, production keystore, and public release.
-- Update manifest: `artifacts/release/update-manifest.json` (channel `internal-test`, `versionCode: 7`) + `artifacts/release/SHA256SUMS.txt`, both matching the APK SHA-256.
+- Update manifest: `artifacts/release/update-manifest.json` (channel `internal-test`, `versionCode: 8`) + `artifacts/release/SHA256SUMS.txt`, both matching the APK SHA-256.
 
 ## Repository consolidation
 
@@ -68,7 +69,11 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 5
 - **Graphify regenerated on current HEAD** with reproducible tooling (`npm run graphify` → `scripts/graphify/generate-graph.cjs` + `analyze_graph.py`): 362 nodes, 1554 edges, 0 cycles, 11 communities. External `graphify` CLI is not installed; this is reported as an AST-equivalent graph, not the official CLI.
 - **Codex CLI assist:** `codex exec -s read-only` auth/navbar review (ChatGPT login, `codex-cli 0.174.0`). Six findings; the two real gaps (findings 1–2) are fixed above, findings 3–4 were already mitigated and covered by existing tests (synchronous `SIGNED_IN` callback, network/timeout error mapping), finding 5 confirmed no double safe-area padding.
 - **Post-change gates:** `tsc` 0; `eslint .` 0 errors (15 accepted test-mock warnings); Jest **92/92 suites, 565/565 tests PASS**.
-- **Final APK (versionCode 7):** forced JS re-bundle; `verify-apk.cjs` 14/14 PASS; SHA-256 `ddc466f6…`; file, manifest and SHA256SUMS consistent.
+- **Final APK (versionCode 8):** hardened pipeline forced a JS re-bundle and failed closed on freshness; `verify-apk.cjs` 14/14 PASS; SHA-256 `42ea63a9…`; file, manifest and SHA256SUMS consistent.
+- **Network identity hardened:** `timedFetch` coalescing now compares the exact authorization/apikey/header identity instead of an FNV digest, so hash collisions can never merge two callers; regression covered in `__tests__/services/timed-fetch.test.ts` (14/14).
+- **Notifications pagination:** `useNotifications` is now `useInfiniteQuery`; the screen exposes an accessible "Daha fazla yükle" control (typed `AppError` preserved after verification).
+- **Build pipeline hardened:** `scripts/android/build-internal-qa.ps1` deletes generated JS bundles, fails closed if the bundle was not regenerated in this run, and runs canonical `verify-apk.cjs`; legacy `verify-internal-qa.ps1` label expectation (`Academy QA`) fixed to accept `BEÜN Academy`.
+- **Web render review:** 7 routes × light/dark captured with Playwright + axe (14 states, 0 WCAG A/AA violations, 0 console errors); evidence in `artifacts/verification/screen-review/`.
 - **Device / external:** physical Android verification remains `NOT_RUN_DEVICE` (`adb devices -l` empty). Push credentials, hosted `push_devices` approval, production signing and public release remain `BLOCKED_EXTERNAL`.
 
 ## Next

@@ -11,7 +11,10 @@ Canonical product version. Tek ürün, tek repository.
   `SIGNED_OUT` iptali yine de işleniyor ve harici iptalde widget verisi temizleniyor.
 - Geç dönen `resolveSession` sonucu guest/giriş geçişini ezemiyor.
 - `pushRegistration` yapısal port ile auth modül döngüsü kırıldı; Home sonsuz-sorgu effect'leri
-  kararlı bağımlılıklara geçirildi. Internal APK versionCode 7, zorla yeniden bundle ile üretildi.
+  kararlı bağımlılıklara geçirildi. Internal APK versionCode 8, zorla yeniden bundle ile üretildi.
+- Bildirim merkezi artık cursor sayfalama kullanıyor (`useInfiniteQuery` + "Daha fazla yükle").
+- Ağ dedupe kimliği FNV özeti yerine birebir auth/apikey/header kimliği; çakışma yapısal olarak
+  imkânsız. Build pipeline'ı her koşuda bundle'ı yeniden üretip stale APK'yı reddediyor.
 
 ### Added
 - Kalıcı oturum: proaktif token yenileme, token içermeyen çevrimdışı kimlik anlık görüntüsü,

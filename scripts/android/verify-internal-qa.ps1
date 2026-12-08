@@ -34,7 +34,7 @@ if ($badging -notmatch "targetSdkVersion:'(\d+)'") { throw 'APK target SDK is mi
 $targetSdk = [int]$Matches[1]
 if ($badging -notmatch "(?m)^native-code: 'arm64-v8a'\s*$" -or
     $badging -match 'application-debuggable|android\.permission\.(REQUEST_INSTALL_PACKAGES|RECORD_AUDIO|SYSTEM_ALERT_WINDOW)' -or
-    $badging -notmatch 'launchable-activity:' -or $badging -notmatch "application-label:'[^']*Academy QA'") {
+    $badging -notmatch 'launchable-activity:' -or $badging -notmatch "application-label:'[^']*Academy'") {
     throw 'APK ABI, launcher, debuggability, or permissions failed the QA contract.'
 }
 

@@ -16,6 +16,18 @@ Source-level logic was re-verified for these surfaces with regression tests; nat
 | Home (`(tabs)/home`) | Infinite-query effects re-ran each render; now use stable primitives | `f3-discovery-course` + `guest-data-isolation` 33/33 |
 | Sign-out / revocation | External revocation now clears widget data like explicit sign-out | `auth-signout-widgets` suite |
 | Shared primitives | Button/IconButton/TextField/PasswordField/SearchField a11y contracts pinned | `__tests__/design-system/primitives-a11y-contract.test.tsx` 5/5 |
+| Notifications (`/notifications`) | Cursor pagination existed in the repo but the screen never used it; hook moved to `useInfiniteQuery` and an accessible "Daha fazla yükle" control added | `f5-personal-auth` + `v15-account-ui` + `guest-data-isolation` + `translation-coverage` 37/37 |
+
+## 2026-12-08 web render pass (helper surface, not native proof)
+
+Expo Web (390×844, Playwright + axe-core) rendered 7 routes × light/dark = 14 states: `/login`, `/home`, `/explore`, `/search`, `/categories`, `/settings`, `/profile`.
+
+- Result: 14/14 captured, **0 axe WCAG 2.0 A/AA violations, 0 console errors**, 0 failed pages.
+- Guest Home shows the public CTA card (no fake Continue Learning); Explore/Search show real catalog data.
+- `/settings` correctly renders the "Giriş gerekli" guard for unauthenticated users.
+- Evidence: `artifacts/verification/screen-review/` (14 PNG + `screen-review.json`).
+- These routes are `WEB_RENDER_PASS`; Android render stays `NOT_RUN_DEVICE`.
+
 
 
 | Route | Family | Status |

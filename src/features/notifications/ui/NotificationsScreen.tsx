@@ -72,7 +72,7 @@ export function NotificationsScreen({
   });
   const announcements = announcementsQuery.data ?? [];
 
-  const items = useMemo(() => notificationsQuery.data?.items ?? [], [notificationsQuery.data?.items]);
+  const items = useMemo(() => notificationsQuery.data?.pages.flatMap((page) => page.items) ?? [], [notificationsQuery.data?.pages]);
   const unreadCount = useMemo(() => items.filter((i) => !i.read).length, [items]);
   const filteredItems = useMemo(
     () => (filter === 'unread' ? items.filter((i) => !i.read) : items),
@@ -237,6 +237,7 @@ export function NotificationsScreen({
               onAction={() => setFilter('all')}
             />
           ) : (
+            <>
             <Card style={styles.listCard}>
               {filteredItems.map((item, idx) => (
                 <View key={item.id}>
@@ -274,6 +275,17 @@ export function NotificationsScreen({
                 </View>
               ))}
             </Card>
+            {notificationsQuery.hasNextPage ? (
+              <Button
+                label="Daha fazla yükle"
+                accessibilityLabel="Daha fazla yükle"
+                loading={notificationsQuery.isFetchingNextPage}
+                onPress={() => {
+                  if (!notificationsQuery.isFetchingNextPage) void notificationsQuery.fetchNextPage();
+                }}
+              />
+            ) : null}
+            </>
           )}
         </>
       )}

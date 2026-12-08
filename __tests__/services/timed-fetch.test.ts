@@ -166,6 +166,30 @@ describe('createTimedFetch', () => {
     await Promise.all([userAAfterSwitch, post1, post2, auth1, auth2]);
   });
 
+  it('treats apikey and range as part of the exact request identity', async () => {
+    const pending: ((res: Response) => void)[] = [];
+    const fetchImpl = jest.fn<ReturnType<TimedFetch>, Parameters<TimedFetch>>(
+      () => new Promise<Response>((resolve) => {
+        pending.push(resolve);
+      }),
+    );
+    const timed = createTimedFetch(5_000, fetchImpl, { coalesceGets: true });
+    const url = 'https://example.supabase.co/rest/v1/courses?select=id&limit=10';
+    const baseHeaders = { Authorization: 'Bearer token-same' };
+
+    const keyA = timed(url, { headers: { ...baseHeaders, apikey: 'key-a' } });
+    const keyB = timed(url, { headers: { ...baseHeaders, apikey: 'key-b' } });
+    const ranged = timed(url, { headers: { ...baseHeaders, apikey: 'key-a', range: '0-9' } });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+
+    // Byte-identical identity must join the existing in-flight request.
+    const keyAAgain = timed(url, { headers: { ...baseHeaders, apikey: 'key-a' } });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+
+    for (const resolve of pending) resolve(new Response('[]', { status: 200 }));
+    await Promise.all([keyA, keyB, ranged, keyAAgain]);
+  });
+
   it('caps the in-flight coalescing map so memory stays bounded under high concurrency', async () => {
     const resolvers: ((res: Response) => void)[] = [];
     const fetchImpl = jest.fn<ReturnType<TimedFetch>, Parameters<TimedFetch>>(

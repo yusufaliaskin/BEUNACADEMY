@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import type { AppError, Result } from '@/contracts/errors';
 import type { AppNotification, PaginatedResult, UserId } from '@/contracts/models';
 import type { SupabaseNotificationRepository } from '@/features/notifications/data/supabaseNotificationRepository';
@@ -21,12 +21,19 @@ function unwrapResult<T>(result: Result<T>): T {
 export function useNotifications(
   repo: SupabaseNotificationRepository,
   accountId: UserId | null,
-  cursor?: string | null,
 ) {
   const queryEnabled = usePersonalQueryEnabled(accountId);
-  return useQuery<PaginatedResult<AppNotification>, AppError>({
-    queryKey: notificationQueryKeys(accountId).list(cursor),
-    queryFn: async () => unwrapResult(await repo.listNotifications({ cursor })),
+  return useInfiniteQuery<
+    PaginatedResult<AppNotification>,
+    AppError,
+    InfiniteData<PaginatedResult<AppNotification>, string | null>,
+    readonly unknown[],
+    string | null
+  >({
+    queryKey: notificationQueryKeys(accountId).all,
+    initialPageParam: null,
+    queryFn: async ({ pageParam }) => unwrapResult(await repo.listNotifications({ cursor: pageParam })),
+    getNextPageParam: (last) => (last.hasMore ? last.nextCursor : undefined),
     enabled: queryEnabled,
   });
 }

@@ -83,19 +83,6 @@ function isAuthEndpoint(input: RequestInfo | URL): boolean {
   return resolveUrlString(input).toLowerCase().includes('/auth/v1/');
 }
 
-function fnv1aFingerprint(input: string): string {
-  let h1 = 0x811c9dc5;
-  let h2 = 0x9e3779b9;
-  for (let i = 0; i < input.length; i += 1) {
-    const code = input.charCodeAt(i);
-    h1 ^= code;
-    h1 = Math.imul(h1, 0x01000193);
-    h2 ^= code + i;
-    h2 = Math.imul(h2, 0x85ebca6b);
-  }
-  return `${(h1 >>> 0).toString(16)}_${(h2 >>> 0).toString(16)}`;
-}
-
 function resolveMethod(input: RequestInfo | URL, init?: RequestInit): string {
   if (init?.method) return init.method.toUpperCase();
   if (typeof Request !== 'undefined' && input instanceof Request && input.method) {
@@ -169,7 +156,9 @@ function buildCoalesceKey(
 
   const auth = headers.get('authorization') ?? '';
   const apiKey = headers.get('apikey') ?? '';
-  const authDigest = fnv1aFingerprint(`${auth}::${apiKey}`);
+  // Exact request identity, not a hash: two callers can only share one upstream
+  // flight when their authorization identity is byte-for-byte identical.
+  const authIdentity = `${auth}\u0000${apiKey}`;
   const headerSlice = [
     headers.get('accept') ?? '',
     headers.get('accept-profile') ?? '',
@@ -177,7 +166,7 @@ function buildCoalesceKey(
     headers.get('prefer') ?? '',
   ].join('|');
 
-  return `${epoch}::${method}::${url}::${authDigest}::${headerSlice}`;
+  return `${epoch}::${method}::${url}::${authIdentity}::${headerSlice}`;
 }
 
 function cloneResponse(response: Response): Response {

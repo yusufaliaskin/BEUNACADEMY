@@ -58,6 +58,16 @@ try {
 
     $env:EXPO_PUBLIC_APP_ENV = 'staging'
     $env:EXPO_PUBLIC_DISTRIBUTION_CHANNEL = 'internal'
+    # A stale embedded JS bundle is indistinguishable from a fresh one by APK hash
+    # alone (Gradle keeps the bundle task UP-TO-DATE). Always drop every generated
+    # bundle output so this build provably embeds the current sources.
+    $bundleDir = Join-Path $repositoryRoot 'android/app/build/generated/assets/react/internal'
+    $legacyBundleDir = Join-Path $repositoryRoot 'android/app/build/generated/assets/createBundleInternalJsAndAssets'
+    $sourcemapDir = Join-Path $repositoryRoot 'android/app/build/generated/sourcemaps/react/internal'
+    foreach ($staleDir in @($bundleDir, $legacyBundleDir, $sourcemapDir)) {
+        if (Test-Path -LiteralPath $staleDir) { Remove-Item -Recurse -Force -LiteralPath $staleDir }
+    }
+    $gradleStartedAt = Get-Date
     $gradleArgs = @(
         '-p', 'android', ':app:assembleInternal', '--console=plain',
         '--no-daemon', '--max-workers=2',
@@ -74,7 +84,21 @@ try {
     & .\android\gradlew.bat @gradleArgs
     if ($LASTEXITCODE -ne 0) { throw "Gradle assembleInternal failed (exit $LASTEXITCODE)." }
 
-    & (Join-Path $PSScriptRoot 'verify-internal-qa.ps1') -OutputDirectory $OutputDirectory
+    # Fail closed if the bundler did not actually rerun after the forced clean.
+    $bundleFile = Join-Path $bundleDir 'index.android.bundle'
+    if (!(Test-Path -LiteralPath $bundleFile)) {
+        throw 'Embedded JS bundle was not regenerated; refusing to publish a stale APK.'
+    }
+    if ((Get-Item -LiteralPath $bundleFile).LastWriteTime -lt $gradleStartedAt.AddSeconds(-2)) {
+        throw 'Embedded JS bundle is older than this build run; refusing to publish a stale APK.'
+    }
+
+    $apkPath = Join-Path $repositoryRoot 'android/app/build/outputs/apk/internal/app-internal.apk'
+    & node (Join-Path $repositoryRoot 'scripts/release/verify-apk.cjs') $apkPath
+    if ($LASTEXITCODE -ne 0) { throw "Canonical APK verification failed (exit $LASTEXITCODE)." }
+    if ($OutputDirectory -and $OutputDirectory -ne 'artifacts/release') {
+        & (Join-Path $PSScriptRoot 'verify-internal-qa.ps1') -OutputDirectory $OutputDirectory
+    }
 } finally {
     Pop-Location
 }
