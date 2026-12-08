@@ -4,6 +4,7 @@
  * screens without touching every call site.
  */
 export const EN_STRINGS: Readonly<Record<string, string>> = {
+  'Yönetici Alanı': 'Administrator Area',
   'Ad ve soyad bilgisi eksik. Hesabın ve öğrenme geçmişin korunarak tamamlayabilirsin.': 'Your first and last name are missing. Complete them while keeping your account and learning history.',
   'Katılım istatistikleri yüklenemedi.': 'Enrollment statistics could not be loaded.',
   'Katılım ve Tamamlama': 'Enrollment and Completion',

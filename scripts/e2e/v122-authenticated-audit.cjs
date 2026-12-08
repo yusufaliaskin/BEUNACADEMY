@@ -47,7 +47,7 @@ async function login(page, account) {
   await inputs.nth(0).fill(account.email);
   await inputs.nth(1).fill(account.password);
   await page.getByRole('button', { name: /sign in|giriş yap/i }).first().click();
-  await page.waitForURL(/\/home/, { timeout: 45000 });
+  await page.waitForURL(/\/(home|studio)/, { timeout: 45000 });
   await bootGate(page);
 }
 
@@ -70,6 +70,7 @@ async function visit(page, folder, name, route, marker, testId) {
     const body = await page.locator('body').innerText();
     if (testId) {
       const locator = page.locator(`[data-testid="${testId}"]`).first();
+      await locator.waitFor({ state: 'attached', timeout: 12000 }).catch(() => undefined);
       if (!(await locator.count())) throw new Error(`testID missing: ${testId}`);
     }
     if (marker && !marker.test(body)) throw new Error(`marker missing: ${String(marker)}`);
@@ -86,7 +87,7 @@ async function clickText(page, text) {
 }
 
 async function setAppearance(page, label) {
-  await page.goto(`${WEB}/settings`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.goto(`${WEB}/settings/appearance`, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await waitForRoute(page);
   await page.getByRole('tab', { name: label, exact: true }).first().click({ timeout: 15000 });
   await page.waitForTimeout(1200);

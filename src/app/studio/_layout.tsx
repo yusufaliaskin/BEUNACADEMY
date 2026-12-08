@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Slot, useRouter } from 'expo-router';
+import { Slot, usePathname, useRouter } from 'expo-router';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { useProfile } from '@/features/profile/hooks/useProfile';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
@@ -12,6 +12,7 @@ import { canAccessStudio } from '@/features/auth/domain/permissions';
 /** Instructor and admin workspace. Data RPCs enforce ownership and is_admin server-side. */
 export default function StudioLayout() {
   const router = useRouter();
+  const pathname = usePathname();
   const { session } = useAuthGate();
   const appServices = useOptionalAppServices();
   const repo = useMemo(
@@ -26,6 +27,16 @@ export default function StudioLayout() {
         <Header title="Yönetim" showBack onBack={() => router.back()} />
         <Skeleton height={56} />
         <Skeleton height={120} />
+      </Screen>
+    );
+  }
+  const requiresAdmin = ['/studio/users', '/studio/instructors', '/studio/review']
+    .some((prefix) => pathname.startsWith(prefix));
+  if (requiresAdmin && profile.data?.role !== 'admin') {
+    return (
+      <Screen contentStyle={styles.center}>
+        <Header title="Yönetici Alanı" showBack onBack={() => router.back()} />
+        <ErrorState message="Bu alan yalnızca yetkili yöneticilere açıktır." />
       </Screen>
     );
   }
