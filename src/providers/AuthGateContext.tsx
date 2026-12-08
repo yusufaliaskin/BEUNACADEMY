@@ -94,12 +94,19 @@ export function AuthGateProvider({
   const [restoreError, setRestoreErrorState] = useState<string | null>(null);
   const [restoreAttempt, setRestoreAttempt] = useState(0);
 
+  // Tracks the committed status so a late resolveSession result can never override
+  // an interactive transition (guest mode, sign-in) that landed while it was pending.
+  const statusRef = useRef<AuthGateStatus>(resolvedInitialStatus);
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
+
   useEffect(() => {
     if (!resolveSession) return;
     let active = true;
     resolveSession()
       .then((resolved) => {
-        if (!active) return;
+        if (!active || statusRef.current !== 'loading') return;
         const nextStatus: AuthGateStatus = resolved ? 'authenticated' : 'unauthenticated';
         setSession(resolved);
         setStatus(nextStatus);
@@ -107,7 +114,7 @@ export function AuthGateProvider({
         setRestoreErrorState(null);
       })
       .catch(() => {
-        if (!active) return;
+        if (!active || statusRef.current !== 'loading') return;
         setSession(null);
         setStatus('unauthenticated');
         updateAuthState('RECOVERABLE_ERROR');

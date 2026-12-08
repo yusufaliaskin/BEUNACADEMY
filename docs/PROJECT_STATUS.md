@@ -34,7 +34,7 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 5
 
 ## Current automated baseline
 
-- TypeScript 0 errors; ESLint 0 errors; Jest 89/89 suites, 553/553 tests PASS (Wave 2 remediation baseline) + config/native plugin tests (`__tests__/native/native-plugins-and-config.test.ts` 6/6 PASS after `versionCode: 5` bump).
+- TypeScript 0 errors; ESLint 0 errors; Jest 91/91 suites, 559/559 tests PASS (2026-12-08 continuation adds `bootstrap-routing`, `authgate-restore-race` and a sign-in race case) + config/native plugin tests (`__tests__/native/native-plugins-and-config.test.ts` 6/6 PASS after `versionCode: 5` bump).
 - P0/P1 real-device remediations included in this build: Kotlin `BeunLiquidGlassView.kt` layout fix, `BeunTabBar.android.tsx` static surface, `timedFetch` / `AuthGateContext` login-freeze fix, Guest Data Isolation, and `#0032A0` corporate blue root tokens.
 - Web responsive & accessibility audit: 0 responsive overflows, 0 missing input labels, 0 `<44dp` touch targets.
 - 0.1.2 internal APK: `artifacts/release/BEUN-Academy.apk`, 39,090,100 bytes,
@@ -56,6 +56,18 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 5
   ANDROID, TESTING, RELEASE, PROJECT_STATUS, SCREEN_COVERAGE (78 route files classified).
 - Removed unreferenced dependencies `@noble/hashes` and `@supabase/ssr`; lockfile sync.
 - `artifacts/` canonical outputs: `release/` + `verification/`; APKs/ZIPs stay out of Git.
+
+## 2026-12-08 implementation continuation (single agent + Codex read-only assist)
+
+- **Baseline gates re-verified on `e7413dc` before changes:** `tsc --noEmit` 0; `eslint .` 0 errors; Jest 89/89 suites, 553/553 tests.
+- **Bootstrap routing fix** (`src/app/index.tsx`): the entry router no longer navigates to `/(tabs)/home` while the session is still `loading`, and no longer routes past a `restoreError`. Regression suite `__tests__/frontend/bootstrap-routing.test.tsx` (4/4, RED→GREEN verified).
+- **Sign-in race fix** (`src/providers/AppServicesProvider.tsx`): a queued empty auth event (`INITIAL_SESSION` null) landing during `AUTHENTICATING` is ignored instead of flipping the screen to `UNAUTHENTICATED`. Covered in `login-freeze-regression.test.tsx` (7/7).
+- **Restore race fix** (`src/providers/AuthGateContext.tsx`): a late `resolveSession` result is applied only while the gate is still `loading`, so it can no longer override an explicit guest/sign-in transition. Covered in `authgate-restore-race.test.tsx`.
+- **Module graph:** migrated `pushRegistration` from the `AppServices` type to a structural `PushRegistrationPort`; import cycles 0.
+- **Graphify regenerated on current HEAD** with reproducible tooling (`npm run graphify` → `scripts/graphify/generate-graph.cjs` + `analyze_graph.py`): 362 nodes, 1554 edges, 0 cycles, 11 communities. External `graphify` CLI is not installed; this is reported as an AST-equivalent graph, not the official CLI.
+- **Codex CLI assist:** `codex exec -s read-only` auth/navbar review (ChatGPT login, `codex-cli 0.174.0`). Six findings; the two real gaps (findings 1–2) are fixed above, findings 3–4 were already mitigated and covered by existing tests (synchronous `SIGNED_IN` callback, network/timeout error mapping), finding 5 confirmed no double safe-area padding.
+- **Post-change gates:** `tsc` 0; `eslint .` 0 errors (16 pre-existing test/script warnings); Jest **91/91 suites, 559/559 tests PASS**.
+- **Device / external:** physical Android verification remains `NOT_RUN_DEVICE` (`adb devices -l` empty). Push credentials, hosted `push_devices` approval, production signing and public release remain `BLOCKED_EXTERNAL`.
 
 ## Next
 

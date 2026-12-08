@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthGate } from '@/providers/AuthGateContext';
-import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useTheme } from '@/providers/ThemeProvider';
 import {
   getOnboardingCompletedSync,
@@ -20,8 +19,7 @@ export interface IndexScreenProps {
  * Waits for real session resolution without artificial delays or login flash.
  */
 export default function IndexScreen({ onboardingCompleted = false }: IndexScreenProps) {
-  const { status, isAuthenticated, enterGuestMode, restoreError, retrySessionRestore } = useAuthGate();
-  const services = useOptionalAppServices();
+  const { status, restoreError, retrySessionRestore } = useAuthGate();
   const { colors } = useTheme();
   const router = useRouter();
   const hasNavigatedRef = useRef(false);
@@ -48,14 +46,7 @@ export default function IndexScreen({ onboardingCompleted = false }: IndexScreen
 
   useEffect(() => {
     if (hasNavigatedRef.current) return;
-    if (services?.publicCatalog) {
-      hasNavigatedRef.current = true;
-      if (completed && !isAuthenticated && status !== 'loading') {
-        enterGuestMode();
-      }
-      router.replace(completed ? '/(tabs)/home' : '/(auth)/onboarding');
-      return;
-    }
+    // A restore error must stay on the splash so the user can retry; never route past it.
     if (status === 'loading' || restoreError) return;
     hasNavigatedRef.current = true;
 
@@ -65,7 +56,7 @@ export default function IndexScreen({ onboardingCompleted = false }: IndexScreen
     }
 
     router.replace(completed ? '/(auth)/login' : '/(auth)/onboarding');
-  }, [completed, enterGuestMode, isAuthenticated, restoreError, router, services?.publicCatalog, status]);
+  }, [completed, restoreError, router, status]);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.canvas }]} testID="splash-auth-gate">

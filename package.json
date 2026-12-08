@@ -10,7 +10,8 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "jest"
+    "test": "jest",
+    "graphify": "node scripts/graphify/generate-graph.cjs && python scripts/graphify/analyze_graph.py"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",

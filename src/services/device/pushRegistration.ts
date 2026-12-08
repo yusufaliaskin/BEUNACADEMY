@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/data/supabase/database.types';
-import type { AppServices } from '@/services/integration/appServices';
+import type { DeviceTokenRegistration } from '@/contracts/models';
 import { ensureNotificationChannels, getPermissionSnapshot } from '@/services/device/permissions';
 
 const INSTALLATION_KEY = 'beun.push.installation_id.v1';
@@ -94,11 +94,21 @@ export type PushSyncStatus =
   | 'failed';
 
 /**
+ * Minimal structural port for push registration. Keeping it structural avoids a
+ * module-graph cycle through `AppServices` (auth repository → push → appServices).
+ */
+export interface PushRegistrationPort {
+  readonly accountScope?: { getAccountId(): string | null } | null;
+  readonly notifications: { unregisterDeviceToken(installationId: string): Promise<unknown> };
+  registerPushToken(registration: DeviceTokenRegistration): Promise<void>;
+}
+
+/**
  * Registers the device only when the user has already granted notification
  * permission. It never prompts on startup. If permission was revoked in OS
  * settings after registration, it best-effort revokes the stale device token.
  */
-export async function syncPushRegistration(services: AppServices): Promise<PushSyncStatus> {
+export async function syncPushRegistration(services: PushRegistrationPort): Promise<PushSyncStatus> {
   if (Platform.OS === 'web') return 'unsupported';
   const permission = await getPermissionSnapshot('notifications');
   if (permission.state !== 'GRANTED') {

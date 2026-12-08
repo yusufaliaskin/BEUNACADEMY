@@ -61,6 +61,9 @@ export function AppServicesProvider({
       // When LoginScreen / RegisterScreen / MFA is actively orchestrating sign-in,
       // do not hijack the transition or prematurely publish AUTHENTICATED before MFA completes.
       const currentAuthState = getAuthState();
+      // A late/queued empty snapshot (e.g. INITIAL_SESSION) must never hijack an
+      // interactive sign-in and flip the screen back to UNAUTHENTICATED.
+      if (nextSession === null && currentAuthState === 'AUTHENTICATING') return;
       if (nextSession !== null && currentAuthState === 'AUTHENTICATING') {
         accountId = nextSession.user.id;
         return;
