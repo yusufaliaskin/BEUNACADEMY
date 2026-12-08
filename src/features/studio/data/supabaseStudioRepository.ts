@@ -1080,22 +1080,42 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
 
   async listAudit(): Promise<Result<readonly StudioAuditEntry[]>> {
     return this.withAdmin(async (client, signal) => {
-      const { data, error } = await looseRows(client, 'audit_logs').select('*')
-        .order('created_at', { ascending: false }).limit(100).abortSignal(signal);
-      if (error) throw error;
-      const rows = (Array.isArray(data) ? data : []) as {
+      const [legacy, roleEvents] = await Promise.all([
+        looseRows(client, 'audit_logs').select('*')
+          .order('created_at', { ascending: false }).limit(100).abortSignal(signal),
+        looseRows(client, 'audit_events').select('*')
+          .order('created_at', { ascending: false }).limit(100).abortSignal(signal),
+      ]);
+      if (legacy.error && roleEvents.error) throw legacy.error;
+      const legacyRows = (!legacy.error && Array.isArray(legacy.data) ? legacy.data : []) as {
         id: string; actor_id: string | null; action: string; target_type: string;
         target_id: string | null; created_at: string;
       }[];
-      return ok(rows.map((row) => ({
-        id: row.id,
-        actorProfileId: row.actor_id ?? null,
-        actorName: null,
-        action: row.action,
-        targetType: row.target_type,
-        targetId: row.target_id ?? null,
-        createdAt: row.created_at,
-      })));
+      const eventRows = (!roleEvents.error && Array.isArray(roleEvents.data) ? roleEvents.data : []) as {
+        id: number | string; actor_id: string | null; action: string; entity_type: string;
+        entity_id: string | null; created_at: string;
+      }[];
+      const mapped: StudioAuditEntry[] = [
+        ...legacyRows.map((row) => ({
+          id: String(row.id),
+          actorProfileId: row.actor_id ?? null,
+          actorName: null,
+          action: row.action,
+          targetType: row.target_type,
+          targetId: row.target_id ?? null,
+          createdAt: row.created_at,
+        })),
+        ...eventRows.map((row) => ({
+          id: `event-${String(row.id)}`,
+          actorProfileId: row.actor_id ?? null,
+          actorName: null,
+          action: row.action,
+          targetType: row.entity_type,
+          targetId: row.entity_id ?? null,
+          createdAt: row.created_at,
+        })),
+      ].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 100);
+      return ok(mapped);
     });
   }
 

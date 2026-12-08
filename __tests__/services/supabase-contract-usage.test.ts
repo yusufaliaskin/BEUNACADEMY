@@ -66,6 +66,7 @@ const EXPECTED_TABLES = [
   'course_modules',
   'course_progress',
   'course_revisions',
+  'audit_events',
   'courses',
   'enrollments',
   'final_answer_options',
