@@ -57,7 +57,12 @@ export default function IndexScreen({ onboardingCompleted = false }: IndexScreen
       void (async () => {
         const profile = services?.profile?.getProfile ? await services.profile.getProfile().catch(() => null) : null;
         const role = profile?.ok ? profile.data.role : null;
-        router.replace(resolveWorkspaceRoute(role) as never);
+        const needsProfileCompletion = Boolean(
+          profile?.ok &&
+          profile.data.firstName !== undefined &&
+          (!profile.data.firstName?.trim() || !profile.data.lastName?.trim()),
+        );
+        router.replace((needsProfileCompletion ? '/profile/complete-name' : resolveWorkspaceRoute(role)) as never);
       })();
       return;
     }

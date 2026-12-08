@@ -113,6 +113,10 @@ export function StudioScreen({
   const accountId = accountIdProp !== undefined ? accountIdProp : (session?.user.id ?? null);
   const isAuthorized = canAccessStudio(role);
   const isAdmin = role === 'admin';
+  const workspaceTitle = isAdmin ? 'Yönetim Paneli' : 'Eğitmen Paneli';
+  const workspaceSubtitle = isAdmin
+    ? 'Platform, kullanıcı, eğitmen ve içerik yönetimi'
+    : 'Eğitimlerin, içeriklerin ve istatistiklerin';
 
   const appServices = useOptionalAppServices();
   const repo = useMemo(
@@ -199,7 +203,7 @@ export function StudioScreen({
   if (!isAuthorized) {
     return (
       <Screen contentStyle={styles.container} testID="studio-forbidden-screen">
-        <Header title="İçerik Stüdyosu" showBack onBack={() => router.back()} />
+        <Header title={workspaceTitle} subtitle={workspaceSubtitle} showBack onBack={() => router.back()} />
         <ErrorState
           title="Erişim Reddedildi (FORBIDDEN)"
           message="Bu alan yalnızca yetkili eğitmen, moderatör ve yöneticilere açıktır."
@@ -271,7 +275,7 @@ export function StudioScreen({
   return (
     <SafeKeyboardContainer>
       <Screen scroll contentStyle={styles.container} testID="studio-screen">
-        <Header title="İçerik Stüdyosu" showBack onBack={() => router.back()} />
+        <Header title={workspaceTitle} subtitle={workspaceSubtitle} showBack onBack={() => router.back()} />
 
         <View style={[styles.primaryActionRow, isMediumOrLarger ? styles.primaryActionRowWide : null]}>
           <Button
@@ -298,7 +302,7 @@ export function StudioScreen({
                   isAdmin
                     ? {
                         testID: 'studio-open-manage',
-                        label: 'Stüdyo Yönetimi',
+                        label: 'Kullanıcı ve Platform Yönetimi',
                         icon: 'people-outline' as IconName,
                         route: '/studio/manage',
                       }
@@ -314,7 +318,7 @@ export function StudioScreen({
                   isAdmin
                     ? {
                         testID: 'studio-open-instructors',
-                        label: 'Eğitmenler',
+                        label: 'Eğitmen Yönetimi',
                         icon: 'people-circle-outline' as IconName,
                         route: '/studio/instructors',
                       }

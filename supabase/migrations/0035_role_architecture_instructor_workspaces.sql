@@ -14,7 +14,9 @@ BEGIN;
 
 ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS first_name text,
-  ADD COLUMN IF NOT EXISTS last_name text;
+  ADD COLUMN IF NOT EXISTS last_name text,
+  ADD COLUMN IF NOT EXISTS instructor_title text,
+  ADD COLUMN IF NOT EXISTS expertise text;
 
 ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS account_status text NOT NULL DEFAULT 'active';
@@ -185,6 +187,49 @@ END $$;
 CREATE INDEX IF NOT EXISTS idx_courses_owner_id ON public.courses (owner_id);
 CREATE INDEX IF NOT EXISTS idx_courses_review_status ON public.courses (review_status);
 
+CREATE TABLE IF NOT EXISTS public.course_assignments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  course_id text NOT NULL REFERENCES public.courses(id) ON DELETE CASCADE,
+  instructor_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  assigned_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (course_id, instructor_id)
+);
+CREATE INDEX IF NOT EXISTS idx_course_assignments_instructor
+  ON public.course_assignments (instructor_id);
+
+ALTER TABLE public.course_assignments ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS course_assignments_admin_all ON public.course_assignments;
+CREATE POLICY course_assignments_admin_all ON public.course_assignments
+  FOR ALL TO authenticated
+  USING (public.is_admin(auth.uid()))
+  WITH CHECK (public.is_admin(auth.uid()));
+DROP POLICY IF EXISTS course_assignments_instructor_read ON public.course_assignments;
+CREATE POLICY course_assignments_instructor_read ON public.course_assignments
+  FOR SELECT TO authenticated
+  USING (instructor_id = auth.uid());
+
+CREATE OR REPLACE FUNCTION public.is_course_instructor(p_course_id text, p_uid uuid DEFAULT auth.uid())
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+  SELECT CASE
+    WHEN p_uid IS NULL OR p_course_id IS NULL THEN false
+    WHEN coalesce(auth.role(), '') IN ('anon', 'authenticated')
+      AND p_uid IS DISTINCT FROM auth.uid() THEN false
+    ELSE EXISTS (
+      SELECT 1 FROM public.courses c
+      WHERE c.id = p_course_id AND (c.owner_id = p_uid OR EXISTS (
+        SELECT 1 FROM public.course_assignments a
+        WHERE a.course_id = c.id AND a.instructor_id = p_uid
+      ))
+    )
+  END;
+$$;
+
 CREATE OR REPLACE FUNCTION public.is_course_owner(p_course_id text, p_uid uuid DEFAULT auth.uid())
 RETURNS boolean
 LANGUAGE sql
@@ -211,7 +256,7 @@ SECURITY DEFINER
 SET search_path = public, auth
 AS $$
   SELECT public.is_admin(p_uid) OR (
-    public.is_content_manager(p_uid) AND public.is_course_owner(p_course_id, p_uid)
+    public.is_content_manager(p_uid) AND public.is_course_instructor(p_course_id, p_uid)
   );
 $$;
 
@@ -243,6 +288,73 @@ AS $$
     JOIN public.course_modules m ON m.id = l.module_id
     WHERE l.id = p_lesson_id
       AND public.can_edit_course(m.course_id, p_uid)
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.can_edit_quiz(p_quiz_id text, p_uid uuid DEFAULT auth.uid())
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.quizzes q
+    WHERE q.id = p_quiz_id AND public.can_edit_course(q.course_id, p_uid)
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.can_edit_question(p_question_id text, p_uid uuid DEFAULT auth.uid())
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.questions qn
+    JOIN public.quizzes q ON q.id = qn.quiz_id
+    WHERE qn.id = p_question_id AND public.can_edit_course(q.course_id, p_uid)
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.can_edit_final(p_final_id text, p_uid uuid DEFAULT auth.uid())
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.course_finals f
+    WHERE f.id = p_final_id AND public.can_edit_course(f.course_id, p_uid)
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.can_edit_final_question(p_question_id text, p_uid uuid DEFAULT auth.uid())
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.final_questions fq
+    JOIN public.course_finals f ON f.id = fq.final_id
+    WHERE fq.id = p_question_id AND public.can_edit_course(f.course_id, p_uid)
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.can_edit_project(p_project_id text, p_uid uuid DEFAULT auth.uid())
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.mini_projects mp
+    WHERE mp.id = p_project_id AND public.can_edit_course(mp.course_id, p_uid)
   );
 $$;
 
@@ -370,6 +482,143 @@ CREATE POLICY lesson_assets_owner_write ON public.lesson_assets
   FOR ALL TO authenticated
   USING (public.is_content_manager(auth.uid()) AND public.can_edit_lesson(lesson_id, auth.uid()))
   WITH CHECK (public.is_content_manager(auth.uid()) AND public.can_edit_lesson(lesson_id, auth.uid()));
+
+-- Assessment and project ownership follows the parent course.
+DROP POLICY IF EXISTS quizzes_manager_write ON public.quizzes;
+DROP POLICY IF EXISTS quizzes_admin_write ON public.quizzes;
+DROP POLICY IF EXISTS quizzes_owner_write ON public.quizzes;
+DROP POLICY IF EXISTS quizzes_owner_read ON public.quizzes;
+CREATE POLICY quizzes_admin_write ON public.quizzes
+  FOR ALL TO authenticated
+  USING (public.is_admin(auth.uid()))
+  WITH CHECK (public.is_admin(auth.uid()));
+CREATE POLICY quizzes_owner_write ON public.quizzes
+  FOR ALL TO authenticated
+  USING (public.is_content_manager(auth.uid()) AND public.can_edit_course(course_id, auth.uid()))
+  WITH CHECK (public.is_content_manager(auth.uid()) AND public.can_edit_course(course_id, auth.uid()));
+CREATE POLICY quizzes_owner_read ON public.quizzes
+  FOR SELECT TO authenticated
+  USING (public.can_edit_course(course_id, auth.uid()));
+
+DROP POLICY IF EXISTS questions_manager_write ON public.questions;
+DROP POLICY IF EXISTS questions_admin_write ON public.questions;
+DROP POLICY IF EXISTS questions_owner_write ON public.questions;
+DROP POLICY IF EXISTS questions_owner_read ON public.questions;
+CREATE POLICY questions_admin_write ON public.questions
+  FOR ALL TO authenticated
+  USING (public.is_admin(auth.uid()))
+  WITH CHECK (public.is_admin(auth.uid()));
+CREATE POLICY questions_owner_write ON public.questions
+  FOR ALL TO authenticated
+  USING (public.is_content_manager(auth.uid()) AND public.can_edit_quiz(quiz_id, auth.uid()))
+  WITH CHECK (public.is_content_manager(auth.uid()) AND public.can_edit_quiz(quiz_id, auth.uid()));
+CREATE POLICY questions_owner_read ON public.questions
+  FOR SELECT TO authenticated
+  USING (public.can_edit_quiz(quiz_id, auth.uid()));
+
+DROP POLICY IF EXISTS answer_options_manager_only ON public.answer_options;
+DROP POLICY IF EXISTS answer_options_admin_write ON public.answer_options;
+DROP POLICY IF EXISTS answer_options_owner_write ON public.answer_options;
+CREATE POLICY answer_options_admin_write ON public.answer_options
+  FOR ALL TO authenticated
+  USING (public.is_admin(auth.uid()))
+  WITH CHECK (public.is_admin(auth.uid()));
+CREATE POLICY answer_options_owner_write ON public.answer_options
+  FOR ALL TO authenticated
+  USING (public.is_content_manager(auth.uid()) AND public.can_edit_question(question_id, auth.uid()))
+  WITH CHECK (public.is_content_manager(auth.uid()) AND public.can_edit_question(question_id, auth.uid()));
+
+DROP POLICY IF EXISTS p_finals_owner_read ON public.course_finals;
+DROP POLICY IF EXISTS p_finals_owner_write ON public.course_finals;
+CREATE POLICY p_finals_owner_read ON public.course_finals
+  FOR SELECT TO authenticated
+  USING (public.can_edit_course(course_id, auth.uid()));
+CREATE POLICY p_finals_owner_write ON public.course_finals
+  FOR ALL TO authenticated
+  USING (public.is_content_manager(auth.uid()) AND public.can_edit_course(course_id, auth.uid()))
+  WITH CHECK (public.is_content_manager(auth.uid()) AND public.can_edit_course(course_id, auth.uid()));
+
+DROP POLICY IF EXISTS p_final_questions_owner_read ON public.final_questions;
+DROP POLICY IF EXISTS p_final_questions_owner_write ON public.final_questions;
+CREATE POLICY p_final_questions_owner_read ON public.final_questions
+  FOR SELECT TO authenticated
+  USING (public.can_edit_final(final_id, auth.uid()));
+CREATE POLICY p_final_questions_owner_write ON public.final_questions
+  FOR ALL TO authenticated
+  USING (public.is_content_manager(auth.uid()) AND public.can_edit_final(final_id, auth.uid()))
+  WITH CHECK (public.is_content_manager(auth.uid()) AND public.can_edit_final(final_id, auth.uid()));
+
+DROP POLICY IF EXISTS p_final_answer_options_owner_write ON public.final_answer_options;
+CREATE POLICY p_final_answer_options_owner_write ON public.final_answer_options
+  FOR ALL TO authenticated
+  USING (public.is_content_manager(auth.uid()) AND public.can_edit_final_question(question_id, auth.uid()))
+  WITH CHECK (public.is_content_manager(auth.uid()) AND public.can_edit_final_question(question_id, auth.uid()));
+
+DROP POLICY IF EXISTS p_projects_write ON public.mini_projects;
+DROP POLICY IF EXISTS p_projects_admin_write ON public.mini_projects;
+DROP POLICY IF EXISTS p_projects_owner_write ON public.mini_projects;
+DROP POLICY IF EXISTS p_projects_owner_read ON public.mini_projects;
+CREATE POLICY p_projects_admin_write ON public.mini_projects
+  FOR ALL TO authenticated
+  USING (public.is_admin(auth.uid()))
+  WITH CHECK (public.is_admin(auth.uid()));
+CREATE POLICY p_projects_owner_write ON public.mini_projects
+  FOR ALL TO authenticated
+  USING (public.is_content_manager(auth.uid()) AND public.can_edit_course(course_id, auth.uid()))
+  WITH CHECK (public.is_content_manager(auth.uid()) AND public.can_edit_course(course_id, auth.uid()));
+CREATE POLICY p_projects_owner_read ON public.mini_projects
+  FOR SELECT TO authenticated
+  USING (public.can_edit_course(course_id, auth.uid()));
+
+-- Private course media bucket. Path convention: courses/<courseId>/<lessonId>/<file>.
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'course-media',
+  'course-media',
+  false,
+  52428800,
+  ARRAY['video/mp4','video/webm','video/quicktime','image/jpeg','image/png','image/webp','application/pdf']
+)
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS course_media_read ON storage.objects;
+DROP POLICY IF EXISTS course_media_write ON storage.objects;
+DROP POLICY IF EXISTS course_media_update ON storage.objects;
+DROP POLICY IF EXISTS course_media_delete ON storage.objects;
+CREATE POLICY course_media_read ON storage.objects
+  FOR SELECT TO authenticated
+  USING (
+    bucket_id = 'course-media' AND (
+      public.is_admin(auth.uid())
+      OR public.is_course_instructor(split_part(name, '/', 2), auth.uid())
+      OR EXISTS (
+        SELECT 1 FROM public.courses c
+        WHERE c.id = split_part(name, '/', 2) AND c.published AND public.is_enrolled(c.id)
+      )
+    )
+  );
+CREATE POLICY course_media_write ON storage.objects
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    bucket_id = 'course-media'
+    AND public.can_edit_course(split_part(name, '/', 2), auth.uid())
+  );
+CREATE POLICY course_media_update ON storage.objects
+  FOR UPDATE TO authenticated
+  USING (
+    bucket_id = 'course-media'
+    AND public.can_edit_course(split_part(name, '/', 2), auth.uid())
+  )
+  WITH CHECK (
+    bucket_id = 'course-media'
+    AND public.can_edit_course(split_part(name, '/', 2), auth.uid())
+  );
+CREATE POLICY course_media_delete ON storage.objects
+  FOR DELETE TO authenticated
+  USING (
+    bucket_id = 'course-media'
+    AND public.can_edit_course(split_part(name, '/', 2), auth.uid())
+  );
 
 -- ---------------------------------------------------------------------------
 -- 6. Audit trail, instructor invitations and admin role management RPCs
@@ -656,6 +905,9 @@ RETURNS TABLE (
   display_name text,
   first_name text,
   last_name text,
+  instructor_title text,
+  expertise text,
+  bio text,
   role text,
   account_status text,
   course_count bigint
@@ -670,6 +922,9 @@ AS $$
          p.display_name,
          p.first_name,
          p.last_name,
+         p.instructor_title,
+         p.expertise,
+         p.bio,
          p.role,
          p.account_status,
          (SELECT count(*) FROM public.courses c WHERE c.owner_id = p.id)
@@ -678,6 +933,98 @@ AS $$
   WHERE public.is_admin(auth.uid())
     AND p.role IN ('instructor', 'creator', 'moderator', 'admin')
   ORDER BY p.updated_at DESC;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_update_instructor_profile(
+  p_profile_id uuid,
+  p_title text DEFAULT NULL,
+  p_expertise text DEFAULT NULL,
+  p_bio text DEFAULT NULL
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+BEGIN
+  IF NOT public.is_admin(auth.uid()) THEN
+    RAISE EXCEPTION 'admin_required' USING ERRCODE = '42501';
+  END IF;
+
+  UPDATE public.profiles
+  SET instructor_title = nullif(btrim(p_title), ''),
+      expertise = nullif(btrim(p_expertise), ''),
+      bio = nullif(btrim(p_bio), ''),
+      updated_at = now()
+  WHERE id = p_profile_id;
+
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+
+  INSERT INTO public.audit_events (actor_id, action, entity_type, entity_id, detail)
+  VALUES (auth.uid(), 'instructor.profile_update', 'profile', p_profile_id::text, '{}'::jsonb);
+
+  RETURN true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_assign_course_instructor(p_course_id text, p_profile_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+BEGIN
+  IF NOT public.is_admin(auth.uid()) THEN
+    RAISE EXCEPTION 'admin_required' USING ERRCODE = '42501';
+  END IF;
+
+  INSERT INTO public.course_assignments (course_id, instructor_id, assigned_by)
+  SELECT p_course_id, p_profile_id, auth.uid()
+  WHERE EXISTS (SELECT 1 FROM public.courses WHERE id = p_course_id)
+    AND EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE id = p_profile_id AND role IN ('instructor', 'creator', 'moderator', 'admin')
+    )
+  ON CONFLICT (course_id, instructor_id) DO NOTHING;
+
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+
+  INSERT INTO public.audit_events (actor_id, action, entity_type, entity_id, detail)
+  VALUES (auth.uid(), 'course.assign_instructor', 'course', p_course_id,
+          jsonb_build_object('instructor_id', p_profile_id));
+
+  RETURN true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_remove_course_instructor(p_course_id text, p_profile_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+BEGIN
+  IF NOT public.is_admin(auth.uid()) THEN
+    RAISE EXCEPTION 'admin_required' USING ERRCODE = '42501';
+  END IF;
+
+  DELETE FROM public.course_assignments
+  WHERE course_id = p_course_id AND instructor_id = p_profile_id;
+
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+
+  INSERT INTO public.audit_events (actor_id, action, entity_type, entity_id, detail)
+  VALUES (auth.uid(), 'course.remove_instructor', 'course', p_course_id,
+          jsonb_build_object('instructor_id', p_profile_id));
+
+  RETURN true;
+END;
 $$;
 
 -- ---------------------------------------------------------------------------
@@ -698,6 +1045,15 @@ GRANT EXECUTE ON FUNCTION public.admin_assign_course_owner(text, uuid) TO authen
 GRANT EXECUTE ON FUNCTION public.instructor_submit_review(text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_review_course(text, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_list_instructors() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_update_instructor_profile(uuid, text, text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_assign_course_instructor(text, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_remove_course_instructor(text, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_course_instructor(text, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_edit_quiz(text, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_edit_question(text, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_edit_final(text, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_edit_final_question(text, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_edit_project(text, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_course_owner(text, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.can_edit_course(text, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.can_edit_module(text, uuid) TO authenticated;

@@ -136,6 +136,10 @@ export function isSafeMediaUri(rawUri: string | null | undefined): boolean {
   if (cleaned.includes('\\')) return false;
   if (cleaned.startsWith('//')) return false;
   if (UNSAFE_URI_SCHEME_RE.test(cleaned)) return false;
+  if (cleaned.startsWith('storage://course-media/')) {
+    return /^storage:\/\/course-media\/[A-Za-z0-9/_.-]+\.(?:mp4|webm|mov|m4v)$/i.test(cleaned) &&
+      !cleaned.includes('..');
+  }
 
   if (HAS_SCHEME_RE.test(cleaned)) {
     return SAFE_HTTP_SCHEME_RE.test(cleaned);

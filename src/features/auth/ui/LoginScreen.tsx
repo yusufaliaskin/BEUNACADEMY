@@ -74,10 +74,17 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
     const pending = consumePendingProtectedPath();
     if (pending) return pending as Href;
     let role = sessionRole;
-    if (!role && appServices) {
+    let needsProfileCompletion = false;
+    if (appServices) {
       const profile = await appServices.profile.getProfile().catch(() => null);
-      if (profile?.ok) role = profile.data.role;
+      if (profile?.ok) {
+        role = profile.data.role;
+        needsProfileCompletion =
+          profile.data.firstName !== undefined &&
+          (!profile.data.firstName?.trim() || !profile.data.lastName?.trim());
+      }
     }
+    if (needsProfileCompletion) return '/profile/complete-name' as Href;
     return resolveWorkspaceRoute(role) as Href;
   };
 

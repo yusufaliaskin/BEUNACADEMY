@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -15,6 +15,7 @@ import type { LearningRepository } from '@/contracts/repositories';
 import { highlightCode, type CodeTokenKind } from '@/features/learning/domain/codeHighlight';
 import { resolveYouTubeVideoId, sanitizeMediaUri } from '@/features/learning/domain/lessonContent';
 import { LessonVideoPlayer } from '@/features/media/ui/LessonVideoPlayer';
+import { isStorageMediaUri, resolveStorageMediaUri } from '@/features/media/services/courseMedia';
 import { YouTubePlayer } from '@/features/media/ui/YouTubePlayer';
 import { Badge, BottomSheet, Button, Card, Icon, Text } from '@/design-system/primitives';
 import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
@@ -169,6 +170,47 @@ export interface LessonBlockRendererProps {
   onCopyCode?: (code: string) => void | Promise<void>;
   onOpenQuiz?: (quizId: QuizId) => void;
   onMinimizeVideo?: (state: { title: string; positionSeconds: number; isPlaying: boolean }) => void;
+}
+
+function ResolvedStorageMedia({
+  uri,
+  children,
+}: {
+  uri: string;
+  children: (resolvedUri: string) => React.ReactNode;
+}) {
+  const [state, setState] = useState<{ status: 'loading' | 'ready' | 'error'; url?: string }>({ status: 'loading' });
+  useEffect(() => {
+    let active = true;
+    void resolveStorageMediaUri(uri).then((result) => {
+      if (!active) return;
+      setState(result.ok ? { status: 'ready', url: result.data } : { status: 'error' });
+    });
+    return () => {
+      active = false;
+    };
+  }, [uri]);
+  if (state.status === 'loading') {
+    return (
+      <Card>
+        <View style={styles.rowGap}>
+          <ActivityIndicator />
+          <Text variant="caption" tone="secondary">Video hazırlanıyor…</Text>
+        </View>
+      </Card>
+    );
+  }
+  if (state.status === 'error' || !state.url) {
+    return (
+      <Card>
+        <View style={styles.rowGap}>
+          <Icon name="videocam-off-outline" size={22} tone="warning" />
+          <Text variant="label">Video yüklenemedi veya erişim yetkiniz yok.</Text>
+        </View>
+      </Card>
+    );
+  }
+  return <>{children(state.url)}</>;
 }
 
 function SafeImageBlock({
@@ -799,6 +841,35 @@ export function LessonBlockRenderer({
       return <SafeImageBlock block={block} />;
 
     case 'video': {
+      const renderNativeVideo = (resolvedUri: string) => (
+        <LessonVideoPlayer
+          lessonId={block.lessonId}
+          uri={resolvedUri}
+          learningRepo={learningRepo}
+          initialPositionSeconds={initialVideoPositionSeconds}
+          initialRevision={initialVideoRevision}
+          initialPlaybackRate={initialVideoPlaybackRate}
+          caption={block.caption}
+          onMinimize={
+            onMinimizeVideo
+              ? (state) =>
+                  onMinimizeVideo({
+                    title: block.caption ?? 'Ders Videosu',
+                    positionSeconds: state.positionSeconds,
+                    isPlaying: state.isPlaying,
+                  })
+              : undefined
+          }
+          testID={`lesson-block-video-${block.id}`}
+        />
+      );
+      if (block.uri && isStorageMediaUri(block.uri)) {
+        return (
+          <ResolvedStorageMedia key={block.uri} uri={block.uri}>
+            {(resolvedUri) => renderNativeVideo(resolvedUri)}
+          </ResolvedStorageMedia>
+        );
+      }
       const youtubeVideoId =
         resolveYouTubeVideoId(block.videoId) ?? (block.uri ? resolveYouTubeVideoId(block.uri) : null);
       if (youtubeVideoId) {
@@ -821,28 +892,7 @@ export function LessonBlockRenderer({
           </Card>
         );
       }
-      return (
-        <LessonVideoPlayer
-          lessonId={block.lessonId}
-          uri={safeUri}
-          learningRepo={learningRepo}
-          initialPositionSeconds={initialVideoPositionSeconds}
-          initialRevision={initialVideoRevision}
-          initialPlaybackRate={initialVideoPlaybackRate}
-          caption={block.caption}
-          onMinimize={
-            onMinimizeVideo
-              ? (state) =>
-                  onMinimizeVideo({
-                    title: block.caption ?? 'Ders Videosu',
-                    positionSeconds: state.positionSeconds,
-                    isPlaying: state.isPlaying,
-                  })
-              : undefined
-          }
-          testID={`lesson-block-video-${block.id}`}
-        />
-      );
+      return renderNativeVideo(safeUri);
     }
 
     case 'youtube':

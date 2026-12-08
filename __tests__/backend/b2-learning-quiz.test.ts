@@ -238,6 +238,9 @@ describe('B2 — Learning, Video/Notes, 7-Type Quiz Assessment & Server-Authorit
     it('blocks javascript:, data:, vbscript:, protocol-relative, and obfuscated URIs', () => {
       expect(isSafeMediaUri('https://cdn.beun.edu.tr/video.mp4')).toBe(true);
       expect(isSafeMediaUri('lesson-media/course-1/guide.pdf')).toBe(true);
+      expect(isSafeMediaUri('storage://course-media/courses/course-1/lesson-1/a.mp4')).toBe(true);
+      expect(isSafeMediaUri('storage://course-media/courses/../secret.mp4')).toBe(false);
+      expect(isSafeMediaUri('storage://other-bucket/a.mp4')).toBe(false);
       expect(isSafeMediaUri('javascript:alert(1)')).toBe(false);
       expect(isSafeMediaUri('  JaVaScRiPt:alert(1)')).toBe(false);
       expect(isSafeMediaUri('java\tscript:alert(1)')).toBe(false);

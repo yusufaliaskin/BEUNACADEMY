@@ -4,6 +4,23 @@
  * screens without touching every call site.
  */
 export const EN_STRINGS: Readonly<Record<string, string>> = {
+  'Eğitim Ata': 'Assign Course',
+  'Eğitim ata': 'Assign course',
+  'Eğitmen Profili': 'Instructor Profile',
+  'Henüz video eklenmedi.': 'No video added yet.',
+  'Kısa biyografi': 'Short biography',
+  'MP4, WebM veya MOV · en fazla 50 MB · yükleme sonrası dersi kaydedin.': 'MP4, WebM or MOV · max 50 MB · save the lesson after upload.',
+  'Profili düzenle': 'Edit profile',
+  'Uzmanlık alanı': 'Area of expertise',
+  'Video hazırlanıyor…': 'Preparing video…',
+  'Video seçilemedi.': 'Video could not be selected.',
+  'Video yükleme ilerlemesi': 'Video upload progress',
+  'Video yüklenemedi veya erişim yetkiniz yok.': 'Video could not be loaded or you lack access.',
+  'Yeniden gönder': 'Resend',
+  'Ad ve soyad bilgisi hesabına bağlıdır.': 'Your first and last name belong to your account.',
+  'Eğitmen Yönetimi': 'Instructor Management',
+  'Kullanıcı ve Platform Yönetimi': 'User and Platform Management',
+  'Öğrenme geçmişin korunur. Ad ve soyadını ayrı alanlara girerek devam edebilirsin.': 'Your learning history is preserved. Enter your first and last name separately to continue.',
   'Düzeltme iste': 'Request changes',
   'Eğitmenler incelenmeye gönderdiğinde eğitimler burada listelenir.': 'Courses appear here when instructors submit them for review.',
   'Eğitmenlerin incelemeye gönderdiği eğitimler': 'Courses submitted for review by instructors',

@@ -449,7 +449,7 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
                       </View>
                     </View>
 
-                    {isBlocksOpen ? <LessonBlocksEditor repo={repo} lessonId={lesson.id} /> : null}
+                    {isBlocksOpen ? <LessonBlocksEditor repo={repo} lessonId={lesson.id} courseId={courseId} /> : null}
 
                     <Switch
                       label="Önizlemede göster"

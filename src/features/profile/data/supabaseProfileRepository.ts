@@ -21,6 +21,8 @@ type ProfileRow = {
   id: string; display_name: string | null; username: string | null; avatar_url: string | null;
   bio: string | null; role: 'user' | 'instructor' | 'creator' | 'moderator' | 'admin'; onboarding_completed: boolean; revision: number;
   created_at: string; updated_at: string;
+  first_name?: string | null; last_name?: string | null;
+  instructor_title?: string | null; expertise?: string | null;
 };
 type SettingsRow = {
   profile_id: string; theme_preference: 'light' | 'dark' | 'system'; language: 'tr' | 'en';
@@ -40,12 +42,24 @@ type SharedIdentityDatabase = { public: {
 } };
 type IdentityClient = SupabaseClient<SharedIdentityDatabase>;
 
-const PROFILE_COLUMNS = 'id,display_name,username,avatar_url,bio,role,onboarding_completed,revision,created_at,updated_at';
+const PROFILE_COLUMNS =
+  'id,display_name,username,avatar_url,bio,role,onboarding_completed,revision,created_at,updated_at,first_name,last_name,instructor_title,expertise';
+const LEGACY_PROFILE_COLUMNS =
+  'id,display_name,username,avatar_url,bio,role,onboarding_completed,revision,created_at,updated_at';
+
+function isMissingColumn(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code;
+  return code === '42703' || /column .* does not exist/i.test(String((error as { message?: string } | null)?.message ?? ''));
+}
 const SETTINGS_COLUMNS = 'profile_id,theme_preference,language,timezone,daily_goal_minutes,weekly_goal_minutes,notify_course_updates,notify_reminders,notify_announcements,notify_new_courses,reduce_motion,high_contrast,reminder_time,reminder_days,auto_next_lesson,default_video_speed,reading_theme,reduce_transparency,haptics_enabled,liquid_glass_mode,font_scale,revision,updated_at';
 
 function mapProfile(row: ProfileRow): UserProfile {
   return {
     id: row.id, displayName: row.display_name, username: row.username, avatarId: null,
+    firstName: row.first_name === undefined ? undefined : row.first_name,
+    lastName: row.last_name === undefined ? undefined : row.last_name,
+    instructorTitle: row.instructor_title === undefined ? undefined : row.instructor_title,
+    expertise: row.expertise === undefined ? undefined : row.expertise,
     avatarUrl: row.avatar_url, bio: row.bio, role: normalizeRole(row.role),
     onboardingCompleted: row.onboarding_completed, onboardingStep: 0,
     createdAt: row.created_at, updatedAt: row.updated_at,
@@ -118,9 +132,12 @@ export class SupabaseProfileRepository {
   }
 
   private async readProfile(client: IdentityClient, id: string, signal: AbortSignal): Promise<ProfileRow> {
-    const { data, error } = await client.from('profiles').select(PROFILE_COLUMNS).eq('id', id).abortSignal(signal).single();
-    if (error) throw error;
-    return data;
+    for (const columns of [PROFILE_COLUMNS, LEGACY_PROFILE_COLUMNS]) {
+      const { data, error } = await client.from('profiles').select(columns as never).eq('id', id).abortSignal(signal).single();
+      if (!error) return data as unknown as ProfileRow;
+      if (!isMissingColumn(error)) throw error;
+    }
+    throw new Error('profile_columns_unavailable');
   }
 
   private async readSettings(client: IdentityClient, id: string, signal: AbortSignal): Promise<SettingsRow> {
@@ -136,19 +153,24 @@ export class SupabaseProfileRepository {
   async updateProfile(input: UpdateProfileInput, expectedId?: string | null): Promise<Result<UserProfile>> {
     const result = sanitizeProfileUpdate({ ...input });
     if (!result.ok) return result;
-    const { displayName, username, avatarUrl, bio, onboardingCompleted, avatarId, onboardingStep } = result.data;
+    const { firstName, lastName, displayName, username, avatarUrl, bio, onboardingCompleted, avatarId, onboardingStep } = result.data;
     if (avatarId !== undefined || onboardingStep !== undefined) return err(unsupportedFields());
-    const fields: Partial<ProfileFields> = {
+    const fields: Record<string, unknown> = {
       display_name: displayName, username, avatar_url: avatarUrl, bio, onboarding_completed: onboardingCompleted,
     };
+    if (firstName !== undefined || lastName !== undefined) {
+      fields.first_name = firstName ?? null;
+      fields.last_name = lastName ?? null;
+    }
+    const selectColumns = firstName !== undefined || lastName !== undefined ? PROFILE_COLUMNS : LEGACY_PROFILE_COLUMNS;
     return this.forAccount(expectedId, async (client, id, signal) => {
       const current = await this.readProfile(client, id, signal);
       if (Object.values(fields).every((value) => value === undefined)) return mapProfile(current);
-      const { data, error } = await client.from('profiles').update({ ...fields, revision: current.revision + 1 })
-        .eq('id', id).eq('revision', current.revision).select(PROFILE_COLUMNS).abortSignal(signal).maybeSingle();
+      const { data, error } = await client.from('profiles').update({ ...fields, revision: current.revision + 1 } as never)
+        .eq('id', id).eq('revision', current.revision).select(selectColumns as never).abortSignal(signal).maybeSingle();
       if (error) throw error;
       if (!data) throw conflict();
-      return mapProfile(data);
+      return mapProfile(data as unknown as ProfileRow);
     });
   }
 

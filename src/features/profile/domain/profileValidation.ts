@@ -1,7 +1,10 @@
 import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type { UpdatePreferencesInput, UpdateProfileInput } from '@/contracts/models';
+import { validatePersonName } from '@/features/auth/domain/accountValidation';
 
 const ALLOWED_PROFILE_KEYS = new Set<string>([
+  'firstName',
+  'lastName',
   'displayName',
   'username',
   'avatarId',
@@ -79,6 +82,24 @@ export function sanitizeProfileUpdate(
   }
 
   const sanitized: Record<string, unknown> = {};
+  if (rawInput.firstName !== undefined || rawInput.lastName !== undefined) {
+    const name = validatePersonName({
+      firstName: typeof rawInput.firstName === 'string' ? rawInput.firstName : '',
+      lastName: typeof rawInput.lastName === 'string' ? rawInput.lastName : '',
+    });
+    if (!name.ok) {
+      return err(
+        new AppError({
+          code: 'VALIDATION',
+          messageKey: 'profile.invalidName',
+          safeMessage: name.errors.firstName ?? name.errors.lastName ?? 'Ad ve soyad geçerli olmalıdır.',
+          causeCode: 'INVALID_PERSON_NAME',
+        }),
+      );
+    }
+    sanitized.firstName = name.firstName;
+    sanitized.lastName = name.lastName;
+  }
   if (rawInput.displayName !== undefined) {
     if (typeof rawInput.displayName !== 'string' || rawInput.displayName.trim().length === 0) {
       return err(

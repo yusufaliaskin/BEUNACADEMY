@@ -12,6 +12,9 @@ export interface InstructorDirectoryEntry {
   readonly displayName: string | null;
   readonly firstName: string | null;
   readonly lastName: string | null;
+  readonly instructorTitle: string | null;
+  readonly expertise: string | null;
+  readonly bio: string | null;
   readonly role: UserRole;
   readonly accountStatus: 'active' | 'invited' | 'suspended' | 'disabled';
   readonly courseCount: number;
@@ -40,6 +43,7 @@ export interface CreateInstructorInvitationInput {
 type LooseRpc = (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
 type LooseClient = SupabaseClient<Database> & {
   rpc: LooseRpc;
+  functions: { invoke(fn: string, options: { body: Record<string, unknown> }): PromiseLike<{ data: unknown; error: unknown }> };
   from(table: string): {
     select(columns?: string): {
       order(column: string, options?: { ascending?: boolean }): PromiseLike<{ data: unknown; error: unknown }>;
@@ -67,6 +71,9 @@ function toEntry(row: Record<string, unknown>): InstructorDirectoryEntry {
     displayName: typeof row.display_name === 'string' ? row.display_name : null,
     firstName: typeof row.first_name === 'string' ? row.first_name : null,
     lastName: typeof row.last_name === 'string' ? row.last_name : null,
+    instructorTitle: typeof row.instructor_title === 'string' ? row.instructor_title : null,
+    expertise: typeof row.expertise === 'string' ? row.expertise : null,
+    bio: typeof row.bio === 'string' ? row.bio : null,
     role: normalizeRole(typeof row.role === 'string' ? row.role : null),
     accountStatus: status === 'invited' || status === 'suspended' || status === 'disabled' ? status : 'active',
     courseCount: Number(row.course_count ?? 0),
@@ -166,6 +173,55 @@ export class InstructorAdminRepository {
     if (error) return err(mapSupabaseError(error));
     if (!data) return err(denied());
     return ok(toInvitation(data as Record<string, unknown>));
+  }
+
+
+  async updateInstructorProfile(
+    profileId: string,
+    input: { readonly title?: string | null; readonly expertise?: string | null; readonly bio?: string | null },
+  ): Promise<Result<boolean>> {
+    const client = this.resolveClient();
+    if (!client.ok) return client;
+    const { data, error } = await (client.data as LooseClient).rpc('admin_update_instructor_profile', {
+      p_profile_id: profileId,
+      p_title: input.title ?? null,
+      p_expertise: input.expertise ?? null,
+      p_bio: input.bio ?? null,
+    });
+    if (error) return err(mapSupabaseError(error));
+    return ok(Boolean(data));
+  }
+
+  async assignCourseInstructor(courseId: string, profileId: string): Promise<Result<boolean>> {
+    const client = this.resolveClient();
+    if (!client.ok) return client;
+    const { data, error } = await (client.data as LooseClient).rpc('admin_assign_course_instructor', {
+      p_course_id: courseId,
+      p_profile_id: profileId,
+    });
+    if (error) return err(mapSupabaseError(error));
+    return ok(Boolean(data));
+  }
+
+  async removeCourseInstructor(courseId: string, profileId: string): Promise<Result<boolean>> {
+    const client = this.resolveClient();
+    if (!client.ok) return client;
+    const { data, error } = await (client.data as LooseClient).rpc('admin_remove_course_instructor', {
+      p_course_id: courseId,
+      p_profile_id: profileId,
+    });
+    if (error) return err(mapSupabaseError(error));
+    return ok(Boolean(data));
+  }
+
+  async resendInvitation(invitationId: string): Promise<Result<void>> {
+    const client = this.resolveClient();
+    if (!client.ok) return client;
+    const { error } = await (client.data as LooseClient).functions.invoke('admin-invite-instructor', {
+      body: { invitationId },
+    });
+    if (error) return err(mapSupabaseError(error));
+    return ok(undefined);
   }
 
   async cancelInvitation(id: string): Promise<Result<void>> {

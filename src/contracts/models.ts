@@ -98,6 +98,8 @@ export interface UserProfile {
   readonly id: UserId;
   readonly firstName?: string | null;
   readonly lastName?: string | null;
+  readonly instructorTitle?: string | null;
+  readonly expertise?: string | null;
   readonly displayName: string | null;
   readonly username: string | null;
   readonly avatarId: string | null;
@@ -112,6 +114,8 @@ export interface UserProfile {
 
 /** Strict allowlist for client profile mutations. Role/XP are excluded. */
 export interface UpdateProfileInput {
+  readonly firstName?: string;
+  readonly lastName?: string;
   readonly displayName?: string;
   readonly username?: string | null;
   readonly avatarId?: string | null;

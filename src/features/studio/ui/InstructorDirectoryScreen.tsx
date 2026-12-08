@@ -11,6 +11,7 @@ import {
 import { validatePersonName, isValidEmail } from '@/features/auth/domain/accountValidation';
 import {
   Badge,
+  BottomSheet,
   Button,
   Card,
   Dialog,
@@ -24,6 +25,10 @@ import {
   TextField,
 } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
+import { useManagedCourses } from '@/features/studio/hooks/useStudio';
+import { SupabaseStudioRepository } from '@/features/studio/data/supabaseStudioRepository';
+import type { CourseSummary, UserId } from '@/contracts/models';
+import { useAuthGate } from '@/providers/AuthGateContext';
 
 export interface InstructorDirectoryScreenProps {
   readonly repo?: InstructorAdminRepository;
@@ -46,7 +51,10 @@ const INVITATION_LABELS: Record<InstructorInvitationEntry['status'], string> = {
 export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { session } = useAuthGate();
+  const accountId = (session?.user.id ?? null) as UserId | null;
   const resolvedRepo = useMemo(() => repo ?? new InstructorAdminRepository(), [repo]);
+  const managedCourses = useManagedCourses(useMemo(() => new SupabaseStudioRepository(), []), accountId);
 
   const instructors = useQuery<readonly InstructorDirectoryEntry[], AppError>({
     queryKey: ['studio', 'instructors'],
@@ -76,6 +84,12 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
   const [inviteTitle, setInviteTitle] = useState('');
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<InstructorDirectoryEntry | null>(null);
+  const [editTarget, setEditTarget] = useState<InstructorDirectoryEntry | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editExpertise, setEditExpertise] = useState('');
+  const [editBio, setEditBio] = useState('');
+  const [assignTarget, setAssignTarget] = useState<InstructorDirectoryEntry | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['studio', 'instructors'] });
@@ -152,6 +166,50 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
       return result.data;
     },
     onSuccess: refresh,
+  });
+
+  const saveInstructor = useMutation<boolean, AppError, void>({
+    mutationFn: async () => {
+      if (!editTarget) return false;
+      const result = await resolvedRepo.updateInstructorProfile(editTarget.id, {
+        title: editTitle || null,
+        expertise: editExpertise || null,
+        bio: editBio || null,
+      });
+      if (!result.ok) throw result.error;
+      return result.data;
+    },
+    onSuccess: () => {
+      setEditTarget(null);
+      refresh();
+    },
+  });
+
+  const assignCourse = useMutation<boolean, AppError, string>({
+    mutationFn: async (courseId) => {
+      if (!assignTarget) return false;
+      const result = await resolvedRepo.assignCourseInstructor(courseId, assignTarget.id);
+      if (!result.ok) throw result.error;
+      return result.data;
+    },
+    onSuccess: (assigned) => {
+      setActionNotice(assigned ? 'Eğitim eğitmene atandı.' : 'Atama yapılamadı; eğitim veya eğitmen uygun değil.');
+      setAssignTarget(null);
+      refresh();
+    },
+    onError: (error) => setActionNotice(error.safeMessage),
+  });
+
+  const resendInvitation = useMutation<void, AppError, string>({
+    mutationFn: async (id) => {
+      const result = await resolvedRepo.resendInvitation(id);
+      if (!result.ok) throw result.error;
+    },
+    onSuccess: () => {
+      setActionNotice('Davet yeniden gönderildi.');
+      refresh();
+    },
+    onError: (error) => setActionNotice(error.safeMessage),
   });
 
   const cancelInvitation = useMutation<void, AppError, string>({
@@ -271,12 +329,21 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
               title={`${entry.firstName} ${entry.lastName}`}
               subtitle={`${entry.email} · ${INVITATION_LABELS[entry.status]}`}
               trailing={
-                <Button
-                  label="İptal"
-                  variant="ghost"
-                  size="sm"
-                  onPress={() => cancelInvitation.mutate(entry.id)}
-                />
+                <View style={styles.inviteActions}>
+                  <Button
+                    label="Yeniden gönder"
+                    variant="secondary"
+                    size="sm"
+                    loading={resendInvitation.isPending}
+                    onPress={() => resendInvitation.mutate(entry.id)}
+                  />
+                  <Button
+                    label="İptal"
+                    variant="ghost"
+                    size="sm"
+                    onPress={() => cancelInvitation.mutate(entry.id)}
+                  />
+                </View>
               }
             />
           ))}
@@ -310,6 +377,23 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
               {entry.role === 'instructor' ? (
                 <View style={styles.actionRow}>
                   <Button
+                    label="Profili düzenle"
+                    variant="ghost"
+                    size="sm"
+                    onPress={() => {
+                      setEditTarget(entry);
+                      setEditTitle(entry.instructorTitle ?? '');
+                      setEditExpertise(entry.expertise ?? '');
+                      setEditBio(entry.bio ?? '');
+                    }}
+                  />
+                  <Button
+                    label="Eğitim ata"
+                    variant="ghost"
+                    size="sm"
+                    onPress={() => setAssignTarget(entry)}
+                  />
+                  <Button
                     label={entry.accountStatus === 'active' ? 'Askıya al' : 'Etkinleştir'}
                     variant="secondary"
                     size="sm"
@@ -328,6 +412,57 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
           ))
         )}
       </Card>
+
+      {actionNotice ? <Text variant="caption" tone="muted">{actionNotice}</Text> : null}
+
+      <BottomSheet
+        visible={editTarget !== null}
+        title="Eğitmen Profili"
+        onClose={() => setEditTarget(null)}
+        testID="instructor-edit-sheet"
+      >
+        <View style={styles.formStack}>
+          <TextField label="Unvan" accessibilityLabel="Eğitmen unvanı" value={editTitle} onChangeText={setEditTitle} />
+          <TextField label="Uzmanlık alanı" accessibilityLabel="Uzmanlık alanı" value={editExpertise} onChangeText={setEditExpertise} />
+          <TextField label="Kısa biyografi" accessibilityLabel="Kısa biyografi" value={editBio} onChangeText={setEditBio} multiline />
+          {saveInstructor.isError ? <Text variant="caption" tone="danger">{saveInstructor.error.safeMessage}</Text> : null}
+          <Button
+            label="Kaydet"
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={saveInstructor.isPending}
+            onPress={() => saveInstructor.mutate()}
+            testID="instructor-edit-save"
+          />
+        </View>
+      </BottomSheet>
+
+      <BottomSheet
+        visible={assignTarget !== null}
+        title="Eğitim Ata"
+        onClose={() => setAssignTarget(null)}
+        testID="instructor-assign-sheet"
+      >
+        <View style={styles.formStack}>
+          <Text variant="body" tone="secondary">
+            {assignTarget?.displayName ?? 'Eğitmen'} için yönetebileceği bir eğitim seçin.
+          </Text>
+          {managedCourses.isLoading ? <Skeleton height={64} /> : null}
+          {managedCourses.error ? (
+            <Text variant="caption" tone="danger">{managedCourses.error.safeMessage}</Text>
+          ) : null}
+          {(managedCourses.data ?? []).map((course: CourseSummary) => (
+            <ListRow
+              key={course.id}
+              title={course.title}
+              subtitle={`/${course.slug}`}
+              onPress={() => assignCourse.mutate(course.id)}
+            />
+          ))}
+          {assignCourse.isError ? <Text variant="caption" tone="danger">{assignCourse.error.safeMessage}</Text> : null}
+        </View>
+      </BottomSheet>
 
       <Dialog
         visible={revokeTarget !== null}
@@ -351,4 +486,5 @@ const styles = StyleSheet.create({
   directoryRow: { gap: SPACING.xs },
   trailingStack: { alignItems: 'flex-end', gap: SPACING.xs },
   actionRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: SPACING.sm, flexWrap: 'wrap' },
+  inviteActions: { flexDirection: 'row', gap: SPACING.sm },
 });

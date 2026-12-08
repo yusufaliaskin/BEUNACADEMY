@@ -6,6 +6,7 @@ import type { StudioLessonBlock } from '@/features/studio/data/studioTypes';
 import type { StudioAdminRepository } from '@/features/studio/data/studioAdminRepository';
 import { sanitizeLessonBlocks } from '@/features/learning/domain/lessonContent';
 import { LessonBlockRenderer } from '@/features/learning/ui/LessonBlockRenderer';
+import { LessonVideoField } from '@/features/media/ui/LessonVideoField';
 import {
   Badge,
   Button,
@@ -138,7 +139,7 @@ function parseOptions(value: string): Record<string, unknown>[] {
 }
 
 /** Typed, block-based lesson content editor sharing the learner renderer for preview. */
-export function LessonBlocksEditor({ repo, lessonId }: { repo: StudioAdminRepository; lessonId: string }) {
+export function LessonBlocksEditor({ repo, lessonId, courseId }: { repo: StudioAdminRepository; lessonId: string; courseId: string }) {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: ['studio', 'lesson-editor', lessonId],
@@ -428,6 +429,14 @@ export function LessonBlocksEditor({ repo, lessonId }: { repo: StudioAdminReposi
           ) : null}
           {block.type === 'video' ? (
             <>
+              <LessonVideoField
+                courseId={courseId}
+                lessonId={lessonId}
+                value={stringValue(block.payload, 'uri')}
+                caption={stringValue(block.payload, 'caption') || null}
+                onUriChange={(uri) => update(index, { uri })}
+                onNotice={setMessage}
+              />
               <TextField
                 label="Video URL (https)"
                 value={stringValue(block.payload, 'uri')}

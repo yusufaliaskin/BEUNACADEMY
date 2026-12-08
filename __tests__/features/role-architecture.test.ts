@@ -1,5 +1,6 @@
 import { deriveDisplayName, isValidEmail, normalizeRole, validatePersonName } from '@/features/auth/domain/accountValidation';
 import { canAccessStudio, hasCapability, resolveWorkspaceRoute, ROLE_CAPABILITIES } from '@/features/auth/domain/permissions';
+import { sanitizeProfileUpdate } from '@/features/profile/domain/profileValidation';
 
 describe('three-role product architecture', () => {
   it('maps legacy hosted roles to the product roles without losing staff access', () => {
@@ -41,6 +42,17 @@ describe('three-role product architecture', () => {
     expect(validatePersonName({ firstName: 'Ayşe2', lastName: 'Yılmaz' }).ok).toBe(false);
     expect(validatePersonName({ firstName: 'Ayşe\u0000', lastName: 'Yılmaz' }).ok).toBe(false);
     expect(validatePersonName({ firstName: 'A'.repeat(61), lastName: 'Yılmaz' }).ok).toBe(false);
+  });
+
+  it('accepts Turkish profile names and still blocks privilege fields', () => {
+    const okName = sanitizeProfileUpdate({ firstName: 'Ayşe Nur', lastName: 'Öztürk' });
+    expect(okName.ok).toBe(true);
+    if (okName.ok) {
+      expect(okName.data.firstName).toBe('Ayşe Nur');
+      expect(okName.data.lastName).toBe('Öztürk');
+    }
+    expect(sanitizeProfileUpdate({ firstName: 'Ayşe', lastName: '' }).ok).toBe(false);
+    expect(sanitizeProfileUpdate({ firstName: 'Ayşe', lastName: 'Yılmaz', role: 'admin' }).ok).toBe(false);
   });
 
   it('validates email shape for registration', () => {
