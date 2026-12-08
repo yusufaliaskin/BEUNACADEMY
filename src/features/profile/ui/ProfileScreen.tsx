@@ -401,6 +401,23 @@ export function ProfileScreen({
         </Card>
       ) : null}
 
+      {profile && (profile.firstName === null || profile.lastName === null) ? (
+        <Card style={styles.card} testID="profile-complete-name-card">
+          <Text variant="sectionTitle">Profilini Tamamla</Text>
+          <Text variant="body" tone="secondary">
+            Ad ve soyad bilgisi eksik. Hesabın ve öğrenme geçmişin korunarak tamamlayabilirsin.
+          </Text>
+          <Button
+            label="Ad ve Soyad Ekle"
+            variant="primary"
+            size="md"
+            fullWidth
+            onPress={() => router.push('/profile/complete-name' as never)}
+            testID="profile-complete-name-action"
+          />
+        </Card>
+      ) : null}
+
       {showMenu && accountId ? (
         <Card style={styles.card} testID="profile-learning-summary">
           <Text variant="sectionTitle">Öğrenim Özeti</Text>

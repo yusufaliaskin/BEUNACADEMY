@@ -4,6 +4,17 @@
  * screens without touching every call site.
  */
 export const EN_STRINGS: Readonly<Record<string, string>> = {
+  'Ad ve soyad bilgisi eksik. Hesabın ve öğrenme geçmişin korunarak tamamlayabilirsin.': 'Your first and last name are missing. Complete them while keeping your account and learning history.',
+  'Katılım istatistikleri yüklenemedi.': 'Enrollment statistics could not be loaded.',
+  'Katılım ve Tamamlama': 'Enrollment and Completion',
+  'Arama veya filtreleri değiştirin.': 'Change the search or filters.',
+  'Eğitim': 'Courses',
+  'Kullanıcı': 'User',
+  'Kullanıcı Detayı': 'User Detail',
+  'Kullanıcı Yönetimi': 'User Management',
+  'Kullanıcı bulunamadı': 'No users found',
+  'Roller, hesap durumu ve öğrenme özeti': 'Roles, account status and learning summary',
+  'Yetkiyi Kaldır': 'Revoke Access',
   'Eğitim Ata': 'Assign Course',
   'Eğitim ata': 'Assign course',
   'Eğitmen Profili': 'Instructor Profile',

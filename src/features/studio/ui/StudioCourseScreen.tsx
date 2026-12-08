@@ -101,6 +101,17 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
   const [restoreVersionTarget, setRestoreVersionTarget] = useState<StudioVersion | null>(null);
   const initializedCourseIdRef = useRef<string | null>(null);
 
+  const statsQuery = useQuery({
+    queryKey: ['studio', 'course-stats', courseId],
+    enabled: Boolean(repo && courseId && repo.getCourseStats),
+    staleTime: 60_000,
+    queryFn: async () => {
+      const result = await repo!.getCourseStats!(courseId);
+      if (!result.ok) throw result.error;
+      return result.data;
+    },
+  });
+
   const versionsQuery = useQuery<readonly StudioVersion[], Error>({
     queryKey: ['studio', 'versions', courseId],
     enabled: Boolean(repo && courseId),
@@ -246,6 +257,20 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
           /{course.slug} · v{course.contentVersion} · {detail.data.modules.length} modül · {allLessons.length} ders
         </Text>
       </View>
+
+      {statsQuery.data ? (
+        <Card style={styles.card} testID="studio-course-stats">
+          <StudioSectionHeader title="Katılım ve Tamamlama" />
+          <View style={styles.metaStrip}>
+            <Text variant="caption" tone="secondary">Kayıt: {statsQuery.data.enrollments}</Text>
+            <Text variant="caption" tone="secondary">Tamamlayan: {statsQuery.data.completedEnrollments}</Text>
+            <Text variant="caption" tone="secondary">Ortalama ilerleme: %{statsQuery.data.avgProgressPercent}</Text>
+            <Text variant="caption" tone="secondary">Quiz denemesi: {statsQuery.data.quizAttempts}</Text>
+          </View>
+        </Card>
+      ) : statsQuery.isError ? (
+        <Text variant="caption" tone="muted">Katılım istatistikleri yüklenemedi.</Text>
+      ) : null}
 
       <StudioHorizontalTabs
         options={EDITOR_SECTIONS}

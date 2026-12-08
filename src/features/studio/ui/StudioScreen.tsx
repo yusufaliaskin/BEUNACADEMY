@@ -309,6 +309,14 @@ export function StudioScreen({
                     : null,
                   isAdmin
                     ? {
+                        testID: 'studio-open-users',
+                        label: 'Kullanıcı Yönetimi',
+                        icon: 'people-outline' as IconName,
+                        route: '/studio/users',
+                      }
+                    : null,
+                  isAdmin
+                    ? {
                         testID: 'studio-open-review',
                         label: 'İçerik İncelemesi',
                         icon: 'shield-checkmark-outline' as IconName,
@@ -328,6 +336,18 @@ export function StudioScreen({
                     label: 'Destek Talepleri',
                     icon: 'chatbubbles-outline' as IconName,
                     route: '/studio/support',
+                  },
+                  {
+                    testID: 'studio-open-notifications',
+                    label: 'Bildirimler',
+                    icon: 'notifications-outline' as IconName,
+                    route: '/notifications',
+                  },
+                  {
+                    testID: 'studio-open-profile',
+                    label: 'Profil',
+                    icon: 'person-circle-outline' as IconName,
+                    route: '/profile',
                   },
                 ].filter((item): item is NonNullable<typeof item> => item !== null)
               ).map((item) => (

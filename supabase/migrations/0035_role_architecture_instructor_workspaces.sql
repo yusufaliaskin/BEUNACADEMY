@@ -1027,6 +1027,116 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.admin_list_users(
+  p_search text DEFAULT NULL,
+  p_role text DEFAULT NULL,
+  p_status text DEFAULT NULL,
+  p_limit int DEFAULT 50,
+  p_offset int DEFAULT 0
+)
+RETURNS TABLE (
+  id uuid,
+  email text,
+  display_name text,
+  first_name text,
+  last_name text,
+  role text,
+  account_status text,
+  created_at timestamptz,
+  enrollment_count bigint
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+  SELECT p.id,
+         u.email::text,
+         p.display_name,
+         p.first_name,
+         p.last_name,
+         p.role,
+         p.account_status,
+         p.created_at,
+         (SELECT count(*) FROM public.enrollments e WHERE e.profile_id = p.id)
+  FROM public.profiles p
+  JOIN auth.users u ON u.id = p.id
+  WHERE public.is_admin(auth.uid())
+    AND (p_search IS NULL OR btrim(p_search) = ''
+      OR coalesce(p.display_name, '') ILIKE '%' || btrim(p_search) || '%'
+      OR coalesce(u.email, '') ILIKE '%' || btrim(p_search) || '%'
+      OR coalesce(p.first_name, '') ILIKE '%' || btrim(p_search) || '%'
+      OR coalesce(p.last_name, '') ILIKE '%' || btrim(p_search) || '%')
+    AND (p_role IS NULL OR p_role = '' OR p.role = p_role)
+    AND (p_status IS NULL OR p_status = '' OR p.account_status = p_status)
+  ORDER BY p.created_at DESC
+  LIMIT greatest(1, least(coalesce(p_limit, 50), 100))
+  OFFSET greatest(0, coalesce(p_offset, 0));
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_user_detail(p_profile_id uuid)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+  SELECT jsonb_build_object(
+    'profile', to_jsonb(p),
+    'email', u.email,
+    'last_sign_in_at', u.last_sign_in_at,
+    'enrollments', (SELECT count(*) FROM public.enrollments e WHERE e.profile_id = p.id),
+    'completed_lessons', (SELECT count(*) FROM public.lesson_progress lp WHERE lp.profile_id = p.id AND lp.completed_at IS NOT NULL),
+    'quiz_attempts', (SELECT count(*) FROM public.quiz_attempts qa WHERE qa.profile_id = p.id),
+    'final_attempts', (SELECT count(*) FROM public.final_attempts fa WHERE fa.profile_id = p.id),
+    'owned_courses', (SELECT count(*) FROM public.courses c WHERE c.owner_id = p.id),
+    'assigned_courses', (SELECT count(*) FROM public.course_assignments ca WHERE ca.instructor_id = p.id)
+  )
+  FROM public.profiles p
+  JOIN auth.users u ON u.id = p.id
+  WHERE p.id = p_profile_id AND public.is_admin(auth.uid());
+$$;
+
+CREATE OR REPLACE FUNCTION public.instructor_course_stats(p_course_id text)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_enrollments bigint;
+  v_completed bigint;
+  v_avg_progress numeric;
+  v_quiz_attempts bigint;
+  v_lessons bigint;
+BEGIN
+  IF NOT public.can_edit_course(p_course_id, auth.uid()) THEN
+    RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT count(*) INTO v_enrollments FROM public.enrollments e WHERE e.course_id = p_course_id;
+  SELECT count(*) INTO v_completed FROM public.enrollments e
+    WHERE e.course_id = p_course_id AND e.completed_at IS NOT NULL;
+  SELECT coalesce(avg(lp.progress_percent), 0) INTO v_avg_progress
+    FROM public.lesson_progress lp WHERE lp.course_id = p_course_id;
+  SELECT count(*) INTO v_quiz_attempts
+    FROM public.quiz_attempts qa JOIN public.quizzes q ON q.id = qa.quiz_id
+    WHERE q.course_id = p_course_id;
+  SELECT count(*) INTO v_lessons
+    FROM public.lessons l JOIN public.course_modules m ON m.id = l.module_id
+    WHERE m.course_id = p_course_id;
+
+  RETURN jsonb_build_object(
+    'enrollments', v_enrollments,
+    'completedEnrollments', v_completed,
+    'avgProgressPercent', round(coalesce(v_avg_progress, 0), 1),
+    'quizAttempts', v_quiz_attempts,
+    'lessonCount', v_lessons
+  );
+END;
+$$;
+
 -- ---------------------------------------------------------------------------
 -- 7. Grants
 -- ---------------------------------------------------------------------------
@@ -1045,6 +1155,8 @@ GRANT EXECUTE ON FUNCTION public.admin_assign_course_owner(text, uuid) TO authen
 GRANT EXECUTE ON FUNCTION public.instructor_submit_review(text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_review_course(text, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_list_instructors() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_list_users(text, text, text, int, int) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_user_detail(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_update_instructor_profile(uuid, text, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_assign_course_instructor(text, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_remove_course_instructor(text, uuid) TO authenticated;
@@ -1054,6 +1166,7 @@ GRANT EXECUTE ON FUNCTION public.can_edit_question(text, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.can_edit_final(text, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.can_edit_final_question(text, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.can_edit_project(text, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.instructor_course_stats(text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_course_owner(text, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.can_edit_course(text, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.can_edit_module(text, uuid) TO authenticated;

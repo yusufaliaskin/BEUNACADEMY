@@ -541,6 +541,26 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     }
   }
 
+  async getCourseStats(courseId: string): Promise<Result<{ readonly enrollments: number; readonly completedEnrollments: number; readonly avgProgressPercent: number; readonly quizAttempts: number; readonly lessonCount: number }>> {
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+    const client = clientRes.data;
+    const { epoch, signal } = this.accountScope.captureRequestContext();
+    const roleRes = await this.requireStudioRole(client, epoch, signal);
+    if (!roleRes.ok) return roleRes;
+    const { data, error } = await (client as unknown as LooseRpcClient).rpc('instructor_course_stats', { p_course_id: courseId });
+    if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
+    if (error) return err(mapSupabaseError(error));
+    const payload = (data ?? {}) as Record<string, unknown>;
+    return ok({
+      enrollments: Number(payload.enrollments ?? 0),
+      completedEnrollments: Number(payload.completedEnrollments ?? 0),
+      avgProgressPercent: Number(payload.avgProgressPercent ?? 0),
+      quizAttempts: Number(payload.quizAttempts ?? 0),
+      lessonCount: Number(payload.lessonCount ?? 0),
+    });
+  }
+
   async listReviewQueue(): Promise<Result<readonly StudioReviewItem[]>> {
     const clientRes = this.resolveClient();
     if (!clientRes.ok) return clientRes;

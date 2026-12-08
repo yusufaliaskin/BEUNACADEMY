@@ -32,6 +32,7 @@ export interface StudioAdminRepository {
   setCoursePublished(courseId: CourseId, published: boolean): Promise<Result<CourseSummary>>;
   submitCourseForReview?(courseId: CourseId): Promise<Result<void>>;
   listReviewQueue?(): Promise<Result<readonly StudioReviewItem[]>>;
+  getCourseStats?(courseId: string): Promise<Result<{ readonly enrollments: number; readonly completedEnrollments: number; readonly avgProgressPercent: number; readonly quizAttempts: number; readonly lessonCount: number }>>;
   reviewCourse?(input: { readonly courseId: string; readonly decision: StudioReviewDecision; readonly note?: string | null }): Promise<Result<void>>;
 
   getCourse(courseId: string): Promise<Result<StudioCourseDetail>>;
