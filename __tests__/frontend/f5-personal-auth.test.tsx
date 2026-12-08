@@ -260,7 +260,8 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
       session: null,
     });
 
-    await fireEvent.changeText(screen.getByLabelText('Ad Soyad'), 'Ayşe Yılmaz');
+    await fireEvent.changeText(screen.getByLabelText('Ad'), 'Ayşe');
+    await fireEvent.changeText(screen.getByLabelText('Soyad'), 'Yılmaz');
     await fireEvent.changeText(screen.getByLabelText('E-posta'), 'ayse@example.edu');
     await fireEvent.changeText(screen.getByLabelText('Parola'), 'gizli1234');
     await fireEvent.changeText(screen.getByLabelText('Parola tekrarı'), 'farkli1234');
@@ -279,7 +280,8 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
     await fireEvent(screen.getByLabelText('Parola tekrarı'), 'submitEditing');
     await waitFor(() => expect(signUpMock).toHaveBeenCalledTimes(1));
     expect(signUpMock).toHaveBeenCalledWith({
-      displayName: 'Ayşe Yılmaz',
+      firstName: 'Ayşe',
+      lastName: 'Yılmaz',
       email: 'ayse@example.edu',
       password: 'gizli1234',
       acceptTerms: true,

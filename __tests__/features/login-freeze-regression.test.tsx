@@ -10,7 +10,6 @@ import type { AuthSession } from '@/contracts/models';
 import type { AuthRepository } from '@/contracts/repositories';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { AuthGateProvider, useAuthGate } from '@/providers/AuthGateContext';
-import { isGuestAccessibleRoute } from '@/providers/AuthSceneBoundary';
 import { AppServicesProvider } from '@/providers/AppServicesProvider';
 import { createAppServices } from '@/services/integration/appServices';
 import {
@@ -62,12 +61,11 @@ function createTestSession(userId = 'user-1'): AuthSession {
 }
 
 function AuthStateProbe() {
-  const { status, authState, isGuest, isAuthenticated, session } = useAuthGate();
+  const { status, authState, isAuthenticated, session } = useAuthGate();
   return (
     <View testID="auth-state-probe">
       <Text testID="probe-status">{status}</Text>
       <Text testID="probe-auth-state">{authState}</Text>
-      <Text testID="probe-is-guest">{String(isGuest)}</Text>
       <Text testID="probe-is-authenticated">{String(isAuthenticated)}</Text>
       <Text testID="probe-user-id">{session?.user.id ?? 'none'}</Text>
     </View>
@@ -93,7 +91,7 @@ function createMockAuthRepo(overrides?: Partial<AuthRepository>): AuthRepository
 async function renderLogin(
   ui: React.ReactElement,
   options?: {
-    initialStatus?: 'loading' | 'unauthenticated' | 'guest' | 'authenticated';
+    initialStatus?: 'loading' | 'unauthenticated' | 'authenticated';
     initialSession?: AuthSession | null;
   },
 ) {
@@ -114,7 +112,7 @@ async function renderLogin(
     >
       <ThemeProvider initialPreference="light">
         <AuthGateProvider
-          initialStatus={options?.initialStatus ?? 'guest'}
+          initialStatus={options?.initialStatus ?? 'unauthenticated'}
           initialSession={options?.initialSession ?? null}
         >
           <QueryClientProvider client={queryClient}>
@@ -138,7 +136,7 @@ describe('P0-AUTH Login Freeze Regression Suite', () => {
     }
   });
 
-  it('exits GUEST state cleanly, blocks double-submit, clears loading, and navigates to /(tabs)/home on success', async () => {
+  it('blocks double-submit, clears loading, and navigates to the user workspace on success', async () => {
     let resolveSignIn!: (value: ReturnType<typeof ok<AuthSession>>) => void;
     const signInMock = jest.fn(
       () => new Promise<ReturnType<typeof ok<AuthSession>>>((resolve) => {
@@ -148,13 +146,12 @@ describe('P0-AUTH Login Freeze Regression Suite', () => {
     const repo = createMockAuthRepo({ signInWithPassword: signInMock });
 
     await renderLogin(<LoginScreen authRepo={repo} />, {
-      initialStatus: 'guest',
+      initialStatus: 'unauthenticated',
       initialSession: null,
     });
 
-    expect(screen.getByTestId('probe-is-guest').props.children).toBe('true');
     expect(screen.getByTestId('probe-is-authenticated').props.children).toBe('false');
-    expect(screen.getByTestId('probe-auth-state').props.children).toBe('GUEST');
+    expect(screen.getByTestId('probe-auth-state').props.children).toBe('UNAUTHENTICATED');
 
     await fireEvent.changeText(screen.getByLabelText('E-posta'), 'ogrenci@beun.edu.tr');
     await fireEvent.changeText(screen.getByLabelText('Parola'), 'DogruParola123!');
@@ -177,7 +174,6 @@ describe('P0-AUTH Login Freeze Regression Suite', () => {
       expect(mockReplace).toHaveBeenCalledWith('/(tabs)/home');
     });
 
-    expect(screen.getByTestId('probe-is-guest').props.children).toBe('false');
     expect(screen.getByTestId('probe-is-authenticated').props.children).toBe('true');
     expect(screen.getByTestId('probe-auth-state').props.children).toBe('AUTHENTICATED');
     expect(screen.getByTestId('probe-user-id').props.children).toBe('student-42');
@@ -302,7 +298,7 @@ describe('P0-AUTH Login Freeze Regression Suite', () => {
         }}
       >
         <ThemeProvider initialPreference="light">
-          <AuthGateProvider initialStatus="guest" initialSession={null}>
+          <AuthGateProvider initialStatus="unauthenticated" initialSession={null}>
             <QueryClientProvider client={queryClient}>
               <AppServicesProvider services={services} restoreSessionEnabled>
                 <LoginScreen />
@@ -359,34 +355,6 @@ describe('P0-AUTH Login Freeze Regression Suite', () => {
     expect(mapped.causeCode).toBe('TIMEOUT');
     expect(mapped.retryable).toBe(true);
     expect(mapped.safeMessage).toMatch(/zaman aşımı/i);
-  });
-
-  it('never treats GUEST mode as authenticated and clears guest state when login button switches to guest', async () => {
-    const repo = createMockAuthRepo();
-    await renderLogin(<LoginScreen authRepo={repo} />, {
-      initialStatus: 'unauthenticated',
-      initialSession: null,
-    });
-
-    await fireEvent.press(screen.getByTestId('login-guest-continue'));
-
-    expect(screen.getByTestId('probe-auth-state').props.children).toBe('GUEST');
-    expect(screen.getByTestId('probe-is-guest').props.children).toBe('true');
-    expect(screen.getByTestId('probe-is-authenticated').props.children).toBe('false');
-    expect(screen.getByTestId('probe-user-id').props.children).toBe('none');
-    expect(mockReplace).toHaveBeenCalledWith('/(tabs)/home');
-
-    // Guest accessible shell routes vs strictly protected routes
-    expect(isGuestAccessibleRoute('/profile')).toBe(true);
-    expect(isGuestAccessibleRoute('/(tabs)/my-learning')).toBe(true);
-    expect(isGuestAccessibleRoute('/(tabs)/saved')).toBe(true);
-    expect(isGuestAccessibleRoute('/notifications')).toBe(true);
-    expect(isGuestAccessibleRoute('/settings/about')).toBe(true);
-    expect(isGuestAccessibleRoute('/settings/help')).toBe(true);
-    expect(isGuestAccessibleRoute('/profile/edit')).toBe(false);
-    expect(isGuestAccessibleRoute('/settings/security')).toBe(false);
-    expect(isGuestAccessibleRoute('/lesson/lesson-1')).toBe(false);
-    expect(isGuestAccessibleRoute('/studio')).toBe(false);
   });
 
   it('ignores a late null auth event that lands while sign-in is AUTHENTICATING', async () => {

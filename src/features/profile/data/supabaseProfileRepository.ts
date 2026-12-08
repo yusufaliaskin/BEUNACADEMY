@@ -9,6 +9,7 @@ import { accountAbortedResult, AccountScopeManager, defaultAccountScopeManager }
 import { getSupabaseClient } from '@/services/supabase/client';
 import { createPrivacyRequest } from '@/features/privacy/data/privacyRepository';
 import { mapSupabaseError } from '@/services/supabase/errorMapper';
+import { normalizeRole } from '@/features/auth/domain/accountValidation';
 
 export interface SupabaseProfileRepositoryOptions {
   readonly client?: SupabaseClient<Database>;
@@ -18,7 +19,7 @@ export interface SupabaseProfileRepositoryOptions {
 
 type ProfileRow = {
   id: string; display_name: string | null; username: string | null; avatar_url: string | null;
-  bio: string | null; role: 'user' | 'admin'; onboarding_completed: boolean; revision: number;
+  bio: string | null; role: 'user' | 'instructor' | 'creator' | 'moderator' | 'admin'; onboarding_completed: boolean; revision: number;
   created_at: string; updated_at: string;
 };
 type SettingsRow = {
@@ -45,7 +46,7 @@ const SETTINGS_COLUMNS = 'profile_id,theme_preference,language,timezone,daily_go
 function mapProfile(row: ProfileRow): UserProfile {
   return {
     id: row.id, displayName: row.display_name, username: row.username, avatarId: null,
-    avatarUrl: row.avatar_url, bio: row.bio, role: row.role === 'admin' ? 'admin' : 'user',
+    avatarUrl: row.avatar_url, bio: row.bio, role: normalizeRole(row.role),
     onboardingCompleted: row.onboarding_completed, onboardingStep: 0,
     createdAt: row.created_at, updatedAt: row.updated_at,
   };

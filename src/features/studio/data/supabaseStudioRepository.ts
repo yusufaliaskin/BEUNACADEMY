@@ -33,6 +33,8 @@ import type {
 } from './studioTypes';
 import type { StudioAdminRepository } from './studioAdminRepository';
 
+type LooseRpcClient = { rpc(fn: string, args?: Record<string, unknown>): PromiseLike<{ data: unknown; error: unknown }> };
+
 type StudioRpcDatabase = { public: {
   Tables: Record<never, never>;
   Views: Record<never, never>;
@@ -492,12 +494,12 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
       return err(mapped);
     }
 
-    if (profile?.role !== 'admin') {
+    if (!['admin', 'instructor', 'creator', 'moderator'].includes(profile?.role ?? '')) {
       return err(
         new AppError({
           code: 'FORBIDDEN',
           messageKey: 'studio.roleRequired',
-          safeMessage: 'Studio özellikleri yalnızca yöneticiler içindir.',
+          safeMessage: 'Stüdyo özellikleri eğitmen ve yönetici hesaplarına açıktır.',
           causeCode: '42501',
         }),
       );
@@ -537,6 +539,21 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     }
   }
 
+  async submitCourseForReview(courseId: CourseId): Promise<Result<void>> {
+    const clientRes = this.resolveClient();
+    if (!clientRes.ok) return clientRes;
+    const client = clientRes.data;
+    const { epoch, signal } = this.accountScope.captureRequestContext();
+    const roleRes = await this.requireStudioRole(client, epoch, signal);
+    if (!roleRes.ok) return roleRes;
+    const { error } = await (client as unknown as LooseRpcClient).rpc('instructor_submit_review', {
+      p_course_id: courseId,
+    });
+    if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
+    if (error) return err(mapSupabaseError(error));
+    return ok(undefined);
+  }
+
   async saveCourseDraft(draft: StudioCourseDraft): Promise<Result<CourseSummary>> {
     if (draft.published) {
       return err(new AppError({
@@ -571,7 +588,13 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
       const courses = client.from('courses');
       const query = draft.id
         ? courses.update(fields).eq('id', draft.id)
-        : courses.insert({ ...fields, id: `course-${randomUUID()}`, published: false });
+        : courses.insert({
+            ...fields,
+            id: `course-${randomUUID()}`,
+            published: false,
+            review_status: 'draft',
+            owner_id: roleRes.data,
+          } as never);
       const { data, error } = await query.select('*').abortSignal(signal).maybeSingle();
 
       if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();

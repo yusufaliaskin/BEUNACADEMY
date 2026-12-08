@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import type { ThemePreference, UserId, UserRole } from '@/contracts/models';
+import { canAccessStudio } from '@/features/auth/domain/permissions';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { useProfile } from '@/features/profile/hooks/useProfile';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
@@ -35,7 +36,7 @@ import {
 } from '@/design-system/primitives';
 import { ProfileSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 
-const STUDIO_ALLOWED_ROLES: readonly UserRole[] = ['admin', 'creator', 'moderator'];
+
 
 function chunkItems<T>(items: readonly T[], size: number): T[][] {
   const rows: T[][] = [];
@@ -74,9 +75,8 @@ function providerLabel(provider: string): string {
 }
 
 const ROLE_LABELS: Record<UserRole, string> = {
-  user: 'Öğrenci',
-  creator: 'İçerik Üreticisi',
-  moderator: 'Moderatör',
+  user: 'Kullanıcı',
+  instructor: 'Eğitmen',
   admin: 'Yönetici',
 };
 
@@ -109,7 +109,7 @@ export function ProfileScreen({
   // The local authority exposes session identity, not the remote profile table.
   const profileQuery = useProfile(pRepo, accountId);
   const profile = canAccessPersonalData ? profileQuery.data : undefined;
-  const canAccessStudio = canAccessPersonalData && profile ? STUDIO_ALLOWED_ROLES.includes(profile.role) : false;
+  const canOpenStudio = canAccessPersonalData && canAccessStudio(profile?.role);
   const showMenu = canAccessPersonalData && Boolean(profile);
   const summaryQuery = useQuery({
     queryKey: ['account', accountId ?? 'anonymous', 'profile-learning-summary'],
@@ -200,7 +200,7 @@ export function ProfileScreen({
         subtitle="Hesap, görünüm, öğrenim ve destek"
         onPress={() => router.push('/settings')}
       />
-      {canAccessStudio ? (
+      {canOpenStudio ? (
         <>
           <Divider />
           <ListRow
@@ -250,7 +250,7 @@ export function ProfileScreen({
             <View style={styles.identityCenter}>
               <Text variant="pageTitle" align="center">Devam etmek için giriş yapın</Text>
               <Text variant="body" tone="secondary" align="center">
-                Misafir olarak kursları ve önizlemeleri inceleyebilirsiniz.
+                Profil, ilerleme ve ayarlarınız hesabınıza bağlıdır.
               </Text>
             </View>
             <View style={styles.guestCtaStack}>
@@ -363,7 +363,7 @@ export function ProfileScreen({
           />
           <View style={styles.identityCenter}>
             <Text variant="pageTitle" align="center" testID="profile-display-name">
-              {profile.displayName ?? profile.username ?? 'Öğrenci'}
+              {profile.displayName ?? profile.username ?? 'Kullanıcı'}
             </Text>
             {profile.displayName && profile.username ? (
               <Text variant="caption" tone="secondary" testID="profile-username">@{profile.username}</Text>

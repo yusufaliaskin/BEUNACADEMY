@@ -80,7 +80,6 @@ export function HomeScreen({
   const {
     accountId,
     isAuthenticated,
-    isGuest,
     isBootstrapping,
     canAccessPersonalData,
     isOfflineCached,
@@ -152,7 +151,6 @@ export function HomeScreen({
   const latest = enrolledEntries[0];
   const canShowContinueLearning =
     isAuthenticated &&
-    !isGuest &&
     !isBootstrapping &&
     Boolean(personalAccountId) &&
     canAccessPersonalData;

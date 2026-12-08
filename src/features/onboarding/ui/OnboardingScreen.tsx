@@ -258,16 +258,8 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
           fullWidth
           onPress={handleNext}
         />
-        <Button
-          testID="onboarding-guest"
-          label="Misafir olarak devam et"
-          variant="secondary"
-          size="lg"
-          fullWidth
-          onPress={() => finishOnboarding('/(tabs)/home')}
-        />
         <Text variant="caption" tone="muted" align="center">
-          Misafir olarak kursları ve önizlemeleri inceleyebilirsiniz.
+          Devam etmek için hesabınızla giriş yapın veya yeni hesap oluşturun.
         </Text>
       </View>
     </Screen>

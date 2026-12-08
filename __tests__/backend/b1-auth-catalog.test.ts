@@ -205,12 +205,13 @@ describe('B1 — Auth, PKCE, SecureStore, Account Isolation, Catalog & Enrollmen
         accessPolicyMode: 'open_registration',
       });
       const email = 'student@example.com';
-      expect(await repo.signUp({ email, password: 'password123', displayName: 'Test User', acceptTerms: true }))
+      expect(await repo.signUp({ email, password: 'password123', firstName: 'Test', lastName: 'User', acceptTerms: true }))
         .toEqual({ ok: true, data: { session: null, requiresEmailVerification: true } });
       await repo.resendVerificationEmail(email);
       expect(signUp).toHaveBeenCalledWith({
         email, password: 'password123', options: {
-          emailRedirectTo: ALLOWED_AUTH_CALLBACK_URL, data: { display_name: 'Test User' },
+          emailRedirectTo: ALLOWED_AUTH_CALLBACK_URL,
+          data: { display_name: 'Test User', first_name: 'Test', last_name: 'User' },
         },
       });
       expect(resend).toHaveBeenCalledWith({
@@ -250,7 +251,8 @@ describe('B1 — Auth, PKCE, SecureStore, Account Isolation, Catalog & Enrollmen
       const res = await repo.signUp({
         email: 'student@example.com',
         password: 'StrongPassword123!',
-        displayName: 'Test User',
+        firstName: 'Test',
+        lastName: 'User',
         acceptTerms: true,
       });
 

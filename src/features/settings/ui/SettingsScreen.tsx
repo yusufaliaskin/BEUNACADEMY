@@ -103,7 +103,7 @@ export function SettingsScreen({
           <View style={styles.accountHeaderText}>
             <View style={styles.accountTitleRow}>
               <Text variant="sectionTitle" numberOfLines={1} style={styles.flexShrink} testID="settings-account-name">
-                {profileQuery.data?.displayName ?? profileQuery.data?.username ?? 'Öğrenci'}
+                {profileQuery.data?.displayName ?? profileQuery.data?.username ?? 'Kullanıcı'}
               </Text>
               {profileQuery.data?.role === 'admin' ? <Badge label="Yönetici" tone="accent" /> : null}
             </View>

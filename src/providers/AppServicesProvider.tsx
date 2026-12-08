@@ -91,11 +91,6 @@ export function AppServicesProvider({
           });
           return;
         }
-        // Preserve explicit GUEST mode when a background null snapshot resolves without SIGNED_OUT.
-        if (event !== 'SIGNED_OUT' && getAuthState() === 'GUEST') {
-          setSessionState({ status: 'guest', session: null, authState: 'GUEST' });
-          return;
-        }
         setSessionState({
           status: 'unauthenticated',
           session: null,

@@ -42,7 +42,7 @@ export function UserAvatar({
   );
   const profileQuery = useProfile(repo, activeAccountId);
   const displayName =
-    name ?? profileQuery.data?.displayName ?? profileQuery.data?.username ?? 'Öğrenci';
+    name ?? profileQuery.data?.displayName ?? profileQuery.data?.username ?? 'Kullanıcı';
   const stored = activeAccountId ? (profileQuery.data?.avatarUrl ?? null) : null;
   const isAbsolute = Boolean(stored && /^https?:\/\//i.test(stored));
   const signedQuery = useQuery({

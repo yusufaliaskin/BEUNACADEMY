@@ -14,11 +14,13 @@ import {
   useManagedCourses,
   useSaveStudioDraft,
   useSetCoursePublished,
+  useSubmitCourseForReview,
 } from '@/features/studio/hooks/useStudio';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useWindowSizeClass } from '@/design-system/layout';
+import { canAccessStudio } from '@/features/auth/domain/permissions';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import {
   Badge,
@@ -47,8 +49,6 @@ import {
   StudioStatusBanner,
   type StudioKpiTone,
 } from '@/features/studio/ui/StudioPrimitives';
-
-const STUDIO_ALLOWED_ROLES: readonly UserRole[] = ['admin', 'creator', 'moderator'];
 
 interface KpiItem {
   readonly key: string;
@@ -111,7 +111,8 @@ export function StudioScreen({
   const { isMediumOrLarger, isNarrow } = useWindowSizeClass();
   const { session } = useAuthGate();
   const accountId = accountIdProp !== undefined ? accountIdProp : (session?.user.id ?? null);
-  const isAuthorized = Boolean(role && STUDIO_ALLOWED_ROLES.includes(role));
+  const isAuthorized = canAccessStudio(role);
+  const isAdmin = role === 'admin';
 
   const appServices = useOptionalAppServices();
   const repo = useMemo(
@@ -124,6 +125,7 @@ export function StudioScreen({
   const coursesQuery = useManagedCourses(repo, isAuthorized ? accountId : null);
   const saveDraftMutation = useSaveStudioDraft(repo, accountId);
   const publishMutation = useSetCoursePublished(repo, accountId);
+  const submitReviewMutation = useSubmitCourseForReview(repo, accountId);
 
   const [draftSheetVisible, setDraftSheetVisible] = useState(false);
   const [title, setTitle] = useState('');
@@ -293,19 +295,29 @@ export function StudioScreen({
             >
               {(
                 [
-                  {
-                    testID: 'studio-open-manage',
-                    label: 'Stüdyo Yönetimi',
-                    icon: 'people-outline' as IconName,
-                    route: '/studio/manage',
-                  },
+                  isAdmin
+                    ? {
+                        testID: 'studio-open-manage',
+                        label: 'Stüdyo Yönetimi',
+                        icon: 'people-outline' as IconName,
+                        route: '/studio/manage',
+                      }
+                    : null,
+                  isAdmin
+                    ? {
+                        testID: 'studio-open-instructors',
+                        label: 'Eğitmenler',
+                        icon: 'people-circle-outline' as IconName,
+                        route: '/studio/instructors',
+                      }
+                    : null,
                   {
                     testID: 'studio-open-support',
                     label: 'Destek Talepleri',
                     icon: 'chatbubbles-outline' as IconName,
                     route: '/studio/support',
                   },
-                ] as const
+                ].filter((item): item is NonNullable<typeof item> => item !== null)
               ).map((item) => (
                 <Button
                   key={item.testID}
@@ -466,18 +478,29 @@ export function StudioScreen({
                     }
                   />
                 </View>
-                <IconButton
-                  name={course.published ? 'eye-off-outline' : 'eye-outline'}
-                  accessibilityLabel={
-                    course.published
-                      ? `${course.title} kursunu yayından kaldır`
-                      : `${course.title} kursunu yayınla`
-                  }
-                  variant="surface"
-                  disabled={publishMutation.isPending}
-                  onPress={() => handleTogglePublish(course)}
-                  testID={`studio-publish-toggle-${course.id}`}
-                />
+                {isAdmin ? (
+                  <IconButton
+                    name={course.published ? 'eye-off-outline' : 'eye-outline'}
+                    accessibilityLabel={
+                      course.published
+                        ? `${course.title} kursunu yayından kaldır`
+                        : `${course.title} kursunu yayınla`
+                    }
+                    variant="surface"
+                    disabled={publishMutation.isPending}
+                    onPress={() => handleTogglePublish(course)}
+                    testID={`studio-publish-toggle-${course.id}`}
+                  />
+                ) : (
+                  <IconButton
+                    name="paper-plane-outline"
+                    accessibilityLabel={`${course.title} kursunu incelemeye gönder`}
+                    variant="surface"
+                    disabled={course.published || submitReviewMutation.isPending}
+                    onPress={() => submitReviewMutation.mutate(course.id)}
+                    testID={`studio-submit-review-${course.id}`}
+                  />
+                )}
               </View>
             </View>
           ))}

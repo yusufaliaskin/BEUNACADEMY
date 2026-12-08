@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, Text as NativeText, type ViewProps } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ok } from '@/contracts/errors';
 import type {
   AppNotification,
@@ -30,10 +30,6 @@ import { useNotifications } from '@/features/notifications/hooks/useNotification
 import { usePreferences, useProfile } from '@/features/profile/hooks/useProfile';
 import { useQuiz } from '@/features/assessment/hooks/useAssessment';
 import { HomeScreen } from '@/features/home/ui/HomeScreen';
-import { MyLearningScreen } from '@/features/library/ui/MyLearningScreen';
-import { SavedScreen } from '@/features/library/ui/SavedScreen';
-import { NotificationsScreen } from '@/features/notifications/ui/NotificationsScreen';
-import { EditProfileScreen } from '@/features/profile/ui/EditProfileScreen';
 import { ProfileScreen } from '@/features/profile/ui/ProfileScreen';
 import { AuthGateProvider, useAuthGate, type AuthGateStatus } from '@/providers/AuthGateContext';
 import { AppServicesProvider } from '@/providers/AppServicesProvider';
@@ -390,7 +386,7 @@ async function renderWithAuth(
   return { ...result, queryClient };
 }
 
-describe('Guest Data Isolation & Auth Separation (P0-GUEST & P0-ISOLATION)', () => {
+describe('Unauthenticated data isolation & auth separation (P0-ISOLATION)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -401,7 +397,7 @@ describe('Guest Data Isolation & Auth Separation (P0-GUEST & P0-ISOLATION)', () 
     }
   });
 
-  it('Guest Home never renders "Öğrenmeye Devam Et", 0/15 ders progress cards, or notification icon, and fires ZERO personal queries', async () => {
+  it('Unauthenticated Home never renders "Öğrenmeye Devam Et", 0/15 ders progress cards, or notification icon, and fires ZERO personal queries', async () => {
     const repos = makeRepos({
       activeEntries: [{ course: SAMPLE_COURSE, progress: ACTIVE_PROGRESS, lastLessonTitle: 'İlk Ders' }],
       notifications: [
@@ -540,90 +536,6 @@ describe('Guest Data Isolation & Auth Separation (P0-GUEST & P0-ISOLATION)', () 
     expect(screen.queryByText(/\d+\/\d+ ders/i)).toBeNull();
   });
 
-  it('Guest Profile renders Sign In, Create Account, Theme, Language, About, Privacy/Terms, Support with ZERO personal stats or repo calls', async () => {
-    const repos = makeRepos();
-
-    await renderWithAuth(<ProfileScreen profileRepo={repos.profileRepo} />, {
-      authStatus: 'unauthenticated',
-      session: null,
-    });
-
-    const guestProfile = await screen.findByTestId('profile-guest-view');
-    expect(within(guestProfile).getByTestId('profile-guest-signin')).toBeTruthy();
-    expect(within(guestProfile).getByTestId('profile-guest-register')).toBeTruthy();
-    expect(within(guestProfile).getByTestId('profile-guest-theme-selector')).toBeTruthy();
-    expect(within(guestProfile).getByTestId('profile-guest-language-selector')).toBeTruthy();
-    expect(within(guestProfile).getByTestId('profile-guest-about')).toBeTruthy();
-    expect(within(guestProfile).getByTestId('profile-guest-legal')).toBeTruthy();
-    expect(within(guestProfile).getByTestId('profile-guest-privacy')).toBeTruthy();
-    expect(within(guestProfile).getByTestId('profile-guest-support')).toBeTruthy();
-
-    expect(screen.queryByTestId('profile-learning-summary')).toBeNull();
-    expect(screen.queryByTestId('profile-learning-tools')).toBeNull();
-    expect(screen.queryByTestId('profile-sign-out-row')).toBeNull();
-    expect(screen.queryByText('İçerik Stüdyosu')).toBeNull();
-
-    expect(repos.profileRepo.getProfile).not.toHaveBeenCalled();
-    expect(mockGetLearningStats).not.toHaveBeenCalled();
-    expect(mockGetStudyProgress).not.toHaveBeenCalled();
-
-    await fireEvent.press(screen.getByTestId('profile-guest-signin'));
-    expect(mockPush).toHaveBeenCalledWith('/(auth)/login');
-    await fireEvent.press(screen.getByTestId('profile-guest-register'));
-    expect(mockPush).toHaveBeenCalledWith('/(auth)/register');
-  });
-
-  it('Guest MyLearning, Saved, Notifications, and EditProfile show clean guest prompts and fire ZERO personal queries', async () => {
-    const repos = makeRepos({
-      activeEntries: [{ course: SAMPLE_COURSE, progress: ACTIVE_PROGRESS, lastLessonTitle: 'İlk Ders' }],
-      bookmarks: [
-        {
-          id: 'bm-1',
-          profileId: 'user-a',
-          itemType: 'course',
-          itemId: 'course-1',
-          bookmarked: true,
-          revision: 1,
-          updatedAt: '2026-12-01T00:00:00Z',
-        },
-      ],
-    });
-
-    const myLearning = await renderWithAuth(<MyLearningScreen catalogRepo={repos.catalogRepo} />, {
-      authStatus: 'unauthenticated',
-      session: null,
-    });
-    expect(screen.getByTestId('my-learning-guest-state')).toBeTruthy();
-    expect(screen.queryByTestId('my-learning-segment')).toBeNull();
-    expect(repos.catalogRepo.listLearnerCourses).not.toHaveBeenCalled();
-    await myLearning.unmount();
-
-    const saved = await renderWithAuth(
-      <SavedScreen catalogRepo={repos.catalogRepo} bookmarkRepo={repos.bookmarkRepo} />,
-      { authStatus: 'unauthenticated', session: null },
-    );
-    expect(screen.getByTestId('saved-guest-state')).toBeTruthy();
-    expect(repos.bookmarkRepo.listBookmarks).not.toHaveBeenCalled();
-    expect(repos.catalogRepo.listCourses).not.toHaveBeenCalled();
-    await saved.unmount();
-
-    const notifications = await renderWithAuth(
-      <NotificationsScreen notificationRepo={repos.notificationRepo} />,
-      { authStatus: 'unauthenticated', session: null },
-    );
-    expect(screen.getByTestId('notifications-guest-state')).toBeTruthy();
-    expect(repos.notificationRepo.listNotifications).not.toHaveBeenCalled();
-    expect(mockListAnnouncements).not.toHaveBeenCalled();
-    await notifications.unmount();
-
-    await renderWithAuth(<EditProfileScreen profileRepo={repos.profileRepo} />, {
-      authStatus: 'unauthenticated',
-      session: null,
-    });
-    expect(screen.getByTestId('edit-profile-guest-state')).toBeTruthy();
-    expect(repos.profileRepo.getProfile).not.toHaveBeenCalled();
-  });
-
   it('Personal TanStack Query hooks fire ZERO repository requests when unauthenticated', async () => {
     const repos = makeRepos();
 
@@ -656,7 +568,7 @@ describe('Guest Data Isolation & Auth Separation (P0-GUEST & P0-ISOLATION)', () 
     expect(repos.notificationRepo.listNotifications).not.toHaveBeenCalled();
   });
 
-  it('Transition User A -> Logout -> Guest immediately removes all User A data from Home and Profile', async () => {
+  it('Transition User A -> Logout immediately removes all User A data from Home and Profile', async () => {
     const repos = makeRepos({
       activeEntries: [{ course: SAMPLE_COURSE, progress: ACTIVE_PROGRESS, lastLessonTitle: 'İlk Ders' }],
       notifications: [
@@ -729,39 +641,4 @@ describe('Guest Data Isolation & Auth Separation (P0-GUEST & P0-ISOLATION)', () 
     expect(screen.queryByTestId('profile-learning-summary')).toBeNull();
   });
 
-  it('enterGuestMode() clears authenticated state and renders clean Guest Home without Continue Learning', async () => {
-    const repos = makeRepos({
-      activeEntries: [{ course: SAMPLE_COURSE, progress: ACTIVE_PROGRESS, lastLessonTitle: 'İlk Ders' }],
-    });
-
-    function GuestModeHarness() {
-      const { enterGuestMode } = useAuthGate();
-      return (
-        <>
-          <HomeScreen
-            catalogRepo={repos.catalogRepo}
-            publicCatalogRepo={repos.publicCatalogRepo}
-            bookmarkRepo={repos.bookmarkRepo}
-            profileRepo={repos.profileRepo}
-          />
-          <Pressable testID="trigger-enter-guest" onPress={enterGuestMode}>
-            <NativeText>Enter Guest</NativeText>
-          </Pressable>
-        </>
-      );
-    }
-
-    await renderWithAuth(<GuestModeHarness />, {
-      authStatus: 'authenticated',
-      session: USER_A_SESSION,
-    });
-
-    await waitFor(() => expect(screen.getByText('Öğrenmeye Devam Et')).toBeTruthy());
-    await fireEvent.press(screen.getByTestId('trigger-enter-guest'));
-
-    await waitFor(() => expect(screen.getByTestId('home-guest-discovery')).toBeTruthy());
-    expect(screen.queryByText('Öğrenmeye Devam Et')).toBeNull();
-    expect(screen.queryByText('0/15 ders')).toBeNull();
-    expect(screen.queryByTestId('home-notifications-button')).toBeNull();
-  });
 });

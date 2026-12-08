@@ -742,7 +742,7 @@ export function LessonBlocksEditor({ repo, lessonId }: { repo: StudioAdminReposi
 
       {preview ? (
         <StudioSubCard style={styles.stack} testID="lesson-blocks-preview-pane">
-          <StudioSectionHeader title="Öğrenci Görünümü" />
+          <StudioSectionHeader title="Kullanıcı Görünümü" />
           {previewBlocks.length === 0 ? (
             <Text variant="caption" tone="secondary">
               Önizlenecek geçerli blok yok.

@@ -16,3 +16,22 @@
 - Secrets: `.env.local` ignored; keystores/APK/AAB ignored; no service-role key or FCM private key
   in the bundle. Production signing is still pending approval.
 - Known external limits: hosted leaked-password protection (plan), Firebase push credentials.
+
+
+## Role authorization and instructor ownership (prepared, 2026-12-08)
+
+- Public registration always creates `role='user'`; the client cannot self-assign instructor or
+  admin. `guard_profile_role` blocks role changes from client roles, and the new admin RPCs verify
+  `is_admin(auth.uid())` server-side and require `account_status='active'`.
+- `is_content_manager` includes instructors but grants no global write: course/module/lesson/block/
+  asset policies are scoped by `owner_id` / parent-course ownership (`can_edit_course`,
+  `can_edit_module`, `can_edit_lesson`). Admins retain full write.
+- Publishing is admin-only (`guard_course_publish` trigger + `admin_review_course`); instructors may
+  only set `review_status='submitted'` for their own unpublished course.
+- Role changes, status changes, ownership assignment, review decisions and invitation sends write
+  `audit_events` (admin-read only).
+- Invitation delivery uses a Deno Edge Function with the service-role key held only in the function
+  environment; the mobile app never receives it. The function is not deployed and requires approval.
+- Foreign keys, partial unique indexes (`pending` invitation per email) and ownership indexes were
+  added additively. Migration 0035 is not applied; all client-side guards remain defense-in-depth,
+  not a substitute for RLS.

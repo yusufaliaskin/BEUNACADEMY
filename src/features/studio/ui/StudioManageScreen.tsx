@@ -48,7 +48,7 @@ import {
 type ManageTab = 'students' | 'announcements' | 'paths' | 'projects' | 'reports' | 'audit';
 
 const TABS: readonly StudioHorizontalTabOption<ManageTab>[] = [
-  { value: 'students', label: 'Öğrenciler', icon: 'people-outline', testID: 'studio-tab-students' },
+  { value: 'students', label: 'Kullanıcılar', icon: 'people-outline', testID: 'studio-tab-students' },
   { value: 'announcements', label: 'Duyurular', icon: 'megaphone-outline', testID: 'studio-tab-announcements' },
   { value: 'paths', label: 'Yollar', icon: 'map-outline', testID: 'studio-tab-paths' },
   { value: 'projects', label: 'Projeler', icon: 'hammer-outline', testID: 'studio-tab-projects' },
@@ -63,7 +63,7 @@ function formatDate(value: string | null): string {
 }
 
 function audienceLabel(audience: StudioAnnouncement['audience']): string {
-  if (audience === 'students') return 'Öğrenciler';
+  if (audience === 'students') return 'Kullanıcılar';
   if (audience === 'admins') return 'Yöneticiler';
   return 'Tümü';
 }
@@ -467,7 +467,7 @@ export function StudioManageScreen() {
           <View style={styles.section}>
             <SearchField
               placeholder="Ad veya e-posta ara"
-              accessibilityLabel="Öğrenci ara"
+              accessibilityLabel="Kullanıcı ara"
               value={studentQuery}
               onChangeText={(value) => {
                 setStudentQuery(value);
@@ -518,7 +518,7 @@ export function StudioManageScreen() {
                         subtitle={`${student.email} · ${student.enrollments} kurs · ${student.completedLessons} tamamlanan ders`}
                         trailing={
                           <Badge
-                            label={student.role === 'admin' ? 'Yönetici' : 'Öğrenci'}
+                            label={student.role === 'admin' ? 'Yönetici' : student.role === 'instructor' ? 'Eğitmen' : 'Kullanıcı'}
                             tone={student.role === 'admin' ? 'info' : 'neutral'}
                           />
                         }
@@ -541,7 +541,7 @@ export function StudioManageScreen() {
             })()}
           </View>
         ) : (
-          <EmptyState title="Öğrenci yok" description="Kayıtlı öğrenci bulunmuyor." icon="people-outline" />
+          <EmptyState title="Kullanıcı yok" description="Kayıtlı kullanıcı bulunmuyor." icon="people-outline" />
         )
       ) : null}
 
@@ -550,7 +550,7 @@ export function StudioManageScreen() {
           <Card style={styles.card}>
             <StudioSectionHeader
               title="Yeni Duyuru"
-              subtitle="Öğrencilere veya yöneticilere duyuru yayınlayın."
+              subtitle="Kullanıcılara veya yöneticilere duyuru yayınlayın."
             />
             <View style={styles.form}>
               <TextField
@@ -576,7 +576,7 @@ export function StudioManageScreen() {
                 <Segment
                   options={[
                     { value: 'all', label: 'Tümü' },
-                    { value: 'students', label: 'Öğrenciler' },
+                    { value: 'students', label: 'Kullanıcılar' },
                     { value: 'admins', label: 'Yöneticiler' },
                   ]}
                   value={announcementAudience}

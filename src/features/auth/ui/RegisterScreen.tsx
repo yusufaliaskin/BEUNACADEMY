@@ -18,6 +18,8 @@ import { RADIUS, SPACING } from '@/design-system/tokens';
 import { SocialAuthButtons } from './SocialAuthButtons';
 import { AuthLayout, AuthNotice } from './AuthLayout';
 import { acceptLegalDocuments, listPublishedLegalDocuments, markPendingLegalAcceptance } from '@/features/legal/data/legalRepository';
+import { validatePersonName, type PersonNameErrors } from '@/features/auth/domain/accountValidation';
+import { resolveWorkspaceRoute } from '@/features/auth/domain/permissions';
 import {
   Button,
   Checkbox,
@@ -60,7 +62,9 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
   );
   const signUpMutation = useSignUp(repo);
 
-  const [displayName, setDisplayName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [nameErrors, setNameErrors] = useState<PersonNameErrors>({});
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -120,7 +124,8 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
   const passwordConfirmationError =
     confirmPasswordError ?? (passwordMismatch ? 'Parolalar eşleşmiyor.' : null);
   const isFormIncomplete =
-    !displayName.trim() ||
+    !firstName.trim() ||
+    !lastName.trim() ||
     !email.trim() ||
     !password ||
     !confirmPassword ||
@@ -139,6 +144,10 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
     setFormError(null);
     setConfirmPasswordError(null);
 
+    const name = validatePersonName({ firstName, lastName });
+    setNameErrors(name.errors);
+    if (!name.ok) return;
+
     if (!confirmPassword) {
       setConfirmPasswordError('Parola tekrarını girin.');
       return;
@@ -151,7 +160,8 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
     submitLockRef.current = true;
     try {
       const outcome = await signUpMutation.mutateAsync({
-        displayName: displayName.trim(),
+        firstName: name.firstName,
+        lastName: name.lastName,
         email: email.trim(),
         password,
         acceptTerms,
@@ -209,8 +219,12 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
                 setSessionState,
                 setRestoreError,
                 appServices ? (accountId) => appServices.transitionAccount(accountId) : undefined,
-              ).then(() => {
-                router.replace((consumePendingProtectedPath() ?? '/(tabs)/home') as Href);
+              ).then(async () => {
+                const profile = appServices
+                  ? await appServices.profile.getProfile().catch(() => null)
+                  : null;
+                const role = profile?.ok ? profile.data.role : pendingSession.role;
+                router.replace((consumePendingProtectedPath() ?? resolveWorkspaceRoute(role)) as Href);
               });
             }}
             testID="register-success-continue"
@@ -273,13 +287,31 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
           ) : null}
 
           <TextField
-            label="Ad Soyad"
-            accessibilityLabel="Ad Soyad"
-            placeholder="Adınız ve soyadınız"
-            value={displayName}
-            onChangeText={setDisplayName}
-            autoComplete="name"
-            textContentType="name"
+            label="Ad"
+            accessibilityLabel="Ad"
+            placeholder="Adınız"
+            value={firstName}
+            onChangeText={(value) => {
+              setFirstName(value);
+              setNameErrors((prev) => ({ ...prev, firstName: undefined }));
+            }}
+            error={nameErrors.firstName}
+            autoComplete="given-name"
+            textContentType="givenName"
+            returnKeyType="next"
+          />
+          <TextField
+            label="Soyad"
+            accessibilityLabel="Soyad"
+            placeholder="Soyadınız"
+            value={lastName}
+            onChangeText={(value) => {
+              setLastName(value);
+              setNameErrors((prev) => ({ ...prev, lastName: undefined }));
+            }}
+            error={nameErrors.lastName}
+            autoComplete="family-name"
+            textContentType="familyName"
             returnKeyType="next"
           />
           <TextField

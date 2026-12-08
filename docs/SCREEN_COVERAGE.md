@@ -110,3 +110,19 @@ Expo Web (390×844, Playwright + axe-core) rendered 7 routes × light/dark = 14 
 | `studio/index` | admin screen | NOT_RUN_DEVICE |
 | `studio/manage` | admin screen | NOT_RUN_DEVICE |
 | `studio/support` | admin screen | NOT_RUN_DEVICE |
+
+
+## 2026-12-08 role/workspace coverage record (Expo Web helper; device NOT_RUN_DEVICE)
+
+| Route / surface | Role | Web render | Evidence | Status |
+|---|---|---|---|---|
+| `/login` | guest→auth | Light | `artifacts/verification/web-role-smoke/login-light.png` | `WEB_LIVE_RENDER_PASS` (guest CTA absent) |
+| `/register` | guest→auth | Light | `register-light.png` | `WEB_LIVE_RENDER_PASS` (Ad/Soyad, no role selector) |
+| `/home` without session | unauthenticated | Light | `protected-home-unauthenticated.png` | guarded (no guest browse) |
+| `/home` | user (QA fixture) | Dark | `student-home.png` | `WEB_LIVE_RENDER_PASS` |
+| `/studio` | admin (QA) | Dark | `admin-studio.png` | `WEB_LIVE_RENDER_PASS` |
+| `/studio/instructors` | admin (QA) | Dark | `admin-instructors.png` | route `PASS`; directory data `BLOCKED_EXTERNAL` until migration 0035 |
+| Instructor workspace `/studio` | instructor | — | repository/layout guards + unit tests | `SOURCE_PASS`; live instructor fixture `NOT_RUN` |
+| Review/publish split | instructor vs admin | — | `useSubmitCourseForReview`, publish trigger in 0035 | `SOURCE_PASS`; DB trigger not applied |
+
+Smoke runner: `PW_PATH=<playwright> node scripts/e2e/role-architecture-smoke.cjs` → `artifacts/verification/web-role-smoke/role-smoke.json`. Expo Web ≠ native proof; Android remains `NOT_RUN_DEVICE`.

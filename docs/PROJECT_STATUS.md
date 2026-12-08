@@ -80,3 +80,20 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 5
 
 1. Device connection for physical Android native gates (`NOT_RUN_DEVICE`).
 2. User approvals: hosted `push_devices` migration, Firebase/EAS credentials, production keystore, public release.
+
+
+## 2026-12-08 role architecture implementation (source + web, APK frozen)
+
+Product roles are now **Kullanıcı / Eğitmen / Yönetici** (`user | instructor | admin`) with a central capability contract (`src/features/auth/domain/permissions.ts`). Legacy hosted values `creator`/`moderator` map to `instructor` in the client (`normalizeRole`) so no destructive data rewrite was needed.
+
+- **Guest mode removed from runtime:** `AuthGateStatus` is `loading | unauthenticated | authenticated`; `GUEST`, `isGuest`, `enterGuestMode`, guest CTAs (login, onboarding, session-expired), guest browse bypass and guest query-scope branches were deleted. Only `/legal/*` remains readable during registration consent; every product route renders `Giriş gerekli` or redirects to login.
+- **Registration:** split `Ad` / `Soyad` fields with Unicode/Turkish-safe validation; no role selector. Auth metadata carries `first_name`, `last_name`, `display_name`.
+- **Role routing:** session + backend profile role decide the workspace (`/studio` for instructor/admin, `/(tabs)/home` for user); entry router and login/register/MFA/provider flows share `resolveWorkspaceRoute`.
+- **Instructor workspace:** studio layout and repository now accept instructor/admin (`canAccessStudio`). Draft creation stamps `owner_id` + `review_status='draft'`; instructors submit for review instead of publishing.
+- **Admin instructor management:** `/studio/instructors` screen with promote-by-email, invitations, suspend/activate, revoke (audit-logged RPCs). Email delivery Edge Function source is present but **not deployed**.
+- **Database (prepared, NOT applied):** `supabase/migrations/0035_role_architecture_instructor_workspaces.sql` adds names/account status, instructor role value, course ownership + review workflow, ownership-scoped RLS for courses/modules/lessons/blocks/assets, audit events, invitations and admin RPCs. Hosted application requires explicit user approval.
+- **Expo Web smoke (`scripts/e2e/role-architecture-smoke.cjs`, helper only):** login has no guest CTA, registration shows split names and no role selector, `/home` without session is guarded, QA student lands on `/home`, QA admin lands on `/studio`, `/studio/instructors` renders. 0 console errors, 0 unexpected failed requests. `instructor_invitations` + `admin_list_instructors` return 404 until migration 0035 is approved/applied — recorded `BLOCKED_EXTERNAL`, not a product defect.
+- **Gates after source changes:** `tsc` 0; Jest **93/93 suites, 567/567 tests PASS**; ESLint 0 errors.
+- **Artifact freeze respected:** no APK build, no versionCode change (stays 8), no push, no GitHub release.
+
+Pending approvals: hosted migration 0035, Edge Function deployment (`admin-invite-instructor` + secrets), physical Android device (`NOT_RUN_DEVICE`).

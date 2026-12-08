@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthGate } from '@/providers/AuthGateContext';
+import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { resolveWorkspaceRoute } from '@/features/auth/domain/permissions';
 import { useTheme } from '@/providers/ThemeProvider';
 import {
   getOnboardingCompletedSync,
@@ -20,6 +22,7 @@ export interface IndexScreenProps {
  */
 export default function IndexScreen({ onboardingCompleted = false }: IndexScreenProps) {
   const { status, restoreError, retrySessionRestore } = useAuthGate();
+  const services = useOptionalAppServices();
   const { colors } = useTheme();
   const router = useRouter();
   const hasNavigatedRef = useRef(false);
@@ -51,12 +54,16 @@ export default function IndexScreen({ onboardingCompleted = false }: IndexScreen
     hasNavigatedRef.current = true;
 
     if (status === 'authenticated') {
-      router.replace('/(tabs)/home');
+      void (async () => {
+        const profile = services?.profile?.getProfile ? await services.profile.getProfile().catch(() => null) : null;
+        const role = profile?.ok ? profile.data.role : null;
+        router.replace(resolveWorkspaceRoute(role) as never);
+      })();
       return;
     }
 
     router.replace(completed ? '/(auth)/login' : '/(auth)/onboarding');
-  }, [completed, restoreError, router, status]);
+  }, [completed, restoreError, router, services, status]);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.canvas }]} testID="splash-auth-gate">

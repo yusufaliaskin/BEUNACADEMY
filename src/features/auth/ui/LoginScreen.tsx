@@ -9,6 +9,7 @@ import { useSignIn } from '@/features/auth/hooks/useAuth';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { publishAuthenticatedSession, useAuthGate } from '@/providers/AuthGateContext';
 import { consumePendingProtectedPath } from '@/providers/AuthSceneBoundary';
+import { resolveWorkspaceRoute } from '@/features/auth/domain/permissions';
 import { useTheme } from '@/providers/ThemeProvider';
 import { markOnboardingCompleted } from '@/features/onboarding/onboardingStorage';
 import { RADIUS, SPACING } from '@/design-system/tokens';
@@ -31,7 +32,7 @@ export interface LoginScreenProps {
 export function LoginScreen({ authRepo }: LoginScreenProps) {
   const router = useRouter();
   const { colors } = useTheme();
-  const { isGuest, setSessionState, setAuthState, enterGuestMode, setRestoreError } = useAuthGate();
+  const { setSessionState, setAuthState, setRestoreError } = useAuthGate();
   const appServices = useOptionalAppServices();
   const repo = useMemo(() => authRepo ?? appServices?.auth ?? new SupabaseAuthRepository(), [authRepo, appServices]);
   const signInMutation = useSignIn(repo);
@@ -69,16 +70,26 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
   });
   const providers = listProviders ? providerQuery.data : undefined;
 
+  const destinationAfterAuth = async (sessionRole?: 'user' | 'instructor' | 'admin') => {
+    const pending = consumePendingProtectedPath();
+    if (pending) return pending as Href;
+    let role = sessionRole;
+    if (!role && appServices) {
+      const profile = await appServices.profile.getProfile().catch(() => null);
+      if (profile?.ok) role = profile.data.role;
+    }
+    return resolveWorkspaceRoute(role) as Href;
+  };
+
   const handleProviderSignIn = async (provider: AuthProviderId) => {
     if (providerPending || isSigningIn || !repo.signInWithProvider) return;
-    const wasGuest = isGuest;
     setFormError(null);
     setProviderPending(provider);
     setAuthState('AUTHENTICATING');
     try {
       const result = await repo.signInWithProvider(provider);
       if (!result.ok) {
-        setAuthState(wasGuest ? 'GUEST' : 'UNAUTHENTICATED');
+        setAuthState('UNAUTHENTICATED');
         if (isMountedRef.current) {
           setFormError(result.error.safeMessage);
           setProviderPending(null);
@@ -94,12 +105,12 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
         );
         void markOnboardingCompleted();
         if (isMountedRef.current) setProviderPending(null);
-        router.replace((consumePendingProtectedPath() ?? '/(tabs)/home') as Href);
+        router.replace(await destinationAfterAuth(result.data.role));
         return;
       }
       // Web: the browser navigates to the provider; pending stays until unmount.
     } catch (error) {
-      setAuthState(wasGuest ? 'GUEST' : 'UNAUTHENTICATED');
+      setAuthState('UNAUTHENTICATED');
       const safeMessage =
         error && typeof error === 'object' && 'safeMessage' in error
           ? String((error as { safeMessage: string }).safeMessage)
@@ -121,7 +132,6 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
       return;
     }
 
-    const wasGuest = isGuest;
     submitLockRef.current = true;
     setSubmitting(true);
     setAuthState('AUTHENTICATING');
@@ -146,9 +156,9 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
         appServices ? (accountId) => appServices.transitionAccount(accountId) : undefined,
       );
       void markOnboardingCompleted();
-      router.replace((consumePendingProtectedPath() ?? '/(tabs)/home') as Href);
+      router.replace(await destinationAfterAuth(session.role));
     } catch (error) {
-      setAuthState(wasGuest ? 'GUEST' : 'UNAUTHENTICATED');
+      setAuthState('UNAUTHENTICATED');
       const safeMessage =
         error && typeof error === 'object' && 'safeMessage' in error
           ? String((error as { safeMessage: string }).safeMessage)
@@ -182,7 +192,7 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
         appServices ? (accountId) => appServices.transitionAccount(accountId) : undefined,
       );
       void markOnboardingCompleted();
-      router.replace((consumePendingProtectedPath() ?? '/(tabs)/home') as Href);
+      router.replace(await destinationAfterAuth(result.data.role));
     } catch (error) {
       const safeMessage =
         error && typeof error === 'object' && 'safeMessage' in error
@@ -288,19 +298,6 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
           </Pressable>
         </View>
 
-        <Button
-          testID="login-guest-continue"
-          label="Misafir olarak devam et"
-          variant="ghost"
-          size="md"
-          fullWidth
-          disabled={isSigningIn}
-          onPress={() => {
-            enterGuestMode();
-            void markOnboardingCompleted();
-            router.replace('/(tabs)/home');
-          }}
-        />
       </AuthLayout>
 
       <BottomSheet

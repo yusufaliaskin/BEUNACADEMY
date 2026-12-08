@@ -22,6 +22,7 @@ import { clearCachedSession, readCachedSession, writeCachedSession } from '@/ser
 import { authCallbackUrl, PkceReplayTracker, validateAuthRedirectUrl, validatePkceCallback } from '@/services/auth/pkce';
 import { getSupabaseClient } from '@/services/supabase/client';
 import { createTimedFetch } from '@/services/supabase/timedFetch';
+import { deriveDisplayName, isValidEmail, validatePersonName } from '@/features/auth/domain/accountValidation';
 import { revokePushRegistration } from '@/services/device/pushRegistration';
 import { clearWidgetsForSignedOut } from '@/services/device/widgetSync';
 import {
@@ -367,13 +368,15 @@ export class SupabaseAuthRepository implements AuthRepository {
     }
 
     const email = input.email.trim().toLowerCase();
-    const displayName = input.displayName.trim();
-    if (!email || !input.password || input.password.length < 8 || !displayName) {
+    const name = validatePersonName({ firstName: input.firstName, lastName: input.lastName });
+    const displayName = deriveDisplayName(name.firstName, name.lastName);
+    if (!isValidEmail(email) || !input.password || input.password.length < 8 || !name.ok) {
       return err(
         new AppError({
           code: 'VALIDATION',
           messageKey: 'auth.invalidSignUpInput',
-          safeMessage: 'Geçerli bir e-posta, ad soyad ve en az 8 karakterli parola girin.',
+          safeMessage: name.errors.firstName ?? name.errors.lastName ??
+            'Geçerli bir e-posta, ad, soyad ve en az 8 karakterli parola girin.',
           causeCode: 'SIGNUP_VALIDATION',
         }),
       );
@@ -420,7 +423,11 @@ export class SupabaseAuthRepository implements AuthRepository {
         email,
         password: input.password,
         options: {
-          data: { display_name: displayName },
+          data: {
+            display_name: displayName,
+            first_name: name.firstName,
+            last_name: name.lastName,
+          },
           emailRedirectTo: authCallbackUrl(getBrowserOrigin()),
         },
       });

@@ -1,19 +1,19 @@
-import { isPublicCatalogBrowseRoute } from '@/providers/AuthSceneBoundary';
+import { isPublicUnauthenticatedRoute } from '@/providers/AuthSceneBoundary';
 
-describe('guest public catalog routes', () => {
-  it('allows catalog, category index, preview and curriculum routes', () => {
-    expect(isPublicCatalogBrowseRoute('/home')).toBe(true);
-    expect(isPublicCatalogBrowseRoute('/(tabs)/explore')).toBe(true);
-    expect(isPublicCatalogBrowseRoute('/categories')).toBe(true);
-    expect(isPublicCatalogBrowseRoute('/course/python-temelleri')).toBe(true);
-    expect(isPublicCatalogBrowseRoute('/course/python-temelleri/curriculum')).toBe(true);
-    expect(isPublicCatalogBrowseRoute('/course-preview/python-temelleri')).toBe(true);
+describe('login-required public route policy', () => {
+  it('keeps legal consent documents reachable during registration', () => {
+    expect(isPublicUnauthenticatedRoute('/legal')).toBe(true);
+    expect(isPublicUnauthenticatedRoute('/legal/kullanim-kosullari')).toBe(true);
   });
 
-  it('keeps protected and unsafe routes behind the auth gate', () => {
-    expect(isPublicCatalogBrowseRoute('/lesson/lesson-1')).toBe(false);
-    expect(isPublicCatalogBrowseRoute('/(tabs)/my-learning')).toBe(false);
-    expect(isPublicCatalogBrowseRoute('/quiz/quiz-1')).toBe(false);
-    expect(isPublicCatalogBrowseRoute('/course-preview/../admin')).toBe(false);
+  it('keeps every product surface behind the auth gate', () => {
+    expect(isPublicUnauthenticatedRoute('/home')).toBe(false);
+    expect(isPublicUnauthenticatedRoute('/(tabs)/explore')).toBe(false);
+    expect(isPublicUnauthenticatedRoute('/categories')).toBe(false);
+    expect(isPublicUnauthenticatedRoute('/course/python-temelleri')).toBe(false);
+    expect(isPublicUnauthenticatedRoute('/course-preview/python-temelleri')).toBe(false);
+    expect(isPublicUnauthenticatedRoute('/lesson/lesson-1')).toBe(false);
+    expect(isPublicUnauthenticatedRoute('/(tabs)/my-learning')).toBe(false);
+    expect(isPublicUnauthenticatedRoute('/quiz/quiz-1')).toBe(false);
   });
 });

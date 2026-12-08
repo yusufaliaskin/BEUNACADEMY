@@ -4,7 +4,6 @@ import { usePathname, useRouter } from 'expo-router';
 import { Button, Screen, Text } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
 import { useAuthGate } from '@/providers/AuthGateContext';
-import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 
 const PUBLIC_ROOT_SCENES = new Set(['index', '(auth)', 'session-expired']);
 let pendingProtectedPath: string | null = null;
@@ -28,33 +27,18 @@ export function rememberPendingProtectedPath(path: string): void {
   pendingProtectedPath = isSafeInternalPath(path) ? path : null;
 }
 
-const GUEST_SHELL_ROUTES = new Set([
-  '/profile',
-  '/my-learning',
-  '/saved',
-  '/notifications',
-  '/settings/about',
-  '/settings/legal',
-  '/settings/privacy',
-  '/settings/support',
-  '/settings/help',
-]);
-
-export function isPublicCatalogBrowseRoute(pathname: string): boolean {
+/** Legal documents stay readable during registration consent. Everything else requires a session. */
+export function isPublicUnauthenticatedRoute(pathname: string): boolean {
   const path = pathname.replace(/^\/(?:\([^/]+\)\/)?/, '/').replace(/\/$/, '') || '/';
-  return path === '/home' || path === '/explore' || path === '/search' || path === '/categories' ||
-    path === '/legal' || /^\/legal\/[A-Za-z0-9-]+$/.test(path) ||
-    /^\/category\/[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(path) ||
-    /^\/course\/[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(path) ||
-    /^\/course\/[a-z0-9]+(?:-[a-z0-9]+)*\/curriculum$/i.test(path) ||
-    /^\/course-preview\/[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(path);
+  return path === '/legal' || /^\/legal\/[A-Za-z0-9-]+$/.test(path);
 }
 
-/** Routes that render dedicated Guest Mode surfaces without requiring an authenticated session. */
+/**
+ * @deprecated Guest browsing was removed; only consent legal documents remain public.
+ * Keep the export so legacy callers compile while they migrate to `isPublicUnauthenticatedRoute`.
+ */
 export function isGuestAccessibleRoute(pathname: string): boolean {
-  if (isPublicCatalogBrowseRoute(pathname)) return true;
-  const path = pathname.replace(/^\/(?:\([^/]+\)\/)?/, '/').replace(/\/$/, '') || '/';
-  return GUEST_SHELL_ROUTES.has(path);
+  return isPublicUnauthenticatedRoute(pathname);
 }
 
 interface AuthSceneLayoutProps {
@@ -64,14 +48,13 @@ interface AuthSceneLayoutProps {
 
 /** Keeps the navigator route mounted but never renders a protected scene before its account runtime is ready. */
 export function AuthSceneLayout({ route, children }: AuthSceneLayoutProps) {
-  const { status, session, isAuthenticated, isGuest, restoreError, retrySessionRestore } = useAuthGate();
-  const services = useOptionalAppServices();
+  const { status, isAuthenticated, restoreError, retrySessionRestore } = useAuthGate();
   const router = useRouter();
   const pathname = usePathname();
 
   if (PUBLIC_ROOT_SCENES.has(route.name)) return <>{children}</>;
-  if (isAuthenticated && session) return <>{children}</>;
-  if ((services?.publicCatalog || isGuest) && isGuestAccessibleRoute(pathname)) return <>{children}</>;
+  if (isAuthenticated) return <>{children}</>;
+  if (isPublicUnauthenticatedRoute(pathname)) return <>{children}</>;
 
   const openLogin = () => {
     rememberPendingProtectedPath(pathname);

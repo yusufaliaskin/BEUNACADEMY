@@ -28,6 +28,7 @@ export interface StudioAdminRepository {
   listManagedCourses(): Promise<Result<readonly CourseSummary[]>>;
   saveCourseDraft(draft: StudioCourseDraft): Promise<Result<CourseSummary>>;
   setCoursePublished(courseId: CourseId, published: boolean): Promise<Result<CourseSummary>>;
+  submitCourseForReview?(courseId: CourseId): Promise<Result<void>>;
 
   getCourse(courseId: string): Promise<Result<StudioCourseDetail>>;
   updateCourse(input: {

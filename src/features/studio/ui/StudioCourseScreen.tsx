@@ -452,7 +452,7 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
                     {isBlocksOpen ? <LessonBlocksEditor repo={repo} lessonId={lesson.id} /> : null}
 
                     <Switch
-                      label="Misafir önizlemesinde göster"
+                      label="Önizlemede göster"
                       value={lesson.preview}
                       onValueChange={(value) =>
                         void run(() => repo.setLessonPreview(lesson.id, value), 'Önizleme ayarı kaydedildi.')

@@ -36,3 +36,18 @@ Canonical product version. Tek ürün, tek repository.
 ### Repository
 - Eski V-numaralı artifact ve dokümanlar repository dışına arşivlendi.
 - Canonical doküman seti `docs/` altında toplandı.
+
+### Added (role architecture, source-only; APK frozen)
+- Üç ürün rolü: Kullanıcı, Eğitmen, Yönetici. Merkezi yetenek sözleşmesi ve rol tabanlı
+  çalışma alanı yönlendirmesi (kullanıcı → sekmeler, eğitmen/yönetici → stüdyo).
+- Misafir modu tamamen kaldırıldı: misafir girişi/onboarding CTA'ları, misafir katalog bypass'ı,
+  `GUEST` auth durumu ve misafir sorgu kapsamı silindi; ürün yüzeyleri oturum zorunlu,
+  yalnızca kayıt sırasında `/legal/*` okunabilir.
+- Kayıt ekranı Ad/Soyad ayrımı, Türkçe/Unicode ad doğrulaması ve rol seçicisiz akış.
+- Eğitmen çalışma alanı: kendi kurslarını oluşturma/düzenleme, incelemeye gönderme; yayın
+  yalnızca yöneticide. Yönetici Eğitmenler ekranı: e-posta ile yetkilendirme, davet kaydı,
+  askıya alma, yetki kaldırma (audit kaydı).
+- Migration 0035 (uygulanmadı): ad/soyad, hesap durumu, `instructor` rolü, kurs sahipliği ve
+  inceleme akışı, sahiplik tabanlı RLS, denetim kayıtları, eğitmen davetleri ve admin RPC'leri.
+- `admin-invite-instructor` Edge Function kaynağı (deploy onayı bekliyor).
+- Expo Web rol smoke: `scripts/e2e/role-architecture-smoke.cjs`.

@@ -375,7 +375,7 @@ export function StudioSupportScreen() {
                   <View style={styles.metaItem}>
                     <Icon name="person-outline" size={14} tone="muted" />
                     <Text variant="caption" tone="secondary">
-                      Öğrenci: {studentName}
+                      Kullanıcı: {studentName}
                     </Text>
                   </View>
                   <View style={styles.metaItem}>
@@ -426,7 +426,7 @@ export function StudioSupportScreen() {
                       ]}
                     >
                       <Text variant="caption" tone="muted">
-                        Öğrenci mesajı
+                        Kullanıcı mesajı
                       </Text>
                       <Text variant="bodySmall" tone="primary">
                         {item.description}
@@ -435,7 +435,7 @@ export function StudioSupportScreen() {
 
                     <TextField
                       label="Destek yanıtı"
-                      placeholder="Öğrenciye iletilecek yanıtı yazın…"
+                      placeholder="Kullanıcıya iletilecek yanıtı yazın…"
                       value={responseDraft}
                       onChangeText={setResponseDraft}
                       multiline

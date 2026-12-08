@@ -1,14 +1,12 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { Button, Card, Header, Icon, Screen, Text } from '@/design-system/primitives';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 
 export default function SessionExpiredRoute() {
   const router = useRouter();
-  const { enterGuestMode } = useAuthGate();
   const { colors } = useTheme();
   return (
     <Screen scroll maxWidth="auth" contentStyle={styles.container} testID="session-expired-screen">
@@ -29,16 +27,6 @@ export default function SessionExpiredRoute() {
           fullWidth
           onPress={() => router.replace('/(auth)/login')}
           testID="session-expired-login"
-        />
-        <Button
-          label="Misafir olarak devam et"
-          variant="ghost"
-          size="md"
-          fullWidth
-          onPress={() => {
-            enterGuestMode();
-            router.replace('/(tabs)/home');
-          }}
         />
       </Card>
     </Screen>

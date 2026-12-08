@@ -6,7 +6,7 @@ import { AuthGateProvider, useAuthGate } from '@/providers/AuthGateContext';
 import {
   AuthSceneLayout,
   consumePendingProtectedPath,
-  isPublicCatalogBrowseRoute,
+  isPublicUnauthenticatedRoute,
   rememberPendingProtectedPath,
 } from '@/providers/AuthSceneBoundary';
 
@@ -71,16 +71,17 @@ describe('root auth scene boundary', () => {
     consumePendingProtectedPath();
   });
 
-  it('recognizes only the connected public browse tabs', () => {
-    expect(isPublicCatalogBrowseRoute('/(tabs)/home')).toBe(true);
-    expect(isPublicCatalogBrowseRoute('/(tabs)/explore')).toBe(true);
-    expect(isPublicCatalogBrowseRoute('/(tabs)/search')).toBe(true);
-    expect(isPublicCatalogBrowseRoute('/course/python-basics')).toBe(true);
-    expect(isPublicCatalogBrowseRoute('/category/yazilim')).toBe(true);
-    expect(isPublicCatalogBrowseRoute('/category/yazilim/private')).toBe(false);
-    expect(isPublicCatalogBrowseRoute('/course/python-basics/lesson/7')).toBe(false);
-    expect(isPublicCatalogBrowseRoute('/lesson/lesson-1')).toBe(false);
-    expect(isPublicCatalogBrowseRoute('/quiz/quiz-1')).toBe(false);
+  it('requires a session everywhere except consent legal documents', () => {
+    expect(isPublicUnauthenticatedRoute('/(tabs)/home')).toBe(false);
+    expect(isPublicUnauthenticatedRoute('/(tabs)/explore')).toBe(false);
+    expect(isPublicUnauthenticatedRoute('/(tabs)/search')).toBe(false);
+    expect(isPublicUnauthenticatedRoute('/course/python-basics')).toBe(false);
+    expect(isPublicUnauthenticatedRoute('/category/yazilim')).toBe(false);
+    expect(isPublicUnauthenticatedRoute('/course/python-basics/lesson/7')).toBe(false);
+    expect(isPublicUnauthenticatedRoute('/lesson/lesson-1')).toBe(false);
+    expect(isPublicUnauthenticatedRoute('/quiz/quiz-1')).toBe(false);
+    expect(isPublicUnauthenticatedRoute('/legal')).toBe(true);
+    expect(isPublicUnauthenticatedRoute('/legal/privacy-policy')).toBe(true);
   });
 
   it('only retains safe internal return paths', () => {

@@ -7,8 +7,9 @@ import { useAuthGate } from '@/providers/AuthGateContext';
 import { ErrorState, Header, Screen, Skeleton } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
 import { StyleSheet } from 'react-native';
+import { canAccessStudio } from '@/features/auth/domain/permissions';
 
-/** Admin-only route group. Data RPCs also enforce is_admin server-side. */
+/** Instructor and admin workspace. Data RPCs enforce ownership and is_admin server-side. */
 export default function StudioLayout() {
   const router = useRouter();
   const { session } = useAuthGate();
@@ -28,12 +29,12 @@ export default function StudioLayout() {
       </Screen>
     );
   }
-  if (profile.error || profile.data?.role !== 'admin') {
+  if (profile.error || !canAccessStudio(profile.data?.role)) {
     return (
       <Screen contentStyle={styles.center}>
-        <Header title="Yönetim" showBack onBack={() => router.back()} />
+        <Header title="Eğitmen Paneli" showBack onBack={() => router.back()} />
         <ErrorState
-          message="Bu alan yalnızca yetkili yöneticilere açıktır."
+          message="Bu alan yalnızca eğitmen ve yönetici hesaplarına açıktır."
           onRetry={profile.error ? () => void profile.refetch() : undefined}
         />
       </Screen>

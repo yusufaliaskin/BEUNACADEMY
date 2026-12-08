@@ -29,7 +29,7 @@ export type Sha256Hex = string;
 /* Auth, Access Policy, Profile & Preferences                                 */
 /* -------------------------------------------------------------------------- */
 
-export type UserRole = 'user' | 'creator' | 'moderator' | 'admin';
+export type UserRole = 'user' | 'instructor' | 'admin';
 
 export type AccessPolicyMode = 'closed_staging' | 'university_domain' | 'open';
 
@@ -46,7 +46,7 @@ export interface AuthSession {
   readonly expiresAtUnixSeconds: number;
   readonly isOfflineCached: boolean;
   /** Present for local-authority sessions; remote Supabase sessions derive role from the profile. */
-  readonly role?: 'student' | 'admin';
+  readonly role?: UserRole;
   readonly displayName?: string;
 }
 
@@ -62,7 +62,8 @@ export interface SignInInput {
 export interface SignUpInput {
   readonly email: string;
   readonly password: string;
-  readonly displayName: string;
+  readonly firstName: string;
+  readonly lastName: string;
   readonly acceptTerms: boolean;
 }
 
@@ -95,6 +96,8 @@ export interface DeleteAccountInput {
 
 export interface UserProfile {
   readonly id: UserId;
+  readonly firstName?: string | null;
+  readonly lastName?: string | null;
   readonly displayName: string | null;
   readonly username: string | null;
   readonly avatarId: string | null;

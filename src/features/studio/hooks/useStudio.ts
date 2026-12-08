@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AppError, Result } from '@/contracts/errors';
+import { AppError, type Result } from '@/contracts/errors';
 import type { CourseId, CourseSummary, StudioCourseDraft, UserId } from '@/contracts/models';
 import type { StudioAdminRepository } from '@/features/studio/data/studioAdminRepository';
 
@@ -25,6 +25,23 @@ export function useSaveStudioDraft(repo: StudioAdminRepository, accountId: UserI
   const queryClient = useQueryClient();
   return useMutation<CourseSummary, AppError, StudioCourseDraft>({
     mutationFn: async (draft) => unwrapResult(await repo.saveCourseDraft(draft)),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: studioQueryKeys(accountId) });
+    },
+  });
+}
+
+export function useSubmitCourseForReview(repo: StudioAdminRepository, accountId: UserId | null) {
+  const queryClient = useQueryClient();
+  return useMutation<void, AppError, CourseId>({
+    mutationFn: async (courseId) => {
+      if (!repo.submitCourseForReview) throw new AppError({
+        code: 'UNKNOWN',
+        messageKey: 'studio.reviewUnsupported',
+        safeMessage: 'İncelemeye gönderme bu sürümde kullanılamıyor.',
+      });
+      unwrapResult(await repo.submitCourseForReview(courseId));
+    },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: studioQueryKeys(accountId) });
     },

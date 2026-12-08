@@ -33,3 +33,14 @@ açık onay gerekiyor. Onay sonrası RLS/RPC testleri çalıştırılır.
 
 Logo kullanımı, gizlilik/kullanım koşulları, hesap silme URL'si ve Play gereksinimleri için kurum
 onayı. Onay olmadan public yayın yapılmaz.
+
+
+## 6. Rol mimarisi migration ve davet görevi (onay bekliyor)
+
+1. Hosted Supabase'e `supabase/migrations/0035_role_architecture_instructor_workspaces.sql`
+   uygulanması (additive; mevcut veriyi silmez). Uygulanmadan Eğitmenler ekranı veri
+   sorgularında 404 alır ve eğitmen sahipliği RLS'i etkinleşmez.
+2. `admin-invite-instructor` Edge Function deploy'u ve şu secret'lar:
+   `SUPABASE_SERVICE_ROLE_KEY`, `APP_AUTH_REDIRECT_URL` (URL ve anahtar sohbete yazılmaz).
+3. Mevcut eğitmen adaylarının yönetici tarafından Eğitmenler ekranından yetkilendirilmesi.
+4. `.env` içindeki QA hesapları yalnız yerel test içindir; APK'ya gömülmez.

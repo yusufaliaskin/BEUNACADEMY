@@ -4,14 +4,13 @@ import type { AuthSession } from '@/contracts';
 export type AuthState =
   | 'BOOTSTRAPPING'
   | 'UNAUTHENTICATED'
-  | 'GUEST'
   | 'AUTHENTICATING'
   | 'AUTHENTICATED'
   | 'OFFLINE_RESTORED'
   | 'SIGNING_OUT'
   | 'RECOVERABLE_ERROR';
 
-export type AuthGateStatus = 'loading' | 'unauthenticated' | 'guest' | 'authenticated';
+export type AuthGateStatus = 'loading' | 'unauthenticated' | 'authenticated';
 
 export interface AuthGateContextValue {
   readonly status: AuthGateStatus;
@@ -20,7 +19,6 @@ export interface AuthGateContextValue {
   readonly isLoading: boolean;
   readonly isBootstrapping: boolean;
   readonly isAuthenticated: boolean;
-  readonly isGuest: boolean;
   readonly isOfflineRestored: boolean;
   readonly restoreError: string | null;
   readonly setSessionState: (next: {
@@ -31,8 +29,6 @@ export interface AuthGateContextValue {
   readonly setAuthState: (next: AuthState) => void;
   /** Synchronous read of the latest authState (immune to React render batching races). */
   readonly getAuthState: () => AuthState;
-  readonly enterGuestMode: () => void;
-  readonly exitGuestMode: () => void;
   readonly setRestoreError: (message: string | null) => void;
   readonly retrySessionRestore: () => void;
   readonly restoreAttempt: number;
@@ -41,7 +37,6 @@ export interface AuthGateContextValue {
 
 function deriveAuthState(status: AuthGateStatus, session: AuthSession | null): AuthState {
   if (status === 'loading') return 'BOOTSTRAPPING';
-  if (status === 'guest') return 'GUEST';
   if (status === 'authenticated' && session !== null) {
     return session.isOfflineCached ? 'OFFLINE_RESTORED' : 'AUTHENTICATED';
   }
@@ -95,7 +90,7 @@ export function AuthGateProvider({
   const [restoreAttempt, setRestoreAttempt] = useState(0);
 
   // Tracks the committed status so a late resolveSession result can never override
-  // an interactive transition (guest mode, sign-in) that landed while it was pending.
+  // an interactive transition (sign-in) that landed while it was pending.
   const statusRef = useRef<AuthGateStatus>(resolvedInitialStatus);
   useEffect(() => {
     statusRef.current = status;
@@ -127,7 +122,7 @@ export function AuthGateProvider({
 
   const setSessionState = useCallback(
     (next: { status: AuthGateStatus; session: AuthSession | null; authState?: AuthState }) => {
-      // Guest / unauthenticated / loading states NEVER carry an authenticated session.
+      // Unauthenticated / loading states NEVER carry an authenticated session.
       const normalizedSession = next.status === 'authenticated' ? next.session : null;
       const normalizedStatus: AuthGateStatus =
         next.status === 'authenticated' && normalizedSession === null ? 'unauthenticated' : next.status;
@@ -141,11 +136,7 @@ export function AuthGateProvider({
 
   const setAuthState = useCallback((next: AuthState) => {
     updateAuthState(next);
-    if (next === 'GUEST') {
-      setSession(null);
-      setStatus('guest');
-      setRestoreErrorState(null);
-    } else if (next === 'UNAUTHENTICATED' || next === 'SIGNING_OUT') {
+    if (next === 'UNAUTHENTICATED' || next === 'SIGNING_OUT') {
       setSession(null);
       setStatus('unauthenticated');
     } else if (next === 'BOOTSTRAPPING') {
@@ -154,19 +145,6 @@ export function AuthGateProvider({
       setSession(null);
       setStatus('unauthenticated');
     }
-  }, [updateAuthState]);
-
-  const enterGuestMode = useCallback(() => {
-    setSession(null);
-    setStatus('guest');
-    updateAuthState('GUEST');
-    setRestoreErrorState(null);
-  }, [updateAuthState]);
-
-  const exitGuestMode = useCallback(() => {
-    setSession((prev) => prev);
-    setStatus((prev) => (prev === 'guest' ? 'unauthenticated' : prev));
-    updateAuthState((prev) => (prev === 'GUEST' ? 'UNAUTHENTICATED' : prev));
   }, [updateAuthState]);
 
   const setRestoreError = useCallback((message: string | null) => {
@@ -197,7 +175,6 @@ export function AuthGateProvider({
         status === 'authenticated' &&
         session !== null &&
         (authState === 'AUTHENTICATED' || authState === 'OFFLINE_RESTORED');
-      const isGuest = status === 'guest' || authState === 'GUEST';
       return {
         status,
         authState,
@@ -205,14 +182,11 @@ export function AuthGateProvider({
         isLoading: status === 'loading' || authState === 'BOOTSTRAPPING',
         isBootstrapping: status === 'loading' || authState === 'BOOTSTRAPPING',
         isAuthenticated,
-        isGuest,
         isOfflineRestored: isAuthenticated && (authState === 'OFFLINE_RESTORED' || session?.isOfflineCached === true),
         restoreError,
         setSessionState,
         setAuthState,
         getAuthState,
-        enterGuestMode,
-        exitGuestMode,
         setRestoreError,
         retrySessionRestore,
         restoreAttempt,
@@ -227,8 +201,6 @@ export function AuthGateProvider({
       setSessionState,
       setAuthState,
       getAuthState,
-      enterGuestMode,
-      exitGuestMode,
       setRestoreError,
       retrySessionRestore,
       restoreAttempt,
@@ -249,14 +221,11 @@ export function useAuthGate(): AuthGateContextValue {
     isLoading: false,
     isBootstrapping: false,
     isAuthenticated: false,
-    isGuest: false,
     isOfflineRestored: false,
     restoreError: null,
     setSessionState: () => {},
     setAuthState: () => {},
     getAuthState: () => 'UNAUTHENTICATED',
-    enterGuestMode: () => {},
-    exitGuestMode: () => {},
     setRestoreError: () => {},
     retrySessionRestore: () => {},
     restoreAttempt: 0,
