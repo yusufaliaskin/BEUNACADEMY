@@ -96,7 +96,7 @@ Product roles are now **Kullanıcı / Eğitmen / Yönetici** (`user | instructor
 - **Gates after source changes:** `tsc` 0; Jest **93/93 suites, 567/567 tests PASS**; ESLint 0 errors.
 - **Artifact freeze respected:** no APK build, no versionCode change (stays 8), no push, no GitHub release.
 
-Pending approvals: hosted migration 0035, Edge Function deployment (`admin-invite-instructor` + secrets), physical Android device (`NOT_RUN_DEVICE`).
+Pending approvals: Edge Function deployment (`admin-invite-instructor` + secrets), recording migration 0035 in `schema_migrations`, physical Android device (`NOT_RUN_DEVICE`).
 
 
 ## 2026-12-08 cleanup pass (measured)
