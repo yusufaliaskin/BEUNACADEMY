@@ -481,6 +481,96 @@ describe('P0-AUTH Login Freeze Regression Suite', () => {
     await services.dispose();
   });
 
+  it('still honors a real SIGNED_OUT revocation that lands while AUTHENTICATING', async () => {
+    const authListeners = new Set<(event: string, session: unknown) => void>();
+    let resolveSignIn!: (value: { data: { user: unknown; session: unknown }; error: null }) => void;
+    const signInStarted = jest.fn();
+    const rawSession = {
+      access_token: 'tok-revoked',
+      refresh_token: 'ref-revoked',
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      user: {
+        id: 'student-revoked',
+        email: 'ogrenci@beun.edu.tr',
+        email_confirmed_at: '2026-11-01T10:00:00Z',
+        created_at: '2026-11-01T10:00:00Z',
+        identities: [{ provider: 'email' }],
+      },
+    };
+    const mockClient = {
+      auth: {
+        getSession: jest.fn(async () => ({ data: { session: null }, error: null })),
+        onAuthStateChange: jest.fn((cb: (event: string, session: unknown) => void) => {
+          authListeners.add(cb);
+          return { data: { subscription: { unsubscribe: () => authListeners.delete(cb) } } };
+        }),
+        signInWithPassword: jest.fn(
+          () =>
+            new Promise((resolve) => {
+              signInStarted();
+              resolveSignIn = () => resolve({ data: { user: rawSession.user, session: rawSession }, error: null });
+            }),
+        ),
+        mfa: {
+          getAuthenticatorAssuranceLevel: jest.fn(async () => ({
+            data: { currentLevel: 'aal1', nextLevel: 'aal1' },
+            error: null,
+          })),
+        },
+        signOut: jest.fn(async () => ({ error: null })),
+      },
+    } as unknown as SupabaseClient<Database>;
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false, gcTime: 0 } },
+    });
+    activeQueryClients.push(queryClient);
+    const services = createAppServices({ client: mockClient, queryClient });
+
+    await render(
+      <SafeAreaProvider
+        initialMetrics={{
+          frame: { x: 0, y: 0, width: 390, height: 844 },
+          insets: { top: 44, left: 0, right: 0, bottom: 34 },
+        }}
+      >
+        <ThemeProvider initialPreference="light">
+          <AuthGateProvider initialStatus="unauthenticated" initialSession={null}>
+            <QueryClientProvider client={queryClient}>
+              <AppServicesProvider services={services} restoreSessionEnabled>
+                <LoginScreen />
+                <AuthStateProbe />
+              </AppServicesProvider>
+            </QueryClientProvider>
+          </AuthGateProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+
+    await fireEvent.changeText(screen.getByLabelText('E-posta'), 'ogrenci@beun.edu.tr');
+    await fireEvent.changeText(screen.getByLabelText('Parola'), 'DogruParola123!');
+    await fireEvent.press(screen.getByRole('button', { name: 'Giriş Yap' }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(signInStarted).toHaveBeenCalled();
+
+    await act(async () => {
+      for (const listener of authListeners) listener('SIGNED_OUT', null);
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId('probe-auth-state').props.children).toBe('UNAUTHENTICATED');
+    expect(screen.getByTestId('probe-is-authenticated').props.children).toBe('false');
+
+    await act(async () => {
+      resolveSignIn({ data: { user: rawSession.user, session: rawSession }, error: null });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('probe-auth-state').props.children).toBe('AUTHENTICATED');
+    });
+    await services.dispose();
+  });
+
   it('does not publish AUTHENTICATED prematurely during MFA challenge when onAuthStateChange fires SIGNED_IN', async () => {
     const authListeners = new Set<(event: string, session: unknown) => void>();
     const rawSession = {

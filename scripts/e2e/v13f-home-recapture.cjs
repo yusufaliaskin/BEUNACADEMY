@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PW_PATH || 'playwright');
 const WEB = 'http://localhost:18082';

@@ -34,18 +34,19 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 5
 
 ## Current automated baseline
 
-- TypeScript 0 errors; ESLint 0 errors; Jest 91/91 suites, 559/559 tests PASS (2026-12-08 continuation adds `bootstrap-routing`, `authgate-restore-race` and a sign-in race case) + config/native plugin tests (`__tests__/native/native-plugins-and-config.test.ts` 6/6 PASS after `versionCode: 5` bump).
+- TypeScript 0 errors; ESLint 0 errors (15 accepted test-mock warnings); Jest 92/92 suites, 565/565 tests PASS (2026-12-08 continuation adds `bootstrap-routing`, `authgate-restore-race`, `primitives-a11y-contract` and sign-in/SIGNED_OUT race cases) + config/native plugin tests (`__tests__/native/native-plugins-and-config.test.ts` 6/6 PASS after `versionCode: 7` bump).
 - P0/P1 real-device remediations included in this build: Kotlin `BeunLiquidGlassView.kt` layout fix, `BeunTabBar.android.tsx` static surface, `timedFetch` / `AuthGateContext` login-freeze fix, Guest Data Isolation, and `#0032A0` corporate blue root tokens.
 - Web responsive & accessibility audit: 0 responsive overflows, 0 missing input labels, 0 `<44dp` touch targets.
-- 0.1.2 internal APK: `artifacts/release/BEUN-Academy.apk`, 39,090,100 bytes,
-  SHA-256 `b631a18a9293c97318d7da594d2e8ccba6c82968f886b2eaf03fe49e330d4dd1`,
-  package `dev.beun.academy.qa` (internal test), versionCode 5, label `BEÜN Academy`,
+- 0.1.2 internal APK: `artifacts/release/BEUN-Academy.apk`, 39,090,192 bytes,
+  SHA-256 `ddc466f6bd3bfb81bb134021185b067022befbe25458c29e26d178d2f171e8b2`,
+  package `dev.beun.academy.qa` (internal test), versionCode 7, label `BEÜN Academy`,
   debug certificate `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`,
   arm64-v8a, minSdk 24 / targetSdk 36, `debuggable: false`,
-  embedded Hermes bundle (`6,651,068` bytes), 4 widget receivers + `shortcuts.xml` + `Ionicons.ttf`.
+  embedded Hermes bundle (forced re-bundle), 4 widget receivers + `shortcuts.xml` + `Ionicons.ttf`.
+- Build provenance: the earlier `versionCode 6` build was byte-identical to the previous APK (JS bundle task stayed UP-TO-DATE), so it was rejected. The bundle cache was cleared and the final `versionCode 7` build produced a distinct hash (`ddc466f6…`), proving the current source is embedded. File, `update-manifest.json` and `SHA256SUMS.txt` all report the same SHA/size/cert.
 - Verification: `artifacts/verification/verification.json` + `report.md` (`verify-apk.cjs` 14/14 fail-closed checks PASS; legacy `verify-internal-qa.ps1` still expects superseded `Academy QA` label).
 - Physical device re-verification: `NOT_RUN_DEVICE` (`adb devices -l` empty). External blockers (`BLOCKED_EXTERNAL`): Firebase/EAS credentials, hosted `push_devices` migration approval, production keystore, and public release.
-- Update manifest: `artifacts/release/update-manifest.json` (channel `internal-test`, `versionCode: 5`) + `artifacts/release/SHA256SUMS.txt`.
+- Update manifest: `artifacts/release/update-manifest.json` (channel `internal-test`, `versionCode: 7`) + `artifacts/release/SHA256SUMS.txt`, both matching the APK SHA-256.
 
 ## Repository consolidation
 
@@ -66,7 +67,8 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 5
 - **Module graph:** migrated `pushRegistration` from the `AppServices` type to a structural `PushRegistrationPort`; import cycles 0.
 - **Graphify regenerated on current HEAD** with reproducible tooling (`npm run graphify` → `scripts/graphify/generate-graph.cjs` + `analyze_graph.py`): 362 nodes, 1554 edges, 0 cycles, 11 communities. External `graphify` CLI is not installed; this is reported as an AST-equivalent graph, not the official CLI.
 - **Codex CLI assist:** `codex exec -s read-only` auth/navbar review (ChatGPT login, `codex-cli 0.174.0`). Six findings; the two real gaps (findings 1–2) are fixed above, findings 3–4 were already mitigated and covered by existing tests (synchronous `SIGNED_IN` callback, network/timeout error mapping), finding 5 confirmed no double safe-area padding.
-- **Post-change gates:** `tsc` 0; `eslint .` 0 errors (16 pre-existing test/script warnings); Jest **91/91 suites, 559/559 tests PASS**.
+- **Post-change gates:** `tsc` 0; `eslint .` 0 errors (15 accepted test-mock warnings); Jest **92/92 suites, 565/565 tests PASS**.
+- **Final APK (versionCode 7):** forced JS re-bundle; `verify-apk.cjs` 14/14 PASS; SHA-256 `ddc466f6…`; file, manifest and SHA256SUMS consistent.
 - **Device / external:** physical Android verification remains `NOT_RUN_DEVICE` (`adb devices -l` empty). Push credentials, hosted `push_devices` approval, production signing and public release remain `BLOCKED_EXTERNAL`.
 
 ## Next

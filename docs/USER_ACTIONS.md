@@ -4,7 +4,7 @@
 
 USB hata ayıklamayı açın, telefonu bağlayın, izin verin. Doğrulama: `adb devices` → `device`.
 Kurulum: `adb install -r artifacts/release/BEUN-Academy.apk` (internal test paketi `.qa` mevcut
-kurulumun üzerine günceller). Cihaz yokken native kapılar `NOT_RUN_DEVICE` kalır.
+kurulumun üzerine günceller; güncel internal APK versionCode 7). Cihaz yokken native kapılar `NOT_RUN_DEVICE` kalır.
 
 ## 2. Firebase / Expo Push
 

@@ -73,7 +73,7 @@ describe('app.config tablet orientation and product identity', () => {
     });
     expect(config.name).toBe('BEÜN Academy');
     expect(config.version).toBe('0.1.2');
-    expect(config.android.versionCode).toBe(5);
+    expect(config.android.versionCode).toBe(7);
     expect(config.ios.supportsTablet).toBe(true);
     expect(config.orientation).toBe('default');
   });

@@ -115,16 +115,22 @@ export function HomeScreen({
   const canQueryLearner = canAccessPersonalData && Boolean(personalAccountId) && continueLearningOverride === undefined;
   const learnerQuery = useLearnerCourses(resolvedCatalogRepo, personalAccountId, false, canQueryLearner, true);
   const completedLearnerQuery = useLearnerCourses(resolvedCatalogRepo, personalAccountId, true, canQueryLearner, false);
+  const { hasNextPage: hasMoreActive, isFetchingNextPage: isFetchingMoreActive, fetchNextPage: fetchMoreActive } = learnerQuery;
+  const {
+    hasNextPage: hasMoreCompleted,
+    isFetchingNextPage: isFetchingMoreCompleted,
+    fetchNextPage: fetchMoreCompleted,
+  } = completedLearnerQuery;
   useEffect(() => {
-    if (canQueryLearner && learnerQuery.hasNextPage && !learnerQuery.isFetchingNextPage) {
-      void learnerQuery.fetchNextPage();
+    if (canQueryLearner && hasMoreActive && !isFetchingMoreActive) {
+      void fetchMoreActive();
     }
-  }, [canQueryLearner, learnerQuery]);
+  }, [canQueryLearner, fetchMoreActive, hasMoreActive, isFetchingMoreActive]);
   useEffect(() => {
-    if (canQueryLearner && completedLearnerQuery.hasNextPage && !completedLearnerQuery.isFetchingNextPage) {
-      void completedLearnerQuery.fetchNextPage();
+    if (canQueryLearner && hasMoreCompleted && !isFetchingMoreCompleted) {
+      void fetchMoreCompleted();
     }
-  }, [canQueryLearner, completedLearnerQuery]);
+  }, [canQueryLearner, fetchMoreCompleted, hasMoreCompleted, isFetchingMoreCompleted]);
   const enrolledEntries = useMemo(() => {
     if (!canAccessPersonalData || !personalAccountId) return [];
     const active = (learnerQuery.data?.pages.flatMap((page) => page.items) ?? [])

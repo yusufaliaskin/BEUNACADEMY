@@ -4,6 +4,15 @@
 
 Canonical product version. Tek ürün, tek repository.
 
+### Fixed (internal build, 2026-12-08)
+- Splash/entry router artık oturum geri yüklenirken `/(tabs)/home`'a erken yönlenmiyor ve
+  `restoreError`'u gizlemiyor.
+- `AUTHENTICATING` sırasında gelen boş auth olayı girişi `UNAUTHENTICATED`'a düşürmüyor; gerçek
+  `SIGNED_OUT` iptali yine de işleniyor ve harici iptalde widget verisi temizleniyor.
+- Geç dönen `resolveSession` sonucu guest/giriş geçişini ezemiyor.
+- `pushRegistration` yapısal port ile auth modül döngüsü kırıldı; Home sonsuz-sorgu effect'leri
+  kararlı bağımlılıklara geçirildi. Internal APK versionCode 7, zorla yeniden bundle ile üretildi.
+
 ### Added
 - Kalıcı oturum: proaktif token yenileme, token içermeyen çevrimdışı kimlik anlık görüntüsü,
   foreground yeniden doğrulama, yalnız gerçek iptalde logout.

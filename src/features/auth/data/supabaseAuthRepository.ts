@@ -226,7 +226,12 @@ export class SupabaseAuthRepository implements AuthRepository {
 
     const { data } = clientRes.data.auth.onAuthStateChange((event, session) => {
       if (!session) {
-        if (event === 'SIGNED_OUT') void clearCachedSession().catch(() => undefined);
+        if (event === 'SIGNED_OUT') {
+          void clearCachedSession().catch(() => undefined);
+          // External revocation (refresh failure) bypasses signOut(); the previous
+          // account's widget data must not survive on the launcher.
+          clearWidgetsBestEffort();
+        }
         listener(null, event);
         return;
       }

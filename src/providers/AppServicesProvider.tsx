@@ -62,8 +62,8 @@ export function AppServicesProvider({
       // do not hijack the transition or prematurely publish AUTHENTICATED before MFA completes.
       const currentAuthState = getAuthState();
       // A late/queued empty snapshot (e.g. INITIAL_SESSION) must never hijack an
-      // interactive sign-in and flip the screen back to UNAUTHENTICATED.
-      if (nextSession === null && currentAuthState === 'AUTHENTICATING') return;
+      // interactive sign-in. A real SIGNED_OUT (session revocation) is always honored.
+      if (nextSession === null && currentAuthState === 'AUTHENTICATING' && event !== 'SIGNED_OUT') return;
       if (nextSession !== null && currentAuthState === 'AUTHENTICATING') {
         accountId = nextSession.user.id;
         return;

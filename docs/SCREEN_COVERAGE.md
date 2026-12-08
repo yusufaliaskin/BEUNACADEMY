@@ -4,6 +4,20 @@ Route inventory generated from `src/app`.
 
 Status: `NOT_RUN_DEVICE` means native visual/interaction verification awaits a connected phone; web renders are not native proof.
 
+## 2026-12-08 source verification (device status unchanged)
+
+Source-level logic was re-verified for these surfaces with regression tests; native runtime status stays `NOT_RUN_DEVICE`.
+
+| Surface | Source finding | Evidence |
+|---|---|---|
+| Splash / entry router (`index`, `_layout`) | Routed to tabs during session restore and hid `restoreError`; fixed to wait for resolution | `__tests__/frontend/bootstrap-routing.test.tsx` 4/4 |
+| Login / MFA (`(auth)/login`) | Queued empty auth event could flip `AUTHENTICATING` to `UNAUTHENTICATED`; fixed, real `SIGNED_OUT` still honored | `__tests__/features/login-freeze-regression.test.tsx` 8/8 |
+| Session restore (`AuthGateContext`) | Late restore result could override guest/sign-in; guarded to apply only while `loading` | `__tests__/features/authgate-restore-race.test.tsx` |
+| Home (`(tabs)/home`) | Infinite-query effects re-ran each render; now use stable primitives | `f3-discovery-course` + `guest-data-isolation` 33/33 |
+| Sign-out / revocation | External revocation now clears widget data like explicit sign-out | `auth-signout-widgets` suite |
+| Shared primitives | Button/IconButton/TextField/PasswordField/SearchField a11y contracts pinned | `__tests__/design-system/primitives-a11y-contract.test.tsx` 5/5 |
+
+
 | Route | Family | Status |
 |---|---|---|
 | `(auth)/_layout` | layout-only | NOT_RUN_DEVICE |
