@@ -61,7 +61,25 @@ require a valid JWT and server permission.
   (`admin_list_instructors`, `admin_promote_instructor`, `admin_revoke_instructor`,
   `admin_set_account_status`) and `instructor_invitations` (RLS admin-only). Invitation email is an
   Edge Function (`supabase/functions/admin-invite-instructor`) that is prepared but not deployed.
-- Migration 0035 is present in hosted. Migrations 0037–0040 are local and require approval to apply.
+- Migration 0035 is present in hosted. Migrations 0037–0045 are local and require approval to apply.
+
+## Content revisions and publication (2026-12-09)
+
+- A published course is edited through a standalone `course_revisions` snapshot created by the
+  course editor (`api_get_or_create_course_revision_draft`). The live catalog and enrolled
+  learners keep reading the published rows until an admin publishes.
+- The draft editor (`CourseRevisionScreen` + `CourseRevisionEditor`) edits the snapshot only:
+  course metadata, modules/lessons (add, rename, reorder, move, remove), blocks, cover, video
+  assets, quizzes/questions/options, finals and mini projects.
+- Review is a fixed state machine (`draft → submitted → approved | changes_requested`); only an
+  admin approves and publishes, with an expected-timestamp conflict check.
+- `0045` publishes the whole snapshot atomically (`api_publish_course_revision`): course row,
+  curriculum topology, blocks/assets, assessments and projects, then runs the shared publication
+  validation. Removals carrying learner progress, notes, bookmarks, attempts or project progress
+  are rejected and the transaction rolls back; assessment content edits bump only that
+  assessment version so stored attempts keep their original version.
+- `api_get_course_revision` returns the live snapshot next to the draft so the review screen can
+  show a concrete change summary.
 
 ## Guest mode removal
 
