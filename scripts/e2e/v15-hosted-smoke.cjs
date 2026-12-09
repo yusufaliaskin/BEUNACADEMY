@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
+const { redactDiagnostic } = require('./qa-diagnostics.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHmac, randomBytes } = require('node:crypto');
@@ -24,16 +25,8 @@ function loadEnv(file) {
 }
 
 function sanitizeErrorMessage(raw) {
-  let firstLine = String(raw || '').split(/\r?\n/)[0].trim();
-  for (const value of [process.env.BEUN_QA_STUDENT_EMAIL, process.env.BEUN_QA_STUDENT_PASSWORD]) {
-    if (value) firstLine = firstLine.split(value).join('[REDACTED]');
-  }
-  return firstLine
-    .replace(/eyJ[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*/g, '[REDACTED_JWT]')
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[REDACTED_EMAIL]')
-    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, '$1[REDACTED_TOKEN]')
-    .replace(/((?:token|access_token|refresh_token|apikey|password|secret)=)[^&\s"']+/gi, '$1[REDACTED]')
-    .slice(0, 240);
+  return redactDiagnostic(raw, [process.env.BEUN_QA_STUDENT_PASSWORD, process.env.BEUN_QA_ADMIN_PASSWORD])
+    .split(/\r?\n/)[0].trim().slice(0, 240);
 }
 
 const origin = (process.env.QA_WEB_ORIGIN || 'http://localhost:18085').replace(/\/$/, '');

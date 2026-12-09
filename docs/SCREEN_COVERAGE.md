@@ -158,3 +158,22 @@ Legacy QA accounts without split names are correctly routed to `/profile/complet
 Evidence: `artifacts/verification/role-lifecycle/role-lifecycle.json`. This exercises the real
 hosted authorization and audit path; it is not a fixture. Physical Android remains
 `NOT_RUN_DEVICE`.
+
+## Codex working-tree audit
+
+The audit runner discovers Expo Router files under `src/app`, skips layout-only files
+and the native intent handler, and opens each screen in Chromium. Per-role and per-theme
+JSON includes the screen classification, viewport measurements, selected axe results,
+and sanitized browser diagnostics. Captures and JSON live in
+`artifacts/verification/implementation-web-current/`. The targeted integration pass
+is in `artifacts/verification/implementation-web-integrated/`.
+
+User and admin screens use existing QA accounts and hosted reads. The instructor browser
+pass uses a local profile-role fixture. The isolated SQL suite covers instructor authorization.
+See the implementation report for empty/fixture states and remaining external gates.
+
+The continuation audit opened 82 screens across 91 role and route combinations.
+The targeted Chromium runs exercise revision editing and publication with
+in-memory RPC fixtures, and cover selection with a Storage and metadata fixture.
+Evidence is in `implementation-continuation-web/`, `implementation-revision-web/`
+and `implementation-cover-web/` under `artifacts/verification/`.

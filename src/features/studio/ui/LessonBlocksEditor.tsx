@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppError } from '@/contracts/errors';
@@ -20,6 +20,7 @@ import {
   TextField,
 } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
+import { useAuthGate } from '@/providers/AuthGateContext';
 import {
   STUDIO_MULTILINE_WRAPPER,
   StudioSectionHeader,
@@ -141,8 +142,11 @@ function parseOptions(value: string): Record<string, unknown>[] {
 /** Typed, block-based lesson content editor sharing the learner renderer for preview. */
 export function LessonBlocksEditor({ repo, lessonId, courseId }: { repo: StudioAdminRepository; lessonId: string; courseId: string }) {
   const queryClient = useQueryClient();
+  const { session } = useAuthGate();
+  const accountId = session?.user.id ?? 'anonymous';
+  const editorKey = ['account', accountId, 'studio', 'lesson-editor', lessonId];
   const query = useQuery({
-    queryKey: ['studio', 'lesson-editor', lessonId],
+    queryKey: editorKey,
     queryFn: async () => {
       const result = await repo.getLessonEditor(lessonId);
       if (!result.ok) throw result.error;
@@ -150,6 +154,7 @@ export function LessonBlocksEditor({ repo, lessonId, courseId }: { repo: StudioA
     },
   });
   const [draft, setDraft] = useState<StudioLessonBlock[] | null>(null);
+  const baseVersion = useRef<number | undefined>(undefined);
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<'info' | 'success' | 'danger'>('info');
   const [busy, setBusy] = useState(false);
@@ -159,9 +164,13 @@ export function LessonBlocksEditor({ repo, lessonId, courseId }: { repo: StudioA
   const blocks = draft ?? query.data?.blocks ?? EMPTY_BLOCKS;
   const dirty = draft !== null;
 
+  const editDraft = (edit: (blocks: readonly StudioLessonBlock[]) => StudioLessonBlock[]) => {
+    if (!draft) baseVersion.current = query.data?.blocksVersion;
+    setDraft((previous) => edit(previous ?? query.data?.blocks ?? []));
+  };
+
   const update = (index: number, patch: Record<string, unknown>) => {
-    setDraft((previous) => {
-      const base = previous ?? (query.data?.blocks ?? []);
+    editDraft((base) => {
       return base.map((block, blockIndex) =>
         blockIndex === index ? { ...block, payload: { ...block.payload, ...patch } } : block,
       );
@@ -169,8 +178,8 @@ export function LessonBlocksEditor({ repo, lessonId, courseId }: { repo: StudioA
   };
 
   const move = (index: number, direction: -1 | 1) => {
-    setDraft((previous) => {
-      const base = [...(previous ?? (query.data?.blocks ?? []))];
+    editDraft((original) => {
+      const base = [...original];
       const next = index + direction;
       if (next < 0 || next >= base.length) return base;
       [base[index], base[next]] = [base[next]!, base[index]!];
@@ -179,15 +188,14 @@ export function LessonBlocksEditor({ repo, lessonId, courseId }: { repo: StudioA
   };
 
   const remove = (index: number) => {
-    setDraft((previous) => {
-      const base = previous ?? (query.data?.blocks ?? []);
+    editDraft((base) => {
       return base.filter((_, blockIndex) => blockIndex !== index);
     });
   };
 
   const add = (type: BlockType) => {
-    setDraft((previous) => [
-      ...(previous ?? (query.data?.blocks ?? [])),
+    editDraft((base) => [
+      ...base,
       { type, payload: { ...DEFAULT_PAYLOADS[type] } },
     ]);
   };
@@ -197,17 +205,18 @@ export function LessonBlocksEditor({ repo, lessonId, courseId }: { repo: StudioA
     setBusy(true);
     setMessage(null);
     try {
-      const result = await repo.saveLessonBlocks(lessonId, draft);
+      const result = await repo.saveLessonBlocks(lessonId, draft, baseVersion.current);
       if (!result.ok) {
         setMessage(result.error.safeMessage);
         setMessageTone('danger');
         return;
       }
       setDraft(null);
+      baseVersion.current = undefined;
       setMessage(`İçerik kaydedildi (${result.data.blocks} blok).`);
       setMessageTone('success');
-      await queryClient.invalidateQueries({ queryKey: ['studio', 'lesson-editor', lessonId] });
-      await queryClient.invalidateQueries({ queryKey: ['studio', 'local'] });
+      await queryClient.invalidateQueries({ queryKey: editorKey });
+      await queryClient.invalidateQueries({ queryKey: ['account', accountId, 'studio'] });
     } finally {
       setBusy(false);
     }
@@ -761,6 +770,7 @@ export function LessonBlocksEditor({ repo, lessonId, courseId }: { repo: StudioA
             <LessonBlockRenderer
               key={`${block.id}-${index}`}
               block={block}
+              trackVideoProgress={false}
               onOpenQuiz={() => undefined}
             />
           ))}

@@ -1,15 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
-  deleteCourseVideo,
   isStorageMediaUri,
   pickCourseVideo,
-  resolveStorageMediaUri,
   uploadCourseVideo,
   type PickedVideo,
   type VideoUploadHandle,
 } from '@/features/media/services/courseMedia';
 import { LessonVideoPlayer } from '@/features/media/ui/LessonVideoPlayer';
+import { YouTubePlayer } from '@/features/media/ui/YouTubePlayer';
+import { resolveYouTubeVideoId, sanitizeMediaUri } from '@/features/learning/domain/lessonContent';
 import { Button, Progress, Text } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
 
@@ -33,41 +33,50 @@ export function LessonVideoField({
   const [progress, setProgress] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [preview, setPreview] = useState<{ uri: string; url: string } | null>(null);
   const [lastPicked, setLastPicked] = useState<PickedVideo | null>(null);
   const handleRef = useRef<VideoUploadHandle | null>(null);
+  const lifecycleRef = useRef(0);
+  const pickingRef = useRef(false);
 
   useEffect(() => {
-    let active = true;
-    if (!isStorageMediaUri(value)) return () => { active = false; };
-    void resolveStorageMediaUri(value).then((result) => {
-      if (active && result.ok && result.data) setPreview({ uri: value, url: result.data });
-    });
     return () => {
-      active = false;
+      lifecycleRef.current += 1;
+      pickingRef.current = false;
+      handleRef.current?.cancel();
+      handleRef.current = null;
     };
-  }, [value]);
+  }, []);
 
   const start = async (video: PickedVideo) => {
+    if (handleRef.current) return;
     setError(null);
     setProgress(0);
     setUploading(true);
     onNotice?.(null);
-    const handle = uploadCourseVideo({ courseId, lessonId, video }, setProgress);
+    let handle: VideoUploadHandle;
+    handle = uploadCourseVideo({ courseId, lessonId, video }, (nextProgress) => {
+      if (handleRef.current === handle) setProgress(nextProgress);
+    });
     handleRef.current = handle;
     const result = await handle.promise;
-    if (handleRef.current === handle) handleRef.current = null;
+    if (handleRef.current !== handle) return;
+    handleRef.current = null;
     setUploading(false);
     if (!result.ok) {
       setError(result.error.safeMessage);
       return;
     }
     onUriChange(result.data.storageUri);
-    onNotice?.('Video yüklendi. Kaydet düğmesiyle dersi yayınla.');
+    onNotice?.('Video yüklendi. Değişikliği uygulamak için dersi kaydedin.');
   };
 
   const pickAndUpload = async () => {
+    if (pickingRef.current || handleRef.current) return;
+    pickingRef.current = true;
+    const lifecycle = lifecycleRef.current;
     const picked = await pickCourseVideo();
+    if (lifecycleRef.current !== lifecycle) return;
+    pickingRef.current = false;
     if (!picked.ok) {
       setError(picked.error.safeMessage);
       return;
@@ -77,19 +86,17 @@ export function LessonVideoField({
     await start(picked.data);
   };
 
-  const remove = async () => {
+  const remove = () => {
     setError(null);
-    if (isStorageMediaUri(value)) {
-      const result = await deleteCourseVideo(value);
-      if (!result.ok) {
-        setError(result.error.safeMessage);
-        return;
-      }
-    }
+    // This field edits a draft; deleting storage here could break the saved lesson.
     onUriChange('');
-    setPreview(null);
-    onNotice?.('Video kaldırıldı.');
+    setProgress(0);
+    setLastPicked(null);
+    onNotice?.('Video taslaktan kaldırıldı. Değişikliği uygulamak için dersi kaydedin.');
   };
+
+  const youtubeId = resolveYouTubeVideoId(value);
+  const previewUri = isStorageMediaUri(value) ? value : sanitizeMediaUri(value);
 
   return (
     <View style={styles.container} testID="lesson-video-field">
@@ -101,8 +108,10 @@ export function LessonVideoField({
         <Text variant="caption" tone="muted">Henüz video eklenmedi.</Text>
       )}
 
-      {preview && preview.uri === value ? (
-        <LessonVideoPlayer lessonId={lessonId} uri={preview.url} caption={caption} testID="lesson-video-preview" />
+      {youtubeId ? (
+        <YouTubePlayer videoId={youtubeId} title={caption ?? 'Video önizleme'} testID="lesson-video-preview" />
+      ) : previewUri ? (
+        <LessonVideoPlayer lessonId={lessonId} uri={previewUri} caption={caption} trackProgress={false} testID="lesson-video-preview" />
       ) : null}
 
       {uploading || progress > 0 ? (
@@ -110,6 +119,12 @@ export function LessonVideoField({
           <Progress value={progress} label="Video yükleme ilerlemesi" />
           <Text variant="caption" tone="secondary">{progress}%</Text>
         </View>
+      ) : null}
+
+      {lastPicked ? (
+        <Text variant="caption" tone="secondary" numberOfLines={1}>
+          {lastPicked.name}{lastPicked.sizeBytes !== null ? ` · ${(lastPicked.sizeBytes / (1024 * 1024)).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB` : ''}
+        </Text>
       ) : null}
 
       {error ? <Text variant="caption" tone="danger">{error}</Text> : null}
@@ -141,7 +156,7 @@ export function LessonVideoField({
           <Button label="Tekrar dene" variant="ghost" size="sm" onPress={() => void start(lastPicked)} />
         ) : null}
         {value && !uploading ? (
-          <Button label="Kaldır" variant="ghost" size="sm" onPress={() => void remove()} testID="lesson-video-remove" />
+          <Button label="Kaldır" variant="ghost" size="sm" onPress={remove} testID="lesson-video-remove" />
         ) : null}
       </View>
       <Text variant="caption" tone="muted">

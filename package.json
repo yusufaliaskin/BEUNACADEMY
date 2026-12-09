@@ -11,7 +11,11 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "jest",
-    "graphify": "node scripts/graphify/generate-graph.cjs && python scripts/graphify/analyze_graph.py"
+    "graphify:extract": "graphify extract . --code-only",
+    "graphify:update": "graphify update .",
+    "graphify:surfaces": "node scripts/graphify/surface-index.cjs",
+    "graphify:surfaces:query": "node scripts/graphify/surface-query.cjs",
+    "graphify:legacy-ast": "node scripts/graphify/generate-graph.cjs && python scripts/graphify/analyze_graph.py"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",

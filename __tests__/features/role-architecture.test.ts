@@ -3,9 +3,9 @@ import { canAccessStudio, hasCapability, resolveWorkspaceRoute, ROLE_CAPABILITIE
 import { sanitizeProfileUpdate } from '@/features/profile/domain/profileValidation';
 
 describe('three-role product architecture', () => {
-  it('maps legacy hosted roles to the product roles without losing staff access', () => {
-    expect(normalizeRole('creator')).toBe('instructor');
-    expect(normalizeRole('moderator')).toBe('instructor');
+  it('applies staff capabilities only to explicitly assigned product roles', () => {
+    expect(normalizeRole('creator')).toBe('user');
+    expect(normalizeRole('moderator')).toBe('user');
     expect(normalizeRole('instructor')).toBe('instructor');
     expect(normalizeRole('admin')).toBe('admin');
     expect(normalizeRole('user')).toBe('user');

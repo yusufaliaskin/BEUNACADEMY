@@ -52,13 +52,11 @@ export function deriveDisplayName(firstName: string, lastName: string): string {
   return `${firstName} ${lastName}`.trim();
 }
 
-/** Maps legacy hosted role values onto the three product roles. */
+/** Recognizes explicitly assigned elevated roles and treats legacy values as learner accounts. */
 export function normalizeRole(raw: string | null | undefined): UserRole {
   switch (raw) {
     case 'admin':
       return 'admin';
-    case 'creator':
-    case 'moderator':
     case 'instructor':
       return 'instructor';
     default:

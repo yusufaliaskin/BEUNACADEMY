@@ -4,7 +4,7 @@
 
 - Canonical product version: `0.1.2` (single source: `package.json`, `app.config.ts`, Android
   build config, About screen).
-- Android `versionCode`: monotonically increasing integer, currently `3`.
+- Android `versionCode`: monotonically increasing integer, currently `8`.
 - Git tag / GitHub release: `v0.1.2`, title `BEÜN Academy 0.1.2`.
 
 ## Distribution
@@ -27,6 +27,6 @@ tag.
 
 ## Current status
 
-`0.1.2` internal test artifact may be built with the `.qa` package for in-place testing. Production
-`dev.beun.academy` APK and public release are blocked on signing approval, Firebase push setup and
-final device QA. See `docs/PROJECT_STATUS.md`.
+The existing `0.1.2` internal artifact uses the `.qa` package and represents its recorded source
+checkpoint. The current source handoff keeps that artifact frozen. Production signing, push delivery,
+device QA and public release remain open gates. See `docs/PROJECT_STATUS.md`.

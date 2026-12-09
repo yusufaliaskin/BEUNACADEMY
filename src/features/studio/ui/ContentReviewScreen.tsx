@@ -36,15 +36,23 @@ export function ContentReviewScreen({ repo }: ContentReviewScreenProps) {
   const queue = useReviewQueue(resolvedRepo, accountId);
   const review = useReviewCourse(resolvedRepo, accountId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedRevision, setSelectedRevision] = useState<number | undefined>();
   const [note, setNote] = useState('');
 
   const submit = (courseId: string, decision: 'approve' | 'request_changes' | 'publish') => {
+    if (review.isPending || (selectedRevision !== undefined && decision === 'request_changes' && !note.trim())) return;
     review.mutate(
-      { courseId, decision, note: note.trim() || null },
+      { courseId, decision, note: note.trim() || null, expectedRevision: selectedRevision },
       {
         onSuccess: () => {
           setSelectedId(null);
           setNote('');
+        },
+        onError: (error) => {
+          if (error.code === 'CONFLICT') {
+            setSelectedId(null);
+            void queue.refetch();
+          }
         },
       },
     );
@@ -59,7 +67,10 @@ export function ContentReviewScreen({ repo }: ContentReviewScreenProps) {
         onBack={() => router.back()}
       />
 
+      <Button label="Revizyon İncelemeleri" variant="secondary"
+        onPress={() => router.push('/studio/revision-reviews' as never)} />
       <Card style={styles.card}>
+        {review.isError ? <ErrorState message={review.error.safeMessage} /> : null}
         {queue.isLoading ? (
           <>
             <Skeleton height={72} />
@@ -81,47 +92,60 @@ export function ContentReviewScreen({ repo }: ContentReviewScreenProps) {
                   <Text variant="cardTitle">{item.title}</Text>
                   <Text variant="caption" tone="secondary">/{item.slug} · Gönderim: {formatDate(item.submittedAt)}</Text>
                 </View>
-                <Badge label="İncelemede" tone="warning" />
+                <Badge label={item.reviewStatus === 'approved' ? 'Onaylandı' : 'İncelemede'} tone={item.reviewStatus === 'approved' ? 'success' : 'warning'} />
               </View>
               {item.reviewNote ? (
                 <Text variant="caption" tone="muted">Not: {item.reviewNote}</Text>
               ) : null}
               {selectedId === item.id ? (
                 <View style={styles.form}>
+                  <Button
+                    label="Eğitimi aç"
+                    variant="secondary"
+                    size="md"
+                    leadingIcon="book-outline"
+                    disabled={review.isPending}
+                    onPress={() => router.push({ pathname: '/studio/[courseId]', params: { courseId: item.id } })}
+                    testID={`review-inspect-${item.id}`}
+                  />
                   <TextField
-                    label="İnceleme notu (isteğe bağlı)"
+                    label="İnceleme notu"
                     accessibilityLabel="İnceleme notu"
+                    helperText={item.reviewRevision !== undefined ? 'Düzeltme istemek için gerekçe yazın.' : undefined}
                     value={note}
                     onChangeText={setNote}
                     multiline
                   />
                   <View style={styles.actions}>
-                    <Button
-                      label="Onayla"
-                      variant="secondary"
-                      size="sm"
-                      disabled={review.isPending}
-                      onPress={() => submit(item.id, 'approve')}
-                    />
-                    <Button
-                      label="Düzeltme iste"
-                      variant="ghost"
-                      size="sm"
-                      disabled={review.isPending}
-                      onPress={() => submit(item.id, 'request_changes')}
-                    />
+                    {item.reviewStatus === 'submitted' ? (
+                      <Button
+                        label="Onayla"
+                        variant="secondary"
+                        size="sm"
+                        disabled={review.isPending}
+                        onPress={() => submit(item.id, 'approve')}
+                      />
+                    ) : null}
+                    {item.reviewStatus === 'submitted' ? (
+                      <Button
+                        label="Düzeltme iste"
+                        variant="ghost"
+                        size="sm"
+                        disabled={review.isPending || (item.reviewRevision !== undefined && !note.trim())}
+                        onPress={() => submit(item.id, 'request_changes')}
+                      />
+                    ) : null}
                     <Button
                       label="Yayınla"
                       variant="primary"
                       size="sm"
                       loading={review.isPending}
-                      disabled={review.isPending}
+                      disabled={review.isPending || (item.reviewRevision !== undefined && item.reviewStatus !== 'approved')}
                       onPress={() => submit(item.id, 'publish')}
                       testID={`review-publish-${item.id}`}
                     />
                   </View>
                   <Button label="Vazgeç" variant="ghost" size="sm" onPress={() => setSelectedId(null)} />
-                  {review.isError ? <Text variant="caption" tone="danger">{review.error.safeMessage}</Text> : null}
                 </View>
               ) : (
                 <Button
@@ -130,7 +154,9 @@ export function ContentReviewScreen({ repo }: ContentReviewScreenProps) {
                   size="md"
                   fullWidth
                   onPress={() => {
+                    review.reset();
                     setSelectedId(item.id);
+                    setSelectedRevision(item.reviewRevision);
                     setNote('');
                   }}
                   testID={`review-open-${item.id}`}

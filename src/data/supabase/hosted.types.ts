@@ -600,11 +600,14 @@ export type Database = {
           language: string
           min_quiz_percent: number
           outcomes_json: NonNullable<Json>
+          owner_id: string | null
           prerequisites_json: NonNullable<Json>
           published: boolean
           published_at: string | null
           requires_final: boolean
           requires_projects: boolean
+          review_note: string | null
+          review_status: string
           search_vector: unknown
           skills_json: NonNullable<Json>
           slug: string
@@ -628,11 +631,14 @@ export type Database = {
           language?: string
           min_quiz_percent?: number
           outcomes_json?: NonNullable<Json>
+          owner_id?: string | null
           prerequisites_json?: NonNullable<Json>
           published?: boolean
           published_at?: string | null
           requires_final?: boolean
           requires_projects?: boolean
+          review_note?: string | null
+          review_status?: string
           search_vector?: unknown
           skills_json?: NonNullable<Json>
           slug: string
@@ -655,11 +661,14 @@ export type Database = {
           language?: string
           min_quiz_percent?: number
           outcomes_json?: NonNullable<Json>
+          owner_id?: string | null
           prerequisites_json?: NonNullable<Json>
           published?: boolean
           published_at?: string | null
           requires_final?: boolean
           requires_projects?: boolean
+          review_note?: string | null
+          review_status?: string
           search_vector?: unknown
           skills_json?: NonNullable<Json>
           slug?: string
@@ -674,6 +683,13 @@ export type Database = {
             columns: ["category_id"]
             isOneToOne: false
             referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "courses_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1904,11 +1920,16 @@ export type Database = {
       }
       profiles: {
         Row: {
+          account_status: string
           avatar_url: string | null
           bio: string | null
           created_at: string
           display_name: string | null
+          expertise: string | null
+          first_name: string | null
           id: string
+          instructor_title: string | null
+          last_name: string | null
           onboarding_completed: boolean
           revision: number
           role: string
@@ -1917,11 +1938,16 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          account_status?: string
           avatar_url?: string | null
           bio?: string | null
           created_at?: string
           display_name?: string | null
+          expertise?: string | null
+          first_name?: string | null
           id: string
+          instructor_title?: string | null
+          last_name?: string | null
           onboarding_completed?: boolean
           revision?: number
           role?: string
@@ -1929,11 +1955,16 @@ export type Database = {
           username?: string | null
         }
         Update: {
+          account_status?: string
           avatar_url?: string | null
           bio?: string | null
           created_at?: string
           display_name?: string | null
+          expertise?: string | null
+          first_name?: string | null
           id?: string
+          instructor_title?: string | null
+          last_name?: string | null
           onboarding_completed?: boolean
           revision?: number
           role?: string

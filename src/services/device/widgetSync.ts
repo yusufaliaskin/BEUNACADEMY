@@ -9,6 +9,9 @@ import {
   type WidgetSnapshot,
 } from '../../../modules/beun-widgets/src';
 
+let snapshotRevision = 0;
+let snapshotAccountId: string | null = null;
+
 function collectEntries(
   queryClient: QueryClient,
   accountId: string,
@@ -16,24 +19,35 @@ function collectEntries(
   const queries = queryClient.getQueriesData<InfiniteData<PaginatedResult<LearnerCourseEntry>>>({
     queryKey: ['account', accountId, 'learner-courses'],
   });
-  const entries: LearnerCourseEntry[] = [];
+  const entries = new Map<string, LearnerCourseEntry>();
   for (const [, data] of queries) {
     for (const page of data?.pages ?? []) {
-      entries.push(...page.items);
+      for (const entry of page.items) {
+        const previous = entries.get(entry.course.id);
+        if (!previous || (entry.progress.lastActivityAt ?? '') > (previous.progress.lastActivityAt ?? '')) {
+          entries.set(entry.course.id, entry);
+        }
+      }
     }
   }
-  return entries;
+  return [...entries.values()];
 }
 
 export async function syncWidgetSnapshot(
   queryClient: QueryClient,
   accountId: string | null,
+  signal?: AbortSignal,
 ): Promise<void> {
-  if (!widgetsAvailable()) return;
+  if (!widgetsAvailable() || signal?.aborted) return;
   if (!accountId) {
-    clearWidgetSnapshot();
+    clearWidgetsForSignedOut();
     return;
   }
+  if (snapshotAccountId !== accountId) {
+    clearWidgetsForSignedOut();
+    snapshotAccountId = accountId;
+  }
+  const revision = ++snapshotRevision;
 
   const entries = collectEntries(queryClient, accountId);
   if (entries.length === 0) {
@@ -71,6 +85,7 @@ export async function syncWidgetSnapshot(
   } catch {
     // Offline: the widget falls back to its goal-unknown state.
   }
+  if (revision !== snapshotRevision || signal?.aborted) return;
 
   const snapshot: WidgetSnapshot = {
     authed: true,
@@ -88,6 +103,8 @@ export async function syncWidgetSnapshot(
 }
 
 export function clearWidgetsForSignedOut(): void {
+  snapshotRevision += 1;
+  snapshotAccountId = null;
   clearWidgetSnapshot();
 }
 

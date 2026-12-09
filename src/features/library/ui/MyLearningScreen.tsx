@@ -44,10 +44,23 @@ export interface MyLearningScreenProps {
   isOffline?: boolean;
 }
 
-type LearningFilterTab = 'in_progress' | 'completed';
+type LearningFilterTab = 'in_progress' | 'not_started' | 'completed';
 type LearningGridCell =
   | { readonly kind: 'entry'; readonly entry: MyLearningEntry }
   | { readonly kind: 'spacer'; readonly id: string };
+
+function getLearningStage(progress: CourseProgress): LearningFilterTab {
+  if (progress.completedAt) return 'completed';
+  return progress.lastActivityAt || progress.percent > 0 || progress.completedLessons > 0 || progress.completedModules > 0
+    ? 'in_progress'
+    : 'not_started';
+}
+
+const emptyTitles: Record<LearningFilterTab, string> = {
+  in_progress: 'Henüz devam eden eğitiminiz yok',
+  not_started: 'Başlamadığınız bir eğitim yok',
+  completed: 'Henüz tamamlanan eğitiminiz yok',
+};
 
 export function MyLearningScreen({
   catalogRepo,
@@ -84,12 +97,10 @@ export function MyLearningScreen({
     return [...new Map(entries.map((entry) => [entry.course.id, entry])).values()];
   }, [learningEntries, coursesQuery.data, accountId]);
 
-  const filteredEntries = useMemo(() => {
-    return scopedEntries.filter((entry) => {
-      const isCompleted = Boolean(entry.progress.completedAt);
-      return segment === 'completed' ? isCompleted : !isCompleted;
-    });
-  }, [scopedEntries, segment]);
+  const filteredEntries = useMemo(
+    () => scopedEntries.filter((entry) => getLearningStage(entry.progress) === segment),
+    [scopedEntries, segment],
+  );
 
   const gridData: readonly LearningGridCell[] = useMemo(() => {
     const cells: LearningGridCell[] = filteredEntries.map((entry) => ({ kind: 'entry', entry }));
@@ -109,7 +120,9 @@ export function MyLearningScreen({
     : isOffline || isOfflineCached || isOfflineError(coursesQuery.error));
 
   const handleOpenEntry = (entry: MyLearningEntry) => {
-    if (entry.progress.lastLessonId) {
+    if (entry.progress.completedAt) {
+      router.push({ pathname: '/course/[id]/completed', params: { id: entry.course.id } });
+    } else if (entry.progress.lastLessonId) {
       router.push({ pathname: '/lesson/[id]', params: { id: entry.progress.lastLessonId, courseId: entry.course.id } });
     } else {
       router.push(`/course/${entry.course.id}`);
@@ -125,7 +138,7 @@ export function MyLearningScreen({
       testID="tab-slot-my-learning"
     >
       <View style={styles.headerBlock}>
-        <Header title="Öğrenimim" />
+        <Header title="Öğrenimlerim" />
 
         <OfflineBanner visible={showOfflineBanner} testID="my-learning-offline-banner" />
 
@@ -133,6 +146,7 @@ export function MyLearningScreen({
           <Segment
             options={[
               { value: 'in_progress', label: 'Devam Eden' },
+              { value: 'not_started', label: 'Başlanmamış' },
               { value: 'completed', label: 'Tamamlanan' },
             ]}
             value={segment}
@@ -234,24 +248,27 @@ export function MyLearningScreen({
             );
           }}
           ListEmptyComponent={
-            <EmptyState
-              title={
-                segment === 'completed'
-                  ? 'Henüz tamamlanan kursunuz yok'
-                  : 'Henüz devam eden kursunuz yok'
-              }
-              description={
-                segment === 'completed'
-                  ? 'Tamamladığınız kurslar burada listelenir.'
-                  : 'Keşfet sekmesinden bir kursa kaydolarak öğrenmeye başlayabilirsiniz.'
-              }
-              icon="book-outline"
-              actionLabel={TR_STRINGS.learning.exploreCourses}
-              onAction={() => router.push('/(tabs)/explore')}
-              testID="my-learning-empty-state"
-            />
+            coursesQuery.hasNextPage ? (
+              <Text tone="secondary">Bu sayfada seçili duruma uyan eğitim yok.</Text>
+            ) : (
+              <EmptyState
+                title={emptyTitles[segment]}
+                description={segment === 'completed' ? 'Tamamladığınız eğitimler burada listelenir.' : undefined}
+                icon="book-outline"
+                actionLabel={TR_STRINGS.learning.exploreCourses}
+                onAction={() => router.push('/(tabs)/explore')}
+                testID="my-learning-empty-state"
+              />
+            )
           }
-          ListFooterComponent={coursesQuery.hasNextPage ? <Button label="Daha fazla göster" onPress={() => void coursesQuery.fetchNextPage()} loading={coursesQuery.isFetchingNextPage} /> : undefined}
+          ListFooterComponent={
+            <View style={styles.listContent}>
+              {coursesQuery.hasNextPage ? (
+                <Button label="Daha fazla göster" onPress={() => void coursesQuery.fetchNextPage()} loading={coursesQuery.isFetchingNextPage} />
+              ) : null}
+              <Button label="Öğrenme Geçmişi" variant="secondary" leadingIcon="time-outline" onPress={() => router.push('/settings/history')} />
+            </View>
+          }
         />
       )}
     </Screen>

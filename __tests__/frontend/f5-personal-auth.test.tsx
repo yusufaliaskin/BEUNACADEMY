@@ -301,8 +301,9 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
     );
 
     expect(screen.getByRole('button', { name: 'Şifremi unuttum' })).toBeTruthy();
-    expect(screen.getByTestId('login-provider-google')).toBeDisabled();
-    expect(screen.getByTestId('login-provider-apple')).toBeDisabled();
+    expect(screen.queryByTestId('login-provider-group')).toBeNull();
+    expect(screen.queryByTestId('login-provider-google')).toBeNull();
+    expect(screen.queryByTestId('login-provider-apple')).toBeNull();
   });
 
   test('shows only the hosted OAuth providers reported enabled', async () => {
@@ -316,7 +317,7 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
       await waitFor(() => {
         expect(screen.getByTestId('login-provider-google')).not.toBeDisabled();
       });
-      expect(screen.getByTestId('login-provider-apple')).toBeDisabled();
+      expect(screen.queryByTestId('login-provider-apple')).toBeNull();
       } finally {
       platform.restore();
     }
@@ -767,7 +768,7 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
     });
   });
 
-  test('9b. Studio create and publish failures preserve truthful state and allow retry', async () => {
+  test('9b. Studio create and review failures preserve draft state and allow retry', async () => {
     const course: CourseSummary = {
       id: 'course-1',
       slug: 'algoritmalar',
@@ -803,20 +804,20 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
       .fn()
       .mockImplementationOnce(() => firstCreatePending)
       .mockResolvedValueOnce(ok({ ...course, id: 'new-course', title: 'Yeni kurs' }));
-    let published = false;
-    const setCoursePublished = jest.fn().mockImplementationOnce(async () => err(failure));
-    setCoursePublished.mockImplementationOnce(async () => {
-      published = true;
-      return ok({ ...course, published });
+    let reviewStatus: CourseSummary['reviewStatus'] = 'draft';
+    const submitCourseForReview = jest.fn().mockImplementationOnce(async () => err(failure));
+    submitCourseForReview.mockImplementationOnce(async () => {
+      reviewStatus = 'submitted';
+      return ok(undefined);
     });
     const studioRepo = {
-      listManagedCourses: jest.fn().mockImplementation(async () => ok([{ ...course, published }])),
+      listManagedCourses: jest.fn().mockImplementation(async () => ok([{ ...course, reviewStatus }])),
       saveCourseDraft,
-      setCoursePublished,
+      submitCourseForReview,
     } as never;
 
     await renderWithProviders(
-      <StudioScreen studioRepo={studioRepo} accountId="user-1" role="admin" />,
+      <StudioScreen studioRepo={studioRepo} accountId="user-1" role="instructor" />,
     );
 
     await screen.findByText(course.title);
@@ -838,14 +839,12 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
     await waitFor(() => expect(saveCourseDraft).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByText('Taslak kaydedilemedi')).toBeNull());
 
-    // The publish control is an icon button whose accessible name carries the course
-    // title so multiple managed courses stay distinguishable for screen readers.
-    await fireEvent.press(screen.getByRole('button', { name: 'Algoritmalar 101 kursunu yayınla' }));
-    expect(await screen.findByText('Yayın durumu değişmedi')).toBeTruthy();
-    expect(screen.getByText('Taslak')).toBeTruthy();
-    await fireEvent.press(within(screen.getByTestId('studio-publish-error')).getByRole('button', { name: 'Tekrar dene' }));
-    await waitFor(() => expect(setCoursePublished).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.getByText('Yayında')).toBeTruthy());
+    await fireEvent.press(screen.getByRole('button', { name: 'Algoritmalar 101 eğitimini incelemeye gönder' }));
+    expect(await screen.findByText('Eğitim incelemeye gönderilemedi')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Algoritmalar 101, Taslak/ })).toBeTruthy();
+    await fireEvent.press(within(screen.getByTestId('studio-review-submit-error')).getByRole('button', { name: 'Tekrar dene' }));
+    await waitFor(() => expect(submitCourseForReview).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Algoritmalar 101, İnceleme bekliyor/ })).toBeTruthy());
   });
 
   test('10. Accessibility: primary auth & personal actions meet 44pt/48dp minimum touch target', async () => {

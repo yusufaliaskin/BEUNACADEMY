@@ -95,7 +95,7 @@ export interface AuthRepository {
     readonly code: string;
     readonly newPassword: string;
   }): Promise<Result<void>>;
-  updatePassword(newPassword: string): Promise<Result<void>>;
+  updatePassword(newPassword: string, options?: { readonly acceptInstructorInvite?: boolean }): Promise<Result<void>>;
   /** Sends a Supabase email-change confirmation to the new address. */
   updateEmail?(newEmail: string): Promise<Result<void>>;
   /** Revokes every other refresh token/session for the current account. */

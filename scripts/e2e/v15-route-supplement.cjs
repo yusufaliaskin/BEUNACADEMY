@@ -4,6 +4,7 @@
 // Supplemental pass for real routes omitted by the main V15 visual matrix.
 // Structural routes and data-dependent dynamic routes without a known safe fixture
 // are recorded as classified exclusions rather than fabricated.
+const { redactDiagnostic } = require('./qa-diagnostics.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -52,16 +53,8 @@ const FIXTURES = {
 };
 
 function sanitizeErrorMessage(raw) {
-  let firstLine = String(raw || '').split(/\r?\n/)[0].trim();
-  for (const value of [process.env.BEUN_QA_STUDENT_PASSWORD, process.env.BEUN_QA_ADMIN_PASSWORD]) {
-    if (value) firstLine = firstLine.split(value).join('[REDACTED]');
-  }
-  return firstLine
-    .replace(/eyJ[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*/g, '[REDACTED_JWT]')
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[REDACTED_EMAIL]')
-    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, '$1[REDACTED_TOKEN]')
-    .replace(/((?:token|access_token|refresh_token|apikey|password|secret)=)[^&\s"']+/gi, '$1[REDACTED]')
-    .slice(0, 240);
+  return redactDiagnostic(raw, [process.env.BEUN_QA_STUDENT_PASSWORD, process.env.BEUN_QA_ADMIN_PASSWORD])
+    .split(/\r?\n/)[0].trim().slice(0, 240);
 }
 
 async function waitBoot(page) {

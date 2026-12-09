@@ -22,6 +22,47 @@ migrations only. Hosted changes require user approval.
 Pending: `v16_push_devices.sql` (renamed conceptually to the push-device registry) creates
 `push_devices` plus `register_push_device` / `revoke_push_device`. It is **not applied**.
 
+Role migration 0035 is already present in the hosted schema. Its history record requires
+separate approval. The follow-up invitation, review and media migrations are local artifacts.
+Review the shared web publication callers before any hosted rollout.
+
+Migrations 0041–0045 extend the local contract with standalone snapshots for published
+courses, ordinal changes for draft modules and lessons, restricted immutable cover writes
+(including published-course revisions), and atomic publication of the whole curriculum:
+course metadata, new/edited/moved/removed modules and lessons, blocks, assets, quizzes,
+finals and mini projects. Removal is refused when the affected row already carries learner
+data (progress, notes, bookmarks, attempts or project progress), so publication never
+cascades private history. Editing quiz or final content bumps only that assessment version,
+keeping stored attempts bound to the version they started on.
+Run `node scripts/db/test-course-revision-drafts.cjs` against the shared web migration
+baseline. It validates the migration chain plus the instructor, administrator and learner
+transitions: topology additions, learner-data removal guard with transaction rollback,
+safe removals and version bumping. The rollout order and Edge Function configuration are in
+the implementation report.
+
+## Instructor invitation
+
+The administrator creates a pending invitation before the Edge Function sends the email.
+Supabase Auth verifies the invitation token, the recipient chooses a password, and the
+database accepts the active invitation and updates the profile in one transaction. Hosted
+verification requires the Edge Function, an approved redirect URL and mail delivery.
+
+Configure the Supabase **Invite User** email template to link to the approved callback
+with the token hash and invite type. [Supabase Auth email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
+
+```html
+<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=invite">Daveti kabul et</a>
+```
+
+## Private course video
+
+Course videos use the private `course-media` bucket. The editor checks type and size,
+uploads to a unique lesson path, and stores a private reference. Playback obtains a short-lived
+signed URL after the Storage authorization check. The client supports cancellation and retry
+of the transfer. The free plan caps a single upload at 50 MB and includes 1 GB of storage.
+[Supabase upload limits](https://supabase.com/docs/guides/storage/uploads/file-limits) ·
+[Supabase storage pricing](https://supabase.com/docs/guides/storage/pricing)
+
 ## Shared web contract
 
 Read-only contract and migration ownership details live in `docs/shared-backend/` and

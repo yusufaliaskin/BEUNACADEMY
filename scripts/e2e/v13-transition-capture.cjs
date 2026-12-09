@@ -1,4 +1,5 @@
 'use strict';
+const { diagnosticError } = require('./qa-diagnostics.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PW_PATH || 'playwright');
@@ -61,8 +62,7 @@ async function loginSetup(browser, email, password) {
   await inputs.nth(1).fill(password);
   await page.getByRole('button', { name: /sign in|giriş yap/i }).first().click();
   await page.waitForURL(/\/home/, { timeout: 45000 });
-  const state = path.join(ROOT, `state-${Date.now()}.json`);
-  await context.storageState({ path: state });
+  const state = await context.storageState();
   await context.close();
   return state;
 }
@@ -77,12 +77,9 @@ async function loginSetup(browser, email, password) {
   const adminPassword = process.env.BEUN_QA_ADMIN_PASSWORD;
   if (!studentEmail || !studentPassword || !adminEmail || !adminPassword) throw new Error('BLOCKED_CREDENTIAL');
   const browser = await chromium.launch({ headless: true });
-  const states = [];
   try {
     const studentState = await loginSetup(browser, studentEmail, studentPassword);
-    states.push(studentState);
     const adminState = await loginSetup(browser, adminEmail, adminPassword);
-    states.push(adminState);
 
     await record(browser, studentState, { id: '01-home-to-course', screen: 'Home to course detail', route: '/home -> /course', source: 'real' }, async (p) => {
       await p.goto(`${WEB}/home`, { waitUntil: 'domcontentloaded' });
@@ -141,7 +138,6 @@ async function loginSetup(browser, email, password) {
     });
   } finally {
     await browser.close();
-    for (const state of states) if (fs.existsSync(state)) fs.rmSync(state, { force: true });
     try { fs.rmSync(path.join(ROOT, '.video-temp'), { recursive: true, force: true }); } catch { /* locked */ }
   }
   fs.writeFileSync(path.join(ROOT, 'transition-manifest.json'), JSON.stringify({
@@ -152,6 +148,6 @@ async function loginSetup(browser, email, password) {
   }, null, 2));
   console.log(JSON.stringify({ clips: clips.length }, null, 2));
 })().catch((error) => {
-  console.error(`FATAL ${String(error.message || error).split('\n')[0]}`);
+  console.error('FATAL', diagnosticError(error));
   process.exit(1);
 });

@@ -17,6 +17,7 @@ export interface StudioQuizSummary {
 }
 
 export interface StudioLesson {
+  readonly blocksVersion?: number;
   readonly id: string;
   readonly title: string;
   readonly type: string;
@@ -86,6 +87,7 @@ export interface StudioLessonBlock {
 }
 
 export interface StudioLessonEditor {
+  readonly blocksVersion?: number;
   readonly lessonId: string;
   readonly title: string;
   readonly blocks: readonly StudioLessonBlock[];
@@ -195,6 +197,8 @@ export interface StudioModule {
 
 export interface StudioCourseDetail {
   readonly course: CourseSummary;
+  readonly outcomes?: readonly string[];
+  readonly prerequisites?: readonly string[];
   readonly policy: { readonly requiresProjects: boolean; readonly minQuizPercent: number; readonly requiresFinal: boolean };
   readonly modules: readonly StudioModule[];
 }
@@ -234,6 +238,7 @@ export interface StudioReviewItem {
   readonly submittedAt: string | null;
   readonly reviewStatus: 'draft' | 'submitted' | 'changes_requested' | 'approved' | 'published' | 'archived';
   readonly reviewNote: string | null;
+  readonly reviewRevision?: number;
 }
 
 export type StudioReviewDecision = 'approve' | 'request_changes' | 'reject' | 'publish' | 'archive';

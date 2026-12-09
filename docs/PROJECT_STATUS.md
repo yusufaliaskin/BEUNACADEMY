@@ -1,6 +1,6 @@
 # Project Status
 
-Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 5
+Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 8
 
 ## Gates
 
@@ -8,12 +8,12 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 5
 |---|---|---|
 | G0 Existing project preserved | PASS | Previous commits preserved; source consolidated, nothing reset |
 | G1 Repository clean/organized | PASS (canonical artifacts) | `artifacts/release/` + `artifacts/verification/` updated; `artifacts/v15/` removed; APKs/ZIPs stay out of Git |
-| G2 Version 0.1.2 consistent | PASS | package/app config/Android/About normalized (`versionCode: 5`) |
+| G2 Version 0.1.2 consistent | PASS | package version and app config `versionCode: 8` |
 | G3 Branding | PASS (source) | BEÜN Academy label, safe-zone icons; launcher masks NOT_RUN_DEVICE |
 | G4 Secure persistent session | SOURCE PASS | unit tests; native lifecycle NOT_RUN_DEVICE |
 | G5 Splash/startup | SOURCE PASS | watchdog + bounded intro; device NOT_RUN_DEVICE |
 | G6 Navbar/navigation | SOURCE PASS | persistent tab bar; device NOT_RUN_DEVICE |
-| G7 All screens reviewed | PARTIAL | source inventory in SCREEN_COVERAGE (78 routes); Wave 7 web audit: 0 overflows, 0 missing labels, 0 <44dp touch targets; native visual pass NOT_RUN_DEVICE |
+| G7 All screens reviewed | WEB COVERAGE | 82 Expo Router screens opened in Chromium. See SCREEN_COVERAGE and implementation report for state coverage. Native visual pass NOT_RUN_DEVICE |
 | G8 Light/dark | NOT_RUN_DEVICE | tokens in place |
 | G9 Responsive/safe area | NOT_RUN_DEVICE | token/safe-area contracts in place |
 | G10 Motion | PARTIAL | existing presets; device NOT_RUN_DEVICE |
@@ -22,11 +22,11 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 5
 | G13 Widgets | SOURCE PASS | APK receivers verified; launcher NOT_RUN_DEVICE |
 | G14 Shortcuts | SOURCE PASS | APK resource verified; launcher NOT_RUN_DEVICE |
 | G15 Offline behavior | PARTIAL | identity restore; content cache device check pending |
-| G16 Backend/RLS | PASS | unchanged security contract |
+| G16 Backend/RLS | LOCAL PASS | 0037–0045 tested with isolated PostgreSQL/PGlite fixtures. Hosted rollout awaits approval |
 | G17 Security regression | PASS | Jest/contracts, manifest review |
 | G18 Performance measured | NOT_RUN_DEVICE | no release-device baseline |
 | G19 Memory/battery | NOT_RUN_DEVICE | no device profiling |
-| G20 Standalone APK | PASS (internal) | fresh `versionCode: 5` APK + embedded Hermes bundle verified via `verify-apk.cjs` (14/14) |
+| G20 Standalone APK | Archived evidence | Existing `versionCode: 8` APK was verified against its own source checkpoint |
 | G21 Production signing | BLOCKED_EXTERNAL | needs user-approved keystore |
 | G22 GitHub update pipeline | PARTIAL | workflow exists; signing secrets pending |
 | G23 Physical Android QA | NOT_RUN_DEVICE | no ADB device |
@@ -76,6 +76,17 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 5
 - **Web render review:** 7 routes × light/dark captured with Playwright + axe (14 states, 0 WCAG A/AA violations, 0 console errors); evidence in `artifacts/verification/screen-review/`.
 - **Device / external:** physical Android verification remains `NOT_RUN_DEVICE` (`adb devices -l` empty). Push credentials, hosted `push_devices` approval, production signing and public release remain `BLOCKED_EXTERNAL`.
 
+## 2026-12-09 Graphify CLI integration and project memory
+
+- **Graphify CLI `0.9.129` is now the code-discovery and architecture layer** (`C:\Users\yusuf\.local\bin\graphify.exe`; user PATH already contains it, current shells need `export PATH="$PATH:/c/Users/yusuf/.local/bin"`). No Graphify MCP server is configured; integration is terminal + `AGENTS.md`.
+- **Graph:** `graphify extract . --code-only` → 693 code files, 5637 nodes, 19445 edges, 220 communities, 0 import cycles. Free local modes only; token cost 0 (no LLM API key in the environment).
+- **Coverage:** TypeScript/JS, JSON, YAML, Python, PowerShell, Kotlin (8), Swift (2), SQL (59) and gradle are in the graph after installing `tree-sitter-sql 0.3.13` into the Graphify tool environment and root-anchoring `/android/`, `/ios/` in `.graphifyignore`. Markdown docs and images stay out of `--code-only` graphs.
+- **Token economics:** `graphify benchmark` → corpus 281,850 words ≈ 375,800 tokens, ~1,599 tokens per query, **235.0x** reduction.
+- **Complementary surface index** (`npm run graphify:surfaces` → `graphify-out/surfaces/project-index.json`) covers what the graph does not: 749 files, docs→code references, test→source links (graphify `tests` misses call edges from test files) and Supabase detail (63 tables, 4 views, 133 functions, 196 policies, 25 RLS tables, 42 grants).
+- **Legacy src-only AST tooling** moved to `graphify-out/legacy-ast/` (`npm run graphify:legacy-ast`) so it can no longer overwrite Graphify's `graph.json`.
+- **Rules:** Graphify usage, session-start freshness check and end-of-cycle update are in `AGENTS.md`; commands are in `docs/DEVELOPMENT.md`.
+- **Gates on this tree:** `tsc --noEmit` exit 0; `eslint .` exit 0 (0 errors, 18 warnings); `jest` exit 0 — **98/98 suites, 596/596 tests PASS**.
+
 ## Next
 
 1. Device connection for physical Android native gates (`NOT_RUN_DEVICE`).
@@ -84,7 +95,7 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 5
 
 ## 2026-12-08 role architecture implementation (source + web, APK frozen)
 
-Product roles are now **Kullanıcı / Eğitmen / Yönetici** (`user | instructor | admin`) with a central capability contract (`src/features/auth/domain/permissions.ts`). Legacy hosted values `creator`/`moderator` map to `instructor` in the client (`normalizeRole`) so no destructive data rewrite was needed.
+Product roles are **Kullanıcı / Eğitmen / Yönetici** (`user | instructor | admin`) with a central capability contract (`src/features/auth/domain/permissions.ts`). Current source requires an explicit instructor role for studio access and retains legacy profile values in the database.
 
 - **Guest mode removed from runtime:** `AuthGateStatus` is `loading | unauthenticated | authenticated`; `GUEST`, `isGuest`, `enterGuestMode`, guest CTAs (login, onboarding, session-expired), guest browse bypass and guest query-scope branches were deleted. Only `/legal/*` remains readable during registration consent; every product route renders `Giriş gerekli` or redirects to login.
 - **Registration:** split `Ad` / `Soyad` fields with Unicode/Turkish-safe validation; no role selector. Auth metadata carries `first_name`, `last_name`, `display_name`.
@@ -92,7 +103,7 @@ Product roles are now **Kullanıcı / Eğitmen / Yönetici** (`user | instructor
 - **Instructor workspace:** studio layout and repository now accept instructor/admin (`canAccessStudio`). Draft creation stamps `owner_id` + `review_status='draft'`; instructors submit for review instead of publishing.
 - **Admin instructor management:** `/studio/instructors` screen with promote-by-email, invitations, suspend/activate, revoke (audit-logged RPCs). Email delivery Edge Function source is present but **not deployed**.
 - **Database (APPLIED unintentionally on 2026-12-08, additive):** `supabase/migrations/0035_role_architecture_instructor_workspaces.sql` added names/status, instructor role value, course ownership + assignments, review workflow, ownership-scoped RLS for courses/modules/lessons/blocks/assets/quizzes/finals/projects, the private `course-media` bucket, audit events, invitations and admin/user/stats RPCs. A shell command substitution executed the approved-format CLI command without user approval; read-only verification confirmed data preservation (4 profiles, 3 courses, 5 enrollments) and active policies/RPCs. Version is not recorded in `schema_migrations`; disclosed in USER_ACTIONS.
-- **Expo Web smoke (`scripts/e2e/role-architecture-smoke.cjs`, helper only):** login has no guest CTA, registration shows split names and no role selector, `/home` without session is guarded, QA student lands on `/home`, QA admin lands on `/studio`, `/studio/instructors` renders. 0 console errors, 0 unexpected failed requests. `instructor_invitations` + `admin_list_instructors` return 404 until migration 0035 is approved/applied — recorded `BLOCKED_EXTERNAL`, not a product defect.
+- **Expo Web smoke (`scripts/e2e/role-architecture-smoke.cjs`):** login has no guest CTA, registration shows split names and no role selector, `/home` without session is guarded, QA user lands on `/home`, QA admin lands on `/studio`, and `/studio/instructors` renders. The pre-migration directory 404s were resolved by the applied 0035 schema and follow-up signature fix.
 - **Gates after source changes:** `tsc` 0; Jest **93/93 suites, 567/567 tests PASS**; ESLint 0 errors.
 - **Artifact freeze respected:** no APK build, no versionCode change (stays 8), no push, no GitHub release.
 
@@ -111,3 +122,27 @@ Pending approvals: Edge Function deployment (`admin-invite-instructor` + secrets
   plus root `README`/`CHANGELOG`.
 - No uncontrolled `git clean`/reset was used; untracked leftovers are the local graph output and
   a pre-existing `scripts/e2e/v111-audit.cjs`.
+
+
+## 2026-12-09 full revision publication
+
+- Migration `0045_full_course_revision_publication.sql` (local, not applied to hosted):
+  published-course drafts now publish course metadata plus added/edited/moved/removed
+  modules, lessons, blocks, assets, quizzes, finals and mini projects in one transaction.
+  Removals carrying learner progress, notes, bookmarks, attempts or project progress are
+  rejected and the whole publish rolls back. Quiz/final content edits bump only that
+  assessment version, so stored attempts stay bound to their original version.
+- Review screen receives the published snapshot (`live`) and shows a change summary
+  (added/removed/renamed/moved modules and lessons, quiz/final/project changes, block delta).
+- Revision editor is now tabbed (Course / Curriculum / Exams / Projects) and lives in the
+  snapshot: module and lesson CRUD + reorder + move, block editing, video upload (50 MB,
+  cancel), quiz/final question and option editing, mini-project fields, cover upload for
+  published-course revisions (new immutable key; storage policy extended).
+- Gates (2026-12-09): `tsc` 0; ESLint 0 errors (15 accepted test warnings); Jest 98 suites /
+  596 tests PASS; `node scripts/db/test-course-revision-drafts.cjs` PASS (cover gate, full
+  topology publish, learner-data guard + rollback, safe removal, quiz version bump);
+  `0045` grant contract PASS; translation coverage PASS.
+- Hosted rollout of `0037`–`0045`, Edge Function deployment, real hosted instructor
+  scenario and physical-device gates remain pending approval (`NOT_RUN_DEVICE` /
+  `BLOCKED_EXTERNAL`). No hosted mutation, APK build, versionCode change, tag, push or
+  release in this session.

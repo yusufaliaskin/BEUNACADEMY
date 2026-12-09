@@ -16,6 +16,7 @@ import {
   syncPushRegistration,
 } from '@/services/device/pushRegistration';
 import { clearWidgetsForSignedOut, syncWidgetSnapshot } from '@/services/device/widgetSync';
+import { getStudyProgress } from '@/features/learning/data/studySessionRepository';
 import { PushNotificationBridge } from '@/providers/PushNotificationBridge';
 import type { AppServices } from '@/services/integration/appServices';
 
@@ -78,6 +79,7 @@ jest.mock('expo-constants', () => ({
 }));
 
 const mockPublishWidgetSnapshot = jest.fn((_snapshot: unknown) => true);
+jest.mock('@/features/learning/data/studySessionRepository', () => ({ getStudyProgress: jest.fn() }));
 const mockClearWidgetSnapshot = jest.fn();
 const mockWidgetsAvailable = jest.fn(() => true);
 jest.mock('../../modules/beun-widgets/src', () => ({
@@ -281,6 +283,24 @@ describe('push registration lifecycle and token management', () => {
     expect(services.registerPushToken).toHaveBeenCalledTimes(2);
   });
 
+  it('ignores a token response originally requested under a previous account', async () => {
+    let activeAccountId = 'user-a';
+    const services = {
+      ...makeMockServices(),
+      accountScope: { getAccountId: () => activeAccountId },
+    } as unknown as AppServices & { registerPushToken: jest.Mock };
+    let finish!: (value: { data: string }) => void;
+    mockGetExpoPushTokenAsync.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+
+    const pending = syncPushRegistration(services);
+    await waitFor(() => expect(finish).toBeDefined());
+    activeAccountId = 'user-b';
+    finish({ data: 'ExponentPushToken[old-account-token]' });
+
+    expect(await pending).toBe('failed');
+    expect(services.registerPushToken).not.toHaveBeenCalled();
+  });
+
   it('configurePushNotifications extracts both href and screen_route payloads', async () => {
     const received: (string | null)[] = [];
     let listener: ((response: unknown) => void) | undefined;
@@ -409,5 +429,26 @@ describe('widgetSync signed-out isolation', () => {
       dailyGoalMinutes: 0,
       todayMinutes: 0,
     });
+  });
+
+  it('does not restore a private widget snapshot when the pending study request finishes after sign-out', async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(['account', 'user-old', 'learner-courses', false, false], {
+      pages: [{ items: [{
+        course: { id: 'private-course', title: 'Private course' },
+        progress: { percent: 20, completedLessons: 1 },
+      }] }],
+      pageParams: [0],
+    });
+    let finishStudy!: (result: Awaited<ReturnType<typeof getStudyProgress>>) => void;
+    jest.mocked(getStudyProgress).mockImplementationOnce(() => new Promise((resolve) => { finishStudy = resolve; }));
+
+    const pending = syncWidgetSnapshot(queryClient, 'user-old');
+    clearWidgetsForSignedOut();
+    finishStudy({ dailyGoalMinutes: 5, todayMinutes: 1 } as Awaited<ReturnType<typeof getStudyProgress>>);
+    await pending.finally(() => queryClient.clear());
+
+    expect(mockClearWidgetSnapshot).toHaveBeenCalled();
+    expect(mockPublishWidgetSnapshot).not.toHaveBeenCalled();
   });
 });

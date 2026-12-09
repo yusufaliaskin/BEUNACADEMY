@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, Text } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { AuthGateProvider, useAuthGate } from '@/providers/AuthGateContext';
 import {
@@ -12,10 +13,15 @@ import {
 
 const mockReplace = jest.fn();
 const mockPathname = jest.fn(() => '/course/42/lesson/7');
+const mockServices = jest.fn();
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ replace: mockReplace }),
   usePathname: () => mockPathname(),
+}));
+
+jest.mock('@/providers/AppServicesProvider', () => ({
+  useOptionalAppServices: () => mockServices(),
 }));
 
 function AuthControls() {
@@ -67,6 +73,7 @@ async function renderBoundary(
 describe('root auth scene boundary', () => {
   beforeEach(() => {
     mockReplace.mockClear();
+    mockServices.mockReset();
     mockPathname.mockReturnValue('/course/42/lesson/7');
     consumePendingProtectedPath();
   });
@@ -89,6 +96,40 @@ describe('root auth scene boundary', () => {
     expect(consumePendingProtectedPath()).toBe('/course/python-basics');
     rememberPendingProtectedPath('//evil.example');
     expect(consumePendingProtectedPath()).toBeNull();
+  });
+
+  it.each([
+    ['suspended', 'Hesabınız askıya alındı'],
+    ['disabled', 'Hesabınız devre dışı'],
+  ])('blocks a restored %s account before mounting a protected route', async (accountStatus, heading) => {
+    const signOut = jest.fn().mockResolvedValue({ ok: true });
+    mockServices.mockReturnValue({
+      profile: { getProfile: jest.fn().mockResolvedValue({ ok: true, data: { id: 'uid-1', accountStatus } }) },
+      auth: { signOut },
+    });
+    const queryClient = new QueryClient();
+    const view = await render(
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <AuthGateProvider initialSession={{
+            user: { id: 'uid-1', email: null, emailConfirmedAt: null },
+            expiresAtUnixSeconds: 4_000_000_000,
+            isOfflineCached: false,
+          }}>
+            <AuthSceneLayout route={{ name: 'course/[id]' }}>
+              <Text testID="private-child">private route mounted</Text>
+            </AuthSceneLayout>
+          </AuthGateProvider>
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(view.getByText(heading)).toBeTruthy());
+    expect(view.queryByTestId('private-child')).toBeNull();
+    await fireEvent.press(view.getByText('Çıkış yap'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(auth)/login'));
+    expect(signOut).toHaveBeenCalledTimes(1);
+    view.unmount();
+    queryClient.clear();
   });
 
   it.each(['(tabs)', 'studio', 'course/[id]', 'unknown-route'])(

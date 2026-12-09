@@ -1,0 +1,50 @@
+# Graphify ignore rules (BEÜN Academy)
+# .gitignore is still honored; these entries add explicit protection for secrets,
+# user data, generated trees and evidence output.
+
+# Secrets and credentials — never indexed
+.env
+.env.*
+*.keystore
+*.jks
+*.p12
+*.p8
+*.pem
+*.key
+*.mobileprovision
+service-account*.json
+
+# Dependencies, caches, build output
+node_modules/
+.expo/
+dist/
+web-build/
+coverage/
+.metro-health-check*
+*.tsbuildinfo
+/android/
+/ios/
+modules/*/android/build/
+modules/*/android/.cxx/
+# Graphify's own output and local agent state
+graphify-out/
+.argon/
+.agents/
+
+# Evidence, QA captures and packaged artifacts (may contain user data)
+artifacts/
+vibe_images/
+qa-local/
+*.apk
+*.aab
+*.zip
+*.mp4
+*.webm
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.log
+*.db
+*.db-shm
+*.db-wal

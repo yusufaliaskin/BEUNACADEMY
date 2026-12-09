@@ -28,6 +28,34 @@ keys. The Supabase publishable key is the only credential allowed in the client 
 `app.config.ts`, `plugins/*.js` or `modules/*`. Verify a plugin change with
 `npx expo config --type public` and a clean prebuild/build in an isolated copy when practical.
 
+## Graphify (local code graph)
+
+Graphify CLI `0.9.129` is installed at `C:\Users\yusuf\.local\bin\graphify.exe` but is not on PATH.
+In Git Bash run `export PATH="$PATH:/c/Users/yusuf/.local/bin"` first; npm scripts fail otherwise.
+
+```bash
+graphify extract . --code-only   # full local rebuild, no API key, no LLM
+graphify update .                # incremental rebuild after code changes
+graphify def NAME | callers NAME | callees NAME | outline FILE
+graphify importers FILE | tests NAME | chain FROM TO
+graphify query "question" --budget 800 --depth 2 | explain NODE | path A B | affected NODE
+graphify god-nodes --top 10 | graphify cycles
+graphify benchmark | graphify save-result ... | graphify reflect
+```
+
+The graph is `graphify-out/graph.json`; `graphify-out/GRAPH_REPORT.md` records the commit it was
+built from. Never read `graph.json` directly — use the commands with a token budget. Ignore rules
+come from `.gitignore` plus `.graphifyignore`.
+
+Markdown docs and images stay outside the `--code-only` graph, and `graphify tests` misses call
+edges that start in test files. Use the complementary surface index for docs→code references,
+test→source links and RLS/policy/grant detail:
+
+```bash
+npm run graphify:surfaces
+node scripts/graphify/surface-query.cjs status|db|symbol|tests|impact|gaps
+```
+
 ## Verification ladder
 
 1. Focused Jest test / `tsc`.

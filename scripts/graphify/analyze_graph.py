@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Structural graph analytics for graphify-out/graph.json.
+"""Structural graph analytics for graphify-out/legacy-ast/graph.json.
 
-Mirrors the intentional approach documented in GRAPH_REPORT.md: the external `graphify`
-CLI is unavailable, so metrics are computed with NetworkX over a real AST-derived graph.
+Legacy src-only analysis kept for historical comparison. The Graphify CLI (0.9.129) owns
+graphify-out/graph.json; use `graphify update .` and its query commands for current work.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from pathlib import Path
 import networkx as nx
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "graphify-out"
+OUT = ROOT / "graphify-out" / "legacy-ast"
 
 BARREL = ("index.ts", "index.tsx")
 
@@ -139,10 +139,9 @@ def main() -> None:
         for c in community_rows
     )
 
-    report = f"""# BEÜN Academy — AST Knowledge Graph Report (`graphify-out`)
+    report = f"""# BEÜN Academy — Legacy src-only AST Graph Report (`graphify-out/legacy-ast`)
 
-- **Tool Status:** `AST_EQUIVALENT_GRAPH_GENERATED` — external `graphify` CLI is not installed in this
-  environment; no fake Graphify output is produced.
+- **Tool Status:** `LEGACY_SRC_AST_GRAPH` — superseded by Graphify CLI 0.9.129 (`graphify update .`).
 - **Generator:** {meta.get('generator')} (`scripts/graphify/generate-graph.cjs` + `scripts/graphify/analyze_graph.py`).
 - **Snapshot:** Git `HEAD {meta.get('git_head')}`, generated `{meta.get('generated_at')}`.
 - **Scope:** `src/**` TypeScript/React Native source, Expo Router routes, Kotlin native modules and
@@ -188,7 +187,7 @@ Real query executed against the regenerated graph (not fabricated): repository r
 cycle count and hub ranking above are read directly from `graph.json`. Regenerate with:
 
 ```bash
-npm run graphify
+npm run graphify:legacy-ast
 ```
 """
     (OUT / "GRAPH_REPORT.md").write_text(report, encoding="utf-8")

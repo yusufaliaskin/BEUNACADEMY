@@ -33,9 +33,10 @@ type RecoveryStep = 'request' | 'complete' | 'done';
 export interface ResetPasswordScreenProps {
   readonly authRepo?: AuthRepository;
   readonly linkRecovery?: boolean;
+  readonly instructorInvite?: boolean;
 }
 
-export function ResetPasswordScreen({ authRepo, linkRecovery = false }: ResetPasswordScreenProps) {
+export function ResetPasswordScreen({ authRepo, linkRecovery = false, instructorInvite = false }: ResetPasswordScreenProps) {
   const router = useRouter();
   const { colors } = useTheme();
   const appServices = useOptionalAppServices();
@@ -51,6 +52,7 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false }: ResetPas
 
   const [step, setStep] = useState<RecoveryStep>(linkRecovery ? 'complete' : 'request');
   const [passwordUpdated, setPasswordUpdated] = useState(false);
+  const [invitePending, setInvitePending] = useState(false);
   const [email, setEmail] = useState('');
   const [devCode, setDevCode] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -104,6 +106,12 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false }: ResetPas
     try {
       const result = await repo.beginPasswordRecovery(trimmedEmail);
       if (!result.ok) {
+            if (instructorInvite && result.error.causeCode === 'INVITE_PASSWORD_SET') {
+              setInvitePending(true);
+              setPasswordUpdated(true);
+              setNewPassword('');
+              setConfirmPassword('');
+            }
         setErrorMsg(result.error.safeMessage);
         return;
       }
@@ -142,7 +150,8 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false }: ResetPas
     try {
       if (!passwordUpdated) {
         const result = linkRecovery
-          ? await repo.updatePassword(newPassword)
+            ? instructorInvite ? await repo.updatePassword(newPassword, { acceptInstructorInvite: true })
+              : await repo.updatePassword(newPassword)
           : await repo.completePasswordRecovery!({ email: email.trim(), code: trimmedCode, newPassword });
         if (!result.ok) {
           setErrorMsg(result.error.safeMessage);
@@ -157,6 +166,10 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false }: ResetPas
         if (appServices) await appServices.transitionAccount(null);
         clearPendingProtectedPath();
         signOutLocal();
+      }
+      if (invitePending) {
+        router.replace('/(auth)/login');
+        return;
       }
       setStep('done');
     } catch (error) {
@@ -183,7 +196,8 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false }: ResetPas
     <AuthLayout
       testID="reset-password-screen"
       logoTestID="reset-password-logo"
-      title={step === 'done' ? 'Parola Güncellendi' : 'Parolamı Sıfırla'}
+      title={instructorInvite ? step === 'done' ? 'Davet Kabul Edildi' : 'Eğitmen Hesabını Etkinleştir'
+        : step === 'done' ? 'Parola Güncellendi' : 'Parolamı Sıfırla'}
       showBack={!linkRecovery}
       onBack={() => router.back()}
     >
@@ -192,7 +206,7 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false }: ResetPas
           <Text variant="body" tone="secondary" align="center">
             Yeni parolanızla giriş yapabilirsiniz.
           </Text>
-          {noticeBox('success', 'Parola sıfırlama tamamlandı.')}
+          {noticeBox('success', instructorInvite ? 'Eğitmen hesabınız etkinleştirildi.' : 'Parola sıfırlama tamamlandı.')}
           <Button
             label="Girişe Dön"
             variant="primary"

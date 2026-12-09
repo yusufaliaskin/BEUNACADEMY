@@ -852,6 +852,27 @@ describe('B2 — Learning, Video/Notes, 7-Type Quiz Assessment & Server-Authorit
       await view.unmount();
     });
 
+    it('keeps a pending playback checkpoint batched across a render', async () => {
+      const saveVideoPosition = jest.fn(async ({ lessonId, positionSeconds, revision }) =>
+        ok({ lessonId, positionSeconds, revision, updatedAt: '2026-11-26T12:00:00Z' }));
+      const fakeLearningRepo = { saveVideoPosition } as unknown as SupabaseLearningRepository;
+      let hookApi!: ReturnType<typeof useVideoCheckpoint>;
+      function VideoProbe({ seconds }: { readonly seconds: number }) {
+        hookApi = useVideoCheckpoint(fakeLearningRepo, 'lesson-vid-batched', { debounceMs: 5000 });
+        return React.createElement(Text, null, String(seconds));
+      }
+
+      const view = await render(React.createElement(VideoProbe, { seconds: 1 }));
+      await act(async () => { hookApi.reportProgress(1); });
+      await view.rerender(React.createElement(VideoProbe, { seconds: 2 }));
+      expect(saveVideoPosition).not.toHaveBeenCalled();
+
+      await act(async () => { hookApi.reportProgress(2); });
+      await view.unmount();
+      expect(saveVideoPosition).toHaveBeenCalledTimes(1);
+      expect(saveVideoPosition).toHaveBeenCalledWith({ lessonId: 'lesson-vid-batched', positionSeconds: 2, revision: 1 });
+    });
+
     it('restores draft, blocks double-tap submit, and recovers lost response via readReceipt in useQuizAttempt', async () => {
       const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false, gcTime: 0 } },

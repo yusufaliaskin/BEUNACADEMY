@@ -47,21 +47,21 @@ require a valid JWT and server permission.
 
 ## Role and workspace architecture (0.1.2, 2026-12-08)
 
-- Product roles: `user`, `instructor`, `admin` (`src/contracts/models.ts`). Hosted legacy values
-  `creator`/`moderator` are normalized to `instructor` at the repository boundary.
+- Product roles: `user`, `instructor`, `admin` (`src/contracts/models.ts`). Instructor
+  capability requires explicit assignment. Legacy role values retain learner access in the app.
 - Capabilities live in `src/features/auth/domain/permissions.ts`; UI guards use
   `hasCapability` / `canAccessStudio`, and the server remains authoritative.
 - Workspace routing: `resolveWorkspaceRoute(role)` → `/studio` for instructor/admin,
   `/(tabs)/home` for users. Entry router, password login, MFA, provider sign-in and registration
   share this decision.
-- Studio: `/studio` layout admits instructor/admin via profile role; repository `requireStudioRole`
-  rejects users. Draft inserts stamp `owner_id` + `review_status='draft'`; instructors submit for
-  review (`instructor_submit_review`), publishing stays admin-only (RLS trigger + admin RPCs).
+- Studio uses the account-scoped profile to mount an instructor or admin dashboard. The
+  layout protects role-only routes. The repository and RPCs enforce role, active account,
+  ownership or assignment. Drafts pass through a versioned review before admin publication.
 - Admin directory: `/studio/instructors` → `InstructorAdminRepository` → admin RPCs
   (`admin_list_instructors`, `admin_promote_instructor`, `admin_revoke_instructor`,
   `admin_set_account_status`) and `instructor_invitations` (RLS admin-only). Invitation email is an
   Edge Function (`supabase/functions/admin-invite-instructor`) that is prepared but not deployed.
-- Migration `0035_role_architecture_instructor_workspaces.sql` is additive and not applied to hosted.
+- Migration 0035 is present in hosted. Migrations 0037–0040 are local and require approval to apply.
 
 ## Guest mode removal
 

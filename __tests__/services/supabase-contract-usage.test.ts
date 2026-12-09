@@ -2,18 +2,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * Contract drift guard for the Supabase cutover (S3 preparation).
+ * Contract drift guard for the mobile Supabase client.
  *
- * Hosted verification is NOT RUN (S1: hosted `public` schema empty, several RPCs
- * absent). This test does not claim hosted support; it only makes every table/RPC
- * name the mobile client depends on explicit, so a new name cannot slip into the
- * cutover without review against `docs/shared-backend/` contracts.
+ * The allowlist covers both deployed interfaces and locally rehearsed migrations.
+ * Hosted availability is tracked separately in docs/BACKEND.md.
  */
 const ROOT = path.resolve(__dirname, '../..');
 const SCAN_DIRS = ['src/data/supabase', 'src/features'];
 
 /** Supabase-only mobile contract surface (2026-12-02). */
 const EXPECTED_RPCS = [
+  'accept_instructor_invitation',
   'api_course_completion',
   'api_final_detail',
   'api_final_intro',
@@ -24,6 +23,8 @@ const EXPECTED_RPCS = [
   'api_practice_start',
   'api_practice_submit',
   'api_project_progress',
+  'admin_cancel_instructor_invitation',
+  'admin_create_instructor_invitation',
   'admin_list_instructors',
   'admin_list_users',
   'admin_user_detail',
@@ -41,7 +42,17 @@ const EXPECTED_RPCS = [
   'api_quiz_receipt_by_client',
   'api_quiz_start',
   'api_quiz_submit',
+  'api_reorder_course_modules',
+  'api_reorder_module_lessons',
+  'api_get_or_create_course_revision_draft',
+  'api_get_course_revision',
+  'api_list_course_revision_reviews',
+  'api_save_course_revision_draft',
+  'api_submit_course_revision_draft',
+  'api_review_course_revision',
+  'api_publish_course_revision',
   'api_restore_course',
+  'api_save_lesson_blocks',
   'api_save_video_position',
   'api_save_quiz_questions',
   'api_set_course_like',
@@ -49,6 +60,7 @@ const EXPECTED_RPCS = [
   'api_studio_students',
   'complete_lesson_self',
   'enroll_course_self',
+  'is_course_instructor',
   'record_study_session',
 ] as const;
 
@@ -59,6 +71,7 @@ const EXPECTED_TABLES = [
   'avatars',
   'categories',
   'content_reports',
+  'course_assignments',
   'course_bookmarks',
   'course_finals',
   'course_like_counts',
@@ -123,7 +136,7 @@ function collect(pattern: RegExp): string[] {
 
 describe('Supabase contract usage (S3 preparation)', () => {
   it('uses only the reviewed RPC surface', () => {
-    const used = collect(/\.rpc\(\s*['"]([A-Za-z0-9_]+)['"]/g);
+    const used = collect(/\.(?:rpc|request)\(\s*['"]((?:api_|admin_|accept_|enroll_|complete_|record_|instructor_|is_)[A-Za-z0-9_]+)['"]/g);
     expect(used).toEqual([...EXPECTED_RPCS].sort());
   });
 

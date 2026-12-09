@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /** V12.3 real Expo Web motion recordings and keyframes. */
+const { diagnosticError } = require('./qa-diagnostics.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PW_PATH || 'playwright');
@@ -11,8 +12,6 @@ const ROOT = path.join(__dirname, '..', '..', 'artifacts', 'frontend-visual-revi
 const VIDEO_DIR = path.join(ROOT, 'video-temp');
 const CLIPS = path.join(ROOT, 'clips');
 const FRAMES = path.join(ROOT, 'keyframes');
-const STATE = path.join(ROOT, '.qa-storage.json');
-const FIXTURE_STATE = path.join(ROOT, '.qa-fixture-storage.json');
 const THEME_KEY = 'beun.theme.preference.v1';
 const entries = [];
 
@@ -102,7 +101,7 @@ async function main() {
     await setupPage.waitForTimeout(1600);
     await setupPage.getByRole('tab', { name: 'Açık', exact: true }).first().click({ timeout: 15000 });
     await setupPage.waitForTimeout(800);
-    await setupContext.storageState({ path: STATE });
+    const STATE = await setupContext.storageState();
     await setupContext.close();
 
     const fixtureSetupContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -116,7 +115,7 @@ async function main() {
     await fixtureSetupPage.getByRole('button', { name: /sign in|giriş yap/i }).first().click();
     await fixtureSetupPage.waitForURL(/\/home/, { timeout: 45000 });
     await bootGate(fixtureSetupPage);
-    await fixtureSetupContext.storageState({ path: FIXTURE_STATE });
+    const FIXTURE_STATE = await fixtureSetupContext.storageState();
     await fixtureSetupContext.close();
 
     await record(browser, { id: '01-splash', screen: 'Splash', route: '/', role: 'guest', theme: 'light', viewport: '390x844' }, async (page) => {
@@ -271,8 +270,6 @@ async function main() {
     await updateScenario('error', '13-update-error');
   } finally {
     await browser.close();
-    if (fs.existsSync(STATE)) fs.rmSync(STATE, { force: true });
-    if (fs.existsSync(FIXTURE_STATE)) fs.rmSync(FIXTURE_STATE, { force: true });
   }
 
   fs.writeFileSync(path.join(ROOT, 'animation-manifest.json'), JSON.stringify({
@@ -285,6 +282,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(`FATAL ${String(error.message || error).split('\n')[0]}`);
+  console.error('FATAL', diagnosticError(error));
   process.exit(1);
 });

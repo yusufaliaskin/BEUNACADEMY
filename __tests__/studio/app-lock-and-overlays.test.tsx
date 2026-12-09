@@ -309,6 +309,7 @@ describe('Global Overlays & Admin Studio Remediation', () => {
                   type: 'reading',
                   position: 1,
                   preview: true,
+                  blocksVersion: 4,
                   body: 'Mevcut ders içeriği',
                   youtubeUrl: 'https://youtu.be/abc123',
                   materials: [],
@@ -338,9 +339,22 @@ describe('Global Overlays & Admin Studio Remediation', () => {
         lessonId: 'lesson-1',
         title: 'Güncellenmiş Ders',
         body: 'Mevcut ders içeriği',
+        expectedVersion: 4,
       });
     });
-    expect(addYoutube).toHaveBeenCalledWith('lesson-1', 'https://youtu.be/abc123');
+    expect(screen.getByLabelText('YouTube bağlantısı').props.value).toBe('https://youtu.be/abc123');
+    expect(addYoutube).not.toHaveBeenCalled();
+
+    await screen.findByText('Ders kaydedildi.');
+    await fireEvent.changeText(screen.getByLabelText('YouTube bağlantısı'), 'https://youtu.be/xyz987');
+    await fireEvent.press(screen.getByRole('button', { name: 'Dersi Kaydet' }));
+    await waitFor(() => {
+      expect(updateLesson).toHaveBeenLastCalledWith({
+        lessonId: 'lesson-1', title: 'İlk Ders', body: 'Mevcut ders içeriği',
+        youtubeUrl: 'https://youtu.be/xyz987', expectedVersion: 4,
+      });
+    });
+    expect(addYoutube).not.toHaveBeenCalled();
   });
 
   test('StudioManageScreen saves all mini-project fields and surfaces report update errors on Reports tab', async () => {

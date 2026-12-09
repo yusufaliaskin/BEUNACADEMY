@@ -3,17 +3,13 @@ import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppError } from '@/contracts/errors';
-import type { CourseSummary, UserId, UserRole } from '@/contracts/models';
-import type {
-  StudioAnalytics,
-  StudioCategory,
-} from '@/features/studio/data/studioTypes';
+import type { CourseId, UserId, UserRole } from '@/contracts/models';
+import type { StudioCategory } from '@/features/studio/data/studioTypes';
 import type { StudioAdminRepository } from '@/features/studio/data/studioAdminRepository';
 import { SupabaseStudioRepository } from '@/features/studio/data/supabaseStudioRepository';
 import {
   useManagedCourses,
   useSaveStudioDraft,
-  useSetCoursePublished,
   useSubmitCourseForReview,
 } from '@/features/studio/hooks/useStudio';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
@@ -27,73 +23,24 @@ import {
   BottomSheet,
   Button,
   Card,
-  Dialog,
   Divider,
   EmptyState,
   ErrorState,
   Header,
   IconButton,
   ListRow,
-  Progress,
   SafeKeyboardContainer,
   Screen,
   Skeleton,
   Text,
   TextField,
-  type IconName,
 } from '@/design-system/primitives';
-import { AdminAnalyticsSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 import {
-  StudioKpiTile,
+  COURSE_REVIEW_LABELS,
+  getCourseReviewStatus,
   StudioSectionHeader,
   StudioStatusBanner,
-  type StudioKpiTone,
 } from '@/features/studio/ui/StudioPrimitives';
-
-interface KpiItem {
-  readonly key: string;
-  readonly label: string;
-  readonly value: string;
-  readonly icon: IconName;
-  readonly tone: StudioKpiTone;
-}
-
-interface KpiGroup {
-  readonly title: string;
-  readonly items: readonly [KpiItem, KpiItem, KpiItem, KpiItem];
-}
-
-function buildKpiGroups(data: StudioAnalytics): readonly KpiGroup[] {
-  return [
-    {
-      title: 'İçerik',
-      items: [
-        { key: 'modules', label: 'Modül', value: String(data.modules), icon: 'layers-outline', tone: 'brand' },
-        { key: 'lessons', label: 'Ders', value: String(data.lessons), icon: 'book-outline', tone: 'brand' },
-        { key: 'quizzes', label: 'Quiz', value: String(data.quizzes), icon: 'help-circle-outline', tone: 'info' },
-        { key: 'questions', label: 'Soru', value: String(data.questions), icon: 'list-outline', tone: 'info' },
-      ],
-    },
-    {
-      title: 'Öğrenim ve Değerlendirme',
-      items: [
-        { key: 'enrollments', label: 'Kayıt', value: String(data.enrollments), icon: 'people-outline', tone: 'success' },
-        { key: 'completedLessons', label: 'Tamamlanan ders', value: String(data.completedLessons), icon: 'checkmark-done-outline', tone: 'success' },
-        { key: 'quizAttempts', label: 'Quiz denemesi', value: String(data.quizAttempts), icon: 'clipboard-outline', tone: 'info' },
-        { key: 'finalAttempts', label: 'Final denemesi', value: String(data.finalAttempts), icon: 'ribbon-outline', tone: 'info' },
-      ],
-    },
-    {
-      title: 'Etkileşim ve Destek',
-      items: [
-        { key: 'supportRequests', label: 'Destek talebi', value: String(data.supportRequests), icon: 'chatbubbles-outline', tone: 'warning' },
-        { key: 'courseLikes', label: 'Kurs beğenisi', value: String(data.courseLikes), icon: 'heart-outline', tone: 'brand' },
-        { key: 'bookmarks', label: 'Kaydedilen', value: String(data.bookmarks), icon: 'bookmark-outline', tone: 'neutral' },
-        { key: 'unreadNotifications', label: 'Bildirim', value: String(data.unreadNotifications), icon: 'notifications-outline', tone: 'neutral' },
-      ],
-    },
-  ];
-}
 
 export interface StudioScreenProps {
   readonly studioRepo?: StudioAdminRepository;
@@ -108,48 +55,34 @@ export function StudioScreen({
 }: StudioScreenProps) {
   const router = useRouter();
   const { colors } = useTheme();
-  const { isMediumOrLarger, isNarrow } = useWindowSizeClass();
+  const { isMediumOrLarger } = useWindowSizeClass();
   const { session } = useAuthGate();
   const accountId = accountIdProp !== undefined ? accountIdProp : (session?.user.id ?? null);
   const isAuthorized = canAccessStudio(role);
   const isAdmin = role === 'admin';
-  const workspaceTitle = isAdmin ? 'Yönetim Paneli' : 'Eğitmen Paneli';
-  const workspaceSubtitle = isAdmin
-    ? 'Platform, kullanıcı, eğitmen ve içerik yönetimi'
-    : 'Eğitimlerin, içeriklerin ve istatistiklerin';
-
+  const workspaceTitle = isAdmin ? 'Eğitim Yönetimi' : 'Eğitimlerim';
   const appServices = useOptionalAppServices();
   const repo = useMemo(
     () => studioRepo ?? appServices?.studio ?? new SupabaseStudioRepository(),
     [studioRepo, appServices],
   );
-  const supportsAnalytics = typeof repo?.getAnalytics === 'function';
   const supportsCategories = typeof repo?.listCategories === 'function';
 
   const coursesQuery = useManagedCourses(repo, isAuthorized ? accountId : null);
   const saveDraftMutation = useSaveStudioDraft(repo, accountId);
-  const publishMutation = useSetCoursePublished(repo, accountId);
   const submitReviewMutation = useSubmitCourseForReview(repo, accountId);
 
   const [draftSheetVisible, setDraftSheetVisible] = useState(false);
   const [title, setTitle] = useState('');
   const [slug, setSlug] = useState('');
   const saveDraftLock = useRef(false);
-  const publishLock = useRef(false);
+  const submitReviewLock = useRef(false);
+  const slugIsValid = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug.trim().toLowerCase());
 
   const queryClient = useQueryClient();
-  const analyticsQuery = useQuery<StudioAnalytics, AppError>({
-    queryKey: ['studio', 'analytics'],
-    enabled: Boolean(repo && isAuthorized && supportsAnalytics),
-    queryFn: async () => {
-      const result = await repo.getAnalytics();
-      if (!result.ok) throw result.error;
-      return result.data;
-    },
-  });
   const categoriesQuery = useQuery<readonly StudioCategory[], AppError>({
-    queryKey: ['studio', 'categories'],
-    enabled: Boolean(repo && isAuthorized && supportsCategories),
+    queryKey: ['account', accountId, 'studio', 'categories'],
+    enabled: Boolean(accountId && isAdmin && supportsCategories),
     queryFn: async () => {
       const result = await repo.listCategories();
       if (!result.ok) throw result.error;
@@ -162,12 +95,8 @@ export function StudioScreen({
   const [categoryMessageTone, setCategoryMessageTone] = useState<'info' | 'success' | 'danger'>('info');
   const [categoryBusy, setCategoryBusy] = useState(false);
   const categoryLock = useRef(false);
-  // Declared before the authorization early-return below so the hook order stays stable
-  // when `isAuthorized` flips from false to true after the session/profile resolves.
-  const [confirmUnpublish, setConfirmUnpublish] = useState<CourseSummary | null>(null);
-
   const handleCreateCategory = async () => {
-    if (!repo || categoryBusy || categoryLock.current) return;
+    if (!isAdmin || categoryBusy || categoryLock.current) return;
     if (!categoryName.trim() || !/^[a-z0-9-]{2,80}$/.test(categorySlug.trim().toLowerCase())) {
       setCategoryMessage('Kategori adı ve geçerli bir kısa ad girin.');
       setCategoryMessageTone('danger');
@@ -190,10 +119,7 @@ export function StudioScreen({
       setCategorySlug('');
       setCategoryMessage('Kategori eklendi.');
       setCategoryMessageTone('success');
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['studio', 'categories'] }),
-        queryClient.invalidateQueries({ queryKey: ['studio', 'analytics'] }),
-      ]);
+      await queryClient.invalidateQueries({ queryKey: ['account', accountId, 'studio', 'categories'] });
     } finally {
       setCategoryBusy(false);
       categoryLock.current = false;
@@ -203,7 +129,7 @@ export function StudioScreen({
   if (!isAuthorized) {
     return (
       <Screen contentStyle={styles.container} testID="studio-forbidden-screen">
-        <Header title={workspaceTitle} subtitle={workspaceSubtitle} showBack onBack={() => router.back()} />
+        <Header title={workspaceTitle} showBack onBack={() => router.back()} />
         <ErrorState
           title="Erişim Reddedildi (FORBIDDEN)"
           message="Bu alan yalnızca yetkili eğitmen, moderatör ve yöneticilere açıktır."
@@ -216,13 +142,13 @@ export function StudioScreen({
   const handleCreateDraft = async () => {
     if (
       !title.trim()
-      || !slug.trim()
+      || !slugIsValid
       || saveDraftMutation.isPending
       || saveDraftLock.current
     ) return;
     saveDraftLock.current = true;
     try {
-      await saveDraftMutation.mutateAsync({
+      const draft = await saveDraftMutation.mutateAsync({
         title: title.trim(),
         slug: slug.trim().toLowerCase(),
         subtitle: null,
@@ -235,6 +161,7 @@ export function StudioScreen({
       setTitle('');
       setSlug('');
       setDraftSheetVisible(false);
+      router.push({ pathname: '/studio/[courseId]', params: { courseId: draft.id } });
     } catch {
       // React Query exposes the safe mutation error inline; keep the draft open for retry.
     } finally {
@@ -242,40 +169,24 @@ export function StudioScreen({
     }
   };
 
-  const handleSetCoursePublished = async (change: {
-    readonly courseId: CourseSummary['id'];
-    readonly published: boolean;
-  }) => {
-    if (publishMutation.isPending || publishLock.current) return;
-    publishLock.current = true;
+  const handleSubmitForReview = async (courseId: CourseId) => {
+    if (submitReviewLock.current) return;
+    submitReviewLock.current = true;
     try {
-      await publishMutation.mutateAsync(change);
+      await submitReviewMutation.mutateAsync(courseId);
     } catch {
-      // React Query exposes the safe mutation error inline; server data remains authoritative.
+      // The mutation exposes the recoverable error below.
     } finally {
-      publishLock.current = false;
+      submitReviewLock.current = false;
     }
-  };
-
-  const handleTogglePublish = (course: CourseSummary) => {
-    if (course.published) {
-      setConfirmUnpublish(course);
-      return;
-    }
-    void handleSetCoursePublished({ courseId: course.id, published: true });
   };
 
   const courses = coursesQuery.data ?? [];
-  const kpiGroups = analyticsQuery.data ? buildKpiGroups(analyticsQuery.data) : [];
-  const publishRatio =
-    analyticsQuery.data && analyticsQuery.data.courses > 0
-      ? Math.round((analyticsQuery.data.publishedCourses / analyticsQuery.data.courses) * 100)
-      : 0;
 
   return (
     <SafeKeyboardContainer>
       <Screen scroll contentStyle={styles.container} testID="studio-screen">
-        <Header title={workspaceTitle} subtitle={workspaceSubtitle} showBack onBack={() => router.back()} />
+        <Header title={workspaceTitle} showBack onBack={() => router.replace('/studio')} />
 
         <View style={[styles.primaryActionRow, isMediumOrLarger ? styles.primaryActionRowWide : null]}>
           <Button
@@ -288,173 +199,7 @@ export function StudioScreen({
             testID="studio-new-draft"
             style={isMediumOrLarger ? styles.flexAction : undefined}
           />
-          {repo ? (
-            <View
-              style={[
-                styles.quickGovRow,
-                isNarrow ? styles.quickGovColumn : null,
-                isMediumOrLarger ? styles.quickGovWide : null,
-              ]}
-              testID="studio-governance-card"
-            >
-              {(
-                [
-                  isAdmin
-                    ? {
-                        testID: 'studio-open-manage',
-                        label: 'Kullanıcı ve Platform Yönetimi',
-                        icon: 'people-outline' as IconName,
-                        route: '/studio/manage',
-                      }
-                    : null,
-                  isAdmin
-                    ? {
-                        testID: 'studio-open-users',
-                        label: 'Kullanıcı Yönetimi',
-                        icon: 'people-outline' as IconName,
-                        route: '/studio/users',
-                      }
-                    : null,
-                  isAdmin
-                    ? {
-                        testID: 'studio-open-review',
-                        label: 'İçerik İncelemesi',
-                        icon: 'shield-checkmark-outline' as IconName,
-                        route: '/studio/review',
-                      }
-                    : null,
-                  isAdmin
-                    ? {
-                        testID: 'studio-open-instructors',
-                        label: 'Eğitmen Yönetimi',
-                        icon: 'people-circle-outline' as IconName,
-                        route: '/studio/instructors',
-                      }
-                    : null,
-                  {
-                    testID: 'studio-open-support',
-                    label: 'Destek Talepleri',
-                    icon: 'chatbubbles-outline' as IconName,
-                    route: '/studio/support',
-                  },
-                  {
-                    testID: 'studio-open-notifications',
-                    label: 'Bildirimler',
-                    icon: 'notifications-outline' as IconName,
-                    route: '/notifications',
-                  },
-                  {
-                    testID: 'studio-open-profile',
-                    label: 'Profil',
-                    icon: 'person-circle-outline' as IconName,
-                    route: '/profile',
-                  },
-                ].filter((item): item is NonNullable<typeof item> => item !== null)
-              ).map((item) => (
-                <Button
-                  key={item.testID}
-                  testID={item.testID}
-                  label={item.label}
-                  variant="secondary"
-                  size="lg"
-                  leadingIcon={item.icon}
-                  fullWidth={isNarrow}
-                  onPress={() => router.push(item.route as never)}
-                  style={!isNarrow ? styles.flexAction : undefined}
-                />
-              ))}
-            </View>
-          ) : null}
         </View>
-
-      {repo && supportsAnalytics ? (
-        <View style={styles.analyticsSection} testID="studio-analytics-card">
-          {analyticsQuery.isLoading ? (
-            <Card style={styles.card}>
-              <StudioSectionHeader title="Analitik" />
-              <AdminAnalyticsSkeleton />
-            </Card>
-          ) : analyticsQuery.isError ? (
-            <Card style={styles.card}>
-              <StudioSectionHeader title="Analitik" />
-              <ErrorState
-                message={analyticsQuery.error?.safeMessage ?? 'Analitik yüklenemedi.'}
-                onRetry={() => void analyticsQuery.refetch()}
-              />
-            </Card>
-          ) : analyticsQuery.data ? (
-            <>
-              {/* Hero Course Publication KPI (13th metric lifted into structured hero banner -> 0 orphans) */}
-              <Card style={styles.card}>
-                <StudioSectionHeader
-                  title="Yayın Özeti"
-                  subtitle="Katalogdaki aktif ve taslak kurs oranı"
-                  trailing={
-                    <Badge
-                      label={`${analyticsQuery.data.publishedCourses}/${analyticsQuery.data.courses} yayında`}
-                      tone={publishRatio === 100 ? 'success' : 'info'}
-                    />
-                  }
-                />
-                <View style={styles.heroProgressRow}>
-                  <Progress
-                    value={publishRatio}
-                    label="Aktif katalog oranı"
-                  />
-                </View>
-              </Card>
-
-              {/* 3 balanced 4-tile KPI Cards (2x2 on phone, 4x1 on tablet -> zero awkward single orphans) */}
-              {kpiGroups.map((group) => (
-                <Card key={group.title} style={styles.card}>
-                  <StudioSectionHeader title={group.title} />
-                  {isMediumOrLarger ? (
-                    <View style={styles.kpiRow}>
-                      {group.items.map((item) => (
-                        <StudioKpiTile
-                          key={item.key}
-                          label={item.label}
-                          value={item.value}
-                          icon={item.icon}
-                          tone={item.tone}
-                          style={styles.kpiCell}
-                        />
-                      ))}
-                    </View>
-                  ) : (
-                    <View style={styles.kpiStack}>
-                      <View style={styles.kpiRow}>
-                        {group.items.slice(0, 2).map((item) => (
-                          <StudioKpiTile
-                            key={item.key}
-                            label={item.label}
-                            value={item.value}
-                            icon={item.icon}
-                            tone={item.tone}
-                            style={styles.kpiCell}
-                          />
-                        ))}
-                      </View>
-                      <View style={styles.kpiRow}>
-                        {group.items.slice(2, 4).map((item) => (
-                          <StudioKpiTile
-                            key={item.key}
-                            label={item.label}
-                            value={item.value}
-                            icon={item.icon}
-                            tone={item.tone}
-                            style={styles.kpiCell}
-                          />
-                        ))}
-                      </View>
-                    </View>
-                  )}
-                </Card>
-              ))}
-            </>
-          ) : null}
-        </View>
-      ) : null}
 
       {coursesQuery.isLoading ? (
         <Card style={styles.card}>
@@ -481,65 +226,54 @@ export function StudioScreen({
             subtitle="Düzenlemek için bir kurs seçin"
             trailing={<Badge label={`${courses.length} kurs`} tone="neutral" />}
           />
-          {publishMutation.isError ? (
+          {submitReviewMutation.error ? (
             <ErrorState
-              testID="studio-publish-error"
-              title="Yayın durumu değişmedi"
-              message={publishMutation.error.safeMessage}
-              retryLabel="Tekrar dene"
+              title="Eğitim incelemeye gönderilemedi"
+              message={submitReviewMutation.error.safeMessage}
+              testID="studio-review-submit-error"
               onRetry={() => {
-                const failedChange = publishMutation.variables;
-                if (failedChange) void handleSetCoursePublished(failedChange);
+                if (submitReviewMutation.variables) void handleSubmitForReview(submitReviewMutation.variables);
               }}
             />
           ) : null}
-          {courses.map((course, index) => (
-            <View key={course.id} style={styles.courseItem}>
-              {index > 0 ? <Divider /> : null}
-              <View style={styles.courseRow}>
-                <View style={styles.flex1}>
-                  <ListRow
-                    title={course.title}
-                    subtitle={`/${course.slug} · v${course.contentVersion} · ${course.moduleCount} modül · ${course.lessonCount} ders`}
-                    onPress={() => router.push(`/studio/${course.id}` as never)}
-                    trailing={
-                      <Badge
-                        label={course.published ? 'Yayında' : 'Taslak'}
-                        tone={course.published ? 'success' : 'warning'}
-                      />
-                    }
-                  />
+          {courses.map((course, index) => {
+            const reviewStatus = getCourseReviewStatus(course);
+            const details = [
+              COURSE_REVIEW_LABELS[reviewStatus],
+              course.moduleCount == null ? null : `${course.moduleCount} modül`,
+              course.lessonCount == null ? null : `${course.lessonCount} ders`,
+            ].filter(Boolean).join(' · ');
+            return (
+              <View key={course.id} style={styles.courseItem}>
+                {index > 0 ? <Divider /> : null}
+                <View style={styles.courseRow}>
+                  <View style={styles.flex1}>
+                    <ListRow
+                      title={course.title}
+                      subtitle={details}
+                      accessibilityLabel={`${course.title}, ${details}`}
+                      onPress={() => router.push({ pathname: '/studio/[courseId]', params: { courseId: course.id } })}
+                    />
+                  </View>
+                  {!isAdmin && repo.submitCourseForReview && !course.published &&
+                  (reviewStatus === 'draft' || reviewStatus === 'changes_requested') ? (
+                    <IconButton
+                      name="paper-plane-outline"
+                      accessibilityLabel={`${course.title} eğitimini incelemeye gönder`}
+                      variant="surface"
+                      disabled={submitReviewMutation.isPending}
+                      onPress={() => void handleSubmitForReview(course.id)}
+                      testID={`studio-submit-review-${course.id}`}
+                    />
+                  ) : null}
                 </View>
-                {isAdmin ? (
-                  <IconButton
-                    name={course.published ? 'eye-off-outline' : 'eye-outline'}
-                    accessibilityLabel={
-                      course.published
-                        ? `${course.title} kursunu yayından kaldır`
-                        : `${course.title} kursunu yayınla`
-                    }
-                    variant="surface"
-                    disabled={publishMutation.isPending}
-                    onPress={() => handleTogglePublish(course)}
-                    testID={`studio-publish-toggle-${course.id}`}
-                  />
-                ) : (
-                  <IconButton
-                    name="paper-plane-outline"
-                    accessibilityLabel={`${course.title} kursunu incelemeye gönder`}
-                    variant="surface"
-                    disabled={course.published || submitReviewMutation.isPending}
-                    onPress={() => submitReviewMutation.mutate(course.id)}
-                    testID={`studio-submit-review-${course.id}`}
-                  />
-                )}
               </View>
-            </View>
-          ))}
+            );
+          })}
         </Card>
       )}
 
-      {repo && supportsCategories ? (
+      {isAdmin && supportsCategories ? (
         <Card style={styles.card} testID="studio-categories-card">
           <StudioSectionHeader
             title="Kategoriler"
@@ -622,24 +356,6 @@ export function StudioScreen({
         </Card>
       ) : null}
 
-      <Dialog
-        visible={confirmUnpublish !== null}
-        title="Yayından Kaldır"
-        message={
-          confirmUnpublish
-            ? `"${confirmUnpublish.title}" öğrenci kataloğundan gizlenir ve yeni katılım kabul etmez. Mevcut öğrenci ilerlemesi korunur.`
-            : ''
-        }
-        confirmLabel="Yayından Kaldır"
-        destructive
-        onConfirm={() => {
-          const course = confirmUnpublish;
-          setConfirmUnpublish(null);
-          if (course) void handleSetCoursePublished({ courseId: course.id, published: false });
-        }}
-        onCancel={() => setConfirmUnpublish(null)}
-      />
-
       <BottomSheet
         visible={draftSheetVisible}
         title="Yeni Kurs Taslağı"
@@ -668,6 +384,7 @@ export function StudioScreen({
             value={slug}
             onChangeText={setSlug}
             autoCapitalize="none"
+            error={slug.trim() && !slugIsValid ? 'Harf, rakam ve ayırıcı olarak kısa çizgi kullanın.' : undefined}
             reserveMessageSpace
           />
           <Button
@@ -676,7 +393,7 @@ export function StudioScreen({
             size="lg"
             fullWidth
             loading={saveDraftMutation.isPending}
-            disabled={saveDraftMutation.isPending || !title.trim() || !slug.trim()}
+            disabled={saveDraftMutation.isPending || !title.trim() || !slugIsValid}
             testID="studio-create-draft-button"
             onPress={() => void handleCreateDraft()}
           />
@@ -698,36 +415,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  quickGovRow: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    gap: SPACING.sm,
-  },
-  quickGovColumn: {
-    flexDirection: 'column',
-  },
-  quickGovWide: {
-    flex: 2,
-  },
   flexAction: {
     flex: 1,
     minWidth: 0,
-  },
-  analyticsSection: {
-    gap: SPACING.md,
-  },
-  heroProgressRow: {
-    gap: SPACING.xs,
-  },
-  kpiStack: {
-    gap: SPACING.sm,
-  },
-  kpiRow: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-  },
-  kpiCell: {
-    flex: 1,
   },
   card: {
     gap: SPACING.md,

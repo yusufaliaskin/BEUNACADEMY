@@ -90,5 +90,5 @@ artifacts/v10.4/export/
 # Generated course cover source images (uploaded to Supabase Storage)
 /vibe_images/
 
-# Generated dependency-graph output (npm run graphify)
+# Generated dependency-graph output (graphify extract/update + surface index)
 /graphify-out/

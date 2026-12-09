@@ -13,6 +13,13 @@ import { StudioScreen } from '@/features/studio/ui/StudioScreen';
 import { StudioManageScreen } from '@/features/studio/ui/StudioManageScreen';
 import { StudioCourseScreen } from '@/features/studio/ui/StudioCourseScreen';
 import { StudioSupportScreen } from '@/features/studio/ui/StudioSupportScreen';
+import { ContentReviewScreen } from '@/features/studio/ui/ContentReviewScreen';
+import {
+  AdminWorkspaceScreen,
+  InstructorContentScreen,
+  InstructorStatisticsScreen,
+  InstructorWorkspaceScreen,
+} from '@/features/studio/ui/StudioWorkspaces';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
@@ -101,6 +108,70 @@ describe('V15 Admin Studio UI Remediation', () => {
     }
   });
 
+  test('instructor overview links to scoped content, statistics and profile without calling platform analytics', async () => {
+    const getAnalytics = jest.fn();
+    const studioRepo = {
+      listManagedCourses: jest.fn().mockResolvedValue(ok([
+        { id: 'draft-1', title: 'Linux Taslağı', published: false, reviewStatus: 'draft' },
+        { id: 'published-1', title: 'Python', published: true, reviewStatus: 'published' },
+      ])),
+      getAnalytics,
+    } as unknown as StudioAdminRepository;
+
+    await renderStudio(<InstructorWorkspaceScreen accountId="instructor-1" studioRepo={studioRepo} />);
+    expect(await screen.findByText('Linux Taslağı')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Kullanıcılar' })).toBeNull();
+    expect(getAnalytics).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'İstatistikler' }));
+    expect(mockPush).toHaveBeenCalledWith('/studio/statistics');
+  });
+
+  test('admin overview links to governance and shows server-side publication totals', async () => {
+    const studioRepo = {
+      getAnalytics: jest.fn().mockResolvedValue(ok({
+        courses: 4, publishedCourses: 3, enrollments: 12, supportRequests: 2,
+        modules: 5, lessons: 6, quizzes: 7, questions: 8, completedLessons: 9,
+        quizAttempts: 10, finalAttempts: 11, courseLikes: 13, bookmarks: 14, unreadNotifications: 15,
+      })),
+      listReviewQueue: jest.fn().mockResolvedValue(ok([{ id: 'one', reviewStatus: 'submitted' }])),
+    } as unknown as StudioAdminRepository;
+
+    await renderStudio(<AdminWorkspaceScreen accountId="admin-1" studioRepo={studioRepo} />);
+    expect(await screen.findByText('12')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'İçerik İncelemesi' }));
+    expect(mockPush).toHaveBeenCalledWith('/studio/review');
+  });
+
+  test('instructor content board exposes reviewer feedback and opens the matching editor', async () => {
+    const studioRepo = {
+      listManagedCourses: jest.fn().mockResolvedValue(ok([
+        { id: 'draft-1', title: 'Linux Taslağı', published: false, reviewStatus: 'changes_requested', reviewNote: 'Ders hedeflerini ekleyin.' },
+      ])),
+    } as unknown as StudioAdminRepository;
+
+    await renderStudio(<InstructorContentScreen accountId="instructor-1" studioRepo={studioRepo} />);
+    expect(await screen.findByText('Ders hedeflerini ekleyin.')).toBeTruthy();
+    expect(screen.getByText('Düzeltme istendi')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Linux Taslağı, Düzeltme istendi' }));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/studio/[courseId]', params: { courseId: 'draft-1' } });
+  });
+
+  test('instructor statistics show the selected course’s aggregated completions', async () => {
+    const studioRepo = {
+      listManagedCourses: jest.fn().mockResolvedValue(ok([
+        { id: 'course-1', title: 'Linux', published: true },
+      ])),
+      getCourseStats: jest.fn().mockResolvedValue(ok({
+        enrollments: 10, completedEnrollments: 7, avgProgressPercent: 76, quizAttempts: 20, lessonCount: 5,
+      })),
+    } as unknown as StudioAdminRepository;
+
+    await renderStudio(<InstructorStatisticsScreen accountId="instructor-1" studioRepo={studioRepo} />);
+    expect(await screen.findByText('Tamamlanma oranı')).toBeTruthy();
+    expect(screen.getByText('%70')).toBeTruthy();
+    expect(screen.getByText('%76')).toBeTruthy();
+  });
+
   test('StudioSupportScreen (VQA-004): uses compact horizontal status tabs + filter BottomSheet and confirms closing tickets', async () => {
     mockListAllSupportRequests.mockResolvedValue([
       {
@@ -170,7 +241,7 @@ describe('V15 Admin Studio UI Remediation', () => {
     });
   });
 
-  test('StudioManageScreen (VQA-013): renders compact horizontal tabs, preserves privacy testIDs, and confirms publish/dismiss dialogs', async () => {
+  test('Platform management keeps account actions in User Management and confirms announcement and report changes', async () => {
     const createAnnouncement = jest.fn().mockResolvedValue(
       ok({
         id: 'ann-1',
@@ -183,20 +254,9 @@ describe('V15 Admin Studio UI Remediation', () => {
       }),
     );
     const updateReport = jest.fn().mockResolvedValue(ok(undefined));
+    const listStudents = jest.fn();
     const studioRepo = {
-      listStudents: jest.fn().mockResolvedValue(
-        ok([
-          {
-            id: 'stu-1',
-            displayName: 'Zeynep Arslan',
-            email: 'zeynep@beun.edu.tr',
-            role: 'user',
-            enrollments: 2,
-            completedLessons: 14,
-            createdAt: '2026-11-01T10:00:00Z',
-          },
-        ]),
-      ),
+      listStudents,
       listAnnouncements: jest.fn().mockResolvedValue(ok([])),
       createAnnouncement,
       listReports: jest.fn().mockResolvedValue(
@@ -219,8 +279,8 @@ describe('V15 Admin Studio UI Remediation', () => {
     });
 
     expect(screen.getByTestId('studio-manage-tabs')).toBeTruthy();
-    expect(await screen.findByTestId('studio-student-name-stu-1')).toBeTruthy();
-    expect(screen.getByTestId('studio-student-email-stu-1')).toBeTruthy();
+    expect(screen.queryByTestId('studio-tab-students')).toBeNull();
+    expect(listStudents).not.toHaveBeenCalled();
 
     // Switch to Announcements tab and verify publish Dialog confirmation
     await fireEvent.press(screen.getByTestId('studio-tab-announcements'));
@@ -246,7 +306,7 @@ describe('V15 Admin Studio UI Remediation', () => {
     });
   });
 
-  test('StudioScreen (VQA-015): groups all 13 metrics into structured hero + 3 balanced 4-tile KPI cards and blocks student role', async () => {
+  test('StudioScreen blocks student role and shows only course management to an administrator', async () => {
     const course: CourseSummary = {
       id: 'course-1',
       slug: 'linux-sistem-yonetimi',
@@ -302,18 +362,14 @@ describe('V15 Admin Studio UI Remediation', () => {
     expect(getAnalytics).not.toHaveBeenCalled();
     await unmount();
 
-    // Admin role renders structured Hero + 3 balanced KPI cards
     await renderStudio(<StudioScreen studioRepo={studioRepo} accountId="admin-1" role="admin" />);
-    expect(await screen.findByText('3/3 yayında')).toBeTruthy();
-    expect(screen.getByText('Yayın Özeti')).toBeTruthy();
-    expect(screen.getByText('İçerik')).toBeTruthy();
-    expect(screen.getByText('Öğrenim ve Değerlendirme')).toBeTruthy();
-    expect(screen.getByText('Etkileşim ve Destek')).toBeTruthy();
-    expect(screen.getByText('Linux ve Sistem Yönetimi')).toBeTruthy();
+    expect(await screen.findByText('Linux ve Sistem Yönetimi')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Linux ve Sistem Yönetimi kursunu yayınla' })).toBeNull();
+    expect(getAnalytics).not.toHaveBeenCalled();
   });
 
-  test('StudioCourseScreen (VQA-014): fixes clipped Açıklama textarea, removes duplicate policy heading, and guards publishing via Dialog', async () => {
-    const setCoursePublished = jest.fn().mockResolvedValue(ok(undefined));
+  test('StudioCourseScreen preserves the multiline editor and confirms submitting the saved draft', async () => {
+    const submitCourseForReview = jest.fn().mockResolvedValue(ok(undefined));
     const studioRepo = {
       getCourse: jest.fn().mockResolvedValue(
         ok({
@@ -336,10 +392,10 @@ describe('V15 Admin Studio UI Remediation', () => {
       ),
       listVersions: jest.fn().mockResolvedValue(ok([])),
       listCourseFinals: jest.fn().mockResolvedValue(ok([])),
-      setCoursePublished,
+      submitCourseForReview,
     } as unknown as StudioAdminRepository;
 
-    await renderStudio(<StudioCourseScreen courseId="course-linux" />, {
+    await renderStudio(<StudioCourseScreen courseId="course-linux" role="instructor" />, {
       services: { studio: studioRepo } as unknown as AppServices,
     });
 
@@ -352,13 +408,126 @@ describe('V15 Admin Studio UI Remediation', () => {
     expect(screen.queryByText('Tamamlama politikası')).toBeNull();
     expect(screen.getAllByText('Tamamlanma Politikası')).toHaveLength(1);
 
-    // Publish button opens publish gate confirmation Dialog
-    await fireEvent.press(screen.getByRole('button', { name: 'Yayınla' }));
-    expect(setCoursePublished).not.toHaveBeenCalled();
-    expect(screen.getByText('Kursu Yayınla')).toBeTruthy();
-    await fireEvent.press(screen.getAllByRole('button', { name: 'Yayınla' }).at(-1)!);
+    await fireEvent.press(screen.getByRole('button', { name: 'İncelemeye Gönder' }));
+    expect(submitCourseForReview).not.toHaveBeenCalled();
+    expect(screen.getByText('Eğitimi İncelemeye Gönder')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Gönder' }));
     await waitFor(() => {
-      expect(setCoursePublished).toHaveBeenCalledWith('course-linux', true);
+      expect(submitCourseForReview).toHaveBeenCalledWith('course-linux');
     });
+  });
+
+  test('a confirmed archive carries the published revision to the administrator review operation', async () => {
+    const reviewCourse = jest.fn().mockResolvedValue(ok(undefined));
+    const studioRepo = {
+      getCourse: jest.fn().mockResolvedValue(ok({
+        course: {
+          id: 'published-linux',
+          title: 'Linux',
+          slug: 'linux',
+          subtitle: null,
+          description: null,
+          contentVersion: 3,
+          published: true,
+          reviewStatus: 'published',
+          reviewRevision: 2,
+        },
+        policy: { requiresProjects: false, requiresFinal: false, minQuizPercent: 70 },
+        modules: [],
+      })),
+      listVersions: jest.fn().mockResolvedValue(ok([])),
+      listCourseFinals: jest.fn().mockResolvedValue(ok([])),
+      reviewCourse,
+    } as unknown as StudioAdminRepository;
+
+    await renderStudio(<StudioCourseScreen courseId="published-linux" role="admin" />, {
+      services: { studio: studioRepo } as unknown as AppServices,
+    });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Arşivle' }));
+    expect(reviewCourse).not.toHaveBeenCalled();
+    expect(screen.getByText('Eğitimi Arşivle')).toBeTruthy();
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Arşivle' }).at(-1)!);
+    expect(reviewCourse).toHaveBeenCalledWith({
+      courseId: 'published-linux', decision: 'archive', expectedRevision: 2,
+    });
+  });
+
+  test('course metadata loads current objectives and saves edited objectives and prerequisites', async () => {
+    const course = {
+      id: 'course-metadata', title: 'Linux', slug: 'linux', subtitle: null, description: null,
+      categoryId: null, difficulty: 'beginner', contentVersion: 1, published: false,
+    };
+    const updateCourse = jest.fn().mockResolvedValue(ok(course));
+    const studioRepo = {
+      getCourse: jest.fn().mockResolvedValue(ok({
+        course,
+        outcomes: ['Dosya izinlerini tanımlama'],
+        prerequisites: ['Temel terminal bilgisi'],
+        policy: { requiresProjects: false, requiresFinal: false, minQuizPercent: 70 },
+        modules: [],
+      })),
+      listVersions: jest.fn().mockResolvedValue(ok([])),
+      listCourseFinals: jest.fn().mockResolvedValue(ok([])),
+      updateCourse,
+      submitCourseForReview: jest.fn(),
+    } as unknown as StudioAdminRepository;
+
+    await renderStudio(<StudioCourseScreen courseId={course.id} role="instructor" />, {
+      services: { studio: studioRepo } as unknown as AppServices,
+    });
+    const outcomes = await screen.findByLabelText('Öğrenme Hedefleri');
+    expect(outcomes.props.value).toBe('Dosya izinlerini tanımlama');
+    await fireEvent.changeText(outcomes, '  Kullanıcıları yönetme\n\n  Erişim ayarlama ');
+    await fireEvent.changeText(screen.getByLabelText('Ön Koşullar'), '');
+    expect(screen.getByRole('button', { name: 'İncelemeye Gönder' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Değişiklikleri Kaydet' }));
+    expect(updateCourse).toHaveBeenCalledWith(expect.objectContaining({
+      outcomes: ['Kullanıcıları yönetme', 'Erişim ayarlama'],
+      prerequisites: [],
+    }));
+  });
+
+  test('revision-backed review can open the course and requires an explanation for changes', async () => {
+    const reviewCourse = jest.fn().mockResolvedValue(ok(undefined));
+    const studioRepo = {
+      listReviewQueue: jest.fn().mockResolvedValue(ok([{
+        id: 'linux-review', title: 'Linux', slug: 'linux-review', reviewStatus: 'submitted',
+        submittedAt: null, reviewNote: null, reviewRevision: 3,
+      }])),
+      reviewCourse,
+    } as unknown as StudioAdminRepository;
+    await renderStudio(<ContentReviewScreen repo={studioRepo} />);
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'İncele' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Eğitimi aç' }));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/studio/[courseId]', params: { courseId: 'linux-review' } });
+    expect(screen.getByRole('button', { name: 'Düzeltme iste' })).toBeDisabled();
+    await fireEvent.changeText(screen.getByLabelText('İnceleme notu'), '  Terminal örneği ekleyin.  ');
+    await fireEvent.press(screen.getByRole('button', { name: 'Düzeltme iste' }));
+    expect(reviewCourse).toHaveBeenCalledWith({
+      courseId: 'linux-review', decision: 'request_changes', expectedRevision: 3, note: 'Terminal örneği ekleyin.',
+    });
+  });
+
+  test('submitted course opens in read-only preview and renders the selected lesson content', async () => {
+    const studioRepo = {
+      getCourse: jest.fn().mockResolvedValue(ok({
+        course: { id: 'linux-review', title: 'Linux', reviewStatus: 'submitted' },
+        policy: { requiresProjects: false, requiresFinal: false, minQuizPercent: 70 },
+        modules: [{ id: 'module-1', name: 'Terminal', lessons: [{ id: 'lesson-1', title: 'İlk Komut' }] }],
+      })),
+      getLessonEditor: jest.fn().mockResolvedValue(ok({
+        blocks: [{ id: 'block-1', type: 'paragraph', payload: { text: 'Terminalde pwd çalıştırın.' } }],
+      })),
+      listVersions: jest.fn().mockResolvedValue(ok([])),
+    } as unknown as StudioAdminRepository;
+    await renderStudio(<StudioCourseScreen courseId="linux-review" role="admin" />, {
+      services: { studio: studioRepo } as unknown as AppServices,
+    });
+
+    expect(await screen.findByTestId('studio-course-review-preview')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Değişiklikleri Kaydet' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'İlk Komut' }));
+    expect(await screen.findByText('Terminalde pwd çalıştırın.')).toBeTruthy();
   });
 });

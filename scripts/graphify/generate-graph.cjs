@@ -1,10 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 
-// Rebuilds graphify-out artifacts for the CURRENT repository snapshot.
-// The external `graphify` CLI is not installed in this environment, so this uses the
-// TypeScript Compiler API for AST extraction (imports / exports / re-exports) and emits
-// NetworkX-compatible node-link JSON. Metrics are produced by scripts/graphify/analyze_graph.py.
+// Legacy src-only AST graph. Graphify CLI 0.9.129 now owns graphify-out/graph.json, so this writes to
+// graphify-out/legacy-ast/ instead. Run with `npm run graphify:legacy-ast`; prefer the Graphify CLI.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -13,7 +11,7 @@ const ts = require('typescript');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SRC = path.join(ROOT, 'src');
-const OUT = path.join(ROOT, 'graphify-out');
+const OUT = path.join(ROOT, 'graphify-out', 'legacy-ast');
 const EXTS = ['.ts', '.tsx', '.js', '.jsx'];
 
 function walk(dir, acc) {
@@ -179,8 +177,8 @@ function main() {
     directed: true,
     multigraph: false,
     graph: {
-      tool_status: 'AST_EQUIVALENT_GRAPH_GENERATED',
-      graphify_cli_installed: false,
+      tool_status: 'LEGACY_SRC_AST_GRAPH',
+      graphify_cli_installed: true,
       generator: `TypeScript ${ts.version} Compiler AST + NetworkX`,
       generated_at: new Date().toISOString(),
       git_head: gitHead,

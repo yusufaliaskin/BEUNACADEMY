@@ -4,6 +4,7 @@ import { getLanguage, localeTag } from '@/localization/languageStore';
 import { useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Result } from '@/contracts/errors';
+import type { CourseDifficulty, UserRole } from '@/contracts/models';
 import type {
   StudioLesson,
   StudioVersion,
@@ -11,9 +12,12 @@ import type {
 import type { StudioAdminRepository } from '@/features/studio/data/studioAdminRepository';
 import { LessonBlocksEditor } from '@/features/studio/ui/LessonBlocksEditor';
 import { QuizBuilder } from '@/features/studio/ui/QuizBuilder';
+import { StudioCourseReviewPreview } from './StudioCourseReviewPreview';
+import { StudioCoverField } from './StudioCoverField';
 import { useWindowSizeClass } from '@/design-system/layout';
 import {
   Badge,
+  BottomSheet,
   Button,
   Card,
   Dialog,
@@ -24,6 +28,7 @@ import {
   ListRow,
   SafeKeyboardContainer,
   Screen,
+  Segment,
   Skeleton,
   Switch,
   Text,
@@ -31,8 +36,11 @@ import {
 } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { useAuthGate } from '@/providers/AuthGateContext';
 import {
+  getCourseReviewStatus,
   STUDIO_MULTILINE_WRAPPER,
+  StudioCourseStatus,
   StudioHorizontalTabs,
   StudioSectionHeader,
   StudioStatusBanner,
@@ -44,6 +52,8 @@ interface LessonDraft {
   title: string;
   body: string;
   youtubeUrl: string;
+  blocksVersion?: number;
+  originalYoutubeUrl: string;
 }
 
 type EditorSection = 'all' | 'general' | 'curriculum' | 'final' | 'versions';
@@ -56,15 +66,27 @@ const EDITOR_SECTIONS: readonly StudioHorizontalTabOption<EditorSection>[] = [
   { value: 'versions', label: 'Sürümler', icon: 'time-outline', testID: 'studio-editor-tab-versions' },
 ];
 
-export function StudioCourseScreen({ courseId }: { courseId: string }) {
+const COURSE_DIFFICULTIES = [
+  { value: 'beginner', label: 'Başlangıç' },
+  { value: 'intermediate', label: 'Orta' },
+  { value: 'advanced', label: 'İleri' },
+] as const;
+
+function parseCourseMetadataLines(text: string): string[] {
+  return text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+
+export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: string; role?: UserRole }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const services = useOptionalAppServices();
+  const { session } = useAuthGate();
+  const accountId = session?.user.id ?? null;
   const { isMediumOrLarger, isNarrow } = useWindowSizeClass();
   const repo: StudioAdminRepository | null = services?.studio ?? null;
 
   const detail = useQuery({
-    queryKey: ['studio', 'local', courseId],
+    queryKey: ['studio', 'local', courseId, accountId],
     enabled: Boolean(repo && courseId),
     queryFn: async () => {
       const result = await repo!.getCourse(courseId);
@@ -77,6 +99,12 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
   const [courseTitle, setCourseTitle] = useState('');
   const [courseSubtitle, setCourseSubtitle] = useState('');
   const [courseDescription, setCourseDescription] = useState('');
+  const [courseCoverKey, setCourseCoverKey] = useState<string | null>(null);
+  const [difficulty, setDifficulty] = useState<CourseDifficulty>('beginner');
+  const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [categoryPickerVisible, setCategoryPickerVisible] = useState(false);
+  const [outcomes, setOutcomes] = useState('');
+  const [prerequisites, setPrerequisites] = useState('');
   const [titleError, setTitleError] = useState<string | null>(null);
   const [policyRequiresProjects, setPolicyRequiresProjects] = useState(false);
   const [policyRequiresFinal, setPolicyRequiresFinal] = useState(false);
@@ -91,8 +119,9 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<'info' | 'success' | 'danger'>('info');
 
-  const [unpublishConfirmVisible, setUnpublishConfirmVisible] = useState(false);
-  const [publishConfirmVisible, setPublishConfirmVisible] = useState(false);
+  const [reviewConfirmVisible, setReviewConfirmVisible] = useState(false);
+  const [archiveConfirmVisible, setArchiveConfirmVisible] = useState(false);
+  const [leaveConfirmVisible, setLeaveConfirmVisible] = useState(false);
   const [deleteMaterialTarget, setDeleteMaterialTarget] = useState<{
     lessonId: string;
     materialId: string;
@@ -100,9 +129,23 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
   } | null>(null);
   const [restoreVersionTarget, setRestoreVersionTarget] = useState<StudioVersion | null>(null);
   const initializedCourseIdRef = useRef<string | null>(null);
+  const [initializedCourseId, setInitializedCourseId] = useState<string | null>(null);
+  const operationLock = useRef(false);
+  const listCategories = repo?.listCategories?.bind(repo);
+
+  const categoriesQuery = useQuery({
+    queryKey: ['account', accountId, 'studio', 'categories'],
+    enabled: Boolean(listCategories),
+    queryFn: async () => {
+      if (!listCategories) return [];
+      const result = await listCategories();
+      if (!result.ok) throw result.error;
+      return result.data;
+    },
+  });
 
   const statsQuery = useQuery({
-    queryKey: ['studio', 'course-stats', courseId],
+    queryKey: ['account', accountId, 'studio', 'course-statistics', courseId],
     enabled: Boolean(repo && courseId && repo.getCourseStats),
     staleTime: 60_000,
     queryFn: async () => {
@@ -113,7 +156,7 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
   });
 
   const versionsQuery = useQuery<readonly StudioVersion[], Error>({
-    queryKey: ['studio', 'versions', courseId],
+    queryKey: ['account', accountId, 'studio', 'versions', courseId],
     enabled: Boolean(repo && courseId),
     queryFn: async () => {
       const result = await repo!.listVersions(courseId);
@@ -129,14 +172,21 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
       setCourseTitle(detail.data.course.title);
       setCourseSubtitle(detail.data.course.subtitle ?? '');
       setCourseDescription(detail.data.course.description ?? '');
+      setCourseCoverKey(detail.data.course.coverKey ?? null);
+      setDifficulty(detail.data.course.difficulty ?? 'beginner');
+      setCategoryId(detail.data.course.categoryId ?? null);
+      setOutcomes(detail.data.outcomes?.join('\n') ?? '');
+      setPrerequisites(detail.data.prerequisites?.join('\n') ?? '');
       setPolicyRequiresProjects(detail.data.policy.requiresProjects);
       setPolicyRequiresFinal(detail.data.policy.requiresFinal);
       setPolicyMinQuiz(String(detail.data.policy.minQuizPercent));
+      setInitializedCourseId(detail.data.course.id);
     }
   }, [detail.data]);
 
   const run = async (operation: () => Promise<Result<unknown>>, success: string) => {
-    if (busy) return;
+    if (operationLock.current) return;
+    operationLock.current = true;
     setBusy(true);
     setMessage(null);
     try {
@@ -150,6 +200,7 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
       setMessageTone('success');
       await queryClient.invalidateQueries();
     } finally {
+      operationLock.current = false;
       setBusy(false);
     }
   };
@@ -199,8 +250,37 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
   }
 
   const course = detail.data.course;
+  const reviewStatus = getCourseReviewStatus(course);
+  if (reviewStatus === 'submitted' || reviewStatus === 'approved') {
+    return <StudioCourseReviewPreview detail={detail.data} repo={repo} accountId={accountId} onBack={() => router.back()} />;
+  }
   const allLessons = detail.data.modules.flatMap((module) => module.lessons);
   const activeLesson = allLessons.find((lesson) => lesson.id === activeLessonId) ?? null;
+  const submitForReview = repo.submitCourseForReview?.bind(repo);
+  const canSubmitForReview = (role === 'instructor' || role === 'admin') && submitForReview &&
+    (reviewStatus === 'draft' || reviewStatus === 'changes_requested');
+  const archiveRevision = course.reviewRevision;
+  const reviewCourse = repo.reviewCourse?.bind(repo);
+  const canArchive = role === 'admin' && course.published && reviewStatus === 'published' &&
+    archiveRevision != null && reviewCourse;
+  const outcomeLines = parseCourseMetadataLines(outcomes);
+  const prerequisiteLines = parseCourseMetadataLines(prerequisites);
+  const hasUnsavedChanges = initializedCourseId === course.id && (
+    courseTitle.trim() !== course.title || courseSubtitle.trim() !== (course.subtitle ?? '') ||
+    courseDescription.trim() !== (course.description ?? '') ||
+    courseCoverKey !== (course.coverKey ?? null) ||
+    difficulty !== (course.difficulty ?? 'beginner') || categoryId !== (course.categoryId ?? null) ||
+    outcomeLines.join('\n') !== (detail.data.outcomes?.join('\n') ?? '') ||
+    prerequisiteLines.join('\n') !== (detail.data.prerequisites?.join('\n') ?? '') ||
+    policyRequiresProjects !== detail.data.policy.requiresProjects ||
+    policyRequiresFinal !== detail.data.policy.requiresFinal ||
+    Number.parseInt(policyMinQuiz, 10) !== detail.data.policy.minQuizPercent ||
+    allLessons.some((lesson) => {
+      const draft = lessonDrafts[lesson.id];
+      return draft && (draft.title !== lesson.title || draft.body !== lesson.body ||
+        draft.youtubeUrl.trim() !== (lesson.youtubeUrl ?? ''));
+    })
+  );
 
   const showGeneral = section === 'all' || section === 'general';
   const showFinal = section === 'all' || section === 'final';
@@ -213,6 +293,8 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
         title: lesson.title,
         body: lesson.body,
         youtubeUrl: lesson.youtubeUrl ?? '',
+        originalYoutubeUrl: lesson.youtubeUrl ?? '',
+        blocksVersion: lesson.blocksVersion,
       };
       return {
         ...previous,
@@ -238,6 +320,11 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
           title: courseTitle.trim(),
           subtitle: courseSubtitle.trim(),
           description: courseDescription.trim(),
+          difficulty,
+          categoryId,
+          outcomes: outcomeLines,
+          prerequisites: prerequisiteLines,
+          coverKey: courseCoverKey,
         }),
       'Kurs bilgileri kaydedildi.',
     );
@@ -246,17 +333,23 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
   return (
     <SafeKeyboardContainer>
       <Screen scroll contentStyle={styles.container} testID="studio-course-editor">
-      <Header title={course.title} showBack onBack={() => router.back()} />
+      <Header title={course.title} showBack onBack={() => {
+        if (hasUnsavedChanges) setLeaveConfirmVisible(true);
+        else router.back();
+      }} />
 
       <View style={styles.metaStrip}>
-        <Badge
-          label={course.published ? 'Yayında' : 'Taslak'}
-          tone={course.published ? 'success' : 'warning'}
-        />
+        <StudioCourseStatus course={course} />
         <Text variant="caption" tone="secondary" tabular>
           /{course.slug} · v{course.contentVersion} · {detail.data.modules.length} modül · {allLessons.length} ders
         </Text>
+        {course.published && (role === 'admin' || role === 'instructor') ? (
+          <Button label="Yayın Revizyonu" variant="secondary" size="md"
+            onPress={() => router.push({ pathname: '/studio/[courseId]/revision', params: { courseId } } as never)} />
+        ) : null}
       </View>
+      {course.reviewNote ? <StudioStatusBanner message={course.reviewNote} /> : null}
+      {hasUnsavedChanges ? <Text variant="caption" tone="secondary">Kaydedilmemiş değişiklikleriniz var.</Text> : null}
 
       {statsQuery.data ? (
         <Card style={styles.card} testID="studio-course-stats">
@@ -284,9 +377,17 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
 
       {showGeneral ? (
         <>
+          <Card style={styles.card}>
+            <StudioCoverField
+              courseId={courseId}
+              coverKey={courseCoverKey}
+              disabled={busy}
+              onUploaded={setCourseCoverKey}
+            />
+          </Card>
           <Card style={styles.card} testID="studio-course-general">
             <StudioSectionHeader
-              title="Kurs Bilgileri ve Yayın"
+              title="Kurs Bilgileri"
               subtitle="Katalogda görünen başlık, özet ve açıklama alanları"
             />
             <TextField
@@ -315,6 +416,43 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
               inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.lg}
               testID="studio-course-description"
             />
+            <Text variant="label">Seviye</Text>
+            <Segment
+              options={COURSE_DIFFICULTIES}
+              value={difficulty}
+              onChange={setDifficulty}
+              testID="studio-course-difficulty"
+            />
+            {listCategories ? (
+              <Button
+                label={categoriesQuery.data?.find((category) => category.id === categoryId)?.name ?? 'Kategori Seç'}
+                accessibilityLabel="Eğitim kategorisini seç"
+                variant="secondary"
+                size="md"
+                leadingIcon="pricetags-outline"
+                onPress={() => setCategoryPickerVisible(true)}
+              />
+            ) : null}
+            <TextField
+              label="Öğrenme Hedefleri"
+              value={outcomes}
+              onChangeText={setOutcomes}
+              helperText="Her satıra bir öğrenme hedefi yazın."
+              multiline
+              numberOfLines={4}
+              textAlignVertical="top"
+              inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.sm}
+            />
+            <TextField
+              label="Ön Koşullar"
+              value={prerequisites}
+              onChangeText={setPrerequisites}
+              helperText="Her satıra bir ön koşul yazın."
+              multiline
+              numberOfLines={4}
+              textAlignVertical="top"
+              inputWrapperStyle={STUDIO_MULTILINE_WRAPPER.sm}
+            />
             <View style={[styles.buttonGroup, isMediumOrLarger ? styles.buttonGroupRow : null]}>
               <Button
                 label="Değişiklikleri Kaydet"
@@ -324,20 +462,26 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
                 onPress={handleSaveCourse}
                 style={isMediumOrLarger ? styles.flexAction : undefined}
               />
-              <Button
-                label={course.published ? 'Yayından Kaldır' : 'Yayınla'}
-                variant="secondary"
-                size="lg"
-                loading={busy}
-                onPress={() => {
-                  if (course.published) {
-                    setUnpublishConfirmVisible(true);
-                    return;
-                  }
-                  setPublishConfirmVisible(true);
-                }}
-                style={isMediumOrLarger ? styles.flexAction : undefined}
-              />
+              {canSubmitForReview ? (
+                <Button
+                  label="İncelemeye Gönder"
+                  variant="secondary"
+                  size="lg"
+                  disabled={busy || hasUnsavedChanges}
+                  onPress={() => setReviewConfirmVisible(true)}
+                  style={isMediumOrLarger ? styles.flexAction : undefined}
+                />
+              ) : null}
+              {canArchive ? (
+                <Button
+                  label="Arşivle"
+                  variant="secondary"
+                  size="lg"
+                  disabled={busy || hasUnsavedChanges}
+                  onPress={() => setArchiveConfirmVisible(true)}
+                  style={isMediumOrLarger ? styles.flexAction : undefined}
+                />
+              ) : null}
             </View>
           </Card>
 
@@ -437,11 +581,27 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
             />
           ) : null}
 
-          {detail.data.modules.map((module) => (
+          {detail.data.modules.map((module, moduleIndex) => (
             <Card key={module.id} style={styles.card}>
               <StudioSectionHeader
                 title={`${module.position}. ${module.name}`}
-                trailing={<Badge label={`${module.lessons.length} ders`} tone="neutral" />}
+                trailing={<View style={styles.lessonHeaderActions}>
+                  <Badge label={`${module.lessons.length} ders`} tone="neutral" />
+                  <Button label="Yukarı" variant="ghost" size="md" disabled={busy || moduleIndex === 0}
+                    accessibilityLabel={`${module.name} modülünü yukarı taşı`}
+                    onPress={() => void run(() => repo.reorderModules(courseId, detail.data!.modules.map((item, index, all) => {
+                      if (index === moduleIndex - 1) return all[moduleIndex]!.id;
+                      if (index === moduleIndex) return all[moduleIndex - 1]!.id;
+                      return item.id;
+                    })), 'Modül sırası kaydedildi.')} />
+                  <Button label="Aşağı" variant="ghost" size="md" disabled={busy || moduleIndex === detail.data!.modules.length - 1}
+                    accessibilityLabel={`${module.name} modülünü aşağı taşı`}
+                    onPress={() => void run(() => repo.reorderModules(courseId, detail.data!.modules.map((item, index, all) => {
+                      if (index === moduleIndex) return all[moduleIndex + 1]!.id;
+                      if (index === moduleIndex + 1) return all[moduleIndex]!.id;
+                      return item.id;
+                    })), 'Modül sırası kaydedildi.')} />
+                </View>}
               />
 
               {module.lessons.map((lesson, lessonIndex) => {
@@ -449,6 +609,8 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
                   title: lesson.title,
                   body: lesson.body,
                   youtubeUrl: lesson.youtubeUrl ?? '',
+                  originalYoutubeUrl: lesson.youtubeUrl ?? '',
+                  blocksVersion: lesson.blocksVersion,
                 };
                 const isBlocksOpen = blocksEditorLessonId === lesson.id;
                 return (
@@ -458,6 +620,20 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
                         Ders {lessonIndex + 1} · {lesson.title}
                       </Text>
                       <View style={styles.lessonHeaderActions}>
+                        <Button label="↑" variant="ghost" size="md" disabled={busy || lessonIndex === 0}
+                          accessibilityLabel={`${lesson.title} dersini yukarı taşı`}
+                          onPress={() => void run(() => repo.reorderLessons(module.id, module.lessons.map((item, index, all) => {
+                            if (index === lessonIndex - 1) return all[lessonIndex]!.id;
+                            if (index === lessonIndex) return all[lessonIndex - 1]!.id;
+                            return item.id;
+                          })), 'Ders sırası kaydedildi.')} />
+                        <Button label="↓" variant="ghost" size="md" disabled={busy || lessonIndex === module.lessons.length - 1}
+                          accessibilityLabel={`${lesson.title} dersini aşağı taşı`}
+                          onPress={() => void run(() => repo.reorderLessons(module.id, module.lessons.map((item, index, all) => {
+                            if (index === lessonIndex) return all[lessonIndex + 1]!.id;
+                            if (index === lessonIndex + 1) return all[lessonIndex]!.id;
+                            return item.id;
+                          })), 'Ders sırası kaydedildi.')} />
                         <Button
                           label={isBlocksOpen ? 'Editörü Kapat' : 'İçerik Editörü'}
                           variant={isBlocksOpen ? 'primary' : 'secondary'}
@@ -508,18 +684,24 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
                       variant="primary"
                       size="md"
                       loading={busy}
-                      onPress={() =>
+                      onPress={() => {
                         void run(async () => {
                           const saved = await repo.updateLesson({
                             lessonId: lesson.id,
                             title: draft.title,
                             body: draft.body,
+                            ...(draft.blocksVersion === undefined ? {} : { expectedVersion: draft.blocksVersion }),
+                            ...(draft.youtubeUrl.trim() === draft.originalYoutubeUrl ? {} : { youtubeUrl: draft.youtubeUrl.trim() || null }),
                           });
                           if (!saved.ok) return saved;
-                          if (draft.youtubeUrl.trim()) return repo.addYoutube(lesson.id, draft.youtubeUrl.trim());
+                          setLessonDrafts((current) => {
+                            const next = { ...current };
+                            delete next[lesson.id];
+                            return next;
+                          });
                           return saved;
                         }, 'Ders kaydedildi.')
-                      }
+                      }}
                     />
 
                     <Divider />
@@ -696,29 +878,71 @@ export function StudioCourseScreen({ courseId }: { courseId: string }) {
         </Card>
       ) : null}
 
+      <BottomSheet
+        visible={categoryPickerVisible}
+        title="Eğitim Kategorisi"
+        onClose={() => setCategoryPickerVisible(false)}
+      >
+        {categoriesQuery.isLoading ? <Skeleton height={52} /> : categoriesQuery.error ? (
+          <ErrorState message="Kategoriler yüklenemedi." onRetry={() => void categoriesQuery.refetch()} />
+        ) : (
+          [{ id: null, name: 'Kategori yok' }, ...(categoriesQuery.data ?? [])].map((category) => (
+            <ListRow
+              key={category.id ?? 'none'}
+              title={category.name}
+              accessibilityLabel={categoryId === category.id ? `${category.name}, seçili` : category.name}
+              trailing={categoryId === category.id ? <Badge label="Seçili" tone="info" /> : undefined}
+              onPress={() => {
+                setCategoryId(category.id);
+                setCategoryPickerVisible(false);
+              }}
+            />
+          ))
+        )}
+      </BottomSheet>
       <Dialog
-        visible={publishConfirmVisible}
-        title="Kursu Yayınla"
-        message={`"${course.title}" (${detail.data.modules.length} modül, ${allLessons.length} ders) öğrenci kataloğunda hemen yayınlanacak ve yeni sürüm kaydı oluşturulacak. Devam edilsin mi?`}
-        confirmLabel="Yayınla"
+        visible={reviewConfirmVisible}
+        title="Eğitimi İncelemeye Gönder"
+        message={`"${course.title}" yöneticinin inceleme kuyruğuna eklenecek.`}
+        confirmLabel="Gönder"
         onConfirm={() => {
-          setPublishConfirmVisible(false);
-          void run(() => repo.setCoursePublished(courseId, true), 'Kurs yayınlandı.');
+          setReviewConfirmVisible(false);
+          if (canSubmitForReview && !hasUnsavedChanges) {
+            void run(() => submitForReview(courseId), 'Eğitim incelemeye gönderildi.');
+          }
         }}
-        onCancel={() => setPublishConfirmVisible(false)}
+        onCancel={() => setReviewConfirmVisible(false)}
       />
-
       <Dialog
-        visible={unpublishConfirmVisible}
-        title="Yayından Kaldır"
-        message="Kurs öğrenci kataloğundan gizlenir ve yeni katılım kabul etmez. Mevcut öğrenci ilerlemesi korunur. Devam edilsin mi?"
-        confirmLabel="Yayından Kaldır"
+        visible={archiveConfirmVisible}
+        title="Eğitimi Arşivle"
+        message={`"${course.title}" katalogdan kaldırılacak. Öğrenci ilerleme kayıtları saklanacak.`}
+        confirmLabel="Arşivle"
         destructive
         onConfirm={() => {
-          setUnpublishConfirmVisible(false);
-          void run(() => repo.setCoursePublished(courseId, false), 'Kurs yayından kaldırıldı.');
+          setArchiveConfirmVisible(false);
+          if (canArchive && !hasUnsavedChanges) {
+            void run(async () => {
+              const result = await reviewCourse({ courseId, decision: 'archive', expectedRevision: archiveRevision });
+              if (!result.ok && result.error.code === 'CONFLICT') await detail.refetch();
+              return result;
+            }, 'Eğitim arşivlendi.');
+          }
         }}
-        onCancel={() => setUnpublishConfirmVisible(false)}
+        onCancel={() => setArchiveConfirmVisible(false)}
+      />
+      <Dialog
+        visible={leaveConfirmVisible}
+        title="Kaydedilmemiş Değişiklikler"
+        message="Sayfadan ayrılırsanız kaydedilmemiş değişiklikler kaybolacak."
+        confirmLabel="Sayfadan Ayrıl"
+        cancelLabel="Düzenlemeye Dön"
+        destructive
+        onConfirm={() => {
+          setLeaveConfirmVisible(false);
+          router.back();
+        }}
+        onCancel={() => setLeaveConfirmVisible(false)}
       />
 
       <Dialog

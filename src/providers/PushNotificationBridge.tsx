@@ -8,7 +8,7 @@ import {
   rememberPendingProtectedPath,
 } from '@/providers/AuthSceneBoundary';
 import { validateNotificationRoute } from '@/features/notifications/domain/routeAllowlist';
-import { configurePushNotifications, syncPushRegistration } from '@/services/device/pushRegistration';
+import { configurePushNotifications, observePushTokenRotation, syncPushRegistration } from '@/services/device/pushRegistration';
 
 /**
  * Owns notification presentation, tap routing and silent device-token sync.
@@ -59,15 +59,20 @@ export function PushNotificationBridge() {
 
   const accountId = session?.user.id ?? null;
   useEffect(() => {
-    if (!services || !accountId) return undefined;
-    void syncPushRegistration(services);
+    if (!services || !accountId || status !== 'authenticated') return undefined;
+    const sync = () => { void syncPushRegistration(services); };
+    sync();
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
-        void syncPushRegistration(services);
+        sync();
       }
     });
-    return () => subscription.remove();
-  }, [accountId, services]);
+    const stopRotations = observePushTokenRotation(sync);
+    return () => {
+      subscription.remove();
+      stopRotations();
+    };
+  }, [accountId, services, status]);
 
   return null;
 }

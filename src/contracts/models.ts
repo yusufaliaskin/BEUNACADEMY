@@ -30,6 +30,7 @@ export type Sha256Hex = string;
 /* -------------------------------------------------------------------------- */
 
 export type UserRole = 'user' | 'instructor' | 'admin';
+export type AccountStatus = 'active' | 'invited' | 'suspended' | 'disabled';
 
 export type AccessPolicyMode = 'closed_staging' | 'university_domain' | 'open';
 
@@ -51,7 +52,7 @@ export interface AuthSession {
 }
 
 export interface AuthCallbackSession extends AuthSession {
-  readonly purpose?: 'password-recovery';
+  readonly purpose?: 'password-recovery' | 'instructor-invite';
 }
 
 export interface SignInInput {
@@ -106,6 +107,7 @@ export interface UserProfile {
   readonly avatarUrl: string | null;
   readonly bio: string | null;
   readonly role: UserRole;
+  readonly accountStatus?: AccountStatus;
   readonly onboardingCompleted: boolean;
   readonly onboardingStep: number;
   readonly createdAt: IsoUtcTimestamp;
@@ -227,6 +229,9 @@ export interface CourseSummary {
   readonly estimatedMinutes: number | null;
   readonly skills: readonly string[];
   readonly published: boolean;
+  readonly reviewStatus?: 'draft' | 'submitted' | 'changes_requested' | 'approved' | 'published' | 'archived';
+  readonly reviewNote?: string | null;
+  readonly reviewRevision?: number;
   readonly contentVersion: number;
   readonly moduleCount: number | null;
   readonly lessonCount: number | null;

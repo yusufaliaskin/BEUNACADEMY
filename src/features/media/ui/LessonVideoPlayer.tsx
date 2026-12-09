@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   AppState,
   Platform,
   type AppStateStatus,
@@ -15,6 +16,7 @@ import type { LessonId } from '@/contracts/models';
 import type { LearningRepository } from '@/contracts/repositories';
 import { sanitizeMediaUri } from '@/features/learning/domain/lessonContent';
 import { useVideoCheckpoint } from '@/features/learning/hooks/useLearning';
+import { isStorageMediaUri, resolveStorageMediaUri } from '@/features/media/services/courseMedia';
 import {
   formatMediaTime,
   getDefaultLearningRepo,
@@ -44,6 +46,7 @@ export interface LessonVideoPlayerProps {
   onMinimize?: (state: { positionSeconds: number; isPlaying: boolean }) => void;
   onPlayingChange?: (isPlaying: boolean) => void;
   onPositionChange?: (positionSeconds: number) => void;
+  trackProgress?: boolean;
   testID?: string;
 }
 
@@ -59,8 +62,10 @@ function ActiveVideoPlayer({
   onMinimize,
   onPlayingChange,
   onPositionChange,
+  trackProgress = true,
+  refreshSource,
   testID,
-}: Omit<LessonVideoPlayerProps, 'uri'> & { safeUri: string }) {
+}: Omit<LessonVideoPlayerProps, 'uri'> & { safeUri: string; refreshSource?: () => Promise<string | null> }) {
   const { colors } = useTheme();
   const appServices = useOptionalAppServices();
   const resolvedRepo = useMemo(
@@ -82,11 +87,20 @@ function ActiveVideoPlayer({
   const [timelineWidth, setTimelineWidth] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isBuffering, setIsBuffering] = useState(false);
 
   const lastPositionRef = useRef(Math.max(0, initialPositionSeconds));
   const isPlayingRef = useRef(false);
+  const refreshingRef = useRef(false);
+  const resumePositionRef = useRef<number | null>(null);
+  const callbacksRef = useRef({ onPlayingChange, onPositionChange });
+
+  useEffect(() => {
+    callbacksRef.current = { onPlayingChange, onPositionChange };
+  }, [onPlayingChange, onPositionChange]);
 
   const checkpoint = useVideoCheckpoint(resolvedRepo, lessonId, {
+    enabled: trackProgress,
     initialRevision,
     serverRevision: initialRevision,
   });
@@ -123,7 +137,7 @@ function ActiveVideoPlayer({
       player.addListener('playingChange', (payload) => {
         setIsPlaying(payload.isPlaying);
         isPlayingRef.current = payload.isPlaying;
-        onPlayingChange?.(payload.isPlaying);
+        callbacksRef.current.onPlayingChange?.(payload.isPlaying);
         if (!payload.isPlaying) {
           void checkpointRef.current.flushNow(player.currentTime);
         }
@@ -133,7 +147,7 @@ function ActiveVideoPlayer({
         const nextPos = Math.max(0, payload.currentTime);
         lastPositionRef.current = nextPos;
         setCurrentTime(nextPos);
-        onPositionChange?.(nextPos);
+        callbacksRef.current.onPositionChange?.(nextPos);
         checkpointRef.current.reportProgress(nextPos);
       }),
       player.addListener('sourceLoad', (payload) => {
@@ -168,11 +182,17 @@ function ActiveVideoPlayer({
         setPlaybackRateError(null);
       }),
       player.addListener('statusChange', (payload) => {
+        setIsBuffering(payload.status === 'loading');
         if (payload.status === 'error') {
-          setErrorMessage(payload.error?.message || 'Video yüklenirken bir hata oluştu.');
+          setErrorMessage('Video yüklenirken bir hata oluştu.');
           setSubtitleTracks([]);
         } else if (payload.status === 'readyToPlay') {
           setErrorMessage(null);
+          if (resumePositionRef.current !== null) {
+            // Expo Video exposes currentTime as its public seek control.
+            player.currentTime = resumePositionRef.current;
+            resumePositionRef.current = null;
+          }
           if (player.duration > 0) {
             setDuration(player.duration);
           }
@@ -209,13 +229,11 @@ function ActiveVideoPlayer({
         if (isPlayingRef.current) {
           player.pause();
         }
-        const releasable = player as unknown as { release?: () => void };
-        releasable.release?.();
       } catch {
         // Ignore already released native handle
       }
     };
-  }, [onPlayingChange, onPositionChange, player]);
+  }, [player]);
 
   const handleTogglePlay = useCallback(() => {
     if (errorMessage) return;
@@ -291,11 +309,25 @@ function ActiveVideoPlayer({
   }, [isFullscreen]);
 
   const handleRetrySource = useCallback(() => {
-    setErrorMessage(null);
-    void player.replaceAsync(safeUri).catch(() => {
-      setErrorMessage('Video kaynağı yeniden yüklenemedi.');
-    });
-  }, [player, safeUri]);
+    if (refreshingRef.current) return;
+    refreshingRef.current = true;
+    setIsBuffering(true);
+    void (async () => {
+      try {
+        const source = refreshSource ? await refreshSource() : safeUri;
+        if (!source) throw new Error('missing_video_source');
+        resumePositionRef.current = lastPositionRef.current;
+        await player.replaceAsync(source);
+        setErrorMessage(null);
+      } catch {
+        resumePositionRef.current = null;
+        setErrorMessage('Video kaynağı yeniden yüklenemedi.');
+      } finally {
+        refreshingRef.current = false;
+        setIsBuffering(false);
+      }
+    })();
+  }, [player, refreshSource, safeUri]);
 
   const handlePlaybackRateChange = useCallback(
     (rate: (typeof PLAYBACK_RATES)[number]) => {
@@ -358,7 +390,11 @@ function ActiveVideoPlayer({
           testID="lesson-video-surface"
         />
 
-        {errorMessage ? (
+        {isBuffering ? (
+          <View style={styles.errorOverlay} pointerEvents="none">
+            <ActivityIndicator color={colors.accent.primary} accessibilityLabel="Video yükleniyor" />
+          </View>
+        ) : errorMessage ? (
           <View
             testID="video-error-overlay"
             accessibilityRole="alert"
@@ -583,6 +619,9 @@ function ActiveVideoPlayer({
  * playback checkpoints (never lesson completion), error retry, and resource release on unmount.
  */
 export function LessonVideoPlayer(props: LessonVideoPlayerProps) {
+  if (props.uri && isStorageMediaUri(props.uri)) {
+    return <PrivateVideoPlayer key={`${props.lessonId}:${props.uri}`} {...props} storageUri={props.uri} />;
+  }
   const safeUri = sanitizeMediaUri(props.uri);
   if (!safeUri) {
     return (
@@ -606,6 +645,33 @@ export function LessonVideoPlayer(props: LessonVideoPlayerProps) {
       {...props}
       safeUri={safeUri}
     />
+  );
+}
+
+function PrivateVideoPlayer({ storageUri, ...props }: LessonVideoPlayerProps & { storageUri: string }) {
+  const [source, setSource] = useState<string | null | undefined>(undefined);
+  const [attempt, setAttempt] = useState(0);
+  const resolveSource = useCallback(async () => {
+    const result = await resolveStorageMediaUri(storageUri);
+    return result.ok ? sanitizeMediaUri(result.data) : null;
+  }, [storageUri]);
+
+  useEffect(() => {
+    let active = true;
+    void resolveSource().then((url) => { if (active) setSource(url); });
+    return () => { active = false; };
+  }, [attempt, resolveSource]);
+
+  if (source) return <ActiveVideoPlayer {...props} safeUri={source} refreshSource={resolveSource} />;
+  return (
+    <Card testID={props.testID}>
+      {source === undefined ? <ActivityIndicator accessibilityLabel="Video hazırlanıyor" /> : (
+        <>
+          <Text variant="label">Video yüklenemedi veya erişim yetkiniz yok.</Text>
+          <Button label={TR_STRINGS.common.retry} onPress={() => { setSource(undefined); setAttempt((value) => value + 1); }} />
+        </>
+      )}
+    </Card>
   );
 }
 

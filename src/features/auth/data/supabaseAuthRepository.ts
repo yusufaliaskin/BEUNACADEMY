@@ -50,6 +50,17 @@ export interface SupabaseAuthRepositoryOptions {
 const DEFAULT_UNIVERSITY_DOMAINS = ['beun.edu.tr'] as const;
 const EMAIL_OTP_TYPES = new Set(['signup', 'invite', 'magiclink', 'recovery', 'email_change', 'email']);
 
+function hasInstructorInvitation(session: Session): boolean {
+  return typeof session.user.user_metadata?.instructor_invitation_id === 'string';
+}
+
+async function acceptInstructorInvitation(client: SupabaseClient<Database>): Promise<Result<boolean>> {
+  const { data, error } = await (client as unknown as {
+    rpc(name: 'accept_instructor_invitation'): PromiseLike<{ data: unknown; error: unknown }>;
+  }).rpc('accept_instructor_invitation');
+  return error ? err(mapSupabaseError(error)) : ok(data === true);
+}
+
 function getBrowserOrigin(): string | undefined {
   return Platform.OS === 'web' && typeof window !== 'undefined' ? window.location?.origin : undefined;
 }
@@ -296,6 +307,15 @@ export class SupabaseAuthRepository implements AuthRepository {
         return err(normalized);
       }
 
+      // Recover an interrupted acceptance only after password sign-in proves the account has a password.
+      if (hasInstructorInvitation(data.session)) {
+        try {
+          const accepted = await acceptInstructorInvitation(clientRes.data);
+          if (!accepted.ok) logSafeError(accepted.error);
+        } catch (caught) {
+          logSafeError(mapSupabaseError(caught));
+        }
+      }
       const mapped = mapSupabaseSession(data.session, false);
       try {
         await writeCachedSession(mapped);
@@ -599,7 +619,7 @@ export class SupabaseAuthRepository implements AuthRepository {
     }
   }
 
-  async updatePassword(newPassword: string): Promise<Result<void>> {
+  async updatePassword(newPassword: string, options?: { readonly acceptInstructorInvite?: boolean }): Promise<Result<void>> {
     if (!newPassword || newPassword.length < 8) {
       return err(
         new AppError({
@@ -635,6 +655,24 @@ export class SupabaseAuthRepository implements AuthRepository {
         return err(normalized);
       }
 
+      if (options?.acceptInstructorInvite) {
+        let accepted: Result<boolean>;
+        try {
+          accepted = await acceptInstructorInvitation(clientRes.data);
+        } catch (caught) {
+          accepted = err(mapSupabaseError(caught));
+        }
+        if (!accepted.ok) {
+          logSafeError(accepted.error);
+          return err(new AppError({ code: 'PENDING', messageKey: 'auth.instructorInvitePending',
+            safeMessage: 'Parolanız kaydedildi. Daveti tamamlamak için yeni parolanızla giriş yapın.',
+            causeCode: 'INVITE_PASSWORD_SET' }));
+        }
+        if (!accepted.data) {
+          return err(new AppError({ code: 'FORBIDDEN', messageKey: 'auth.invalidInstructorInvite',
+            safeMessage: 'Eğitmen daveti artık geçerli değil. Yeni davet için yöneticiyle iletişime geçin.' }));
+        }
+      }
       return ok(undefined);
     } catch (caught) {
       const normalized = normalizeAuthError(caught, 'updatePassword', correlationId);
@@ -855,6 +893,9 @@ export class SupabaseAuthRepository implements AuthRepository {
       await writeCachedSession(mapped);
       this.accountScope.transitionAccount(mapped.user.id, this.queryClient);
       const isRecovery = pkce ? 'redirectType' in data && data.redirectType === 'recovery' : otpType === 'recovery';
+      const isInvitation = otpType === 'invite' || (!isRecovery && hasInstructorInvitation(data.session) &&
+        'redirectType' in data && data.redirectType === 'invite');
+      if (isInvitation) return ok({ ...mapped, purpose: 'instructor-invite' });
       return ok(isRecovery ? { ...mapped, purpose: 'password-recovery' } : mapped);
     } catch (caught) {
       const normalized = normalizeAuthError(caught, 'exchange', correlationId);

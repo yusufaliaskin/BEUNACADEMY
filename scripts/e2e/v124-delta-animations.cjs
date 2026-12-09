@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /** V12.4 delta motion recordings for changed surfaces. */
+const { diagnosticError } = require('./qa-diagnostics.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PW_PATH || 'playwright');
@@ -8,7 +9,6 @@ const { chromium } = require(process.env.PW_PATH || 'playwright');
 const WEB = (process.env.QA_WEB_ORIGIN || 'http://localhost:18082').replace(/\/$/, '');
 const FIXTURE = (process.env.QA_FIXTURE_ORIGIN || 'http://localhost:18083').replace(/\/$/, '');
 const ROOT = path.join(__dirname, '..', '..', 'artifacts', 'frontend-visual-review', 'v124', 'animations');
-const STATE = path.join(ROOT, '.qa-storage.json');
 const entries = [];
 
 async function boot(page) {
@@ -77,7 +77,7 @@ async function main() {
     await page.waitForTimeout(1600);
     await page.getByRole('tab', { name: 'Açık', exact: true }).first().click({ timeout: 15000 });
     await page.waitForTimeout(700);
-    await setup.storageState({ path: STATE });
+    const STATE = await setup.storageState();
     await setup.close();
 
     await record(browser, { id: '01-settings-root-transition', screen: 'Settings root category transition', route: '/settings -> /settings/appearance', role: 'student', theme: 'light', viewport: '390x844', storageState: STATE, source: 'real' }, async (p) => {
@@ -112,7 +112,6 @@ async function main() {
       await p.waitForTimeout(900);
     });
 
-    const fixtureState = path.join(ROOT, '.fixture-state.json');
     const fsetup = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const fpage = await fsetup.newPage();
     fpage.setDefaultNavigationTimeout(120000);
@@ -124,7 +123,7 @@ async function main() {
     await fpage.getByRole('button', { name: /sign in|giriş yap/i }).first().click();
     await fpage.waitForURL(/\/home/, { timeout: 45000 });
     await boot(fpage);
-    await fsetup.storageState({ path: fixtureState });
+    const fixtureState = await fsetup.storageState();
     await fsetup.close();
 
     await record(browser, { id: '04-update-verification-fixture', screen: 'Update verification fixture', route: '/home?updateScenario=download', role: 'student', theme: 'light', viewport: '390x844', storageState: fixtureState, source: 'fixture' }, async (p) => {
@@ -141,13 +140,12 @@ async function main() {
     });
   } finally {
     await browser.close();
-    for (const file of [STATE, path.join(ROOT, '.fixture-state.json')]) if (fs.existsSync(file)) fs.rmSync(file, { force: true });
   }
   fs.writeFileSync(path.join(ROOT, 'animation-manifest.json'), JSON.stringify({ generatedAt: new Date().toISOString(), clips: entries, nativeStatus: 'NOT_RUN_DEVICE' }, null, 2));
   console.log(JSON.stringify({ status: 'COMPLETE', clips: entries.length }, null, 2));
 }
 
 main().catch((error) => {
-  console.error(`FATAL ${String(error.message || error).split('\n')[0]}`);
+  console.error('FATAL', diagnosticError(error));
   process.exit(1);
 });

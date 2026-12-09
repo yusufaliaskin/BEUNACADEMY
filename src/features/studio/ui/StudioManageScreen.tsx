@@ -10,7 +10,6 @@ import type {
   StudioContentReport,
   StudioMiniProject,
   StudioLearningPath,
-  StudioStudent,
 } from '@/features/studio/data/studioTypes';
 import type { StudioAdminRepository } from '@/features/studio/data/studioAdminRepository';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
@@ -28,7 +27,6 @@ import {
   ListRow,
   SafeKeyboardContainer,
   Screen,
-  SearchField,
   Segment,
   Skeleton,
   Switch,
@@ -45,10 +43,9 @@ import {
   type StudioHorizontalTabOption,
 } from '@/features/studio/ui/StudioPrimitives';
 
-type ManageTab = 'students' | 'announcements' | 'paths' | 'projects' | 'reports' | 'audit';
+type ManageTab = 'announcements' | 'paths' | 'projects' | 'reports' | 'audit';
 
 const TABS: readonly StudioHorizontalTabOption<ManageTab>[] = [
-  { value: 'students', label: 'Kullanıcılar', icon: 'people-outline', testID: 'studio-tab-students' },
   { value: 'announcements', label: 'Duyurular', icon: 'megaphone-outline', testID: 'studio-tab-announcements' },
   { value: 'paths', label: 'Yollar', icon: 'map-outline', testID: 'studio-tab-paths' },
   { value: 'projects', label: 'Projeler', icon: 'hammer-outline', testID: 'studio-tab-projects' },
@@ -89,10 +86,8 @@ export function StudioManageScreen() {
   const services = useOptionalAppServices();
   const { isMediumOrLarger, isNarrow } = useWindowSizeClass();
 
-  const [studentQuery, setStudentQuery] = useState('');
-  const [studentPage, setStudentPage] = useState(1);
   const repo: StudioAdminRepository | null = services?.studio ?? null;
-  const [tab, setTab] = useState<ManageTab>('students');
+  const [tab, setTab] = useState<ManageTab>('announcements');
 
   const [announcementTitle, setAnnouncementTitle] = useState('');
   const [announcementBody, setAnnouncementBody] = useState('');
@@ -107,15 +102,6 @@ export function StudioManageScreen() {
   const [confirmProjectToggle, setConfirmProjectToggle] = useState<StudioMiniProject | null>(null);
   const [confirmReportDismiss, setConfirmReportDismiss] = useState<StudioContentReport | null>(null);
 
-  const students = useQuery<readonly StudioStudent[], AppError>({
-    queryKey: ['studio', 'students'],
-    enabled: Boolean(repo) && tab === 'students',
-    queryFn: async () => {
-      const result = await repo!.listStudents();
-      if (!result.ok) throw result.error;
-      return result.data;
-    },
-  });
   const announcements = useQuery<readonly StudioAnnouncement[], AppError>({
     queryKey: ['studio', 'announcements'],
     enabled: Boolean(repo) && tab === 'announcements',
@@ -361,7 +347,7 @@ export function StudioManageScreen() {
     },
   });
 
-  const header = <Header title="Stüdyo Yönetimi" showBack onBack={() => router.back()} />;
+  const header = <Header title="Platform Yönetimi" showBack onBack={() => router.back()} />;
 
   if (!repo) {
     return (
@@ -450,100 +436,9 @@ export function StudioManageScreen() {
         options={TABS}
         value={tab}
         onChange={setTab}
-        accessibilityLabel="Stüdyo yönetim sekmeleri"
+        accessibilityLabel="Platform yönetimi sekmeleri"
         testID="studio-manage-tabs"
       />
-
-      {tab === 'students' ? (
-        students.isLoading ? (
-          <Card style={styles.card}>
-            <Skeleton height={48} />
-            <Skeleton height={56} />
-            <Skeleton height={56} />
-          </Card>
-        ) : students.error ? (
-          <ErrorState message={students.error.safeMessage} onRetry={() => void students.refetch()} />
-        ) : students.data && students.data.length > 0 ? (
-          <View style={styles.section}>
-            <SearchField
-              placeholder="Ad veya e-posta ara"
-              accessibilityLabel="Kullanıcı ara"
-              value={studentQuery}
-              onChangeText={(value) => {
-                setStudentQuery(value);
-                setStudentPage(1);
-              }}
-              onClear={() => {
-                setStudentQuery('');
-                setStudentPage(1);
-              }}
-              testID="studio-student-search"
-            />
-            {(() => {
-              const needle = studentQuery.trim().toLocaleLowerCase('tr-TR');
-              const filtered = students.data.filter(
-                (student) =>
-                  !needle
-                  || student.displayName.toLocaleLowerCase('tr-TR').includes(needle)
-                  || student.email.toLocaleLowerCase('tr-TR').includes(needle),
-              );
-              const visible = filtered.slice(0, studentPage * 20);
-
-              if (filtered.length === 0) {
-                return (
-                  <EmptyState
-                    icon="search-outline"
-                    title="Eşleşen öğrenci yok"
-                    description="Arama ifadesini değiştirip tekrar deneyin."
-                    actionLabel="Aramayı Temizle"
-                    onAction={() => setStudentQuery('')}
-                  />
-                );
-              }
-
-              return (
-                <Card style={styles.card}>
-                  <StudioSectionHeader
-                    title="Kayıtlı Kullanıcılar"
-                    trailing={<Badge label={`${filtered.length} kişi`} tone="neutral" />}
-                  />
-                  {visible.map((student, index) => (
-                    <View key={student.id}>
-                      {index > 0 ? <Divider /> : null}
-                      <ListRow
-                        testID={`studio-student-row-${student.id}`}
-                        title={student.displayName}
-                        titleTestID={`studio-student-name-${student.id}`}
-                        subtitleTestID={`studio-student-email-${student.id}`}
-                        subtitle={`${student.email} · ${student.enrollments} kurs · ${student.completedLessons} tamamlanan ders`}
-                        trailing={
-                          <Badge
-                            label={student.role === 'admin' ? 'Yönetici' : student.role === 'instructor' ? 'Eğitmen' : 'Kullanıcı'}
-                            tone={student.role === 'admin' ? 'info' : 'neutral'}
-                          />
-                        }
-                        accessibilityLabel={`${student.displayName}, ${student.role}`}
-                      />
-                    </View>
-                  ))}
-                  {filtered.length > visible.length ? (
-                    <Button
-                      label={`Daha fazla öğrenci (${filtered.length - visible.length} kaldı)`}
-                      variant="secondary"
-                      size="md"
-                      fullWidth
-                      onPress={() => setStudentPage((page) => page + 1)}
-                      testID="studio-students-more"
-                    />
-                  ) : null}
-                </Card>
-              );
-            })()}
-          </View>
-        ) : (
-          <EmptyState title="Kullanıcı yok" description="Kayıtlı kullanıcı bulunmuyor." icon="people-outline" />
-        )
-      ) : null}
 
       {tab === 'announcements' ? (
         <View style={styles.section}>
@@ -585,7 +480,7 @@ export function StudioManageScreen() {
               </View>
               <Switch
                 label="Yayında"
-                description="Kapalıysa duyuru öğrencilere gösterilmez; yönetici listesinde taslak olarak kalır."
+                description="Kapalıysa duyuru hedef kitleye gösterilmez; yönetici listesinde taslak olarak kalır."
                 value={announcementPublished}
                 onValueChange={setAnnouncementPublished}
               />
@@ -1026,7 +921,7 @@ export function StudioManageScreen() {
                     {report.message}
                   </Text>
                   <Text variant="caption" tone="muted">
-                    {report.reporterName ?? 'Öğrenci'} · {formatDate(report.createdAt)}
+                    {report.reporterName ?? 'Kullanıcı'} · {formatDate(report.createdAt)}
                   </Text>
                   {isActionable ? (
                     <View style={[styles.actionRow, isNarrow ? styles.actionColumn : null]}>
@@ -1056,7 +951,7 @@ export function StudioManageScreen() {
         ) : (
           <EmptyState
             title="Bildirim yok"
-            description="Öğrencilerden gelen içerik hataları burada listelenir."
+            description="Kullanıcılardan gelen içerik hataları burada listelenir."
             icon="flag-outline"
           />
         )
@@ -1122,7 +1017,7 @@ export function StudioManageScreen() {
         message={
           confirmAnnouncementToggle
             ? confirmAnnouncementToggle.published
-              ? `"${confirmAnnouncementToggle.title}" öğrencilerden gizlenecek ve taslak durumuna alınacak.`
+              ? `"${confirmAnnouncementToggle.title}" hedef kitleden gizlenecek ve taslak durumuna alınacak.`
               : `"${confirmAnnouncementToggle.title}" hedef kitleye görünür hale gelecek.`
             : ''
         }
@@ -1142,8 +1037,8 @@ export function StudioManageScreen() {
         message={
           confirmProjectToggle
             ? confirmProjectToggle.published
-              ? `"${confirmProjectToggle.title}" öğrenci listesinden kaldırılacak. Mevcut ilerlemeler korunur.`
-              : `"${confirmProjectToggle.title}" öğrencilere görünür hale gelecek.`
+              ? `"${confirmProjectToggle.title}" proje listesinden kaldırılacak. Mevcut ilerlemeler korunur.`
+              : `"${confirmProjectToggle.title}" kullanıcılara görünür olacak.`
             : ''
         }
         confirmLabel={confirmProjectToggle?.published ? 'Arşivle' : 'Yayınla'}

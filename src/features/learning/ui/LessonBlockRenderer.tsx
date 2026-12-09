@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -15,7 +15,7 @@ import type { LearningRepository } from '@/contracts/repositories';
 import { highlightCode, type CodeTokenKind } from '@/features/learning/domain/codeHighlight';
 import { resolveYouTubeVideoId, sanitizeMediaUri } from '@/features/learning/domain/lessonContent';
 import { LessonVideoPlayer } from '@/features/media/ui/LessonVideoPlayer';
-import { isStorageMediaUri, resolveStorageMediaUri } from '@/features/media/services/courseMedia';
+import { isStorageMediaUri } from '@/features/media/services/courseMedia';
 import { YouTubePlayer } from '@/features/media/ui/YouTubePlayer';
 import { Badge, BottomSheet, Button, Card, Icon, Text } from '@/design-system/primitives';
 import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
@@ -167,50 +167,10 @@ export interface LessonBlockRendererProps {
   initialVideoPositionSeconds?: number;
   initialVideoRevision?: number;
   initialVideoPlaybackRate?: number;
+  trackVideoProgress?: boolean;
   onCopyCode?: (code: string) => void | Promise<void>;
   onOpenQuiz?: (quizId: QuizId) => void;
   onMinimizeVideo?: (state: { title: string; positionSeconds: number; isPlaying: boolean }) => void;
-}
-
-function ResolvedStorageMedia({
-  uri,
-  children,
-}: {
-  uri: string;
-  children: (resolvedUri: string) => React.ReactNode;
-}) {
-  const [state, setState] = useState<{ status: 'loading' | 'ready' | 'error'; url?: string }>({ status: 'loading' });
-  useEffect(() => {
-    let active = true;
-    void resolveStorageMediaUri(uri).then((result) => {
-      if (!active) return;
-      setState(result.ok ? { status: 'ready', url: result.data } : { status: 'error' });
-    });
-    return () => {
-      active = false;
-    };
-  }, [uri]);
-  if (state.status === 'loading') {
-    return (
-      <Card>
-        <View style={styles.rowGap}>
-          <ActivityIndicator />
-          <Text variant="caption" tone="secondary">Video hazırlanıyor…</Text>
-        </View>
-      </Card>
-    );
-  }
-  if (state.status === 'error' || !state.url) {
-    return (
-      <Card>
-        <View style={styles.rowGap}>
-          <Icon name="videocam-off-outline" size={22} tone="warning" />
-          <Text variant="label">Video yüklenemedi veya erişim yetkiniz yok.</Text>
-        </View>
-      </Card>
-    );
-  }
-  return <>{children(state.url)}</>;
 }
 
 function SafeImageBlock({
@@ -707,6 +667,7 @@ export function LessonBlockRenderer({
   initialVideoPositionSeconds = 0,
   initialVideoRevision = 0,
   initialVideoPlaybackRate = 1,
+  trackVideoProgress = true,
   onCopyCode,
   onOpenQuiz,
   onMinimizeVideo,
@@ -849,6 +810,7 @@ export function LessonBlockRenderer({
           initialPositionSeconds={initialVideoPositionSeconds}
           initialRevision={initialVideoRevision}
           initialPlaybackRate={initialVideoPlaybackRate}
+          trackProgress={trackVideoProgress}
           caption={block.caption}
           onMinimize={
             onMinimizeVideo
@@ -864,11 +826,7 @@ export function LessonBlockRenderer({
         />
       );
       if (block.uri && isStorageMediaUri(block.uri)) {
-        return (
-          <ResolvedStorageMedia key={block.uri} uri={block.uri}>
-            {(resolvedUri) => renderNativeVideo(resolvedUri)}
-          </ResolvedStorageMedia>
-        );
+        return renderNativeVideo(block.uri);
       }
       const youtubeVideoId =
         resolveYouTubeVideoId(block.videoId) ?? (block.uri ? resolveYouTubeVideoId(block.uri) : null);

@@ -1,5 +1,5 @@
 import type { Result } from '@/contracts/errors';
-import type { CourseId, CourseSummary, StudioCourseDraft } from '@/contracts/models';
+import type { CourseDifficulty, CourseId, CourseSummary, StudioCourseDraft } from '@/contracts/models';
 import type {
   StudioAnalytics,
   StudioReviewDecision,
@@ -33,7 +33,7 @@ export interface StudioAdminRepository {
   submitCourseForReview?(courseId: CourseId): Promise<Result<void>>;
   listReviewQueue?(): Promise<Result<readonly StudioReviewItem[]>>;
   getCourseStats?(courseId: string): Promise<Result<{ readonly enrollments: number; readonly completedEnrollments: number; readonly avgProgressPercent: number; readonly quizAttempts: number; readonly lessonCount: number }>>;
-  reviewCourse?(input: { readonly courseId: string; readonly decision: StudioReviewDecision; readonly note?: string | null }): Promise<Result<void>>;
+  reviewCourse?(input: { readonly courseId: string; readonly decision: StudioReviewDecision; readonly note?: string | null; readonly expectedRevision?: number }): Promise<Result<void>>;
 
   getCourse(courseId: string): Promise<Result<StudioCourseDetail>>;
   updateCourse(input: {
@@ -41,6 +41,11 @@ export interface StudioAdminRepository {
     readonly title: string;
     readonly subtitle: string;
     readonly description: string;
+    readonly difficulty?: CourseDifficulty;
+    readonly categoryId?: string | null;
+    readonly outcomes?: readonly string[];
+    readonly prerequisites?: readonly string[];
+    readonly coverKey?: string | null;
   }): Promise<Result<CourseSummary>>;
   updateCoursePolicy(input: {
     readonly courseId: string;
@@ -50,8 +55,13 @@ export interface StudioAdminRepository {
   }): Promise<Result<void>>;
 
   addModule(courseId: string, name: string): Promise<Result<{ readonly id: string }>>;
+  reorderModules(courseId: string, moduleIds: readonly string[]): Promise<Result<void>>;
   addLesson(moduleId: string, title: string): Promise<Result<{ readonly id: string }>>;
-  updateLesson(input: { readonly lessonId: string; readonly title: string; readonly body: string }): Promise<Result<void>>;
+  reorderLessons(moduleId: string, lessonIds: readonly string[]): Promise<Result<void>>;
+  updateLesson(input: {
+    readonly lessonId: string; readonly title: string; readonly body: string;
+    readonly youtubeUrl?: string | null; readonly expectedVersion?: number;
+  }): Promise<Result<void>>;
   setLessonPreview(lessonId: string, preview: boolean): Promise<Result<void>>;
   addYoutube(lessonId: string, url: string): Promise<Result<void>>;
 
@@ -87,7 +97,7 @@ export interface StudioAdminRepository {
   }): Promise<Result<StudioMaterial>>;
   deleteMaterial(lessonId: string, blockId: string): Promise<Result<void>>;
   getLessonEditor(lessonId: string): Promise<Result<StudioLessonEditor>>;
-  saveLessonBlocks(lessonId: string, blocks: readonly StudioLessonBlock[]): Promise<Result<{ readonly blocks: number }>>;
+  saveLessonBlocks(lessonId: string, blocks: readonly StudioLessonBlock[], expectedVersion?: number): Promise<Result<{ readonly blocks: number }>>;
 
   listProjects(courseId?: string): Promise<Result<readonly StudioMiniProject[]>>;
   saveProject(input: {

@@ -80,6 +80,7 @@ export function useReviewCourse(repo: StudioAdminRepository, accountId: UserId |
     readonly courseId: string;
     readonly decision: import('@/features/studio/data/studioTypes').StudioReviewDecision;
     readonly note?: string | null;
+    readonly expectedRevision?: number;
   }>({
     mutationFn: async (input) => {
       if (!repo.reviewCourse) {
@@ -94,6 +95,11 @@ export function useReviewCourse(repo: StudioAdminRepository, accountId: UserId |
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['account', accountId ?? 'anonymous', 'studio', 'review-queue'] });
       void queryClient.invalidateQueries({ queryKey: studioQueryKeys(accountId) });
+    },
+    onError: (error) => {
+      if (error.code === 'CONFLICT') {
+        void queryClient.invalidateQueries({ queryKey: ['account', accountId ?? 'anonymous', 'studio', 'review-queue'] });
+      }
     },
   });
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import type { AuthSession, ThemePreference } from '@/contracts';
@@ -70,32 +70,52 @@ function SmartPrefetchBridge() {
 
 function WidgetSyncBridge() {
   const { session, status, isAuthenticated } = useAuthGate();
+  const profileRepository = useOptionalAppServices()?.profile;
   const queryClient = useQueryClient();
-  const accountId = isAuthenticated ? (session?.user.id ?? null) : null;
+  const sessionAccountId = isAuthenticated ? session?.user.id ?? null : null;
+  const enabled = widgetsAvailable();
+  const profile = useQuery({
+    queryKey: profileQueryKeys(sessionAccountId).profile,
+    queryFn: async () => {
+      const result = await profileRepository!.getProfile(sessionAccountId);
+      if (!result.ok) throw result.error;
+      return result.data;
+    },
+    enabled: Boolean(enabled && profileRepository && sessionAccountId),
+    staleTime: 30_000,
+  });
+  const accountId = profile.data?.id === sessionAccountId && profile.data?.role === 'user' &&
+    profile.data.accountStatus === 'active' ? sessionAccountId : null;
 
   useEffect(() => {
-    if (status === 'loading' || !widgetsAvailable()) return undefined;
+    if (!enabled) return undefined;
+    const lifecycle = new AbortController();
+    if (!accountId) {
+      void syncWidgetSnapshot(queryClient, null);
+      return undefined;
+    }
     let timer: ReturnType<typeof setTimeout> | undefined;
     const run = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        void syncWidgetSnapshot(queryClient, accountId);
+        void syncWidgetSnapshot(queryClient, accountId, lifecycle.signal);
       }, 800);
     };
     run();
     const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
       const key = event?.query?.queryKey;
-      if (Array.isArray(key) && key[0] === 'account' && key[2] === 'learner-courses') run();
+      if (event.type === 'updated' && key?.[0] === 'account' && key[1] === accountId && key[2] === 'learner-courses') run();
     });
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active') run();
     });
     return () => {
+      lifecycle.abort();
       if (timer) clearTimeout(timer);
       unsubscribe();
       appState.remove();
     };
-  }, [accountId, queryClient, status]);
+  }, [accountId, enabled, queryClient, status]);
 
   return null;
 }

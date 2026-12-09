@@ -1,4 +1,5 @@
 'use strict';
+const { diagnosticError } = require('./qa-diagnostics.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PW_PATH || 'playwright');
@@ -57,7 +58,6 @@ async function record(browser, meta, action) {
   fs.rmSync(ROOT, { recursive: true, force: true });
   fs.mkdirSync(path.join(ROOT, 'clips'), { recursive: true });
   fs.mkdirSync(path.join(ROOT, 'keyframes'), { recursive: true });
-  const state = path.join(ROOT, '.qa-storage.json');
   const browser = await chromium.launch({ headless: true });
   try {
     const setup = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -69,7 +69,7 @@ async function record(browser, meta, action) {
     await inputs.nth(1).fill(password);
     await page.getByRole('button', { name: /sign in|giriş yap/i }).first().click();
     await page.waitForURL(/\/home/, { timeout: 45000 });
-    await setup.storageState({ path: state });
+    const state = await setup.storageState();
     await setup.close();
 
     await record(browser, {
@@ -129,7 +129,6 @@ async function record(browser, meta, action) {
     });
   } finally {
     await browser.close();
-    if (fs.existsSync(state)) fs.rmSync(state, { force: true });
     try { fs.rmSync(path.join(ROOT, '.video-temp'), { recursive: true, force: true }); } catch { /* locked */ }
   }
   fs.writeFileSync(path.join(ROOT, 'animation-manifest.json'), JSON.stringify({
@@ -140,6 +139,6 @@ async function record(browser, meta, action) {
   }, null, 2));
   console.log(JSON.stringify({ clips: clips.length }, null, 2));
 })().catch((error) => {
-  console.error(`FATAL ${String(error.message || error).split('\n')[0]}`);
+  console.error('FATAL', diagnosticError(error));
   process.exit(1);
 });

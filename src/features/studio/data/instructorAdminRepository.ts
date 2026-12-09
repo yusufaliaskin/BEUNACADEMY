@@ -3,8 +3,8 @@ import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type { Database } from '@/data/supabase/database.types';
 import { getSupabaseClient } from '@/services/supabase/client';
 import { mapSupabaseError } from '@/services/supabase/errorMapper';
-import { normalizeRole } from '@/features/auth/domain/accountValidation';
-import type { UserRole } from '@/contracts/models';
+import { isValidEmail, normalizeRole, validatePersonName } from '@/features/auth/domain/accountValidation';
+import type { AccountStatus, UserRole } from '@/contracts/models';
 
 export interface InstructorDirectoryEntry {
   readonly id: string;
@@ -16,7 +16,7 @@ export interface InstructorDirectoryEntry {
   readonly expertise: string | null;
   readonly bio: string | null;
   readonly role: UserRole;
-  readonly accountStatus: 'active' | 'invited' | 'suspended' | 'disabled';
+  readonly accountStatus: AccountStatus;
   readonly courseCount: number;
 }
 
@@ -48,12 +48,6 @@ type LooseClient = SupabaseClient<Database> & {
     select(columns?: string): {
       order(column: string, options?: { ascending?: boolean }): PromiseLike<{ data: unknown; error: unknown }>;
     };
-    insert(values: Record<string, unknown>): {
-      select(columns?: string): { maybeSingle(): PromiseLike<{ data: unknown; error: unknown }> };
-    };
-    update(values: Record<string, unknown>): {
-      eq(column: string, value: unknown): PromiseLike<{ data: unknown; error: unknown }>;
-    };
   };
 };
 
@@ -81,16 +75,17 @@ function toEntry(row: Record<string, unknown>): InstructorDirectoryEntry {
 }
 
 function toInvitation(row: Record<string, unknown>): InstructorInvitationEntry {
+  const expiresAt = typeof row.expires_at === 'string' ? row.expires_at : '';
+  const status = row.status === 'accepted' || row.status === 'revoked' || row.status === 'expired'
+    ? row.status : Date.parse(expiresAt) <= Date.now() ? 'expired' : 'pending';
   return {
     id: String(row.id),
     email: String(row.email),
     firstName: String(row.first_name),
     lastName: String(row.last_name),
     title: typeof row.title === 'string' ? row.title : null,
-    status: (['accepted', 'revoked', 'expired'] as const).includes(row.status as never)
-      ? (row.status as InstructorInvitationEntry['status'])
-      : 'pending',
-    expiresAt: String(row.expires_at ?? ''),
+    status,
+    expiresAt,
     createdAt: String(row.created_at ?? ''),
   };
 }
@@ -155,24 +150,26 @@ export class InstructorAdminRepository {
   }
 
   async createInvitation(input: CreateInstructorInvitationInput): Promise<Result<InstructorInvitationEntry>> {
+    const names = validatePersonName(input);
+    const email = input.email.trim().toLowerCase();
+    if (!names.ok || !isValidEmail(email)) {
+      return err(new AppError({ code: 'VALIDATION', messageKey: 'studio.invalidInvitation',
+        safeMessage: 'Geçerli bir ad, soyad ve e-posta adresi girin.' }));
+    }
     const client = this.resolveClient();
     if (!client.ok) return client;
-    if (!input.email.trim()) return err(denied());
-    const { data, error } = await (client.data as LooseClient)
-      .from('instructor_invitations')
-      .insert({
-        email: input.email.trim().toLowerCase(),
-        first_name: input.firstName.trim(),
-        last_name: input.lastName.trim(),
-        title: input.title?.trim() || null,
-        expertise: input.expertise?.trim() || null,
-        bio: input.bio?.trim() || null,
-      })
-      .select('id,email,first_name,last_name,title,status,expires_at,created_at')
-      .maybeSingle();
+    const { data, error } = await (client.data as LooseClient).rpc('admin_create_instructor_invitation', {
+      p_email: email,
+      p_first_name: names.firstName,
+      p_last_name: names.lastName,
+      p_title: input.title?.trim() || null,
+      p_expertise: input.expertise?.trim() || null,
+      p_bio: input.bio?.trim() || null,
+    });
     if (error) return err(mapSupabaseError(error));
-    if (!data) return err(denied());
-    return ok(toInvitation(data as Record<string, unknown>));
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row || typeof row !== 'object' || typeof (row as Record<string, unknown>).id !== 'string') return err(denied());
+    return ok(toInvitation(row as Record<string, unknown>));
   }
 
 
@@ -227,11 +224,12 @@ export class InstructorAdminRepository {
   async cancelInvitation(id: string): Promise<Result<void>> {
     const client = this.resolveClient();
     if (!client.ok) return client;
-    const { error } = await (client.data as LooseClient)
-      .from('instructor_invitations')
-      .update({ status: 'revoked', updated_at: new Date().toISOString() })
-      .eq('id', id);
+    const { data, error } = await (client.data as LooseClient).rpc('admin_cancel_instructor_invitation', {
+      p_invitation_id: id,
+    });
     if (error) return err(mapSupabaseError(error));
+    if (data !== true) return err(new AppError({ code: 'NOT_FOUND', messageKey: 'studio.invitationNotFound',
+      safeMessage: 'Bekleyen davet bulunamadı.' }));
     return ok(undefined);
   }
 }

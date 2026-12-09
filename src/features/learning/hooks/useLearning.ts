@@ -77,6 +77,7 @@ export function useCompleteLesson(
 }
 
 export interface UseVideoCheckpointOptions {
+  readonly enabled?: boolean;
   readonly initialRevision?: number;
   readonly serverRevision?: number | null;
   readonly debounceMs?: number;
@@ -94,7 +95,7 @@ export function useVideoCheckpoint(
   lessonId: LessonId,
   options: UseVideoCheckpointOptions = {},
 ) {
-  const debounceMs = options.debounceMs ?? 5_000;
+  const { debounceMs = 5_000, enabled = true, onSaved, onError } = options;
   const observedServerRevision = Math.max(
     0,
     Math.trunc(options.initialRevision ?? 0),
@@ -141,7 +142,7 @@ export function useVideoCheckpoint(
           : pendingPositionRef.current;
       pendingPositionRef.current = null;
 
-      if (targetPosition === null || !lessonId.trim()) {
+      if (!enabled || targetPosition === null || !Number.isFinite(targetPosition) || !lessonId.trim()) {
         return null;
       }
 
@@ -159,19 +160,19 @@ export function useVideoCheckpoint(
 
       if (mountedRef.current) {
         if (res.ok) {
-          options.onSaved?.(res.data);
+          onSaved?.(res.data);
         } else {
-          options.onError?.(res.error);
+          onError?.(res.error);
         }
       }
       return res;
     },
-    [clearPendingTimer, lessonId, options, repo],
+    [clearPendingTimer, enabled, lessonId, onError, onSaved, repo],
   );
 
   const reportProgress = useCallback(
     (positionSeconds: number) => {
-      if (!Number.isFinite(positionSeconds) || positionSeconds < 0) return;
+      if (!enabled || !Number.isFinite(positionSeconds) || positionSeconds < 0) return;
       pendingPositionRef.current = positionSeconds;
       if (timerRef.current !== null) {
         return;
@@ -181,10 +182,11 @@ export function useVideoCheckpoint(
         void flushNow();
       }, debounceMs);
     },
-    [debounceMs, flushNow],
+    [debounceMs, enabled, flushNow],
   );
 
   useEffect(() => {
+    if (!enabled) return undefined;
     mountedRef.current = true;
     const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
       if (nextState === 'background' || nextState === 'inactive') {
@@ -200,7 +202,7 @@ export function useVideoCheckpoint(
       }
       subscription.remove();
     };
-  }, [clearPendingTimer, flushNow]);
+  }, [clearPendingTimer, enabled, flushNow]);
 
   return {
     reportProgress,

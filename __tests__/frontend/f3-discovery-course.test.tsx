@@ -1016,7 +1016,7 @@ describe('F3 — Discovery, Search, Course & Library UI', () => {
       expect(mockPush).toHaveBeenCalledWith({ pathname: '/lesson/[id]', params: { id: 'lesson-2', courseId: 'course-1' } });
     });
 
-    it('isolates MyLearning entries by account and switches Devam Eden / Tamamlanan segments', async () => {
+    it('isolates MyLearning entries by account and distinguishes new enrollments from active learning', async () => {
       const { catalogRepo } = makeMockRepos();
       const entries = [
         {
@@ -1053,6 +1053,23 @@ describe('F3 — Discovery, Search, Course & Library UI', () => {
             completedAt: '2026-01-12T00:00:00Z',
           },
         },
+        {
+          course: { ...COURSE_2, id: 'new-enrollment' },
+          lastLessonTitle: 'İlk Ders',
+          progress: {
+            id: 'p-new',
+            profileId: 'user-1',
+            courseId: 'new-enrollment',
+            percent: 0,
+            completedLessons: 0,
+            totalLessons: 4,
+            completedModules: 0,
+            totalModules: 1,
+            lastLessonId: 'first-lesson',
+            lastActivityAt: null,
+            completedAt: null,
+          },
+        },
       ];
 
       await renderWithProviders(
@@ -1070,6 +1087,15 @@ describe('F3 — Discovery, Search, Course & Library UI', () => {
 
       // Account 2's course must not appear for Account 1
       expect(screen.queryByTestId('my-learning-course-course-2')).toBeNull();
+      expect(screen.queryByTestId('my-learning-course-new-enrollment')).toBeNull();
+
+      await fireEvent.press(screen.getByText('Başlanmamış'));
+      expect(screen.queryByTestId('my-learning-course-course-1')).toBeNull();
+      const newCourse = screen.getByTestId('my-learning-course-new-enrollment');
+      await fireEvent.press(newCourse);
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/lesson/[id]', params: { id: 'first-lesson', courseId: 'new-enrollment' },
+      });
 
       await fireEvent.press(screen.getByText('Tamamlanan'));
       expect(screen.getByTestId('my-learning-empty-state')).toBeTruthy();

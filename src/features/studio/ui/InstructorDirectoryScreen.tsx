@@ -55,9 +55,12 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
   const accountId = (session?.user.id ?? null) as UserId | null;
   const resolvedRepo = useMemo(() => repo ?? new InstructorAdminRepository(), [repo]);
   const managedCourses = useManagedCourses(useMemo(() => new SupabaseStudioRepository(), []), accountId);
+  const instructorKey = ['account', accountId ?? 'anonymous', 'studio', 'instructors'];
+  const invitationKey = ['account', accountId ?? 'anonymous', 'studio', 'instructor-invitations'];
 
   const instructors = useQuery<readonly InstructorDirectoryEntry[], AppError>({
-    queryKey: ['studio', 'instructors'],
+    queryKey: instructorKey,
+    enabled: Boolean(accountId),
     queryFn: async () => {
       const result = await resolvedRepo.listInstructors();
       if (!result.ok) throw result.error;
@@ -66,7 +69,8 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
     staleTime: 30_000,
   });
   const invitations = useQuery<readonly InstructorInvitationEntry[], AppError>({
-    queryKey: ['studio', 'instructor-invitations'],
+    queryKey: invitationKey,
+    enabled: Boolean(accountId),
     queryFn: async () => {
       const result = await resolvedRepo.listInvitations();
       if (!result.ok) throw result.error;
@@ -82,6 +86,8 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
   const [inviteFirst, setInviteFirst] = useState('');
   const [inviteLast, setInviteLast] = useState('');
   const [inviteTitle, setInviteTitle] = useState('');
+  const [inviteExpertise, setInviteExpertise] = useState('');
+  const [inviteBio, setInviteBio] = useState('');
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<InstructorDirectoryEntry | null>(null);
   const [editTarget, setEditTarget] = useState<InstructorDirectoryEntry | null>(null);
@@ -92,8 +98,8 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ['studio', 'instructors'] });
-    void queryClient.invalidateQueries({ queryKey: ['studio', 'instructor-invitations'] });
+    void queryClient.invalidateQueries({ queryKey: instructorKey });
+    void queryClient.invalidateQueries({ queryKey: invitationKey });
   };
 
   const promote = useMutation<string, AppError, string>({
@@ -128,17 +134,27 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
         firstName: name.firstName,
         lastName: name.lastName,
         title: inviteTitle || null,
+        expertise: inviteExpertise || null,
+        bio: inviteBio || null,
       });
       if (!result.ok) throw result.error;
-      return result.data;
+      try {
+        const delivery = await resolvedRepo.resendInvitation(result.data.id);
+        return delivery.ok;
+      } catch {
+        return false;
+      }
     },
-    onSuccess: () => {
+    onSuccess: (sent) => {
       setInviteOpen(false);
       setInviteEmail('');
       setInviteFirst('');
       setInviteLast('');
       setInviteTitle('');
+      setInviteExpertise('');
+      setInviteBio('');
       setInviteError(null);
+      setActionNotice(sent ? 'Davet e-postası gönderildi.' : 'Davet kaydedildi. E-posta gönderimi doğrulanamadı. Bekleyen davetlerden yeniden gönderebilirsiniz.');
       refresh();
     },
     onError: (error) => setInviteError(error instanceof Error ? error.message : 'Davet oluşturulamadı.'),
@@ -218,9 +234,10 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
       if (!result.ok) throw result.error;
     },
     onSuccess: refresh,
+    onError: (error) => setActionNotice(error.safeMessage),
   });
 
-  const pendingInvites = (invitations.data ?? []).filter((entry) => entry.status === 'pending');
+  const invitationEntries = invitations.data ?? [];
 
   return (
     <Screen scroll testID="instructor-directory-screen">
@@ -302,9 +319,11 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
               value={inviteTitle}
               onChangeText={setInviteTitle}
             />
+            <TextField label="Uzmanlık (isteğe bağlı)" value={inviteExpertise} onChangeText={setInviteExpertise} />
+            <TextField label="Biyografi (isteğe bağlı)" value={inviteBio} onChangeText={setInviteBio} multiline />
             {inviteError ? <Text variant="caption" tone="danger">{inviteError}</Text> : null}
             <Button
-              label="Daveti Kaydet"
+              label="Davet Gönder"
               variant="primary"
               size="lg"
               fullWidth
@@ -313,22 +332,20 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
               onPress={() => invite.mutate()}
               testID="instructor-invite-submit"
             />
-            <Text variant="caption" tone="muted">
-              Davet e-postası, güvenli sunucu görevi etkinleştirildikten sonra gönderilir.
-            </Text>
           </View>
         ) : null}
       </Card>
 
-      {pendingInvites.length > 0 ? (
+      {invitationEntries.length > 0 || invitations.error ? (
         <Card style={styles.section} testID="instructor-pending-invitations">
-          <Text variant="sectionTitle">Bekleyen davetler</Text>
-          {pendingInvites.map((entry) => (
+          <Text variant="sectionTitle">Eğitmen davetleri</Text>
+          {invitations.error ? <ErrorState message={invitations.error.safeMessage} onRetry={() => void invitations.refetch()} /> : null}
+          {invitationEntries.map((entry) => (
             <ListRow
               key={entry.id}
               title={`${entry.firstName} ${entry.lastName}`}
               subtitle={`${entry.email} · ${INVITATION_LABELS[entry.status]}`}
-              trailing={
+              trailing={entry.status === 'pending' ? (
                 <View style={styles.inviteActions}>
                   <Button
                     label="Yeniden gönder"
@@ -344,7 +361,7 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
                     onPress={() => cancelInvitation.mutate(entry.id)}
                   />
                 </View>
-              }
+              ) : undefined}
             />
           ))}
         </Card>

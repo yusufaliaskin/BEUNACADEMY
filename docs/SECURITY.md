@@ -17,6 +17,17 @@
   in the bundle. Production signing is still pending approval.
 - Known external limits: hosted leaked-password protection (plan), Firebase push credentials.
 
+## Local role, invitation and content hardening
+
+- Pending migrations add active-account restrictions, audited admin invitation lifecycle,
+  submitted review snapshots, version-checked publication, lesson-block transactions,
+  and private media scoped to a lesson reference and eligible viewer.
+- Authorization checks use the database profile and course ownership or assignment.
+  The app also blocks known suspended and disabled accounts from protected routes.
+- The local SQL gate uses synthetic fixtures and checks revoked access, cross-owner access,
+  assessment answer boundaries, revision conflicts, rollback and attached media protection.
+  Hosted apply and platform-level verification require approval.
+
 
 ## Role authorization and instructor ownership (prepared, 2026-12-08)
 

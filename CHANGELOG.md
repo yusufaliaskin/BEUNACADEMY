@@ -4,6 +4,27 @@
 
 Canonical product version. Tek ürün, tek repository.
 
+### Tam revizyon yayını (2026-12-09)
+
+- Yayımlanmış eğitim taslakları artık yalnız metin değil tüm müfredatı kapsıyor: yeni modül,
+  ders, sıralama, ders taşıma, içerik blokları, video/kapak, quiz soruları, final ve mini
+  projeler tek transaction içinde yayımlanıyor (`0045`).
+- Öğrenci ilerlemesi, notu, kaydı veya sınav geçmişi bulunan içerik kaldırılamıyor; başarısız
+  yayın tamamen geri alınıyor. Quiz/final içeriği değiştiğinde yalnız o sınavın sürümü artıyor,
+  eski denemeler başladıkları sürüme bağlı kalıyor.
+- Revizyon editörü sekmeli hale geldi (Eğitim, Müfredat, Sınavlar, Projeler); kapak ve video
+  yükleme taslak snapshot'ına yazıyor, yayın öncesi canlı içerik değişmiyor.
+- Yayımlanmış eğitim revizyonları için kapak yükleme politikası genişletildi (yeni değişmez
+  anahtar; eski kapak silinmiyor).
+
+### Codex çalışma alanı devri (2026-12-08)
+
+- Eğitmen ve yönetici panelleri ayrı iş akışları ve doğrudan bağlantı korumaları kazandı.
+- Askıya alınan veya devre dışı bırakılan hesaplar korumalı ekranlardan ayrı bir hesap durumu görür.
+- Yapılandırılmış sosyal giriş sağlayıcıları kimlik doğrulama ekranlarında dinamik olarak gösterilir.
+- Eğitmen daveti, içerik revizyonu ve özel video için yeni yerel sözleşmeler hazırlandı.
+- Expo Web ekran envanteri gerçek tarayıcıda açılır ve rol, genişlik, tema ve erişilebilirlik kanıtı toplar.
+
 ### Fixed (internal build, 2026-12-08)
 - Splash/entry router artık oturum geri yüklenirken `/(tabs)/home`'a erken yönlenmiyor ve
   `restoreError`'u gizlemiyor.

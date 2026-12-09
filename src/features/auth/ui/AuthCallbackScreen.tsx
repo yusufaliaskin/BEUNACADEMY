@@ -45,6 +45,7 @@ export function AuthCallbackScreen({ authRepo, callbackUrl }: AuthCallbackScreen
   const resolvedUrl = callbackUrl ?? (typeof url === 'string' ? url : routeUrl);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [recoveryUrl, setRecoveryUrl] = useState<string | null>(null);
+  const [instructorInvite, setInstructorInvite] = useState(false);
   const attemptedUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -56,7 +57,8 @@ export function AuthCallbackScreen({ authRepo, callbackUrl }: AuthCallbackScreen
       .mutateAsync(resolvedUrl)
       .then(async (session) => {
         if (attemptedUrlRef.current !== resolvedUrl) return;
-        if (session.purpose === 'password-recovery') {
+        if (session.purpose === 'password-recovery' || session.purpose === 'instructor-invite') {
+          setInstructorInvite(session.purpose === 'instructor-invite');
           setRecoveryUrl(resolvedUrl);
           return;
         }
@@ -78,7 +80,9 @@ export function AuthCallbackScreen({ authRepo, callbackUrl }: AuthCallbackScreen
       });
   }, [exchangeMutation, resolvedUrl, router, setSessionState, setRestoreError, appServices]);
 
-  if (recoveryUrl && recoveryUrl === resolvedUrl) return <ResetPasswordScreen authRepo={repo} linkRecovery />;
+  if (recoveryUrl && recoveryUrl === resolvedUrl) {
+    return <ResetPasswordScreen authRepo={repo} linkRecovery instructorInvite={instructorInvite} />;
+  }
 
   const effectiveError = !resolvedUrl ? 'Doğrulama bağlantısı eksik veya geçersiz.' : errorText;
 

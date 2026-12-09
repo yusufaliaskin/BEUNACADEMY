@@ -56,7 +56,6 @@ function AppleMark({ color }: { color: string }) {
 
 interface SocialProviderButtonProps {
   provider: AuthProviderId;
-  enabled: boolean;
   loading: boolean;
   disabled: boolean;
   onPress: () => void;
@@ -66,7 +65,6 @@ interface SocialProviderButtonProps {
 
 function SocialProviderButton({
   provider,
-  enabled,
   loading,
   disabled,
   onPress,
@@ -74,19 +72,16 @@ function SocialProviderButton({
   markColor,
 }: SocialProviderButtonProps) {
   const { colors } = useTheme();
-  const press = usePressMotion({ disabled: disabled || !enabled });
-  const isDisabled = disabled || !enabled || loading;
+  const isDisabled = disabled || loading;
+  const press = usePressMotion({ disabled: isDisabled });
   const minTarget = getMinTouchTarget();
   const label = PROVIDER_LABELS[provider];
-  const accessibilityLabel = enabled
-    ? PROVIDER_ACCESSIBILITY[provider]
-    : `${PROVIDER_ACCESSIBILITY[provider]}, şu anda kullanılamıyor`;
 
   return (
     <Animated.View style={[press.animatedStyle, styles.buttonWrap]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
+        accessibilityLabel={PROVIDER_ACCESSIBILITY[provider]}
         accessibilityState={{ disabled: isDisabled, busy: loading }}
         disabled={isDisabled}
         onPress={onPress}
@@ -99,8 +94,7 @@ function SocialProviderButton({
           {
             minHeight: Math.max(50, minTarget),
             backgroundColor: colors.surface,
-            borderColor: enabled ? colors.border.strong : colors.border.subtle,
-            opacity: enabled ? 1 : 0.55,
+            borderColor: colors.border.strong,
           },
         ]}
       >
@@ -139,8 +133,8 @@ export function SocialAuthButtons({
   testIDPrefix = 'social-provider',
 }: SocialAuthButtonsProps) {
   const { colors } = useTheme();
-  const isKnown = enabledProviders !== undefined;
-  const allDisabled = isKnown && enabledProviders.length === 0;
+  const availableProviders = PROVIDER_ORDER.filter((provider) => enabledProviders?.includes(provider));
+  if (!availableProviders.length) return null;
 
   return (
     <View style={styles.group} testID={`${testIDPrefix}-group`}>
@@ -153,13 +147,12 @@ export function SocialAuthButtons({
       </View>
 
       <View style={styles.providerRow}>
-        {PROVIDER_ORDER.map((provider) => (
+        {availableProviders.map((provider) => (
           <View key={provider} style={styles.providerCell}>
             <SocialProviderButton
               provider={provider}
-              enabled={isKnown && enabledProviders.includes(provider)}
               loading={pendingProvider === provider}
-              disabled={disabled || pendingProvider !== null || !isKnown}
+              disabled={disabled || pendingProvider !== null}
               onPress={() => onProviderPress(provider)}
               testID={`${testIDPrefix}-${provider}`}
               markColor={colors.text.primary}
@@ -167,12 +160,6 @@ export function SocialAuthButtons({
           </View>
         ))}
       </View>
-
-      {allDisabled ? (
-        <Text variant="caption" tone="muted" align="center" style={styles.hint}>
-          Sosyal giriş şu anda kullanılamıyor.
-        </Text>
-      ) : null}
     </View>
   );
 }
@@ -222,8 +209,5 @@ const styles = StyleSheet.create({
   },
   label: {
     flexShrink: 1,
-  },
-  hint: {
-    marginTop: SPACING.xs,
   },
 });

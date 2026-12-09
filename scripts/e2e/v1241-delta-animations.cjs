@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /** V12.4.1 changed-motion capture with masking installed before recording. */
+const { diagnosticError } = require('./qa-diagnostics.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PW_PATH || 'playwright');
@@ -71,8 +72,6 @@ async function main() {
   if (!email || !password) throw new Error('BLOCKED_CREDENTIAL');
 
   const browser = await chromium.launch({ headless: true });
-  const storagePath = path.join(ROOT, '.qa-storage.json');
-  const fixtureStoragePath = path.join(ROOT, '.qa-fixture-storage.json');
   try {
     const setup = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await setup.newPage();
@@ -89,7 +88,7 @@ async function main() {
     await page.waitForTimeout(1200);
     await page.getByRole('tab', { name: 'Açık', exact: true }).first().click({ timeout: 15000 });
     await page.waitForTimeout(800);
-    await setup.storageState({ path: storagePath });
+    const storagePath = await setup.storageState();
     await setup.close();
 
     await record(browser, {
@@ -145,7 +144,7 @@ async function main() {
     await fi.nth(1).fill(password);
     await fpage.getByRole('button', { name: /sign in|giriş yap/i }).first().click();
     await fpage.waitForURL(/\/home/, { timeout: 45000 });
-    await fsetup.storageState({ path: fixtureStoragePath });
+    const fixtureStoragePath = await fsetup.storageState();
     await fsetup.close();
 
     await record(browser, {
@@ -176,7 +175,6 @@ async function main() {
     });
   } finally {
     await browser.close();
-    for (const file of [storagePath, fixtureStoragePath]) if (fs.existsSync(file)) fs.rmSync(file, { force: true });
     try {
       fs.rmSync(path.join(ROOT, '.video-temp'), { recursive: true, force: true });
     } catch {
@@ -195,6 +193,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(`FATAL ${String(error.message || error).split('\n')[0]}`);
+  console.error('FATAL', diagnosticError(error));
   process.exit(1);
 });

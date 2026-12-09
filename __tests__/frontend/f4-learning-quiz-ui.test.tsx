@@ -228,6 +228,10 @@ jest.mock('expo-video', () => {
         mockPlayers.push(instance);
         playerRef.current = instance;
       }
+      ReactActual.useEffect(() => {
+        const player = playerRef.current;
+        return () => { player?.release(); };
+      }, []);
       return playerRef.current;
     },
     VideoView: MockVideoView,

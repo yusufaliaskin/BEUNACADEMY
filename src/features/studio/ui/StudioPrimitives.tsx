@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import type { CourseSummary } from '@/contracts/models';
 import { useTheme } from '@/providers/ThemeProvider';
 import {
   BORDER_WIDTH,
@@ -7,7 +8,30 @@ import {
   SPACING,
   getMinTouchTarget,
 } from '@/design-system/tokens';
-import { Icon, Text, type IconName } from '@/design-system/primitives';
+import { Badge, Icon, Text, type IconName } from '@/design-system/primitives';
+
+type CourseReviewStatus = NonNullable<CourseSummary['reviewStatus']>;
+
+export const COURSE_REVIEW_LABELS: Readonly<Record<CourseReviewStatus, string>> = {
+  draft: 'Taslak',
+  submitted: 'İnceleme bekliyor',
+  changes_requested: 'Düzeltme istendi',
+  approved: 'Onaylandı',
+  published: 'Yayında',
+  archived: 'Arşivlendi',
+};
+
+export function getCourseReviewStatus(course: CourseSummary): CourseReviewStatus {
+  return course.reviewStatus ?? (course.published ? 'published' : 'draft');
+}
+
+export function StudioCourseStatus({ course }: { readonly course: CourseSummary }) {
+  const status = getCourseReviewStatus(course);
+  const tone = status === 'published' || status === 'approved'
+    ? 'success'
+    : status === 'changes_requested' ? 'warning' : 'neutral';
+  return <Badge label={COURSE_REVIEW_LABELS[status]} tone={tone} />;
+}
 
 /**
  * Shared multiline wrapper styles for `TextField` in Admin Studio forms.
@@ -89,7 +113,7 @@ export function StudioHorizontalTabs<T extends string>({
   accessibilityLabel,
 }: StudioHorizontalTabsProps<T>) {
   const { colors } = useTheme();
-  const minTarget = getMinTouchTarget();
+  const minTarget = Math.max(getMinTouchTarget(), 48);
 
   return (
     <ScrollView
@@ -206,7 +230,7 @@ export function StudioKpiTile({
     >
       <View style={styles.kpiHeader}>
         {icon ? <Icon name={icon} size={15} color={iconColor} /> : null}
-        <Text variant="caption" tone="secondary" style={styles.kpiLabel} numberOfLines={2}>
+        <Text variant="caption" tone="secondary" style={styles.kpiLabel}>
           {label}
         </Text>
       </View>

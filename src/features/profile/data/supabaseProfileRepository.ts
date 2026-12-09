@@ -23,6 +23,7 @@ type ProfileRow = {
   created_at: string; updated_at: string;
   first_name?: string | null; last_name?: string | null;
   instructor_title?: string | null; expertise?: string | null;
+  account_status?: UserProfile['accountStatus'];
 };
 type SettingsRow = {
   profile_id: string; theme_preference: 'light' | 'dark' | 'system'; language: 'tr' | 'en';
@@ -34,7 +35,7 @@ type SettingsRow = {
   font_scale: number; revision: number; updated_at: string;
 };
 type Relation<Row, Write> = { Row: Row; Update: Partial<Write> & { revision: number }; Insert: never; Relationships: [] };
-type ProfileFields = Omit<ProfileRow, 'id' | 'role' | 'revision' | 'created_at' | 'updated_at'>;
+type ProfileFields = Omit<ProfileRow, 'id' | 'role' | 'account_status' | 'revision' | 'created_at' | 'updated_at'>;
 type SettingsFields = Omit<SettingsRow, 'profile_id' | 'revision' | 'updated_at'>;
 type SharedIdentityDatabase = { public: {
   Tables: { profiles: Relation<ProfileRow, ProfileFields>; user_settings: Relation<SettingsRow, SettingsFields> };
@@ -43,7 +44,7 @@ type SharedIdentityDatabase = { public: {
 type IdentityClient = SupabaseClient<SharedIdentityDatabase>;
 
 const PROFILE_COLUMNS =
-  'id,display_name,username,avatar_url,bio,role,onboarding_completed,revision,created_at,updated_at,first_name,last_name,instructor_title,expertise';
+  'id,display_name,username,avatar_url,bio,role,onboarding_completed,revision,created_at,updated_at,first_name,last_name,instructor_title,expertise,account_status';
 const LEGACY_PROFILE_COLUMNS =
   'id,display_name,username,avatar_url,bio,role,onboarding_completed,revision,created_at,updated_at';
 
@@ -61,6 +62,7 @@ function mapProfile(row: ProfileRow): UserProfile {
     instructorTitle: row.instructor_title === undefined ? undefined : row.instructor_title,
     expertise: row.expertise === undefined ? undefined : row.expertise,
     avatarUrl: row.avatar_url, bio: row.bio, role: normalizeRole(row.role),
+    ...(row.account_status ? { accountStatus: row.account_status } : {}),
     onboardingCompleted: row.onboarding_completed, onboardingStep: 0,
     createdAt: row.created_at, updatedAt: row.updated_at,
   };

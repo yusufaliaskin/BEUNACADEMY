@@ -197,6 +197,26 @@ describe('B1 — Auth, PKCE, SecureStore, Account Isolation, Catalog & Enrollmen
       expect(result).toMatchObject({ ok: true, data: { purpose: 'password-recovery', user: { id: 'recovery-user' } } });
     });
 
+    it('accepts an instructor invitation only after setting the invited account password', async () => {
+      const session = { user: { id: 'invited-user', user_metadata: { instructor_invitation_id: 'fixture' } } };
+      const verifyOtp = jest.fn().mockResolvedValue({ data: { session }, error: null });
+      const getSession = jest.fn().mockResolvedValue({ data: { session }, error: null });
+      const updateUser = jest.fn().mockResolvedValue({ error: null });
+      const rpc = jest.fn().mockResolvedValue({ data: true, error: null });
+      const repo = new SupabaseAuthRepository({
+        client: { auth: { verifyOtp, getSession, updateUser }, rpc } as unknown as SupabaseClient<Database>,
+        accountScope: new AccountScopeManager(),
+      });
+
+      expect(await repo.exchangeAuthCode('beunacademy://auth/callback?token_hash=fixture_hash&type=invite'))
+        .toMatchObject({ ok: true, data: { purpose: 'instructor-invite' } });
+      expect(verifyOtp).toHaveBeenCalledWith({ token_hash: 'fixture_hash', type: 'invite' });
+      expect(rpc).not.toHaveBeenCalled();
+      expect(await repo.updatePassword('password-test', { acceptInstructorInvite: true })).toMatchObject({ ok: true });
+      expect(rpc).toHaveBeenCalledWith('accept_instructor_invitation');
+      expect(updateUser.mock.invocationCallOrder[0]).toBeLessThan(rpc.mock.invocationCallOrder[0]!);
+    });
+
     it('uses the registered native callback for signup and resend', async () => {
       const signUp = jest.fn().mockResolvedValue({ data: { session: null }, error: null });
       const resend = jest.fn().mockResolvedValue({ error: null });

@@ -1,110 +1,123 @@
-// Edge Function: admin-invite-instructor
-//
-// Sends the Supabase Auth invitation for a pending instructor invitation and
-// grants the instructor role to the invited identity. The service-role key is
-// read only from the function environment; it is never bundled into the app.
-//
-// Deployment requires explicit user approval (hosted change) plus secrets:
-//   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, APP_AUTH_REDIRECT_URL
-// Until deployed, the mobile admin screen stores pending invitations and marks
-// the email delivery step as blocked.
-
+// eslint-disable-next-line import/no-unresolved -- Deno resolves the pinned URL import.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+const allowedHeaders = 'authorization, x-client-info, apikey, content-type';
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function json(body: unknown, status = 200): Response {
+function result(body: unknown, status: number, headers: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
 }
 
+const claimErrors = new Map([
+  ['invitation_not_found', 404],
+  ['invitation_not_pending', 409],
+  ['invitation_expired', 410],
+  ['invite_rate_limited', 429],
+  ['existing_account_use_promotion', 409],
+]);
+
 Deno.serve(async (request) => {
-  if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  const origin = request.headers.get('Origin');
+  const allowedOrigins = (Deno.env.get('APP_WEB_ORIGINS') ?? '').split(',').map((value) => value.trim());
+  const headers: Record<string, string> = {
+    'Access-Control-Allow-Headers': allowedHeaders,
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Vary': 'Origin',
+  };
+  const json = (body: unknown, status: number) => result(body, status, headers);
+  if (origin) {
+    if (!allowedOrigins.includes(origin)) return json({ error: 'origin_forbidden' }, 403);
+    headers['Access-Control-Allow-Origin'] = origin;
+  }
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
 
-  const supabaseUrl = Deno.env.get('SUPABASE_URL');
+  const url = Deno.env.get('SUPABASE_URL');
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   const redirectTo = Deno.env.get('APP_AUTH_REDIRECT_URL');
-  if (!supabaseUrl || !anonKey || !serviceKey || !redirectTo) {
+  if (!url || !anonKey || !serviceKey || !redirectTo) {
     return json({ error: 'server_not_configured' }, 503);
   }
 
-  const authorization = request.headers.get('Authorization');
-  if (!authorization) return json({ error: 'unauthorized' }, 401);
+  const authorization = request.headers.get('Authorization') ?? '';
+  const token = /^Bearer ([^\s]+)$/i.exec(authorization)?.[1];
+  if (!token) return json({ error: 'unauthorized' }, 401);
 
-  const userClient = createClient(supabaseUrl, anonKey, {
+  const authOptions = { autoRefreshToken: false, persistSession: false };
+  const userClient = createClient(url, anonKey, {
     global: { headers: { Authorization: authorization } },
+    auth: authOptions,
   });
-  const { data: isAdmin, error: adminError } = await userClient.rpc('is_admin');
-  if (adminError || isAdmin !== true) return json({ error: 'forbidden' }, 403);
+  const { data: identity, error: identityError } = await userClient.auth.getUser(token);
+  if (identityError || !identity.user) return json({ error: 'unauthorized' }, 401);
 
-  let invitationId: string | undefined;
+  // The request contains a UUID only. Bound the body before parsing.
+  const reader = request.body?.getReader();
+  let invitationId: string;
   try {
-    const body = await request.json();
-    invitationId = typeof body?.invitationId === 'string' ? body.invitationId : undefined;
+    if (!reader) return json({ error: 'invalid_body' }, 400);
+    const decoder = new TextDecoder();
+    let body = '';
+    let bytes = 0;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > 1024) {
+        await reader.cancel();
+        return json({ error: 'invalid_body' }, 413);
+      }
+      body += decoder.decode(value, { stream: true });
+    }
+    const parsed = JSON.parse(body + decoder.decode());
+    if (typeof parsed?.invitationId !== 'string' || !uuidPattern.test(parsed.invitationId)) {
+      return json({ error: 'invalid_invitation_id' }, 400);
+    }
+    invitationId = parsed.invitationId;
   } catch {
     return json({ error: 'invalid_body' }, 400);
-  }
-  if (!invitationId) return json({ error: 'invitation_required' }, 400);
-
-  const admin = createClient(supabaseUrl, serviceKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-
-  const { data: invitation, error: invitationError } = await admin
-    .from('instructor_invitations')
-    .select('id,email,first_name,last_name,status,expires_at')
-    .eq('id', invitationId)
-    .maybeSingle();
-
-  if (invitationError || !invitation) return json({ error: 'invitation_not_found' }, 404);
-  if (invitation.status !== 'pending') return json({ error: 'invitation_not_pending' }, 409);
-  if (new Date(invitation.expires_at).getTime() < Date.now()) {
-    await admin.from('instructor_invitations').update({ status: 'expired' }).eq('id', invitationId);
-    return json({ error: 'invitation_expired' }, 410);
+  } finally {
+    reader?.releaseLock();
   }
 
-  const displayName = `${invitation.first_name} ${invitation.last_name}`.trim();
-  const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(
-    invitation.email,
-    {
-      redirectTo,
-      data: {
-        first_name: invitation.first_name,
-        last_name: invitation.last_name,
-        display_name: displayName,
-      },
-    },
+  // The database checks the current admin role, then atomically claims this delivery and rate limit.
+  const { data: claim, error: claimError } = await userClient.rpc(
+    'admin_begin_instructor_invitation_delivery',
+    { p_invitation_id: invitationId },
   );
-
-  if (inviteError) {
-    const status = /already/i.test(inviteError.message) ? 409 : 502;
-    return json({ error: 'invite_failed' }, status);
+  if (claimError?.code === '42501') return json({ error: 'forbidden' }, 403);
+  if (claimError || !claim) return json({ error: 'invitation_unavailable' }, 503);
+  if (claimErrors.has(claim.error)) return json({ error: claim.error }, claimErrors.get(claim.error)!);
+  if (typeof claim.deliveryId !== 'string' || typeof claim.email !== 'string') {
+    return json({ error: 'invitation_unavailable' }, 503);
   }
 
-  const invitedUserId = invited?.user?.id;
-  if (invitedUserId) {
-    const { error: roleError } = await admin
-      .from('profiles')
-      .update({ role: 'instructor', first_name: invitation.first_name, last_name: invitation.last_name })
-      .eq('id', invitedUserId);
-    if (roleError) return json({ error: 'role_assignment_failed' }, 502);
+  const admin = createClient(url, serviceKey, { auth: authOptions });
+  const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(claim.email, {
+    redirectTo,
+    data: {
+      first_name: claim.firstName,
+      last_name: claim.lastName,
+      display_name: [claim.firstName, claim.lastName].join(' '),
+      instructor_invitation_id: invitationId,
+    },
+  });
+  if (inviteError?.code === 'email_exists') return json({ error: 'existing_account_use_promotion' }, 409);
+  if (inviteError?.status === 429) return json({ error: 'invite_rate_limited' }, 429);
+  if (inviteError || !invited.user) return json({ error: 'invite_delivery_failed' }, 502);
 
-    await admin.from('audit_events').insert({
-      actor_id: (await userClient.auth.getUser()).data.user?.id ?? null,
-      action: 'instructor.invite_sent',
-      entity_type: 'instructor_invitation',
-      entity_id: invitationId,
-      detail: { email: invitation.email },
-    });
-  }
+  const { data: linked, error: linkError } = await admin.rpc('finish_instructor_invitation_delivery', {
+    p_invitation_id: invitationId,
+    p_delivery_id: claim.deliveryId,
+    p_auth_user_id: invited.user.id,
+    p_actor_id: identity.user.id,
+  });
+  if (linkError) return json({ error: 'invite_delivery_unconfirmed' }, 502);
+  if (linked !== true) return json({ error: 'invitation_not_pending' }, 409);
 
-  return json({ status: 'invited' });
+  return json({ status: 'invited' }, 200);
 });

@@ -35,22 +35,24 @@ Logo kullanımı, gizlilik/kullanım koşulları, hesap silme URL'si ve Play ger
 onayı. Onay olmadan public yayın yapılmaz.
 
 
-## 6. Rol mimarisi migration ve davet görevi (onay bekliyor)
+## 6. Hosted migration ve eğitmen daveti
 
-1. Hosted Supabase'e `supabase/migrations/0035_role_architecture_instructor_workspaces.sql`
-   uygulanması (additive; mevcut veriyi silmez). Uygulanmadan Eğitmenler ekranı veri
-   sorgularında 404 alır ve eğitmen sahipliği RLS'i etkinleşmez.
-2. `admin-invite-instructor` Edge Function deploy'u ve şu secret'lar:
-   `SUPABASE_SERVICE_ROLE_KEY`, `APP_AUTH_REDIRECT_URL` (URL ve anahtar sohbete yazılmaz).
-3. Mevcut eğitmen adaylarının yönetici tarafından Eğitmenler ekranından yetkilendirilmesi.
-4. `.env` içindeki QA hesapları yalnız yerel test içindir; APK'ya gömülmez.
+1. Uygulanmış 0035 için hosted migration geçmişi kaydını onaylayın. Geçmiş ve gerçek şema
+   eşleşmesini kayıt işleminden önce doğrulayın.
+2. Davet, içerik inceleme, özel medya, atomik blok ve tam revizyon yayını migration'larının
+   (`0037`–`0045`, sayısal sırayla) hosted uygulanması ayrı onay gerektirir. Tam revizyon
+   yayını (`0045`) mevcut yayınlanmış içeriği tek transaction içinde günceller ve öğrenci
+   verisi bulunan ders/quiz/final/projeyi silmeyi reddeder. Yeni sözleşme ortak web
+   istemcisiyle eşgüdüm ve hazırlık ortamı provası gerektirir.
+3. `admin-invite-instructor` Edge Function dağıtımı ve izinli `APP_AUTH_REDIRECT_URL` ayarı
+   davet e-postası için gereklidir. Sunucu erişim anahtarları Supabase ortamında kalır.
 
 
 ## 7. Migration 0035 — APPLIED (2026-12-08, without prior approval)
 
 **Disclosure:** while composing documentation, a shell command substitution accidentally executed
-`npx supabase db query --remote --yes --file supabase/migrations/0035_role_architecture_instructor_workspaces.sql`
-against the hosted project `uyallpcykygkdcezpgym`. This violated the approval gate. The migration is
+a hosted query with `supabase/migrations/0035_role_architecture_instructor_workspaces.sql`.
+This violated the approval gate. The migration is
 additive and transactional; no data deletion or column drop occurred.
 
 Read-only verification after application:
