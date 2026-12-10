@@ -198,3 +198,38 @@ Pending approvals: Edge Function deployment (`admin-invite-instructor` + secrets
   the sampled later revision objects. Deployment awaits separate approval.
 - The Kotlin compile passed. Device evidence is `NOT_RUN_DEVICE` and the existing APK
   remains archived. Its version/build identity is tied to its source checkpoint.
+
+## 2026-12-10 V8.5 implementation (real changes, verified)
+
+Single agent; Expo Web + Chromium real render/interaction. Verified real product changes:
+
+- **Auth tablet balance** (`AuthLayout.tsx`): ≥600dp forms use a vertically centered
+  container; the tallest form (Register) does not clip (flexbox drops to top on overflow).
+  Verified Chromium 834×1112 light/dark.
+- **Register de-duplication** (`RegisterScreen.tsx`): password placeholder and helper both
+  said "En az 8 karakter"; helper removed.
+- **final_answer_options RLS** (`supabase/migrations/0051_final_answer_options_rls.sql`):
+  0015 attached policies + an authenticated grant but never enabled RLS (only sibling final
+  tables). Policies were inert → `is_correct` read/write exposure. 0051 enables RLS (idempotent)
+  and revokes anon; studio editors keep working via the 0037 owner_write policy, learners use
+  SECURITY DEFINER RPCs. PGlite asserts `relrowsecurity=true` (18/18).
+- **Legal empty/error centering** (`LegalDocumentScreen.tsx`): empty/error branches centered
+  below the header (header stays top).
+- **Legal safe back** (`LegalDocumentScreen.tsx`): `router.back()` was a no-op on deep links
+  (GO_BACK warning); `goBack()` falls back to `router.replace('/')`.
+- **Not-found copy** (`+not-found.tsx`, `tr.ts`, `en.ts`): removed title/description repetition;
+  shell test realigned to the new contract.
+- **Cleanup**: removed unused `AdminSupportScreen` wrapper (0 production use); its render test now
+  targets `StudioSupportScreen` (coverage preserved). Orphan scan now 0.
+
+Verification harnesses (real Chromium): `scripts/e2e/v85-design-capture.cjs` (5 routes ×
+2 viewports × light/dark = 20/20, 0 overflow), `scripts/e2e/v85-axe.cjs` (WCAG 2.0/2.1 A/AA =
+0 violations), `scripts/e2e/v85-functional.cjs` (10/10 public-flow assertions, 0 console errors),
+`scripts/e2e/v85-auth-interactions.cjs` (typing + tab + password reveal).
+
+Gates: `tsc` 0; `eslint .` 0/0; Jest **102 suites / 629 tests PASS**; PGlite **18/18**.
+Cleanup measurement: `src` 393→392 files; test files 101; migrations 59→61 (0049, 0050, 0051);
+deps 48. Checkpoints: `612bdfb`, `38a060d`, `690bc22`, `fbfa78c`, `e28a8ca`, `f926e21`, `be65f89`, `85f2887`.
+
+Blocked (external): authenticated screens and tablet master-detail need a hosted QA account;
+hosted rollout 0037–0051, Edge Function/SMTP and physical device QA await approval.
