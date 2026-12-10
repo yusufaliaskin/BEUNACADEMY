@@ -212,7 +212,7 @@ export function CourseRevisionScreen({ accountId, courseId, revision, admin, onB
               <>
                 <Text variant="sectionTitle">{snapshot.course.title}</Text>
                 {typeof snapshot.course.description === 'string' && <Text>{snapshot.course.description}</Text>}
-                <Text variant="caption" tone="secondary">
+                <Text variant="caption" tone="secondary" numberOfLines={2}>
                   {`${snapshot.modules.length} modül · ${snapshot.lessons.length} ders · ${snapshot.quizzes.length} quiz · ${snapshot.finals.length} final · ${snapshot.projects.length} mini proje`}
                 </Text>
               </>
@@ -220,9 +220,9 @@ export function CourseRevisionScreen({ accountId, courseId, revision, admin, onB
             {editing && (
               <>
                 <Button label="Taslağı Kaydet" disabled={busy || !pendingSnapshot || !snapshot.course.title.trim()}
-                  onPress={() => mutation.mutate('save')} testID="save-revision-draft" />
+                  onPress={() => mutation.mutate('save')} accessibilityLabel="Revizyon taslağını kaydet" testID="save-revision-draft" />
                 <Button label="İncelemeye Gönder" variant="secondary" disabled={busy || Boolean(pendingSnapshot)}
-                  onPress={() => mutation.mutate('submit')} testID="submit-revision-draft" />
+                  onPress={() => mutation.mutate('submit')} accessibilityLabel="Revizyonu incelemeye gönder" testID="submit-revision-draft" />
               </>
             )}
           </Card>
@@ -289,10 +289,11 @@ export function CourseRevisionScreen({ accountId, courseId, revision, admin, onB
           )}
           {admin && draft.status === 'submitted' && (
             <Card style={styles.stack}>
-              <TextField label="İnceleme notu" value={note} onChangeText={setNote} editable={!busy} multiline />
-              <Button label="Onayla" disabled={busy} onPress={() => mutation.mutate('approve')} />
+              <TextField label="İnceleme notu" accessibilityLabel="İnceleme notu" value={note} onChangeText={setNote} editable={!busy} multiline />
+              <Button label="Onayla" disabled={busy} onPress={() => mutation.mutate('approve')}
+                accessibilityLabel="Revizyonu onayla" />
               <Button label="Düzeltme iste" variant="secondary" disabled={busy || !note.trim()}
-                onPress={() => mutation.mutate('request_changes')} />
+                onPress={() => mutation.mutate('request_changes')} accessibilityLabel="Düzeltme iste" />
             </Card>
           )}
           {admin && draft.status === 'approved' && (
@@ -301,10 +302,12 @@ export function CourseRevisionScreen({ accountId, courseId, revision, admin, onB
                 <>
                   <Text>Onaylanan revizyon mevcut eğitimin yerini alacak.</Text>
                   <Button label="Yayını Onayla" disabled={busy} onPress={() => mutation.mutate('publish')}
-                    testID="confirm-publish-course-revision" />
-                  <Button label="Vazgeç" variant="secondary" disabled={busy} onPress={() => setConfirmPublish(false)} />
+                    accessibilityLabel="Revizyon yayını onayla" testID="confirm-publish-course-revision" />
+                  <Button label="Vazgeç" variant="secondary" disabled={busy} onPress={() => setConfirmPublish(false)}
+                    accessibilityLabel="Yayın onayından vazgeç" />
                 </>
-              ) : <Button label="Revizyonu Yayınla" onPress={() => setConfirmPublish(true)} />}
+              ) : <Button label="Revizyonu Yayınla" onPress={() => setConfirmPublish(true)}
+                accessibilityLabel="Revizyonu yayınla" />}
             </Card>
           )}
         </>

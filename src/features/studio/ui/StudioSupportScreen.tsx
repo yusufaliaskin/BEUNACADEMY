@@ -428,7 +428,7 @@ export function StudioSupportScreen() {
                       <Text variant="caption" tone="muted">
                         Kullanıcı mesajı
                       </Text>
-                      <Text variant="bodySmall" tone="primary">
+                      <Text variant="bodySmall" tone="primary" numberOfLines={6}>
                         {item.description}
                       </Text>
                     </View>
@@ -504,6 +504,7 @@ export function StudioSupportScreen() {
                     leadingIcon="chatbubble-ellipses-outline"
                     fullWidth
                     onPress={() => openRequest(item)}
+                    testID={`support-review-${item.id}`}
                   />
                 )}
               </Card>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { UserId } from '@/contracts/models';
@@ -22,7 +22,7 @@ export function ReminderScreen({ accountId }: { accountId?: UserId | null }) {
   const { session } = useAuthGate();
   const userId = accountId !== undefined ? accountId : (session?.user.id ?? null);
   const appServices = useOptionalAppServices();
-  const repo = appServices?.profile ?? new SupabaseProfileRepository();
+  const repo = useMemo(() => appServices?.profile ?? new SupabaseProfileRepository(), [appServices]);
   const preferences = usePreferences(repo, userId);
   const update = useUpdatePreferences(repo, userId);
   const [enabledOverride, setEnabledOverride] = useState<boolean | null>(null);

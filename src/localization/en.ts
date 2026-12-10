@@ -1405,4 +1405,12 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   "Yayındaki içerikle fark yok.": "No difference from the published content.",
   "Bu sayfada eğitim yok": "No courses on this page",
   "Seçili duruma uyan eğitim bu sayfada bulunmuyor.": "No courses matching the selected status were found on this page.",
+  "Oturumunuz sona erdiği için bazı işlemler tamamlanmamış olabilir. Yanıtlarınız ve ilerlemeniz hesabınıza bağlı olarak korunur; yeniden giriş yaptıktan sonra kaldığınız yerden devam edebilirsiniz.": "Some operations may not have been completed because your session has ended. Your responses and progress are preserved under your account; you can continue where you left off after signing in again.",
+  "İlerle": "Progress",
+  "Doğrulama bağlantısının süresi dolmuş veya geçersiz.": "The verification link has expired or is invalid.",
+  "Doğrulama bağlantısı eksik veya geçersiz.": "The verification link is missing or invalid.",
+  "Eğitim keşfi, kurs kaydı, yazılı ve video dersler, sınavlar, ilerleme takibi ve kaydedilenler. Reklam, ödeme, indirme ve oyunlaştırma yoktur.": "Course discovery, enrollment, written and video lessons, assessments, progress tracking, and saved items. No ads, payments, downloads, or gamification.",
+  "Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.": "An unexpected error occurred. Please try again.",
+  "Güvenlik ayarları için oturum açın.": "Sign in to access security settings.",
+  "Çalışma planı yüklenemedi.": "Could not load study plan.",
 };

@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import type { AuthRepository } from '@/contracts/repositories';
 import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
 import { SPACING } from '@/design-system/tokens';
-import { Badge, Card, Dialog, Divider, Header, ListRow, Screen, Text } from '@/design-system/primitives';
+import { Badge, Card, Dialog, Divider, ErrorState, Header, ListRow, Screen, Text } from '@/design-system/primitives';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { SettingsIconBadge } from './SettingsIconBadge';
@@ -20,6 +20,15 @@ export function SecuritySettingsScreen({ authRepo }: { readonly authRepo?: AuthR
   const [othersOpen, setOthersOpen] = useState(false);
   const [othersBusy, setOthersBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+
+  if (!session) {
+    return (
+      <Screen contentStyle={styles.container}>
+        <Header title="Giriş ve Güvenlik" showBack onBack={() => router.back()} />
+        <ErrorState message="Güvenlik ayarları için oturum açın." />
+      </Screen>
+    );
+  }
 
   return (
     <Screen scroll contentStyle={styles.container} testID="settings-security-screen">

@@ -340,11 +340,12 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
 
       <View style={styles.metaStrip}>
         <StudioCourseStatus course={course} />
-        <Text variant="caption" tone="secondary" tabular>
+        <Text variant="caption" tone="secondary" tabular numberOfLines={1}>
           /{course.slug} · v{course.contentVersion} · {detail.data.modules.length} modül · {allLessons.length} ders
         </Text>
         {course.published && (role === 'admin' || role === 'instructor') ? (
           <Button label="Yayın Revizyonu" variant="secondary" size="md"
+            accessibilityLabel={`${course.title} yayın revizyonu`}
             onPress={() => router.push({ pathname: '/studio/[courseId]/revision', params: { courseId } } as never)} />
         ) : null}
       </View>
@@ -616,7 +617,7 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
                 return (
                   <StudioSubCard key={lesson.id} style={styles.lessonCard}>
                     <View style={[styles.lessonHeader, isNarrow ? styles.lessonHeaderCompact : null]}>
-                      <Text variant="label" style={styles.flex1}>
+                      <Text variant="label" numberOfLines={1} style={styles.flex1}>
                         Ders {lessonIndex + 1} · {lesson.title}
                       </Text>
                       <View style={styles.lessonHeaderActions}>
@@ -639,6 +640,7 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
                           variant={isBlocksOpen ? 'primary' : 'secondary'}
                           size="md"
                           onPress={() => setBlocksEditorLessonId(isBlocksOpen ? null : lesson.id)}
+                          accessibilityLabel={`${lesson.title} ${isBlocksOpen ? 'editörü kapat' : 'içerik editörünü aç'}`}
                           testID={`studio-blocks-open-${lesson.id}`}
                         />
                         <Button
@@ -646,6 +648,7 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
                           variant={activeLessonId === lesson.id ? 'primary' : 'secondary'}
                           size="md"
                           onPress={() => selectQuizLesson(lesson)}
+                          accessibilityLabel={`${lesson.title} sınavı`}
                         />
                       </View>
                     </View>

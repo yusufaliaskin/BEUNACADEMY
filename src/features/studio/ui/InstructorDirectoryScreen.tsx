@@ -319,8 +319,8 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
               value={inviteTitle}
               onChangeText={setInviteTitle}
             />
-            <TextField label="Uzmanlık (isteğe bağlı)" value={inviteExpertise} onChangeText={setInviteExpertise} />
-            <TextField label="Biyografi (isteğe bağlı)" value={inviteBio} onChangeText={setInviteBio} multiline />
+            <TextField label="Uzmanlık (isteğe bağlı)" accessibilityLabel="Uzmanlık alanı" value={inviteExpertise} onChangeText={setInviteExpertise} />
+            <TextField label="Biyografi (isteğe bağlı)" accessibilityLabel="Biyografi" value={inviteBio} onChangeText={setInviteBio} multiline />
             {inviteError ? <Text variant="caption" tone="danger">{inviteError}</Text> : null}
             <Button
               label="Davet Gönder"
@@ -353,12 +353,14 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
                     size="sm"
                     loading={resendInvitation.isPending}
                     onPress={() => resendInvitation.mutate(entry.id)}
+                    accessibilityLabel={`${entry.firstName} ${entry.lastName} davetini yeniden gönder`}
                   />
                   <Button
                     label="İptal"
                     variant="ghost"
                     size="sm"
                     onPress={() => cancelInvitation.mutate(entry.id)}
+                    accessibilityLabel={`${entry.firstName} ${entry.lastName} davetini iptal et`}
                   />
                 </View>
               ) : undefined}
@@ -392,7 +394,7 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
                 }
               />
               {entry.role === 'instructor' ? (
-                <View style={styles.actionRow}>
+                <View style={styles.actionRow} accessibilityRole="toolbar" accessibilityLabel={`${entry.firstName} ${entry.lastName} işlemleri`}>
                   <Button
                     label="Profili düzenle"
                     variant="ghost"
@@ -403,12 +405,14 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
                       setEditExpertise(entry.expertise ?? '');
                       setEditBio(entry.bio ?? '');
                     }}
+                    accessibilityLabel={`${entry.firstName} ${entry.lastName} profilini düzenle`}
                   />
                   <Button
                     label="Eğitim ata"
                     variant="ghost"
                     size="sm"
                     onPress={() => setAssignTarget(entry)}
+                    accessibilityLabel={`${entry.firstName} ${entry.lastName} eğitimi ata`}
                   />
                   <Button
                     label={entry.accountStatus === 'active' ? 'Askıya al' : 'Etkinleştir'}
@@ -416,12 +420,14 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
                     size="sm"
                     loading={toggleStatus.isPending}
                     onPress={() => toggleStatus.mutate(entry)}
+                    accessibilityLabel={`${entry.firstName} ${entry.lastName} hesabı ${entry.accountStatus === 'active' ? 'askıya al' : 'etkinleştir'}`}
                   />
                   <Button
                     label="Yetkiyi kaldır"
                     variant="ghost"
                     size="sm"
                     onPress={() => setRevokeTarget(entry)}
+                    accessibilityLabel={`${entry.firstName} ${entry.lastName} eğitmen yetkisini kaldır`}
                   />
                 </View>
               ) : null}

@@ -89,13 +89,13 @@ export function ContentReviewScreen({ repo }: ContentReviewScreenProps) {
             <View key={item.id} style={styles.item} testID={`review-item-${item.id}`}>
               <View style={styles.headingRow}>
                 <View style={styles.flex1}>
-                  <Text variant="cardTitle">{item.title}</Text>
-                  <Text variant="caption" tone="secondary">/{item.slug} · Gönderim: {formatDate(item.submittedAt)}</Text>
+                  <Text variant="cardTitle" numberOfLines={2}>{item.title}</Text>
+                  <Text variant="caption" tone="secondary" numberOfLines={1}>/{item.slug} · Gönderim: {formatDate(item.submittedAt)}</Text>
                 </View>
                 <Badge label={item.reviewStatus === 'approved' ? 'Onaylandı' : 'İncelemede'} tone={item.reviewStatus === 'approved' ? 'success' : 'warning'} />
               </View>
               {item.reviewNote ? (
-                <Text variant="caption" tone="muted">Not: {item.reviewNote}</Text>
+                <Text variant="caption" tone="muted" numberOfLines={3}>Not: {item.reviewNote}</Text>
               ) : null}
               {selectedId === item.id ? (
                 <View style={styles.form}>
@@ -124,6 +124,7 @@ export function ContentReviewScreen({ repo }: ContentReviewScreenProps) {
                         size="sm"
                         disabled={review.isPending}
                         onPress={() => submit(item.id, 'approve')}
+                        accessibilityLabel={`${item.title} eğitimini onayla`}
                       />
                     ) : null}
                     {item.reviewStatus === 'submitted' ? (
@@ -142,6 +143,7 @@ export function ContentReviewScreen({ repo }: ContentReviewScreenProps) {
                       loading={review.isPending}
                       disabled={review.isPending || (item.reviewRevision !== undefined && item.reviewStatus !== 'approved')}
                       onPress={() => submit(item.id, 'publish')}
+                      accessibilityLabel={`${item.title} eğitimini yayınla`}
                       testID={`review-publish-${item.id}`}
                     />
                   </View>

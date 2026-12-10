@@ -62,7 +62,10 @@ export function SupportScreen() {
     let active = true;
     listMySupportRequests(userId)
       .then((items) => {
-        if (active) setRequests(items);
+        if (active) {
+          setRequests(items);
+          setError(null);
+        }
       })
       .catch(() => {
         if (active) setError('Talepler yüklenemedi.');

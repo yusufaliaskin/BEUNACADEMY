@@ -23,7 +23,7 @@ export function AnnouncementsScreen() {
   const items = canAccessPersonalData ? (query.data ?? []) : [];
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="announcements-screen">
+    <Screen scroll maxWidth="reading" contentStyle={styles.container} testID="announcements-screen">
       <Header title="Duyurular" showBack onBack={() => router.back()} />
       {isBootstrapping ? (
         <Card style={styles.card}><Skeleton height={80} /><Skeleton height={80} /></Card>
@@ -52,7 +52,7 @@ export function AnnouncementsScreen() {
       ) : (
         <Card style={styles.card}>
           {items.map((item, idx) => (
-            <View key={item.id}>
+            <View key={item.id} accessibilityLabel={`Duyuru: ${item.title}, ${item.createdAt.slice(0, 10)}`}>
               {idx > 0 ? <Divider /> : null}
               <View style={styles.item}>
                 <View style={styles.itemHeader}>

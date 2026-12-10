@@ -58,6 +58,8 @@ export function EmailChangeScreen({ authRepo }: EmailChangeScreenProps) {
       setSent(true);
       setEmail('');
       setPassword('');
+    } catch {
+      setError('Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.');
     } finally {
       setBusy(false);
     }

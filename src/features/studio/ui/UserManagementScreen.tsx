@@ -144,7 +144,7 @@ export function UserManagementScreen({ repo }: UserManagementScreenProps) {
           onSubmitEditing={() => setAppliedSearch(search)}
         />
         <Button label="Ara" variant="secondary" size="md" fullWidth onPress={() => setAppliedSearch(search)} />
-        <View style={styles.filterRow}>
+        <View style={styles.filterRow} accessibilityRole="radiogroup" accessibilityLabel="Rol filtresi">
           {ROLE_FILTERS.map((filter) => (
             <Button
               key={filter.label}
@@ -152,6 +152,7 @@ export function UserManagementScreen({ repo }: UserManagementScreenProps) {
               variant={roleFilter === filter.value ? 'primary' : 'secondary'}
               size="sm"
               onPress={() => setRoleFilter(filter.value)}
+              accessibilityLabel={`${filter.label} filtresi${roleFilter === filter.value ? ' (seçili)' : ''}`}
             />
           ))}
         </View>
@@ -234,6 +235,7 @@ export function UserManagementScreen({ repo }: UserManagementScreenProps) {
                 size="md"
                 loading={promote.isPending}
                 onPress={() => promote.mutate()}
+                accessibilityLabel={`${selected?.displayName ?? 'Bu kullanıcı'} için eğitmen yetkisi ver`}
               />
             ) : null}
             {selected?.role === 'instructor' ? (
@@ -243,6 +245,7 @@ export function UserManagementScreen({ repo }: UserManagementScreenProps) {
                 size="md"
                 loading={revoke.isPending}
                 onPress={() => revoke.mutate()}
+                accessibilityLabel={`${selected?.displayName ?? 'Bu kullanıcı'} eğitmen yetkisini kaldır`}
               />
             ) : null}
             <Button
@@ -252,6 +255,9 @@ export function UserManagementScreen({ repo }: UserManagementScreenProps) {
               loading={setStatus.isPending}
               disabled={selected?.role === 'admin'}
               onPress={() => setStatus.mutate(selected?.accountStatus === 'active' ? 'suspended' : 'active')}
+              accessibilityLabel={selected?.accountStatus === 'active'
+                ? `${selected?.displayName ?? 'Bu kullanıcı'} hesabı askıya al`
+                : `${selected?.displayName ?? 'Bu kullanıcı'} hesabı etkinleştir`}
             />
           </View>
         </View>

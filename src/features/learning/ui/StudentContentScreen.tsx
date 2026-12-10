@@ -8,6 +8,7 @@ import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQue
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { Card, EmptyState, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { listStudentHighlights, listStudentNotes, type StudentHighlight, type StudentNote } from '../data/studentContentRepository';
+import { getLanguage, localeTag } from '@/localization/languageStore';
 
 export function StudentContentScreen({ mode }: { readonly mode: 'notes' | 'highlights' }) {
   const router = useRouter();
@@ -62,10 +63,10 @@ export function StudentContentScreen({ mode }: { readonly mode: 'notes' | 'highl
               onPress={() => router.push({ pathname: '/lesson/[id]', params: { id: item.lessonId } } as never)}
               testID={`student-${mode}-${item.id}`}
             >
-              <Text variant="label" tone="accent">{item.lessonTitle ?? item.lessonId}</Text>
+              <Text variant="label" tone="accent" numberOfLines={1}>{item.lessonTitle ?? item.lessonId}</Text>
               <Text variant="body" numberOfLines={4}>{isNotes ? (item as { body: string }).body : (item as { snippet: string }).snippet}</Text>
               <Text variant="caption" tone="muted">
-                {new Date(isNotes ? (item as { updatedAt: string }).updatedAt : (item as { createdAt: string }).createdAt).toLocaleDateString('tr-TR')}
+                {new Date(isNotes ? (item as { updatedAt: string }).updatedAt : (item as { createdAt: string }).createdAt).toLocaleDateString(localeTag(getLanguage()))}
               </Text>
             </Card>
           ))}
@@ -77,7 +78,6 @@ export function StudentContentScreen({ mode }: { readonly mode: 'notes' | 'highl
 
 const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
-  card: { gap: SPACING.md },
   list: { gap: SPACING.md },
   item: { gap: SPACING.xs },
 });

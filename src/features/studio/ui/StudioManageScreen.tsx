@@ -510,7 +510,7 @@ export function StudioManageScreen() {
               {announcements.data.map((item) => (
                 <Card key={item.id} style={styles.card}>
                   <View style={styles.rowBetween}>
-                    <Text variant="cardTitle" style={styles.flex1}>
+                    <Text variant="cardTitle" numberOfLines={2} style={styles.flex1}>
                       {item.title}
                     </Text>
                     <Badge
@@ -518,11 +518,11 @@ export function StudioManageScreen() {
                       tone={item.published ? 'success' : 'neutral'}
                     />
                   </View>
-                  <Text variant="bodySmall" tone="secondary">
+                  <Text variant="bodySmall" tone="secondary" numberOfLines={4}>
                     {item.body}
                   </Text>
                   <View style={styles.metaFooter}>
-                    <Text variant="caption" tone="muted" style={styles.flex1}>
+                    <Text variant="caption" tone="muted" numberOfLines={1} style={styles.flex1}>
                       {audienceLabel(item.audience)} · {formatDate(item.publishAt ?? item.createdAt)}
                     </Text>
                     <Button
@@ -531,6 +531,7 @@ export function StudioManageScreen() {
                       size="md"
                       loading={busy}
                       onPress={() => setConfirmAnnouncementToggle(item)}
+                      accessibilityLabel={`${item.title} duyurusunu ${item.published ? 'yayından kaldır' : 'yayınla'}`}
                     />
                   </View>
                 </Card>
@@ -840,8 +841,8 @@ export function StudioManageScreen() {
                 <Card key={project.id} style={styles.card}>
                   <View style={styles.rowBetween}>
                     <View style={styles.flex1}>
-                      <Text variant="cardTitle">{project.title}</Text>
-                      <Text variant="caption" tone="secondary">
+                      <Text variant="cardTitle" numberOfLines={2}>{project.title}</Text>
+                      <Text variant="caption" tone="secondary" numberOfLines={1}>
                         {project.courseTitle} · {project.checklist.length} kontrol · ~{project.estimatedMinutes} dk
                       </Text>
                     </View>
@@ -881,6 +882,7 @@ export function StudioManageScreen() {
                       size="md"
                       loading={projectBusy}
                       onPress={() => setConfirmProjectToggle(project)}
+                      accessibilityLabel={`${project.title} projesini ${project.published ? 'arşivle' : 'yayınla'}`}
                       style={styles.flexAction}
                     />
                   </View>
@@ -912,15 +914,15 @@ export function StudioManageScreen() {
               return (
                 <Card key={report.id} style={styles.card}>
                   <View style={styles.rowBetween}>
-                    <Text variant="cardTitle" style={styles.flex1}>
+                    <Text variant="cardTitle" numberOfLines={1} style={styles.flex1}>
                       {report.category}
                     </Text>
                     <Badge label={badge.label} tone={badge.tone} />
                   </View>
-                  <Text variant="bodySmall" tone="secondary">
+                  <Text variant="bodySmall" tone="secondary" numberOfLines={4}>
                     {report.message}
                   </Text>
-                  <Text variant="caption" tone="muted">
+                  <Text variant="caption" tone="muted" numberOfLines={1}>
                     {report.reporterName ?? 'Kullanıcı'} · {formatDate(report.createdAt)}
                   </Text>
                   {isActionable ? (
@@ -977,8 +979,8 @@ export function StudioManageScreen() {
                 {index > 0 ? <Divider /> : null}
                 <View style={styles.auditRow}>
                   <View style={styles.flex1}>
-                    <Text variant="label">{entry.action}</Text>
-                    <Text variant="caption" tone="secondary">
+                    <Text variant="label" numberOfLines={1}>{entry.action}</Text>
+                    <Text variant="caption" tone="secondary" numberOfLines={2}>
                       {entry.targetType}
                       {entry.targetId ? ` · ${entry.targetId}` : ''} · {entry.actorName ?? 'Sistem'}
                     </Text>

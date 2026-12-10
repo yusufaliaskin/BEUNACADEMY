@@ -28,18 +28,28 @@ export function StudyPlanScreen() {
   const userId = canAccessPersonalData ? accountId : null;
   const [plan, setPlan] = useState<StudyPlanDay[]>([]);
   const [loading, setLoading] = useState(Boolean(userId));
+  const [loadError, setLoadError] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState(1);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!userId) return;
     let active = true;
     getStudyPlan(userId)
-      .then((items) => { if (active) setPlan(items); })
-      .catch(() => { if (active) setError('Çalışma planı yüklenemedi.'); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [userId]);
+      .then((items) => {
+        if (active) setPlan(items);
+      })
+      .catch(() => {
+        if (active) setLoadError(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId, reloadKey]);
 
   const minutesFor = (day: number) => plan.find((item) => item.dayOfWeek === day)?.targetMinutes ?? 0;
 
@@ -52,10 +62,19 @@ export function StudyPlanScreen() {
     void setStudyPlanDay(userId, day, minutes).catch(() => setError('Plan kaydedilemedi.'));
   };
 
+  const handleRetry = () => {
+    setLoading(true);
+    setLoadError(false);
+    setError(null);
+    setReloadKey((k) => k + 1);
+  };
+
   return (
     <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} contentStyle={styles.container} testID="study-plan-screen">
       <Header title="Çalışma Planı" centerTitle showBack onBack={() => router.back()} />
-      {!userId ? <ErrorState message="Plan için oturum açın." /> : loading ? (
+      {!userId ? <ErrorState message="Plan için oturum açın." /> : loadError ? (
+        <ErrorState message="Çalışma planı yüklenemedi." onRetry={handleRetry} />
+      ) : loading ? (
         <Card style={styles.card}><Skeleton height={180} /></Card>
       ) : (
         <Card style={styles.card}>
