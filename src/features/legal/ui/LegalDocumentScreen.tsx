@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SPACING } from '@/design-system/tokens';
 import { Card, EmptyState, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
@@ -31,25 +31,29 @@ export function LegalDocumentScreen() {
     <Screen scroll contentStyle={styles.container}>
       <Header title={doc?.title ?? 'Yasal Belge'} showBack onBack={() => router.back()} />
       {loading ? <Card style={styles.card}><Skeleton height={180} /></Card> : error ? (
-        <ErrorState message={error} onRetry={() => router.back()} />
+        <View style={styles.centered}><ErrorState message={error} onRetry={() => router.back()} /></View>
       ) : noPublishedDocuments ? (
-        <EmptyState
-          title="Henüz yayımlanmış belge yok"
-          description="Kurumsal metinler üniversite tarafından onaylanıp yayımlandığında burada görünecek. Onaysız metin gösterilmez."
-          icon="document-text-outline"
-          actionLabel="Geri Dön"
-          onAction={() => router.back()}
-          testID="legal-no-documents"
-        />
+        <View style={styles.centered}>
+          <EmptyState
+            title="Henüz yayımlanmış belge yok"
+            description="Kurumsal metinler üniversite tarafından onaylanıp yayımlandığında burada görünecek. Onaysız metin gösterilmez."
+            icon="document-text-outline"
+            actionLabel="Geri Dön"
+            onAction={() => router.back()}
+            testID="legal-no-documents"
+          />
+        </View>
       ) : !doc ? (
-        <EmptyState
-          title="Belge bulunamadı"
-          description="Bağlantı eski olabilir veya belge yayından kaldırılmış olabilir."
-          icon="search-outline"
-          actionLabel="Geri Dön"
-          onAction={() => router.back()}
-          testID="legal-document-not-found"
-        />
+        <View style={styles.centered}>
+          <EmptyState
+            title="Belge bulunamadı"
+            description="Bağlantı eski olabilir veya belge yayından kaldırılmış olabilir."
+            icon="search-outline"
+            actionLabel="Geri Dön"
+            onAction={() => router.back()}
+            testID="legal-document-not-found"
+          />
+        </View>
       ) : doc ? (
         <Card style={styles.card}>
           <Text variant="caption" tone="secondary">Sürüm v{doc.version}</Text>
@@ -60,4 +64,8 @@ export function LegalDocumentScreen() {
   );
 }
 
-const styles = StyleSheet.create({ container: { gap: SPACING.lg }, card: { gap: SPACING.md } });
+const styles = StyleSheet.create({
+  container: { gap: SPACING.lg },
+  card: { gap: SPACING.md },
+  centered: { flexGrow: 1, justifyContent: 'center' },
+});
