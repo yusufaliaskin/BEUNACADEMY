@@ -11,30 +11,32 @@ export default function SessionExpiredRoute() {
   return (
     <Screen scroll maxWidth="auth" contentStyle={styles.container} testID="session-expired-screen">
       <Header title="Oturum Süresi Doldu" />
-      <Card style={styles.card}>
-        <View style={[styles.iconBadge, { backgroundColor: colors.warningSubtle }]}>
-          <Icon name="lock-closed-outline" size={28} color={colors.warning} />
-        </View>
-        <Text variant="cardTitle" align="center">Güvenliğiniz için oturum kapandı</Text>
-        <Text variant="body" tone="secondary" align="center">
-          Oturumunuz sona erdiği için bazı işlemler tamamlanmamış olabilir. Yanıtlarınız ve ilerlemeniz
-          hesabınıza bağlı olarak korunur; yeniden giriş yaptıktan sonra kaldığınız yerden devam edebilirsiniz.
-        </Text>
-        <Button
-          label="Yeniden Giriş Yap"
-          variant="primary"
-          size="lg"
-          fullWidth
-          onPress={() => router.replace('/(auth)/login')}
-          testID="session-expired-login"
-        />
-      </Card>
+      <View style={styles.center}>
+        <Card style={styles.card}>
+          <View style={[styles.iconBadge, { backgroundColor: colors.warningSubtle }]}>
+            <Icon name="lock-closed-outline" size={28} color={colors.warning} />
+          </View>
+          <Text variant="body" tone="secondary" align="center">
+            Oturumunuz sona erdiği için bazı işlemler tamamlanmamış olabilir. Yanıtlarınız ve ilerlemeniz
+            hesabınıza bağlı olarak korunur; yeniden giriş yaptıktan sonra kaldığınız yerden devam edebilirsiniz.
+          </Text>
+          <Button
+            label="Yeniden Giriş Yap"
+            variant="primary"
+            size="lg"
+            fullWidth
+            onPress={() => router.replace('/(auth)/login')}
+            testID="session-expired-login"
+          />
+        </Card>
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
+  center: { flexGrow: 1, justifyContent: 'center' },
   card: { alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.xl },
   iconBadge: {
     width: 56,
