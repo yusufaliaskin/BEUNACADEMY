@@ -82,7 +82,8 @@ describe('F1 Mobile Shell & Routes', () => {
         <NotFoundScreen />
       </RootProviders>,
     );
-    expect(screen.getByText('Bu sayfa bulunamadı.')).toBeTruthy();
+    expect(screen.getByText('Sayfa Bulunamadı')).toBeTruthy();
+    expect(screen.getByText('Bağlantı eski olabilir veya sayfa taşınmış olabilir.')).toBeTruthy();
     expect(screen.getByText('Ana sayfaya dön')).toBeTruthy();
   });
 

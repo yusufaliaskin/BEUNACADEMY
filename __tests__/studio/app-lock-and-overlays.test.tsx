@@ -12,9 +12,9 @@ import { AuthGateProvider } from '@/providers/AuthGateContext';
 import { AppLockProvider } from '@/providers/AppLockProvider';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { GuestAuthSheet } from '@/components/GuestAuthSheet';
-import { AdminSupportScreen } from '@/features/support/ui/AdminSupportScreen';
 import { StudioCourseScreen } from '@/features/studio/ui/StudioCourseScreen';
 import { StudioManageScreen } from '@/features/studio/ui/StudioManageScreen';
+import { StudioSupportScreen } from '@/features/studio/ui/StudioSupportScreen';
 import type { AppServices } from '@/services/integration';
 
 const mockPush = jest.fn();
@@ -253,7 +253,7 @@ describe('Global Overlays & Admin Studio Remediation', () => {
     }
   });
 
-  test('AdminSupportScreen shares full StudioSupportScreen polish and close confirmation', async () => {
+  test('StudioSupportScreen admin UI renders tickets, status tabs and filter', async () => {
     mockListAllSupportRequests.mockResolvedValue([
       {
         id: 'ticket-99999999',
@@ -269,7 +269,7 @@ describe('Global Overlays & Admin Studio Remediation', () => {
     ]);
     mockListSupportStudentNames.mockResolvedValue({ 'student-9': 'Deniz Yılmaz' });
 
-    await renderWithAppContext(<AdminSupportScreen />);
+    await renderWithAppContext(<StudioSupportScreen />);
 
     expect(await screen.findByTestId('admin-support-request-ticket-99999999')).toBeTruthy();
     expect(screen.getByTestId('admin-support-status-tabs')).toBeTruthy();
