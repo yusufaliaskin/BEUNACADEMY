@@ -60,6 +60,20 @@ function check(name, cond, detail) { results.push({ name, pass: Boolean(cond), d
   const resetError = await page.getByText('Lütfen e-posta adresinizi girin.').first().isVisible().catch(() => false);
   check('reset empty submit shows inline validation', resetError === true);
 
+  // 5) Register: mismatched passwords surface a client-side error and stay on /register.
+  await page.goto(ORIGIN + '/register', { waitUntil: 'networkidle', timeout: 120000 });
+  await page.waitForTimeout(1000);
+  await page.getByPlaceholder('Adınız').first().fill('Deniz');
+  await page.getByPlaceholder('Soyadınız').first().fill('Yılmaz');
+  await page.getByPlaceholder('ornek@beun.edu.tr').first().fill('deniz@beun.edu.tr');
+  await page.getByPlaceholder('En az 8 karakter').first().fill('parola123');
+  await page.getByPlaceholder('Parolanızı tekrar girin').first().fill('farkli456');
+  await page.getByRole('button', { name: 'Kayıt Ol' }).first().click({ timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  const mismatch = await page.getByText('Parolalar eşleşmiyor.').first().isVisible().catch(() => false);
+  check('register mismatched passwords shows error', mismatch === true);
+  check('register stays on /register after invalid submit', /\/register\b/.test(page.url()), page.url());
+
   check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 
   await browser.close();
