@@ -12,7 +12,7 @@ export default function NotFoundScreen() {
       <Screen contentStyle={styles.container}>
         <EmptyState
           icon="compass-outline"
-          title="Bu sayfa bulunamadı."
+          title={TR_STRINGS.shell.notFoundTitle}
           description={TR_STRINGS.shell.notFoundMessage}
         />
         <Link href="/" asChild>

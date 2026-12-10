@@ -176,6 +176,7 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   'Devam ediyor': 'In progress',
   'Sayfa Bulunamadı': 'Page Not Found',
   'Aradığınız sayfa bulunamadı.': 'The page you are looking for could not be found.',
+  'Bağlantı eski olabilir veya sayfa taşınmış olabilir.': 'The link may be outdated or the page may have moved.',
   'Ana sayfaya dön': 'Back to home',
   'Oturum kontrol ediliyor…': 'Checking session…',
   'Oturum açılmadı': 'Not signed in',

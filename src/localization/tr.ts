@@ -44,7 +44,7 @@ export const TR_STRINGS = {
   shell: {
     appName: 'Beün Academy',
     notFoundTitle: 'Sayfa Bulunamadı',
-    notFoundMessage: 'Aradığınız sayfa bulunamadı.',
+    notFoundMessage: 'Bağlantı eski olabilir veya sayfa taşınmış olabilir.',
     backHome: 'Ana sayfaya dön',
     authChecking: 'Oturum kontrol ediliyor…',
     unauthenticatedTitle: 'Oturum açılmadı',
