@@ -108,7 +108,7 @@ function CourseDetailHero({
   const { colors } = useTheme();
   return (
     <>
-      <View style={[styles.coverWrap, { borderColor: colors.border.subtle }]}>
+      <View accessible={false} style={[styles.coverWrap, { borderColor: colors.border.subtle }]}>
         <CourseCover
           aspectRatio={16 / 9}
           radius={RADIUS.card}
@@ -922,6 +922,7 @@ function PublicCourseMetadata({
                   <Pressable
                     key={lesson.id}
                     testID="course-public-lesson-header"
+                    accessibilityRole="button"
                     accessibilityLabel={`${index + 1}.${lessonIndex + 1} ${lesson.title}`}
                     accessibilityState={{ disabled: true }}
                     disabled

@@ -27,6 +27,7 @@ export function Avatar({ name, uri, size = 40, testID }: AvatarProps) {
         source={{ uri }}
         accessibilityRole="image"
         accessibilityLabel={name}
+        resizeMode="cover"
         onError={() => setFailedUri(uri)}
         style={{
           width: size,

@@ -628,6 +628,7 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   'Yeni Deneme Başlat': 'Start New Attempt',
   'Yeni Kurs Taslağı': 'New Course Draft',
   'Yeni Parola Tekrarı': 'Confirm New Password',
+  'Bağlantıyı tekrar gönder': 'Resend link',
   'Yeni bağlantı iste': 'Request new link',
   'Yeni bir kurs taslağı oluşturabilirsiniz.': 'You can create a new course draft.',
   'Yeni ders başlığı': 'New lesson title',

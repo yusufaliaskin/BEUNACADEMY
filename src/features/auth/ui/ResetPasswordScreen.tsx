@@ -82,9 +82,17 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false, instructor
     submitLockRef.current = true;
     try {
       await resetMutation.mutateAsync({ email: trimmedEmail, redirectUrl: resetRedirectUrl() });
-      setNotice('Eğer adres sistemde kayıtlıysa parola sıfırlama bağlantısı gönderildi.');
+      setNotice(
+        'Sıfırlama bağlantısı gönderildi. Gelen kutunuzu kontrol edin; ' +
+        'birkaç dakika görünmezse gereksiz (spam) klasörünü de kontrol edin.',
+      );
     } catch (error) {
-      setErrorMsg(safeMessage(error, 'Parola sıfırlama isteği gönderilemedi.'));
+      setErrorMsg(
+        safeMessage(
+          error,
+          'Parola sıfırlama isteği gönderilemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.',
+        ),
+      );
     } finally {
       submitLockRef.current = false;
     }
@@ -120,7 +128,7 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false, instructor
         setStep('complete');
         return;
       }
-      setNotice('Kurtarma e-postası şu anda gönderilemiyor. Lütfen daha sonra tekrar deneyin.');
+      setNotice('Kurtarma e-postası şu anda gönderilemiyor. İnternet bağlantınızı kontrol edin ve birkaç dakika sonra tekrar deneyin.');
     } finally {
       setPending(false);
       submitLockRef.current = false;
@@ -224,8 +232,8 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false, instructor
                 ? passwordUpdated ? 'Parolanız güncellendi. Kurtarma oturumunu kapatın.' : 'Yeni parolanızı girin.'
                 : 'Kurtarma kodunu ve yeni parolanızı girin. Kod 15 dakika geçerlidir ve tek kullanımlıktır.'
               : supportsCodeRecovery
-                ? 'Kayıtlı e-posta adresinizi girin; size özel tek kullanımlık bir kurtarma kodu oluşturulur.'
-                : 'Kayıtlı e-posta adresinizi girin. Uygun hesaplar için sıfırlama bağlantısı gönderilir.'}
+                ? 'Kayıtlı e-posta adresinizi girin; size tek kullanımlık bir kurtarma kodu gönderilir. Kod 15 dakika geçerlidir.'
+                : 'Kayıtlı e-posta adresinizi girin. Hesabınıza sıfırlama bağlantısı içeren bir e-posta gönderilir; bağlantıya tıklayarak yeni parolanızı belirleyin.'}
           </Text>
 
           {!linkRecovery ? <TextField
@@ -296,6 +304,18 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false, instructor
 
           {errorMsg ? noticeBox('danger', errorMsg) : null}
           {notice ? noticeBox('success', notice) : null}
+
+          {notice && step === 'request' && !supportsCodeRecovery ? (
+            <Button
+              label="Bağlantıyı tekrar gönder"
+              variant="secondary"
+              size="md"
+              fullWidth
+              disabled={resetMutation.isPending}
+              onPress={() => { setNotice(null); void handleRequestLink(); }}
+              testID="reset-password-resend"
+            />
+          ) : null}
 
           <Button
             label={

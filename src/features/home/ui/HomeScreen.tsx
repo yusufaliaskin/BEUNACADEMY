@@ -184,6 +184,11 @@ export function HomeScreen({
     [notificationsQuery.data],
   );
 
+  const notificationDotStyle = useMemo(() => ({
+    backgroundColor: colors.danger,
+    borderColor: colors.canvas,
+  }), [colors.danger, colors.canvas]);
+
   const [snackbarMessage, setSnackbarMessage] = useState<string | null>(null);
 
   const bookmarkLookup = useMemo(
@@ -253,6 +258,7 @@ export function HomeScreen({
   );
   const featuredCardWidth = isMediumOrLarger ? 264 : 240;
   const featuredCardMinHeight = isMediumOrLarger ? 264 : 248;
+  const featuredCardStyle = useMemo(() => ({ width: featuredCardWidth, minHeight: featuredCardMinHeight }), [featuredCardWidth, featuredCardMinHeight]);
 
   const enrolledKeyExtractor = useCallback((item: (typeof enrolledEntries)[number]) => item.course.id, []);
   const categoryKeyExtractor = useCallback((item: (typeof categories)[number]) => item.slug, []);
@@ -305,11 +311,11 @@ export function HomeScreen({
         bookmarked={Boolean(canAccessPersonalData && personalAccountId && !activePublicCatalogRepo && bookmarkLookup.has(item.id))}
         onPress={() => router.push(`/course/${activePublicCatalogRepo ? item.slug : item.id}`)}
         onBookmarkPress={canAccessPersonalData && personalAccountId && !activePublicCatalogRepo ? () => handleBookmarkPress(item) : undefined}
-        style={{ width: featuredCardWidth, minHeight: featuredCardMinHeight }}
+        style={featuredCardStyle}
         testID={`home-course-${item.id}`}
       />
     ),
-    [canAccessPersonalData, personalAccountId, activePublicCatalogRepo, bookmarkLookup, featuredCardWidth, featuredCardMinHeight, router, handleBookmarkPress],
+    [canAccessPersonalData, personalAccountId, activePublicCatalogRepo, bookmarkLookup, featuredCardStyle, router, handleBookmarkPress],
   );
 
   const contentReveal = useContentRevealMotion({ active: !isLoading });
@@ -353,7 +359,7 @@ export function HomeScreen({
                 accessible={false}
                 style={[
                   styles.notificationDot,
-                  { backgroundColor: colors.danger, borderColor: colors.canvas },
+                  notificationDotStyle,
                 ]}
                 testID="home-update-dot"
               />

@@ -155,19 +155,33 @@ export function ProfileScreen({
     [summaryItems, summaryColumns],
   );
 
+  const summaryCellStyle = useMemo(() => ({
+    backgroundColor: colors.surfaceMuted,
+    borderColor: colors.border.subtle,
+  }), [colors.surfaceMuted, colors.border.subtle]);
+
+  const toolIconBadgeStyle = useMemo(() => ({
+    backgroundColor: colors.brand.soft,
+  }), [colors.brand.soft]);
+
   const toolColumns = width >= 720 && fontScale < 1.25 ? 4 : 2;
   const toolRows = useMemo(
     () => chunkItems(LEARNING_TOOLS, toolColumns),
     [toolColumns],
   );
 
+  const menuIconDangerStyle = useMemo(() => ({
+    backgroundColor: colors.dangerSubtle,
+  }), [colors.dangerSubtle]);
+  const menuIconDefaultStyle = useMemo(() => ({
+    backgroundColor: colors.brand.soft,
+  }), [colors.brand.soft]);
+
   const renderMenuIcon = (name: IconName, danger = false) => (
     <View
       style={[
         styles.menuIconBadge,
-        {
-          backgroundColor: danger ? colors.dangerSubtle : colors.brand.soft,
-        },
+        danger ? menuIconDangerStyle : menuIconDefaultStyle,
       ]}
     >
       <Icon
@@ -245,7 +259,7 @@ export function ProfileScreen({
       ) : !canAccessPersonalData || !accountId ? (
         <View style={styles.container} testID="profile-guest-view">
           <Card style={styles.profileHeroCard} testID="profile-guest-hero">
-            <View style={[styles.guestAvatarBadge, { backgroundColor: colors.brand.soft }]}>
+            <View accessible={false} style={[styles.guestAvatarBadge, { backgroundColor: colors.brand.soft }]}>
               <Icon name="person-outline" size={32} color={colors.brand.primary} />
             </View>
             <View style={styles.identityCenter}>
@@ -428,13 +442,11 @@ export function ProfileScreen({
                 {row.map((metric) => (
                   <View
                     key={metric.key}
+                    accessibilityRole="text"
                     accessibilityLabel={`${metric.label}: ${metric.value}`}
                     style={[
                       styles.summaryCell,
-                      {
-                        backgroundColor: colors.surfaceMuted,
-                        borderColor: colors.border.subtle,
-                      },
+                      summaryCellStyle,
                     ]}
                   >
                     <Text variant="pageTitle" tabular numberOfLines={1}>
@@ -483,7 +495,7 @@ export function ProfileScreen({
                     testID={`profile-tool-${tool.path.split('/').pop()}`}
                   >
                     <View style={styles.toolTileTop}>
-                      <View style={[styles.toolIcon, { backgroundColor: colors.brand.soft }]}>
+                      <View style={[styles.toolIcon, toolIconBadgeStyle]}>
                         <Icon name={tool.icon} size={18} color={colors.brand.primary} />
                       </View>
                       <Icon name="chevron-forward" size={16} tone="muted" />

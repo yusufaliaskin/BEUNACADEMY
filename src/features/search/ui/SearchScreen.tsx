@@ -216,7 +216,7 @@ export function SearchScreen({
     ? results.length > 0
     : isOffline || Boolean(session?.isOfflineCached) || isOfflineError(searchError);
 
-  const handleBookmarkPress = (course: CourseSummary | PublicCatalogCourseSummary) => {
+  const handleBookmarkPress = useCallback((course: CourseSummary | PublicCatalogCourseSummary) => {
     const existing = bookmarkLookup.get(course.id);
     setBookmarkMutation.mutate(
       {
@@ -232,7 +232,7 @@ export function SearchScreen({
         },
       },
     );
-  };
+  }, [bookmarkLookup, setBookmarkMutation]);
 
   const handleClearSearch = () => {
     setQueryText('');

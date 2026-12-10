@@ -258,7 +258,7 @@ export function ExploreScreen({
     }
   };
 
-  const handleBookmarkPress = (course: Pick<PublicCatalogCourseSummary, 'id'>) => {
+  const handleBookmarkPress = useCallback((course: Pick<PublicCatalogCourseSummary, 'id'>) => {
     const existing = bookmarkLookup.get(course.id);
     setBookmarkMutation.mutate(
       {
@@ -274,7 +274,7 @@ export function ExploreScreen({
         },
       },
     );
-  };
+  }, [bookmarkLookup, setBookmarkMutation]);
 
   const renderHeaderControls = () => (
     <View style={styles.controlsBlock}>
@@ -303,6 +303,7 @@ export function ExploreScreen({
               {hasActiveFilters ? (
                 <View
                   pointerEvents="none"
+                  accessible={false}
                   style={[
                     styles.filterCount,
                     {
@@ -448,8 +449,7 @@ export function ExploreScreen({
         </StaggeredListEntrance>
       );
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [numColumns, viewMode, accountId, activePublicCatalogRepo, bookmarkLookup, router],
+    [numColumns, viewMode, accountId, activePublicCatalogRepo, bookmarkLookup, router, handleBookmarkPress],
   );
 
   const contentReveal = useContentRevealMotion({ active: !browse.coursesQuery.isLoading });

@@ -8,9 +8,11 @@ import type { LearningRepository } from '@/contracts/repositories';
 import type { SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { usePreferences, useUpdatePreferences } from '@/features/profile/hooks/useProfile';
-import { deleteLessonNote, getLessonNote, saveLessonNote, type LessonNote } from '@/features/learning/data/learningNotesRepository';
 import { isLessonBookmarked, setLessonBookmark } from '@/features/learning/data/lessonBookmarksRepository';
 import { addLessonHighlight, deleteLessonHighlight, listLessonHighlights, type LessonHighlight } from '@/features/learning/data/lessonHighlightsRepository';
+import { LessonHighlightsPanel } from '@/features/learning/ui/LessonHighlightsPanel';
+import { LessonNotesPanel } from '@/features/learning/ui/LessonNotesPanel';
+import { LessonReportPanel } from '@/features/learning/ui/LessonReportPanel';
 import { useLessonDetail } from '@/features/courses/hooks/useCatalog';
 import { sanitizeMediaUri } from '@/features/learning/domain/lessonContent';
 import {
@@ -37,8 +39,6 @@ import {
   BottomSheet,
   Button,
   Card,
-  Chip,
-  Dialog,
   EmptyState,
   ErrorState,
   Header,
@@ -49,13 +49,8 @@ import {
   Segment,
   Snackbar,
   Text,
-  TextField,
 } from '@/design-system/primitives';
 import { LessonReaderSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
-import {
-  CONTENT_REPORT_CATEGORIES,
-  type ContentReportCategory,
-} from '@/features/learning/domain/studentExtrasTypes';
 import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useContentRevealMotion } from '@/design-system/motion';
@@ -132,37 +127,14 @@ function LessonScreenContent({
   const accountScope = appServices?.accountScope;
   const { scale: readingScale, setScale: setReadingScale } = useReadingScale(accountId);
   const { lineHeightScale: readingLineHeight, setLineHeightScale: setReadingLineHeight } = useReadingLineHeight(accountId);
-  const [reportOpen, setReportOpen] = useState(false);
-  const [reportCategory, setReportCategory] = useState<ContentReportCategory>('typo');
-  const [reportMessage, setReportMessage] = useState('');
   const [readingOpen, setReadingOpen] = useState(false);
-  const [reportBusy, setReportBusy] = useState(false);
-  const [reportStatus, setReportStatus] = useState<string | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
-  const [deleteNoteOpen, setDeleteNoteOpen] = useState(false);
-  const [note, setNote] = useState<LessonNote | null>(null);
-  const [noteBody, setNoteBody] = useState('');
-  const [noteBusy, setNoteBusy] = useState(false);
-  const [noteStatus, setNoteStatus] = useState<string | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [highlights, setHighlights] = useState<LessonHighlight[]>([]);
   const [highlightsOpen, setHighlightsOpen] = useState(false);
   const [highlightBusy, setHighlightBusy] = useState(false);
-  const submitReport = async () => {
-    const reportRepo = appServices?.contentReports;
-    if (!reportRepo || reportBusy) return;
-    setReportBusy(true);
-    setReportStatus(null);
-    try {
-      const result = await reportRepo.submit({ category: reportCategory, message: reportMessage, courseId, lessonId });
-      if (!result.ok) { setReportStatus(result.error.safeMessage); return; }
-      setReportMessage('');
-      setReportStatus('Bildiriminiz alındı. Teşekkürler.');
-    } finally {
-      setReportBusy(false);
-    }
-  };
   const resolvedCatalogRepo = useMemo(
     () => catalogRepo ?? appServices?.catalog ?? getDefaultLearningCatalogRepo(),
     [catalogRepo, appServices],
@@ -224,57 +196,6 @@ function LessonScreenContent({
       setSnackbarMessage('Ders kaydı güncellenemedi.');
     } finally {
       setBookmarkBusy(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!accountId || !lessonId) return;
-    let active = true;
-    void getLessonNote(accountId, lessonId, accountScope)
-      .then((existing) => {
-        if (!active) return;
-        setNote(existing);
-        setNoteBody(existing?.body ?? '');
-      })
-      .catch(() => {
-        if (active && notesOpen) setNoteStatus('Not yüklenemedi.');
-      });
-    return () => { active = false; };
-    }, [notesOpen, accountId, lessonId, accountScope]);
-
-  const saveNote = async () => {
-    if (!accountId || !noteBody.trim()) return;
-    setNoteBusy(true);
-    setNoteStatus(null);
-    try {
-      const saved = await saveLessonNote({
-        userId: accountId,
-        courseId: detail?.course.id ?? courseId,
-        lessonId,
-        body: noteBody.trim(),
-        existing: note,
-      }, accountScope);
-      setNote(saved);
-      setNoteStatus('Not kaydedildi.');
-    } catch {
-      setNoteStatus('Not kaydedilemedi.');
-    } finally {
-      setNoteBusy(false);
-    }
-  };
-
-  const removeNote = async () => {
-    if (!accountId || !note) return;
-    setNoteBusy(true);
-    try {
-      await deleteLessonNote(accountId, note.id, accountScope);
-      setNote(null);
-      setNoteBody('');
-      setNoteStatus('Not silindi.');
-    } catch {
-      setNoteStatus('Not silinemedi.');
-    } finally {
-      setNoteBusy(false);
     }
   };
 
@@ -513,7 +434,6 @@ function LessonScreenContent({
   const isCompactFooter = metrics.width < 430;
   const minTarget = getMinTouchTarget();
   const footerButtonHeight = Math.max(44, minTarget);
-  const hasNote = Boolean(note && note.body.trim().length > 0);
   const primaryLabel =
     detail.lesson.completionRule === 'quiz_pass'
       ? 'Sınava Geç'
@@ -684,28 +604,27 @@ function LessonScreenContent({
           <Pressable
             testID="lesson-notes-toggle"
             accessibilityRole="button"
-            accessibilityLabel={hasNote ? 'Notlar (kayıtlı)' : 'Notlar'}
-            accessibilityState={{ selected: hasNote }}
-            onPress={() => { setNoteStatus(null); setNotesOpen(true); }}
+            accessibilityLabel="Notlar"
+            onPress={() => setNotesOpen(true)}
             style={({ pressed }) => [
               styles.toolbarItem,
               isCompactPhone && styles.toolbarItemCompact,
               {
-                backgroundColor: hasNote ? brandSoftBg : surfaceBg,
-                borderColor: hasNote ? brandPrimary : colors.border.subtle,
+                backgroundColor: surfaceBg,
+                borderColor: colors.border.subtle,
                 opacity: pressed ? 0.8 : 1,
               },
             ]}
           >
             <Icon
-              name={hasNote ? 'create' : 'create-outline'}
+              name="create-outline"
               size={20}
-              color={hasNote ? brandPrimary : neutralText}
+              color={neutralText}
             />
             <Text
               variant="caption"
               numberOfLines={1}
-              style={{ color: hasNote ? brandPrimary : neutralText }}
+              style={{ color: neutralText }}
             >
               Notlar
             </Text>
@@ -714,7 +633,7 @@ function LessonScreenContent({
             testID="lesson-report-toggle"
             accessibilityRole="button"
             accessibilityLabel="Bildir"
-            onPress={() => { setReportStatus(null); setReportOpen(true); }}
+            onPress={() => setReportOpen(true)}
             style={({ pressed }) => [
               styles.toolbarItem,
               isCompactPhone && styles.toolbarItemCompact,
@@ -905,19 +824,12 @@ function LessonScreenContent({
       </View>
 
 
-      <BottomSheet visible={highlightsOpen} title="Vurgularım" onClose={() => setHighlightsOpen(false)}>
-        <View style={{ gap: SPACING.sm }}>
-          <Text variant="caption" tone="secondary">Bir içerik bloğuna uzun basarak vurgu ekleyebilirsiniz.</Text>
-          {highlights.length === 0 ? <Text variant="body" tone="secondary">Bu derste vurgu yok.</Text> : highlights.map((highlight) => (
-            <Card key={highlight.id}>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm }}>
-                <Text variant="body" tone="secondary" style={styles.flex1}>{highlight.snippet}</Text>
-                <Button label="Sil" variant="ghost" size="md" onPress={() => void removeHighlight(highlight)} />
-              </View>
-            </Card>
-          ))}
-        </View>
-      </BottomSheet>
+      <LessonHighlightsPanel
+        visible={highlightsOpen}
+        onClose={() => setHighlightsOpen(false)}
+        highlights={highlights}
+        onRemoveHighlight={removeHighlight}
+      />
 
       <BottomSheet visible={readingOpen} title="Okuma Ayarları" onClose={() => setReadingOpen(false)}>
         <View style={{ gap: SPACING.md }}>
@@ -956,71 +868,24 @@ function LessonScreenContent({
         </View>
       </BottomSheet>
 
-      <BottomSheet visible={notesOpen} title="Ders Notlarım" onClose={() => setNotesOpen(false)}>
-        <View style={{ gap: SPACING.sm }}>
-          <Text variant="caption" tone="secondary">Bu not yalnızca size görünür ve dersle ilişkilendirilir.</Text>
-          <TextField
-            label="Not"
-            value={noteBody}
-            onChangeText={setNoteBody}
-            multiline
-            numberOfLines={6}
-            maxLength={4000}
-            placeholder="Bu dersle ilgili notunuzu yazın…"
-          />
-          {noteStatus ? <Text variant="caption" tone={noteStatus.includes('kaydedildi') || noteStatus.includes('silindi') ? 'success' : 'danger'}>{noteStatus}</Text> : null}
-          <Button label="Notu Kaydet" variant="primary" size="lg" fullWidth loading={noteBusy} disabled={noteBusy || !noteBody.trim()} onPress={() => void saveNote()} />
-          {note ? <Button label="Notu Sil" variant="ghost" size="md" fullWidth loading={noteBusy} onPress={() => setDeleteNoteOpen(true)} /> : null}
-        </View>
-      </BottomSheet>
-
-      <Dialog
-        visible={deleteNoteOpen}
-        title="Notu sil"
-        message="Bu ders notu kalıcı olarak silinecek. Emin misiniz?"
-        confirmLabel="Notu Sil"
-        cancelLabel="Vazgeç"
-        onConfirm={() => { setDeleteNoteOpen(false); void removeNote(); }}
-        onCancel={() => setDeleteNoteOpen(false)}
+      <LessonNotesPanel
+        visible={notesOpen}
+        onClose={() => setNotesOpen(false)}
+        accountId={accountId}
+        lessonId={lessonId}
+        courseId={detail?.course.id ?? courseId}
+        accountScope={accountScope}
+        onStatusMessage={(msg) => setSnackbarMessage(msg)}
       />
 
-      <BottomSheet visible={reportOpen} title="İçerik Hatası Bildir" onClose={() => setReportOpen(false)}>
-        <View style={{ gap: SPACING.sm }}>
-          <Text variant="caption" tone="secondary">Bildiriminiz bu ders ve içerik sürümüyle ilişkilendirilir.</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs }}>
-            {CONTENT_REPORT_CATEGORIES.map((category) => (
-              <Chip
-                key={category}
-                label={{
-                  wrong_info: 'Yanlış bilgi', typo: 'Yazım hatası', video: 'Video', code: 'Kod örneği',
-                  quiz: 'Sınav sorusu', media: 'Görsel/materyal', other: 'Diğer',
-                }[category]}
-                selected={reportCategory === category}
-                onPress={() => setReportCategory(category)}
-              />
-            ))}
-          </View>
-          <TextField
-            label="Açıklama"
-            value={reportMessage}
-            onChangeText={setReportMessage}
-            multiline
-            maxLength={2000}
-            placeholder="Hatayı kısaca açıklayın"
-          />
-          {reportStatus ? <Text variant="caption" tone="secondary" accessibilityLiveRegion="polite">{reportStatus}</Text> : null}
-          <Button
-            label="Bildirimi Gönder"
-            variant="primary"
-            size="lg"
-            fullWidth
-            loading={reportBusy}
-            disabled={reportBusy || reportMessage.trim().length < 5 || !accountId}
-            onPress={() => void submitReport()}
-            testID="lesson-report-submit"
-          />
-        </View>
-      </BottomSheet>
+      <LessonReportPanel
+        visible={reportOpen}
+        onClose={() => setReportOpen(false)}
+        accountId={accountId}
+        courseId={detail?.course.id ?? courseId}
+        lessonId={lessonId}
+        appServices={appServices}
+      />
 
       <Snackbar
         visible={Boolean(snackbarMessage)}

@@ -133,7 +133,7 @@ export function CourseCard({
           accessibilityLabel={Platform.OS === 'web' ? undefined : title}
           style={styles.listMain}
         >
-          <View aria-hidden={Platform.OS === 'web' ? true : undefined} style={styles.listThumb}>
+          <View accessible={false} style={styles.listThumb}>
             <CourseCover aspectRatio={1} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} compact testID={`${coverTestID}-fallback`} />
             {showCoverImage && resolvedCoverUrl ? (
               <Animated.Image
@@ -237,7 +237,7 @@ export function CourseCard({
         accessibilityLabel={Platform.OS === 'web' ? undefined : title}
         style={styles.cardPressable}
       >
-        <View aria-hidden={Platform.OS === 'web' ? true : undefined} style={styles.coverWrap}>
+        <View accessible={false} style={styles.coverWrap}>
           <View style={styles.coverInner}>
             <CourseCover aspectRatio={16 / 9} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} testID={`${coverTestID}-fallback`} />
             {showCoverImage && resolvedCoverUrl ? (

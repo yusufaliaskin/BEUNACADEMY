@@ -99,7 +99,7 @@ export function ContinueCourseCard({
           },
         ]}
       >
-        <View aria-hidden={Platform.OS === 'web' ? true : undefined} style={styles.cover}>
+        <View accessible={false} style={styles.cover}>
           <CourseCover aspectRatio={1} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} compact />
           {showCoverImage && resolvedCoverUrl ? (
             <Animated.Image
@@ -108,6 +108,7 @@ export function ContinueCourseCard({
               resizeMode="cover"
               onLoad={coverFade.reveal}
               onError={() => { coverFade.hide(); setFailedCoverUrl(resolvedCoverUrl); }}
+              accessible={false}
             />
           ) : null}
         </View>
