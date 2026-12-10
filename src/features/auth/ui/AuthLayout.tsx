@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
 import { RADIUS, SPACING } from '@/design-system/tokens';
+import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import {
   BackButton,
   BrandLogo,
@@ -41,13 +42,14 @@ export function AuthLayout({
   backTestID,
   testID,
 }: AuthLayoutProps) {
+  const { isMediumOrLarger } = useWindowSizeClass();
   return (
     <SafeKeyboardContainer>
       <Screen
         scroll
         edges={['top', 'right', 'bottom', 'left']}
         maxWidth="auth"
-        contentStyle={styles.container}
+        contentStyle={[styles.container, isMediumOrLarger && styles.containerCentered]}
         testID={testID}
       >
         <View style={styles.header}>
@@ -110,6 +112,9 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.xxl,
     paddingBottom: SPACING.xxxl,
     gap: SPACING.xl,
+  },
+  containerCentered: {
+    justifyContent: 'center',
   },
   backOverlay: {
     position: 'absolute',

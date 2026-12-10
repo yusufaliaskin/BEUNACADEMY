@@ -331,7 +331,6 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
             label="Parola"
             accessibilityLabel="Parola"
             placeholder="En az 8 karakter"
-            helperText="En az 8 karakter"
             value={password}
             onChangeText={(value) => {
               setPassword(value);
