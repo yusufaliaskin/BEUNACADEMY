@@ -616,6 +616,18 @@ async function main() {
       "select public.api_start_lesson('does-not-exist')")),
       (error) => /LESSON_NOT_FOUND/.test(error.message));
     console.log('PASS 0050 api_start_lesson persists, is idempotent and guards completion');
+
+    // 0051: final_answer_options must have RLS enabled so 0015/0035 policies take
+    // effect (answer-key disclosure / tamper guard).
+    const rlsOn = (await db.query(
+      "select relrowsecurity from pg_class where oid = 'public.final_answer_options'::regclass"
+    )).rows[0].relrowsecurity;
+    assert.equal(rlsOn, true, 'final_answer_options RLS must be enabled');
+    const policyCount = (await db.query(
+      "select count(*)::int as c from pg_policies where schemaname='public' and tablename='final_answer_options'"
+    )).rows[0].c;
+    assert.ok(policyCount >= 1, 'final_answer_options must keep at least one policy');
+    console.log('PASS 0051 final_answer_options RLS enabled with policies');
   } finally { await db.close(); }
 }
 
