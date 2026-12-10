@@ -29,3 +29,4 @@ export {
 } from './usePresetMotions';
 export { useFadeInMotion } from './useFadeInMotion';
 export { AnimatedPresence, type AnimatedPresenceProps } from './AnimatedPresence';
+export { StaggeredListEntrance, type StaggeredListEntranceProps } from './StaggeredListEntrance';

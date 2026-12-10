@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Redirect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -129,8 +129,6 @@ export default function GlassLabScreen() {
 
   const lensTextColor = tintMode === 'dark' ? '#FFFFFF' : '#171A1C';
   const lensSubTextColor = tintMode === 'dark' ? '#CBD5E1' : '#334155';
-
-  if (!__DEV__) return <Redirect href="/(tabs)/home" />;
 
   return (
     <Screen scroll testID="glass-lab-screen">

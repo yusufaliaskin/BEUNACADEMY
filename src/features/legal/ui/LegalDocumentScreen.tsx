@@ -58,12 +58,12 @@ export function LegalDocumentScreen() {
             testID="legal-document-not-found"
           />
         </View>
-      ) : doc ? (
+      ) : (
         <Card style={styles.card}>
           <Text variant="caption" tone="secondary">Sürüm v{doc.version}</Text>
           <Text variant="body">{doc.content}</Text>
         </Card>
-      ) : null}
+      )}
     </Screen>
   );
 }

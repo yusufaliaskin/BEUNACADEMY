@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Redirect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { TR_STRINGS } from '@/localization';
 import { useTheme } from '@/providers/ThemeProvider';
 import { SPACING } from '@/design-system/tokens';
@@ -53,8 +53,6 @@ export default function DevGalleryScreen() {
       </Screen>
     );
   }
-
-  if (!__DEV__) return <Redirect href="/(tabs)/home" />;
 
   return (
     <Screen scroll>

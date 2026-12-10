@@ -35,7 +35,7 @@ import {
 import { ExploreSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 import { CourseCard } from '@/design-system/learning';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
-import { useContentRevealMotion } from '@/design-system/motion';
+import { useContentRevealMotion, StaggeredListEntrance } from '@/design-system/motion';
 import {
   buildBookmarkLookup,
   createUiOperationId,
@@ -417,7 +417,7 @@ export function ExploreScreen({
   );
 
   const renderGridItem = useCallback(
-    ({ item }: { item: (typeof gridData)[number] }) => {
+    ({ item, index }: { item: (typeof gridData)[number]; index: number }) => {
       if (isGridSpacerCell(item)) {
         return (
           <View
@@ -429,7 +429,7 @@ export function ExploreScreen({
         );
       }
       return (
-        <View style={numColumns > 1 ? styles.gridItem : undefined}>
+        <StaggeredListEntrance index={index} style={numColumns > 1 ? styles.gridItem : undefined}>
           <CourseCard
             courseId={item.id}
             variant={viewMode}
@@ -445,7 +445,7 @@ export function ExploreScreen({
             style={viewMode === 'list' ? styles.listCard : styles.gridCard}
             testID={`explore-course-${item.id}`}
           />
-        </View>
+        </StaggeredListEntrance>
       );
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
