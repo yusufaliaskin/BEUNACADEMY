@@ -312,7 +312,7 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
               }
             >
               <Card elevated style={styles.notice}>
-                <Text variant="sectionTitle">{question.prompt}</Text>
+                <Text variant="sectionTitle" style={styles.questionPrompt}>{question.prompt}</Text>
               </Card>
               {renderDynamicQuestion(
                 question,
@@ -395,6 +395,7 @@ const styles = StyleSheet.create({
   scrollRegion: { flex: 1, minHeight: 0, overflow: 'hidden' },
   notice: { gap: SPACING.sm },
   questionBlock: { gap: SPACING.md },
+  questionPrompt: { flexShrink: 1 },
   outcomeCard: { gap: SPACING.sm },
   statRow: { flexDirection: 'row', gap: SPACING.sm },
   stat: {

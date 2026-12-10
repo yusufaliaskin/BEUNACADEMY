@@ -428,6 +428,7 @@ export function ProfileScreen({
                 {row.map((metric) => (
                   <View
                     key={metric.key}
+                    accessibilityLabel={`${metric.label}: ${metric.value}`}
                     style={[
                       styles.summaryCell,
                       {

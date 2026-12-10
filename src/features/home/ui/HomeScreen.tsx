@@ -179,8 +179,10 @@ export function HomeScreen({
       return result.data;
     },
   });
-  const unreadNotificationCount =
-    notificationsQuery.data?.items.filter((item) => !item.read).length ?? 0;
+  const unreadNotificationCount = useMemo(
+    () => notificationsQuery.data?.items.filter((item) => !item.read).length ?? 0,
+    [notificationsQuery.data],
+  );
 
   const [snackbarMessage, setSnackbarMessage] = useState<string | null>(null);
 
@@ -203,7 +205,7 @@ export function HomeScreen({
 
   
 
-  const handleBookmarkPress = (course: Pick<PublicCatalogCourseSummary, 'id'>) => {
+  const handleBookmarkPress = useCallback((course: Pick<PublicCatalogCourseSummary, 'id'>) => {
     const existing = bookmarkLookup.get(course.id);
     const desiredState = !existing;
     setBookmarkMutation.mutate(
@@ -220,9 +222,9 @@ export function HomeScreen({
         },
       },
     );
-  };
+  }, [bookmarkLookup, setBookmarkMutation]);
 
-  const handleOpenEnrolled = (entry: (typeof enrolledEntries)[number]) => {
+  const handleOpenEnrolled = useCallback((entry: (typeof enrolledEntries)[number]) => {
     if (entry.progress.completedAt) {
       router.push(`/course/${entry.course.id}`);
       return;
@@ -232,7 +234,7 @@ export function HomeScreen({
       return;
     }
     router.push(`/course/${entry.course.id}`);
-  };
+  }, [router]);
 
   const handleContinue = () => {
     if (!continueLearning) return;
@@ -273,8 +275,7 @@ export function HomeScreen({
         testID={`home-enrolled-${item.course.id}`}
       />
     ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [continueCardWidth],
+    [continueCardWidth, handleOpenEnrolled],
   );
 
   const renderCategoryItem = useCallback(
@@ -308,8 +309,7 @@ export function HomeScreen({
         testID={`home-course-${item.id}`}
       />
     ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [canAccessPersonalData, personalAccountId, activePublicCatalogRepo, bookmarkLookup, featuredCardWidth, featuredCardMinHeight, router],
+    [canAccessPersonalData, personalAccountId, activePublicCatalogRepo, bookmarkLookup, featuredCardWidth, featuredCardMinHeight, router, handleBookmarkPress],
   );
 
   const contentReveal = useContentRevealMotion({ active: !isLoading });
@@ -350,6 +350,7 @@ export function HomeScreen({
               />
               <View
                 pointerEvents="none"
+                accessible={false}
                 style={[
                   styles.notificationDot,
                   { backgroundColor: colors.danger, borderColor: colors.canvas },
@@ -374,6 +375,7 @@ export function HomeScreen({
               {unreadNotificationCount > 0 ? (
                 <View
                   pointerEvents="none"
+                  accessible={false}
                   style={[
                     styles.notificationDot,
                     { backgroundColor: colors.danger, borderColor: colors.canvas },

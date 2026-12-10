@@ -452,7 +452,7 @@ export function QuizScreen({
                 <Badge label={`Soru ${safeIndex + 1}`} tone="neutral" />
                 <Badge label={`${currentQuestion.points} puan`} tone="accent" />
               </View>
-              <Text variant="sectionTitle">{currentQuestion.prompt}</Text>
+              <Text variant="sectionTitle" style={styles.questionPrompt}>{currentQuestion.prompt}</Text>
             </Card>
 
             {renderDynamicQuestion(
@@ -531,6 +531,9 @@ const styles = StyleSheet.create({
   },
   questionCard: {
     gap: SPACING.sm,
+  },
+  questionPrompt: {
+    flexShrink: 1,
   },
   introCard: {
     gap: SPACING.md,

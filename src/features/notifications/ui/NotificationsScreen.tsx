@@ -107,7 +107,7 @@ export function NotificationsScreen({
   };
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="notifications-screen">
+    <Screen scroll maxWidth="reading" contentStyle={styles.container} testID="notifications-screen">
       <Header
         title="Bildirimler"
         showBack

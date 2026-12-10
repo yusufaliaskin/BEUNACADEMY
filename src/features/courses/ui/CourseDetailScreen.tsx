@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Image, Pressable, Share, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
+import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import type { LessonSummary, UserId } from '@/contracts/models';
 import type { SupabaseBookmarkRepository } from '@/features/bookmarks/data/supabaseBookmarkRepository';
 import { useBookmarks, useSetBookmark } from '@/features/bookmarks/hooks/useBookmarks';
@@ -144,6 +145,7 @@ function AuthenticatedCourseDetailScreen({
 }: CourseDetailScreenProps) {
   const router = useRouter();
   const { colors } = useTheme();
+  const { isMediumOrLarger } = useWindowSizeClass();
   const { session } = useAuthGate();
   const { accountId, canAccessPersonalData, isOfflineCached } = usePersonalAccountScope(accountIdOverride);
 
@@ -432,130 +434,262 @@ function AuthenticatedCourseDetailScreen({
             />
           ) : null}
 
-          <Button
-            label={primaryCtaLabel}
-            onPress={handlePrimaryCta}
-            loading={enrollMutation.isPending}
-            disabled={Boolean(detail.enrollment && !detail.progress?.lastLessonId && !firstLessonId)}
-            fullWidth
-            size="lg"
-            testID="course-primary-cta"
-          />
+          {isMediumOrLarger ? (
+            <View>
+              <Button
+                label={primaryCtaLabel}
+                onPress={handlePrimaryCta}
+                loading={enrollMutation.isPending}
+                disabled={Boolean(detail.enrollment && !detail.progress?.lastLessonId && !firstLessonId)}
+                fullWidth
+                size="lg"
+                testID="course-primary-cta"
+              />
 
-          <Segment
-            options={[
-              { value: 'about', label: 'Hakkında' },
-              { value: 'curriculum', label: 'Müfredat' },
-            ]}
-            value={activeTab}
-            onChange={setActiveTab}
-            testID="course-detail-segment"
-          />
+              <Segment
+                options={[
+                  { value: 'about', label: 'Hakkında' },
+                  { value: 'curriculum', label: 'Müfredat' },
+                ]}
+                value={activeTab}
+                onChange={setActiveTab}
+                testID="course-detail-segment"
+              />
 
-          {activeTab === 'about' ? (
-            <View style={styles.tabContent}>
-              {detail.course.description ? (
-                <Card style={styles.sectionCard}>
-                  <Text variant="sectionTitle">Açıklama</Text>
-                  <Text variant="body" tone="secondary">
-                    {detail.course.description}
-                  </Text>
-                </Card>
-              ) : null}
+              <View style={styles.tabletTwoPane}>
+                <View style={styles.tabletLeftPane}>
+                  {detail.course.description ? (
+                    <Card style={styles.sectionCard}>
+                      <Text variant="sectionTitle">Açıklama</Text>
+                      <Text variant="body" tone="secondary">
+                        {detail.course.description}
+                      </Text>
+                    </Card>
+                  ) : null}
 
-              {detail.outcomes.length > 0 ? (
-                <Card style={styles.sectionCard}>
-                  <Text variant="sectionTitle">Kazanımlar</Text>
-                  <View style={styles.bulletList}>
-                    {detail.outcomes.map((item) => (
-                      <View key={item} style={styles.bulletRow}>
-                        <Icon name="checkmark-circle-outline" size={18} tone="success" />
-                        <Text variant="body" tone="secondary" style={styles.bulletText}>
-                          {item}
-                        </Text>
+                  {detail.outcomes.length > 0 ? (
+                    <Card style={styles.sectionCard}>
+                      <Text variant="sectionTitle">Kazanımlar</Text>
+                      <View style={styles.bulletList}>
+                        {detail.outcomes.map((item) => (
+                          <View key={item} style={styles.bulletRow}>
+                            <Icon name="checkmark-circle-outline" size={18} tone="success" />
+                            <Text variant="body" tone="secondary" style={styles.bulletText}>
+                              {item}
+                            </Text>
+                          </View>
+                        ))}
                       </View>
-                    ))}
-                  </View>
-                </Card>
-              ) : null}
+                    </Card>
+                  ) : null}
 
-              {detail.prerequisites.length > 0 ? (
-                <Card style={styles.sectionCard}>
-                  <Text variant="sectionTitle">Ön Koşullar</Text>
-                  <View style={styles.bulletList}>
-                    {detail.prerequisites.map((item) => (
-                      <View key={item} style={styles.bulletRow}>
-                        <Icon name="arrow-forward-circle-outline" size={18} color={colors.brand.primary} />
-                        <Text variant="body" tone="secondary" style={styles.bulletText}>
-                          {item}
-                        </Text>
+                  {detail.prerequisites.length > 0 ? (
+                    <Card style={styles.sectionCard}>
+                      <Text variant="sectionTitle">Ön Koşullar</Text>
+                      <View style={styles.bulletList}>
+                        {detail.prerequisites.map((item) => (
+                          <View key={item} style={styles.bulletRow}>
+                            <Icon name="arrow-forward-circle-outline" size={18} color={colors.brand.primary} />
+                            <Text variant="body" tone="secondary" style={styles.bulletText}>
+                              {item}
+                            </Text>
+                          </View>
+                        ))}
                       </View>
-                    ))}
-                  </View>
-                </Card>
-              ) : null}
+                    </Card>
+                  ) : null}
 
-              {detail.targetAudience ? (
-                <Card style={styles.sectionCard}>
-                  <Text variant="sectionTitle">Hedef Kitle</Text>
-                  <Text variant="body" tone="secondary">
-                    {detail.targetAudience}
-                  </Text>
-                </Card>
-              ) : null}
+                  {detail.targetAudience ? (
+                    <Card style={styles.sectionCard}>
+                      <Text variant="sectionTitle">Hedef Kitle</Text>
+                      <Text variant="body" tone="secondary">
+                        {detail.targetAudience}
+                      </Text>
+                    </Card>
+                  ) : null}
+                </View>
+
+                <View style={styles.tabletRightPane}>
+                  {detail.modules.length === 0 ? (
+                    <EmptyState
+                      title="Müfredat henüz eklenmedi"
+                      icon="list-outline"
+                      testID="course-empty-curriculum"
+                    />
+                  ) : (
+                    <>
+                      {detail.modules.map((mod, idx) => (
+                        <ModuleAccordion
+                          key={mod.id}
+                          index={idx + 1}
+                          module={mod}
+                          expanded={idx === 0 ? !toggledModuleIds.has(mod.id) : toggledModuleIds.has(mod.id)}
+                          onToggle={() => handleToggleModule(mod.id)}
+                          isEnrolled={Boolean(detail.enrollment)}
+                          completedLessonIds={detail.completedLessonIds}
+                          activeLessonId={detail.progress?.lastLessonId}
+                          onLessonPress={handleLessonPress}
+                          testID={`course-module-${mod.id}`}
+                        />
+                      ))}
+                      <Button
+                        label="Tam Müfredatı Gör"
+                        variant="secondary"
+                        fullWidth
+                        onPress={() => router.push(`/course/${detail.course.id}/curriculum`)}
+                        testID="course-view-curriculum-button"
+                      />
+                      <Button
+                        label="Mini Projeler"
+                        variant="secondary"
+                        fullWidth
+                        leadingIcon="hammer-outline"
+                        onPress={() => router.push(`/course/${detail.course.id}/projects`)}
+                        testID="course-view-projects-button"
+                      />
+                      {courseFinalQuery.data ? (
+                        <Button
+                          label="Final Değerlendirmesi"
+                          variant="secondary"
+                          fullWidth
+                          leadingIcon="trophy-outline"
+                          onPress={() => router.push(`/final/${detail.course.id}` as never)}
+                          testID="course-view-final-button"
+                        />
+                      ) : null}
+                    </>
+                  )}
+                </View>
+              </View>
             </View>
           ) : (
-            <View style={styles.tabContent}>
-              {detail.modules.length === 0 ? (
-                <EmptyState
-                  title="Müfredat henüz eklenmedi"
-                  icon="list-outline"
-                  testID="course-empty-curriculum"
-                />
-              ) : (
-                <>
-                  {detail.modules.map((mod, idx) => (
-                    <ModuleAccordion
-                      key={mod.id}
-                      index={idx + 1}
-                      module={mod}
-                      expanded={idx === 0 ? !toggledModuleIds.has(mod.id) : toggledModuleIds.has(mod.id)}
-                      onToggle={() => handleToggleModule(mod.id)}
-                      isEnrolled={Boolean(detail.enrollment)}
-                      completedLessonIds={detail.completedLessonIds}
-                      activeLessonId={detail.progress?.lastLessonId}
-                      onLessonPress={handleLessonPress}
-                      testID={`course-module-${mod.id}`}
-                    />
-                  ))}
-                  <Button
-                    label="Tam Müfredatı Gör"
-                    variant="secondary"
-                    fullWidth
-                    onPress={() => router.push(`/course/${detail.course.id}/curriculum`)}
-                    testID="course-view-curriculum-button"
-                  />
-                  <Button
-                    label="Mini Projeler"
-                    variant="secondary"
-                    fullWidth
-                    leadingIcon="hammer-outline"
-                    onPress={() => router.push(`/course/${detail.course.id}/projects`)}
-                    testID="course-view-projects-button"
-                  />
-                  {courseFinalQuery.data ? (
-                    <Button
-                      label="Final Değerlendirmesi"
-                      variant="secondary"
-                      fullWidth
-                      leadingIcon="trophy-outline"
-                      onPress={() => router.push(`/final/${detail.course.id}` as never)}
-                      testID="course-view-final-button"
-                    />
+            <>
+              <Button
+                label={primaryCtaLabel}
+                onPress={handlePrimaryCta}
+                loading={enrollMutation.isPending}
+                disabled={Boolean(detail.enrollment && !detail.progress?.lastLessonId && !firstLessonId)}
+                fullWidth
+                size="lg"
+                testID="course-primary-cta"
+              />
+
+              <Segment
+                options={[
+                  { value: 'about', label: 'Hakkında' },
+                  { value: 'curriculum', label: 'Müfredat' },
+                ]}
+                value={activeTab}
+                onChange={setActiveTab}
+                testID="course-detail-segment"
+              />
+
+              {activeTab === 'about' ? (
+                <View style={styles.tabContent}>
+                  {detail.course.description ? (
+                    <Card style={styles.sectionCard}>
+                      <Text variant="sectionTitle">Açıklama</Text>
+                      <Text variant="body" tone="secondary">
+                        {detail.course.description}
+                      </Text>
+                    </Card>
                   ) : null}
-                </>
+
+                  {detail.outcomes.length > 0 ? (
+                    <Card style={styles.sectionCard}>
+                      <Text variant="sectionTitle">Kazanımlar</Text>
+                      <View style={styles.bulletList}>
+                        {detail.outcomes.map((item) => (
+                          <View key={item} style={styles.bulletRow}>
+                            <Icon name="checkmark-circle-outline" size={18} tone="success" />
+                            <Text variant="body" tone="secondary" style={styles.bulletText}>
+                              {item}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    </Card>
+                  ) : null}
+
+                  {detail.prerequisites.length > 0 ? (
+                    <Card style={styles.sectionCard}>
+                      <Text variant="sectionTitle">Ön Koşullar</Text>
+                      <View style={styles.bulletList}>
+                        {detail.prerequisites.map((item) => (
+                          <View key={item} style={styles.bulletRow}>
+                            <Icon name="arrow-forward-circle-outline" size={18} color={colors.brand.primary} />
+                            <Text variant="body" tone="secondary" style={styles.bulletText}>
+                              {item}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    </Card>
+                  ) : null}
+
+                  {detail.targetAudience ? (
+                    <Card style={styles.sectionCard}>
+                      <Text variant="sectionTitle">Hedef Kitle</Text>
+                      <Text variant="body" tone="secondary">
+                        {detail.targetAudience}
+                      </Text>
+                    </Card>
+                  ) : null}
+                </View>
+              ) : (
+                <View style={styles.tabContent}>
+                  {detail.modules.length === 0 ? (
+                    <EmptyState
+                      title="Müfredat henüz eklenmedi"
+                      icon="list-outline"
+                      testID="course-empty-curriculum"
+                    />
+                  ) : (
+                    <>
+                      {detail.modules.map((mod, idx) => (
+                        <ModuleAccordion
+                          key={mod.id}
+                          index={idx + 1}
+                          module={mod}
+                          expanded={idx === 0 ? !toggledModuleIds.has(mod.id) : toggledModuleIds.has(mod.id)}
+                          onToggle={() => handleToggleModule(mod.id)}
+                          isEnrolled={Boolean(detail.enrollment)}
+                          completedLessonIds={detail.completedLessonIds}
+                          activeLessonId={detail.progress?.lastLessonId}
+                          onLessonPress={handleLessonPress}
+                          testID={`course-module-${mod.id}`}
+                        />
+                      ))}
+                      <Button
+                        label="Tam Müfredatı Gör"
+                        variant="secondary"
+                        fullWidth
+                        onPress={() => router.push(`/course/${detail.course.id}/curriculum`)}
+                        testID="course-view-curriculum-button"
+                      />
+                      <Button
+                        label="Mini Projeler"
+                        variant="secondary"
+                        fullWidth
+                        leadingIcon="hammer-outline"
+                        onPress={() => router.push(`/course/${detail.course.id}/projects`)}
+                        testID="course-view-projects-button"
+                      />
+                      {courseFinalQuery.data ? (
+                        <Button
+                          label="Final Değerlendirmesi"
+                          variant="secondary"
+                          fullWidth
+                          leadingIcon="trophy-outline"
+                          onPress={() => router.push(`/final/${detail.course.id}` as never)}
+                          testID="course-view-final-button"
+                        />
+                      ) : null}
+                    </>
+                  )}
+                </View>
               )}
-            </View>
+            </>
           )}
         </>
       )}
@@ -913,6 +1047,21 @@ const styles = StyleSheet.create({
   bulletText: {
     flex: 1,
     minWidth: 0,
+  },
+  tabletTwoPane: {
+    flexDirection: 'row',
+    gap: SPACING.xl,
+    alignItems: 'flex-start',
+  },
+  tabletLeftPane: {
+    flex: 1,
+    minWidth: 0,
+    gap: SPACING.md,
+  },
+  tabletRightPane: {
+    flex: 1,
+    minWidth: 0,
+    gap: SPACING.md,
   },
   publicCurriculum: {
     gap: SPACING.lg,

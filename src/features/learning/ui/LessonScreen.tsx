@@ -322,6 +322,15 @@ function LessonScreenContent({
     isPlaying: boolean;
   } | null>(null);
 
+  const handleMinimizeVideo = (state: { title: string; positionSeconds: number; isPlaying: boolean }) => {
+    setMiniPlayer({
+      visible: true,
+      title: state.title,
+      positionSeconds: state.positionSeconds,
+      isPlaying: state.isPlaying,
+    });
+  };
+
   const detail = lessonDetailOverride ?? detailQuery.data ?? null;
   useStudySessionTracker({ lessonId: lessonId ?? null, enabled: Boolean(accountId && detail) });
   const readingPreference = preferencesQuery.data?.readingTheme ?? 'system';
@@ -738,14 +747,7 @@ function LessonScreenContent({
                   initialVideoPlaybackRate={preferencesQuery.data?.defaultVideoSpeed ?? 1}
                   onCopyCode={onCopyCode}
                   onOpenQuiz={navigateToQuiz}
-                  onMinimizeVideo={(state) =>
-                    setMiniPlayer({
-                      visible: true,
-                      title: state.title,
-                      positionSeconds: state.positionSeconds,
-                      isPlaying: state.isPlaying,
-                    })
-                  }
+                  onMinimizeVideo={handleMinimizeVideo}
                 />
               );
               return HIGHLIGHTABLE_TYPES.has(block.type) ? (
@@ -753,6 +755,7 @@ function LessonScreenContent({
                   key={block.id}
                   onLongPress={() => void saveHighlight(block)}
                   delayLongPress={450}
+                  accessibilityRole="button"
                   accessibilityHint="İçeriği vurgulamak için uzun basın"
                 >
                   {renderer}

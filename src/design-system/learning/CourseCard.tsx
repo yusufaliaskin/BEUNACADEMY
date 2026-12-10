@@ -143,6 +143,7 @@ export function CourseCard({
                 resizeMode="cover"
                 onLoad={fadeInCover}
                 onError={() => { coverFade.hide(); setFailedCoverUrl(resolvedCoverUrl); }}
+                accessible={false}
               />
             ) : null}
           </View>
@@ -247,6 +248,7 @@ export function CourseCard({
                 resizeMode="cover"
                 onLoad={fadeInCover}
                 onError={() => { coverFade.hide(); setFailedCoverUrl(resolvedCoverUrl); }}
+                accessible={false}
               />
             ) : null}
           </View>

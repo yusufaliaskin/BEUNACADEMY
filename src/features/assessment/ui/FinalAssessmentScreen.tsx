@@ -469,7 +469,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
                     <Badge label={`${currentQuestion.points} puan`} tone="accent" />
                     {answered ? <Badge label="Yanıtlandı" tone="success" /> : <Badge label="Yanıt bekliyor" tone="warning" />}
                   </View>
-                  <Text variant="sectionTitle">{currentQuestion.prompt}</Text>
+                  <Text variant="sectionTitle" style={styles.questionPrompt}>{currentQuestion.prompt}</Text>
                   {renderDynamicQuestion(
                     currentQuestion,
                     answer,
@@ -689,6 +689,7 @@ const styles = StyleSheet.create({
   scrollRegion: { flex: 1, minHeight: 0, overflow: 'hidden' },
   stack: { gap: SPACING.md },
   cardStack: { gap: SPACING.md },
+  questionPrompt: { flexShrink: 1 },
   heroCard: { gap: SPACING.md },
   heroTitleBlock: { gap: SPACING.xs },
   disclaimerBox: {

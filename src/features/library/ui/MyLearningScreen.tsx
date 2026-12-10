@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
@@ -125,7 +125,7 @@ export function MyLearningScreen({
     ? scopedEntries.length > 0
     : isOffline || isOfflineCached || isOfflineError(coursesQuery.error));
 
-  const handleOpenEntry = (entry: MyLearningEntry) => {
+  const handleOpenEntry = useCallback((entry: MyLearningEntry) => {
     if (entry.progress.completedAt) {
       router.push({ pathname: '/course/[id]/completed', params: { id: entry.course.id } });
     } else if (entry.progress.lastLessonId) {
@@ -133,7 +133,38 @@ export function MyLearningScreen({
     } else {
       router.push(`/course/${entry.course.id}`);
     }
-  };
+  }, [router]);
+
+  const gridKeyExtractor = useCallback(
+    (item: (typeof gridData)[number]) => (item.kind === 'entry' ? item.entry.course.id : item.id),
+    [],
+  );
+
+  const renderGridItem = useCallback(
+    ({ item }: { item: (typeof gridData)[number] }) => {
+      if (item.kind === 'spacer') {
+        return <View style={styles.gridCell} />;
+      }
+      const entry = item.entry;
+      return (
+        <View style={numColumns > 1 ? styles.gridCell : undefined}>
+          <CourseCard
+            courseId={entry.course.id}
+            variant={numColumns > 1 ? 'grid' : 'list'}
+            title={entry.course.title}
+            categoryName={entry.lastLessonTitle ?? entry.course.category?.name}
+            coverUrl={entry.course.coverUrl}
+            lessonCount={entry.course.lessonCount}
+            estimatedMinutes={entry.course.estimatedMinutes}
+            progressPercent={entry.progress.percent}
+            onPress={() => handleOpenEntry(entry)}
+            testID={`my-learning-course-${entry.course.id}`}
+          />
+        </View>
+      );
+    },
+    [numColumns, handleOpenEntry],
+  );
 
   const contentReveal = useContentRevealMotion({ active: !isBootstrapping && !coursesQuery.isLoading });
 
@@ -228,34 +259,13 @@ export function MyLearningScreen({
           key={`my-learning-cols-${numColumns}`}
           data={gridData}
           numColumns={numColumns}
-          keyExtractor={(item) => (item.kind === 'entry' ? item.entry.course.id : item.id)}
+          keyExtractor={gridKeyExtractor}
           columnWrapperStyle={numColumns > 1 ? styles.columnRow : undefined}
           contentContainerStyle={[
             styles.listContent,
             { paddingBottom: scrollBottomPadding },
           ]}
-          renderItem={({ item }) => {
-            if (item.kind === 'spacer') {
-              return <View style={styles.gridCell} />;
-            }
-            const entry = item.entry;
-            return (
-              <View style={numColumns > 1 ? styles.gridCell : undefined}>
-                <CourseCard
-                  courseId={entry.course.id}
-                  variant={numColumns > 1 ? 'grid' : 'list'}
-                  title={entry.course.title}
-                  categoryName={entry.lastLessonTitle ?? entry.course.category?.name}
-                  coverUrl={entry.course.coverUrl}
-                  lessonCount={entry.course.lessonCount}
-                  estimatedMinutes={entry.course.estimatedMinutes}
-                  progressPercent={entry.progress.percent}
-                  onPress={() => handleOpenEntry(entry)}
-                  testID={`my-learning-course-${entry.course.id}`}
-                />
-              </View>
-            );
-          }}
+          renderItem={renderGridItem}
           ListEmptyComponent={
             coursesQuery.hasNextPage ? (
               <EmptyState
