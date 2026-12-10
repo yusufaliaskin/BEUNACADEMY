@@ -7,6 +7,10 @@ import { listPublishedLegalDocuments, type LegalDocument } from '../data/legalRe
 
 export function LegalDocumentScreen() {
   const router = useRouter();
+  const goBack = () => {
+    if (typeof router.canGoBack === 'function' && router.canGoBack()) router.back();
+    else router.replace('/');
+  };
   const { id } = useLocalSearchParams<{ id?: string }>();
   const [doc, setDoc] = useState<LegalDocument | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,9 +33,9 @@ export function LegalDocumentScreen() {
 
   return (
     <Screen scroll contentStyle={styles.container}>
-      <Header title={doc?.title ?? 'Yasal Belge'} showBack onBack={() => router.back()} />
+      <Header title={doc?.title ?? 'Yasal Belge'} showBack onBack={goBack} />
       {loading ? <Card style={styles.card}><Skeleton height={180} /></Card> : error ? (
-        <View style={styles.centered}><ErrorState message={error} onRetry={() => router.back()} /></View>
+        <View style={styles.centered}><ErrorState message={error} onRetry={goBack} /></View>
       ) : noPublishedDocuments ? (
         <View style={styles.centered}>
           <EmptyState
@@ -39,7 +43,7 @@ export function LegalDocumentScreen() {
             description="Kurumsal metinler üniversite tarafından onaylanıp yayımlandığında burada görünecek. Onaysız metin gösterilmez."
             icon="document-text-outline"
             actionLabel="Geri Dön"
-            onAction={() => router.back()}
+            onAction={goBack}
             testID="legal-no-documents"
           />
         </View>
@@ -50,7 +54,7 @@ export function LegalDocumentScreen() {
             description="Bağlantı eski olabilir veya belge yayından kaldırılmış olabilir."
             icon="search-outline"
             actionLabel="Geri Dön"
-            onAction={() => router.back()}
+            onAction={goBack}
             testID="legal-document-not-found"
           />
         </View>
