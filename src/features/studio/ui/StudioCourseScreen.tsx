@@ -488,7 +488,7 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
           <Card style={styles.card} testID="studio-course-policy">
             <StudioSectionHeader
               title="Tamamlanma Politikası"
-              subtitle="Kursu tamamlamak için öğrencilerin sağlaması gereken koşullar"
+              subtitle="Kursu tamamlamak için gereken koşullar"
             />
             <Switch
               label="Mini projeler tamamlanmadan kurs bitmesin"
@@ -916,7 +916,7 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
       <Dialog
         visible={archiveConfirmVisible}
         title="Eğitimi Arşivle"
-        message={`"${course.title}" katalogdan kaldırılacak. Öğrenci ilerleme kayıtları saklanacak.`}
+        message={`"${course.title}" katalogdan kaldırılacak. Kullanıcı ilerleme kayıtları saklanacak.`}
         confirmLabel="Arşivle"
         destructive
         onConfirm={() => {

@@ -13,7 +13,7 @@ import type { Database } from '@/data/supabase/database.types';
 import { SupabaseAssessmentExtrasRepository } from '@/features/assessment/data/supabaseAssessmentExtrasRepository';
 import { SupabaseQuizHistoryRepository } from '@/features/assessment/data/supabaseQuizHistoryRepository';
 import {
-  createMemoryQuizDraftPort,
+  createPersistentQuizDraftPort,
   SupabaseAssessmentRepository,
   type QuizDraftPort,
 } from '@/features/assessment/data/supabaseAssessmentRepository';
@@ -213,7 +213,7 @@ export function createAppServices(options: CreateAppServicesOptions = {}): AppSe
   const contentReports = new SupabaseContentReportsRepository({ client: options.client });
   const quizHistory = new SupabaseQuizHistoryRepository({ client: options.client, accountScope });
 
-  const draftPort: QuizDraftPort = createMemoryQuizDraftPort();
+  const draftPort: QuizDraftPort = createPersistentQuizDraftPort();
   const assessment = new SupabaseAssessmentRepository({
     client: options.client,
     accountScope,

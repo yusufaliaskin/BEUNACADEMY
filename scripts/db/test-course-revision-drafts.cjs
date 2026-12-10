@@ -7,11 +7,16 @@ const root = path.resolve(__dirname, '../..');
 const migrationDir = path.join(root, 'supabase', 'migrations');
 const sharedDir = process.env.BEUN_SHARED_MIGRATIONS || path.resolve(root, '../BEUN Academy Web/supabase/migrations');
 const sharedFiles = fs.readdirSync(sharedDir).filter((name) => /^\d{12}_.*\.sql$/.test(name)).sort();
-const appFiles = fs.readdirSync(migrationDir).filter((name) => /^00(?:1[2-9]|2\d|3[0-5]|3[7-9]|4[0-5])_.*\.sql$/.test(name)).sort();
+const appFiles = fs.readdirSync(migrationDir).filter((name) => /^00(?:1[2-9]|2\d|3[0-5]|3[7-9]|4[0-9]|5[0-9])_.*\.sql$/.test(name)).sort();
 const fixtureFile = path.join(root, 'supabase', 'tests', 'role-and-content-fixtures.sql');
 const admin = '00000000-0000-4000-8000-000000000001';
 const learner = '00000000-0000-4000-8000-000000000002';
 const instructor = '00000000-0000-4000-8000-000000000003';
+const revisionAuthors = [
+  '00000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000000005',
+  '00000000-0000-4000-8000-000000000006','00000000-0000-4000-8000-000000000007',
+  '00000000-0000-4000-8000-000000000008','00000000-0000-4000-8000-000000000009',
+];
 
 async function apply(db, files, dir) {
   for (const file of files) {
@@ -30,6 +35,30 @@ async function asAccount(db, accountId, callback) {
 
 const asAdmin = (db, callback) => asAccount(db, admin, callback);
 const asInstructor = (db, callback) => asAccount(db, instructor, callback);
+
+async function approvedRevision(db, editSnapshot, authorId) {
+  let revision = await asAccount(db, authorId, async (tx) => (await tx.query(
+    "select public.api_get_or_create_course_revision_draft('revision-course') as dto")).rows[0].dto);
+  editSnapshot(revision.snapshot);
+  revision = await asAccount(db, authorId, async (tx) => (await tx.query(
+    'select public.api_save_course_revision_draft($1,$2,$3,$4::jsonb) as dto',
+    ['revision-course',revision.revision,revision.updatedAt,JSON.stringify(revision.snapshot)])).rows[0].dto);
+  let flow = await asAccount(db, authorId, async (tx) => (await tx.query(
+    'select public.api_submit_course_revision_draft($1,$2,$3) as dto',
+    ['revision-course',revision.revision,revision.updatedAt])).rows[0].dto);
+  flow = await asAdmin(db, async (tx) => (await tx.query(
+    "select public.api_review_course_revision($1,$2,'approve',null,$3) as dto",
+    ['revision-course',revision.revision,flow.updatedAt])).rows[0].dto);
+  return { revision, flow };
+}
+
+async function assertRemovalRejected(db, editSnapshot, codeText, authorId) {
+  const { revision, flow } = await approvedRevision(db, editSnapshot, authorId);
+  await assert.rejects(asAdmin(db, (tx) => tx.query(
+    'select public.api_publish_course_revision($1,$2,$3)',
+    ['revision-course',revision.revision,flow.updatedAt])),
+    (error) => error.code === '22023' && error.message.includes(codeText));
+}
 
 async function main() {
   const db = new PGlite();
@@ -60,9 +89,14 @@ async function main() {
     await db.query("insert into auth.users(id,email,email_confirmed_at,encrypted_password) values ($1,'admin@example.test',now(),'fixture')", [admin]);
     await db.query("insert into auth.users(id,email,email_confirmed_at,encrypted_password) values ($1,'learner@example.test',now(),'fixture')", [learner]);
     await db.query("insert into auth.users(id,email,email_confirmed_at,encrypted_password) values ($1,'instructor@example.test',now(),'fixture')", [instructor]);
+    for (const [index, id] of revisionAuthors.entries()) {
+      await db.query('insert into auth.users(id,email,email_confirmed_at,encrypted_password) values ($1,$2,now(),\'fixture\')',
+        [id,`revision-author-${index+1}@example.test`]);
+    }
     await db.exec(`ALTER TABLE public.profiles DISABLE TRIGGER USER`);
     await db.query("update public.profiles set role='admin' where id=$1", [admin]);
     await db.query("update public.profiles set role='instructor' where id=$1", [instructor]);
+    await db.query("update public.profiles set role='admin' where id=any($1::uuid[])", [revisionAuthors]);
     await db.exec(`ALTER TABLE public.profiles ENABLE TRIGGER USER`);
     await asAdmin(db, (tx) => tx.exec(`
       INSERT INTO public.categories(id,slug,name) VALUES ('revision-category','revision-category','Revision');
@@ -96,11 +130,56 @@ async function main() {
     `);
     await db.query("insert into public.enrollments(profile_id,course_id) values ($1,'revision-course')", [learner]);
     await db.query("select set_config('request.jwt.claim.sub',$1,false),set_config('request.jwt.claim.role','authenticated',false)",[admin]);
-    await apply(db, appFiles.filter((name) => /^00(?:3[7-9]|4[0-5])_/.test(name)), migrationDir);
+    await apply(db, appFiles.filter((name) => /^00(?:3[7-9]|4[0-9]|5[0-9])_/.test(name)), migrationDir);
     await db.query("select set_config('request.jwt.claim.sub','',false),set_config('request.jwt.claim.role','',false)");
     await db.exec(fs.readFileSync(path.join(root,'supabase/tests/0041_revision_drafts.sql'),'utf8'));
     await db.exec(fs.readFileSync(path.join(root,'supabase/tests/0044_publish_revision.sql'),'utf8'));
     await db.exec(fs.readFileSync(path.join(root,'supabase/tests/0045_publication_contract.sql'),'utf8'));
+
+    // Published curricula cannot be changed through direct lesson inserts or moves.
+    await asAdmin(db, (tx) => tx.exec(`
+      INSERT INTO public.courses(id,slug,category_id,title)
+        VALUES ('guard-draft','guard-draft','revision-category','Guard draft');
+      INSERT INTO public.course_modules(id,course_id,name)
+        VALUES ('guard-module','guard-draft','Draft module');
+      INSERT INTO public.lessons(id,module_id,title,type)
+        VALUES ('guard-lesson','guard-module','Draft lesson','reading');
+    `));
+    await assert.rejects(asAdmin(db, (tx) => tx.exec(`
+      INSERT INTO public.lessons(id,module_id,title,type)
+        VALUES ('guard-published-insert','revision-module','Forbidden','reading')
+    `)), (error) => error.code === '55000' && /course_content_frozen/.test(error.message));
+    await assert.rejects(asAdmin(db, (tx) => tx.exec(`
+      UPDATE public.lessons SET module_id='revision-module' WHERE id='guard-lesson'
+    `)), (error) => error.code === '22023' && /curriculum_parent_immutable/.test(error.message));
+    assert.equal((await db.query("select module_id from public.lessons where id='guard-lesson'")).rows[0].module_id, 'guard-module');
+    console.log('PASS lesson insert and move respect published curriculum freeze');
+
+    // Unreferenced draft content remains removable at each curriculum level.
+    for (const level of ['lesson', 'module', 'course']) {
+      const id = `cascade-${level}`;
+      await asAdmin(db, (tx) => tx.exec(`
+        INSERT INTO public.courses(id,slug,category_id,title)
+          VALUES ('${id}','${id}','revision-category','Cascade draft');
+        INSERT INTO public.course_modules(id,course_id,name)
+          VALUES ('${id}-module','${id}','Module');
+        INSERT INTO public.lessons(id,module_id,title,type)
+          VALUES ('${id}-lesson','${id}-module','Lesson','reading');
+        INSERT INTO public.lesson_blocks(id,lesson_id,type,position,payload_json)
+          VALUES ('${id}-block','${id}-lesson','markdown',1,'{"text":"Draft"}');
+        INSERT INTO public.lesson_assets(lesson_id,kind,uri)
+          VALUES ('${id}-lesson','file','https://example.test/asset');
+      `));
+      const target = level === 'lesson' ? ['lessons', `${id}-lesson`]
+        : level === 'module' ? ['course_modules', `${id}-module`] : ['courses', id];
+      await asAdmin(db, (tx) => tx.query(`delete from public.${target[0]} where id=$1`, [target[1]]));
+      const remaining = await db.query(`select
+        (select count(*)::int from public.lessons where id=$1) as lessons,
+        (select count(*)::int from public.lesson_blocks where lesson_id=$1) as blocks,
+        (select count(*)::int from public.lesson_assets where lesson_id=$1) as assets`, [`${id}-lesson`]);
+      assert.deepEqual(remaining.rows[0], { lessons: 0, blocks: 0, assets: 0 });
+    }
+    console.log('PASS draft lesson, module and course deletion cascades');
 
     await asAdmin(db, async (tx) => {
       await tx.exec(`INSERT INTO public.courses(id,slug,category_id,title)
@@ -116,8 +195,78 @@ async function main() {
     )), { code: '42501' });
     console.log('PASS draft cover insertion and published cover protection');
 
+    // Simulate pre-existing malformed legacy aliases without permitting new ones.
+    const legacyBad = 'courses/revision-course/revision-lesson/legacy-bad.mp4';
+    const legacyOther = 'courses/revision-course/revision-lesson/legacy-other.mp4';
+    const legacyGood = 'courses/revision-course/revision-lesson/legacy-good.mp4';
+    const unrelated = 'courses/revision-course/revision-lesson/unrelated.mp4';
+    for (const name of [legacyBad, legacyOther, legacyGood, unrelated]) {
+      await db.query("insert into storage.objects(bucket_id,name) values ('course-media',$1)", [name]);
+    }
+    await db.exec('ALTER TABLE public.lesson_blocks DISABLE TRIGGER USER');
+    await db.query(`insert into public.lesson_blocks(id,lesson_id,type,position,payload_json) values
+      ('legacy-conflict','revision-lesson','video',2,jsonb_build_object('uri','storage://course-media/' || $1::text,'url','storage://course-media/' || $2::text)),
+      ('legacy-valid','revision-lesson','video',3,jsonb_build_object('uri','storage://course-media/' || $3::text))`,
+    [legacyBad,legacyOther,legacyGood]);
+    await db.exec('ALTER TABLE public.lesson_blocks ENABLE TRIGGER USER');
+    await assert.rejects(db.transaction(async (tx) => {
+      await tx.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claim.role','authenticated',true)", [instructor]);
+      const captured = (await tx.query("select public.api_get_or_create_course_revision_draft('revision-course') as dto")).rows[0].dto;
+      const pinned = await tx.query(`select count(*)::int as n from app_private.revision_media_refs mr
+        join public.course_revisions r on r.id=mr.revision_id
+        join storage.objects o on o.id=mr.object_id
+        where r.course_id='revision-course' and r.revision=$1 and o.name=any($2::text[])`,
+      [captured.revision,[legacyBad,legacyOther,legacyGood]]);
+      assert.equal(pinned.rows[0].n, 3);
+      throw new Error('rollback captured legacy fixture');
+    }), /rollback captured legacy fixture/);
+    const legacyAccess = await asAccount(db, learner, (tx) => tx.query(
+      'select public.can_access_course_media($1,false) as bad, public.can_access_course_media($2,false) as good',
+      [legacyBad,legacyGood]));
+    assert.deepEqual(legacyAccess.rows[0], { bad: false, good: true });
+    assert.equal((await db.query("delete from storage.objects where name=$1 returning id", [unrelated])).rows.length, 1);
+    await assert.rejects(db.query('delete from storage.objects where name=$1', [legacyOther]),
+      (error) => error.code === '55000' && /course_media_in_use/.test(error.message));
+    await db.exec('ALTER TABLE public.lesson_blocks DISABLE TRIGGER USER');
+    await db.exec("delete from public.lesson_blocks where id in ('legacy-conflict','legacy-valid')");
+    await db.exec('ALTER TABLE public.lesson_blocks ENABLE TRIGGER USER');
+    await db.query('delete from storage.objects where name=any($1::text[])', [[legacyBad,legacyOther,legacyGood]]);
+    console.log('PASS unrelated legacy conflicts do not block media access or cleanup');
+
     let draft = await asInstructor(db, async (tx) => (await tx.query(
       "select public.api_get_or_create_course_revision_draft('revision-course') as dto")).rows[0].dto);
+    const draftVideoPath = 'courses/revision-course/draft-video-lesson/video.mp4';
+    const putDraftVideo = () => asInstructor(db, (tx) => tx.query(
+      "insert into storage.objects(bucket_id,name) values ('course-media',$1)", [draftVideoPath]));
+    await assert.rejects(putDraftVideo(), { code: '42501' });
+    draft.snapshot.lessons.push({ id: 'draft-video-lesson', module_id: 'revision-module', title: 'Draft video', type: 'video' });
+    draft = await asInstructor(db, async (tx) => (await tx.query(
+      'select public.api_save_course_revision_draft($1,$2,$3,$4::jsonb) as dto',
+      ['revision-course',draft.revision,draft.updatedAt,JSON.stringify(draft.snapshot)])).rows[0].dto);
+    await putDraftVideo();
+    assert.equal((await asAccount(db, learner, (tx) => tx.query(
+      "select id from storage.objects where bucket_id='course-media' and name=$1", [draftVideoPath]))).rows.length, 0);
+    draft.snapshot.blocks.push({ id: 'draft-video-block', lesson_id: 'draft-video-lesson', type: 'video', position: 1,
+      payload_json: { uri: `storage://course-media/${draftVideoPath}` } });
+    draft = await asInstructor(db, async (tx) => (await tx.query(
+      'select public.api_save_course_revision_draft($1,$2,$3,$4::jsonb) as dto',
+      ['revision-course',draft.revision,draft.updatedAt,JSON.stringify(draft.snapshot)])).rows[0].dto);
+    assert.equal((await asInstructor(db, (tx) => tx.query(
+      "delete from storage.objects where bucket_id='course-media' and name=$1 returning id", [draftVideoPath]))).rows.length, 0);
+    const conflicting = structuredClone(draft.snapshot);
+    conflicting.blocks.find((block) => block.id === 'draft-video-block').payload_json.url = 'https://example.test/other.mp4';
+    await assert.rejects(asInstructor(db, (tx) => tx.query(
+      'select public.api_save_course_revision_draft($1,$2,$3,$4::jsonb)',
+      ['revision-course',draft.revision,draft.updatedAt,JSON.stringify(conflicting)])),
+      (error) => error.code === '22023' && /course_media_conflicting_uri/.test(error.message));
+    draft.snapshot.blocks = draft.snapshot.blocks.filter((block) => block.id !== 'draft-video-block');
+    draft.snapshot.lessons = draft.snapshot.lessons.filter((lesson) => lesson.id !== 'draft-video-lesson');
+    draft = await asInstructor(db, async (tx) => (await tx.query(
+      'select public.api_save_course_revision_draft($1,$2,$3,$4::jsonb) as dto',
+      ['revision-course',draft.revision,draft.updatedAt,JSON.stringify(draft.snapshot)])).rows[0].dto);
+    // Cleanup as the owner after dropping the saved draft reference.
+    await db.query("delete from storage.objects where bucket_id='course-media' and name=$1", [draftVideoPath]);
+    console.log('PASS draft video authorization, private legacy URI and reference protection');
     await assert.rejects(() => asAccount(db, learner, (tx) => tx.query(
       'select public.api_get_course_revision($1,$2)', ['revision-course',draft.revision],
     )), { code: '42501' });
@@ -222,6 +371,13 @@ async function main() {
       topology = (await tx.query(
         'select public.api_save_course_revision_draft($1,$2,$3,$4::jsonb) as dto',
         ['revision-course',topology.revision,topology.updatedAt,JSON.stringify(snap)])).rows[0].dto;
+      const publishedVideoPath = 'courses/revision-course/revision-lesson-2/published-video.mp4';
+      await tx.query("insert into storage.objects(bucket_id,name) values ('course-media',$1)", [publishedVideoPath]);
+      topology.snapshot.blocks.push({ id: 'revision-video-2', lesson_id: 'revision-lesson-2', type: 'video', position: 2,
+        payload_json: { uri: `storage://course-media/${publishedVideoPath}` } });
+      topology = (await tx.query(
+        'select public.api_save_course_revision_draft($1,$2,$3,$4::jsonb) as dto',
+        ['revision-course',topology.revision,topology.updatedAt,JSON.stringify(topology.snapshot)])).rows[0].dto;
       let flow = (await tx.query(
         'select public.api_submit_course_revision_draft($1,$2,$3) as dto',
         ['revision-course',topology.revision,topology.updatedAt])).rows[0].dto;
@@ -232,6 +388,8 @@ async function main() {
         'select public.api_publish_course_revision($1,$2,$3) as dto',
         ['revision-course',topology.revision,flow.updatedAt])).rows[0].dto;
       assert.equal(publishedTopology.status, 'published');
+      assert.equal((await tx.query("select payload_json->>'uri' as uri from public.lesson_blocks where id='revision-video-2'")).rows[0].uri,
+        `storage://course-media/${publishedVideoPath}`);
       const topologyRows = await tx.query(`
         select (select count(*) from public.course_modules where course_id='revision-course') as modules,
           (select count(*) from public.lessons l join public.course_modules m on m.id=l.module_id
@@ -252,6 +410,68 @@ async function main() {
       assert.ok((await tx.query("select 1 from public.lessons where id='revision-lesson'")).rows.length === 1);
     });
     console.log('PASS full revision topology: added module/lesson/quiz/final/project published atomically');
+
+    const assessmentGuards = await db.query(`select tgname from pg_trigger
+      where not tgisinternal and tgname = any($1::text[])`, [[
+      'trg_revision_quiz_references','trg_revision_question_references','trg_revision_final_references',
+      'trg_revision_final_question_references','trg_revision_project_references',
+    ]]);
+    assert.equal(assessmentGuards.rows.length, 5, 'all assessment/project delete-time guards are installed');
+
+    // Assessment and project history must survive the corresponding removals.
+    await db.query(`insert into public.quiz_attempts(profile_id,quiz_id,lesson_id,client_attempt_id)
+      values ($1,'revision-quiz','revision-lesson-2','revision-protected-quiz')`, [learner]);
+    const attempt = (await db.query("select id from public.quiz_attempts where client_attempt_id='revision-protected-quiz'")).rows[0];
+    await assertRemovalRejected(db, (snapshot) => {
+      snapshot.quizzes = snapshot.quizzes.filter((row) => row.id !== 'revision-quiz');
+      snapshot.questions = snapshot.questions.filter((row) => row.quiz_id !== 'revision-quiz');
+      snapshot.options = snapshot.options.filter((row) => row.question_id !== 'revision-question');
+    }, 'revision_removes_learner_data', revisionAuthors[0]);
+    assert.equal((await db.query("select count(*)::int as n from public.quiz_attempts where id=$1", [attempt.id])).rows[0].n, 1);
+
+    await db.query(`insert into public.quiz_answers(attempt_id,question_id,response_json)
+      values ($1,'revision-question','{"selected":"revision-option-a"}')`, [attempt.id]);
+    await assertRemovalRejected(db, (snapshot) => {
+      snapshot.questions = snapshot.questions.filter((row) => row.id !== 'revision-question');
+      snapshot.options = snapshot.options.filter((row) => row.question_id !== 'revision-question');
+    }, 'revision_removes_learner_data', revisionAuthors[1]);
+    assert.equal((await db.query("select count(*)::int as n from public.quiz_answers where attempt_id=$1", [attempt.id])).rows[0].n, 1);
+    await db.query("delete from public.quiz_attempts where id=$1", [attempt.id]);
+    console.log('PASS quiz attempts and answers block assessment removal');
+
+    await db.query(`insert into public.final_attempts(profile_id,course_id,final_id,client_attempt_id)
+      values ($1,'revision-course','revision-final','revision-protected-final')`, [learner]);
+    const finalAttempt = (await db.query("select id from public.final_attempts where client_attempt_id='revision-protected-final'")).rows[0];
+    await assertRemovalRejected(db, (snapshot) => {
+      snapshot.finals = []; snapshot.finalQuestions = []; snapshot.finalOptions = [];
+    }, 'revision_removes_learner_data', revisionAuthors[2]);
+    assert.equal((await db.query("select count(*)::int as n from public.final_attempts where id=$1", [finalAttempt.id])).rows[0].n, 1);
+
+    await db.query(`insert into public.final_answers(attempt_id,question_id,response_json)
+      values ($1,'revision-final-question','{"selected":"revision-final-option-a"}')`, [finalAttempt.id]);
+    await assertRemovalRejected(db, (snapshot) => {
+      snapshot.finalQuestions = []; snapshot.finalOptions = [];
+    }, 'revision_removes_learner_data', revisionAuthors[3]);
+    assert.equal((await db.query("select count(*)::int as n from public.final_answers where attempt_id=$1", [finalAttempt.id])).rows[0].n, 1);
+    await db.query("delete from public.final_attempts where id=$1", [finalAttempt.id]);
+    console.log('PASS final attempts and answers block final assessment removal');
+
+    await db.query(`insert into public.mini_project_progress(profile_id,project_id,checked_indexes)
+      values ($1,'revision-project',ARRAY[0])`, [learner]);
+    await assertRemovalRejected(db, (snapshot) => { snapshot.projects = []; },
+      'revision_removes_learner_data', revisionAuthors[4]);
+    assert.equal((await db.query("select count(*)::int as n from public.mini_project_progress where project_id='revision-project'")).rows[0].n, 1);
+    await db.query("delete from public.mini_project_progress where profile_id=$1 and project_id='revision-project'", [learner]);
+    console.log('PASS project progress blocks project removal');
+
+    const cleanRemoval = await approvedRevision(db, (snapshot) => {
+      snapshot.finals = []; snapshot.finalQuestions = []; snapshot.finalOptions = []; snapshot.projects = [];
+    }, revisionAuthors[5]);
+    await asAdmin(db, (tx) => tx.query('select public.api_publish_course_revision($1,$2,$3)',
+      ['revision-course',cleanRemoval.revision.revision,cleanRemoval.flow.updatedAt]));
+    assert.equal((await db.query("select count(*)::int as n from public.course_finals where course_id='revision-course'")).rows[0].n, 0);
+    assert.equal((await db.query("select count(*)::int as n from public.mini_projects where course_id='revision-course'")).rows[0].n, 0);
+    console.log('PASS unreferenced final and project removals remain publishable');
 
     // Learner data freezes destructive removals and the failed publish rolls back.
     await db.query("insert into public.lesson_progress(profile_id,lesson_id,course_id,status) values ($1,'revision-lesson-2','revision-course','completed')", [learner]);
@@ -282,6 +502,24 @@ async function main() {
     console.log('PASS learner progress freezes lesson removal and failed publish rolls back');
 
     await db.query("delete from public.lesson_progress where lesson_id='revision-lesson-2' and profile_id=$1", [learner]);
+    // Each learner reference independently blocks publication and remains intact.
+    for (const [table, insert] of [
+      ['lesson_highlights', `INSERT INTO public.lesson_highlights(profile_id,lesson_id,block_id,snippet)
+        VALUES ('${learner}','revision-lesson-2','revision-block-2','Learner highlight')`],
+      ['study_sessions', `INSERT INTO public.study_sessions(profile_id,lesson_id,minutes,operation_id)
+        VALUES ('${learner}','revision-lesson-2',5,'revision-session')`],
+    ]) {
+      await db.exec(insert);
+      await assert.rejects(asAdmin(db, (tx) => tx.query(
+        'select public.api_publish_course_revision($1,$2,$3)',
+        ['revision-course',guarded.revision,guardedFlow.updatedAt])),
+        (error) => error.code === '22023' && /revision_removes_learner_data/.test(error.message));
+      assert.equal((await db.query(`select count(*)::int as n from public.${table} where lesson_id='revision-lesson-2'`)).rows[0].n, 1);
+      assert.equal((await db.query("select draft_state from public.course_revisions where course_id='revision-course' and revision=$1", [guarded.revision])).rows[0].draft_state, 'approved');
+      await db.exec(`delete from public.${table} where lesson_id='revision-lesson-2'`);
+    }
+    console.log('PASS highlights and study sessions independently block lesson removal');
+
     const removed = await asAdmin(db, async (tx) => (await tx.query(
       'select public.api_publish_course_revision($1,$2,$3) as dto',
       ['revision-course',guarded.revision,guardedFlow.updatedAt])).rows[0].dto);
@@ -345,6 +583,39 @@ async function main() {
       (error) => error.code === '22023' && /invalid_revision_snapshot/.test(error.message));
     assert.equal((await db.query("select module_id from public.lessons where id='other-lesson'")).rows[0].module_id, 'other-module');
     console.log('PASS foreign lesson identity is rejected');
+
+    // 0049: learning_paths gains the columns the mobile repository selects, and
+    // learning_path_courses exposes path_id instead of learning_path_id.
+    const pathCols = (await db.query(
+      "select column_name from information_schema.columns where table_schema='public' and table_name='learning_paths'"
+    )).rows.map((row) => row.column_name);
+    for (const required of ['subtitle', 'level', 'position', 'estimated_minutes', 'purpose', 'audience', 'prerequisites_json', 'skills_json', 'next_steps']) {
+      assert.ok(pathCols.includes(required), `learning_paths missing ${required}`);
+    }
+    const linkCols = (await db.query(
+      "select column_name from information_schema.columns where table_schema='public' and table_name='learning_path_courses'"
+    )).rows.map((row) => row.column_name);
+    assert.ok(linkCols.includes('path_id'), 'learning_path_courses missing path_id');
+    assert.ok(!linkCols.includes('learning_path_id'), 'learning_path_courses still has learning_path_id');
+    console.log('PASS 0049 reconciles learning_paths and path_id');
+
+    // 0050: api_start_lesson persists in_progress, is idempotent and never downgrades completed.
+    const firstStart = (await asAccount(db, learner, async (tx) => (await tx.query(
+      "select public.api_start_lesson('revision-lesson') as dto")).rows[0].dto));
+    assert.equal(firstStart.status, 'in_progress');
+    assert.ok(firstStart.startedAt, 'started_at must be set');
+    const startedAt = firstStart.startedAt;
+    const secondStart = (await asAccount(db, learner, async (tx) => (await tx.query(
+      "select public.api_start_lesson('revision-lesson') as dto")).rows[0].dto));
+    assert.equal(secondStart.startedAt, startedAt, 'repeat start must not move started_at');
+    await db.query("update public.lesson_progress set status='completed', completed_at=now() where profile_id=$1 and lesson_id='revision-lesson'", [learner]);
+    const afterComplete = (await asAccount(db, learner, async (tx) => (await tx.query(
+      "select public.api_start_lesson('revision-lesson') as dto")).rows[0].dto));
+    assert.equal(afterComplete.status, 'completed', 'start must not downgrade completed');
+    await assert.rejects(asAccount(db, learner, (tx) => tx.query(
+      "select public.api_start_lesson('does-not-exist')")),
+      (error) => /LESSON_NOT_FOUND/.test(error.message));
+    console.log('PASS 0050 api_start_lesson persists, is idempotent and guards completion');
   } finally { await db.close(); }
 }
 

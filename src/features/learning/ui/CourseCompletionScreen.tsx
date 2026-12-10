@@ -57,7 +57,7 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
     return (
       <Screen maxWidth="reading" testID="course-completion-screen">
         <Header title="Kurs Tamamlanması" centerTitle showBack onBack={() => router.back()} />
-        <ErrorState message="Kurs tamamlanmasını görmek için öğrenci oturumu gerekli." />
+        <ErrorState message="Kurs tamamlanmasını görmek için oturum açmanız gerekli." />
       </Screen>
     );
   }

@@ -12,6 +12,8 @@ import { YouTubePlayer } from '@/features/media/ui/YouTubePlayer';
 import { resolveYouTubeVideoId, sanitizeMediaUri } from '@/features/learning/domain/lessonContent';
 import { Button, Progress, Text } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
+import { defaultAccountScopeManager } from '@/services/auth/accountScope';
+import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 
 export interface LessonVideoFieldProps {
   readonly courseId: string;
@@ -22,7 +24,11 @@ export interface LessonVideoFieldProps {
   readonly onNotice?: (message: string | null) => void;
 }
 
-export function LessonVideoField({
+export function LessonVideoField(props: LessonVideoFieldProps) {
+  return <LessonVideoFieldForLesson key={JSON.stringify([props.courseId, props.lessonId])} {...props} />;
+}
+
+function LessonVideoFieldForLesson({
   courseId,
   lessonId,
   value,
@@ -30,6 +36,7 @@ export function LessonVideoField({
   onUriChange,
   onNotice,
 }: LessonVideoFieldProps) {
+  const accountScope = useOptionalAppServices()?.accountScope ?? defaultAccountScopeManager;
   const [progress, setProgress] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,13 +46,24 @@ export function LessonVideoField({
   const pickingRef = useRef(false);
 
   useEffect(() => {
-    return () => {
+    const invalidate = () => {
       lifecycleRef.current += 1;
       pickingRef.current = false;
       handleRef.current?.cancel();
       handleRef.current = null;
     };
-  }, []);
+    const unsubscribe = accountScope.onTransition(() => {
+      invalidate();
+      setLastPicked(null);
+      setUploading(false);
+      setProgress(0);
+      setError(null);
+    });
+    return () => {
+      unsubscribe();
+      invalidate();
+    };
+  }, [accountScope, courseId, lessonId]);
 
   const start = async (video: PickedVideo) => {
     if (handleRef.current) return;
@@ -54,7 +72,7 @@ export function LessonVideoField({
     setUploading(true);
     onNotice?.(null);
     let handle: VideoUploadHandle;
-    handle = uploadCourseVideo({ courseId, lessonId, video }, (nextProgress) => {
+    handle = uploadCourseVideo({ courseId, lessonId, video, accountScope }, (nextProgress) => {
       if (handleRef.current === handle) setProgress(nextProgress);
     });
     handleRef.current = handle;

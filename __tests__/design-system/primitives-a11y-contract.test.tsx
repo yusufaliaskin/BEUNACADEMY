@@ -1,9 +1,9 @@
 import React from 'react';
 import { Platform, StyleSheet } from 'react-native';
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '@/providers/ThemeProvider';
-import { Button, IconButton, PasswordField, SearchField, TextField } from '@/design-system/primitives';
+import { BottomSheet, Button, Dialog, IconButton, PasswordField, SearchField, TextField } from '@/design-system/primitives';
 
 async function renderWithProviders(ui: React.ReactElement) {
   return render(
@@ -88,5 +88,37 @@ describe('design system primitive accessibility contracts', () => {
     await fireEvent.press(view.getByLabelText('Temizle'));
     expect(onClear).toHaveBeenCalledTimes(1);
     expect(onChangeText).not.toHaveBeenCalled();
+  });
+
+  it('keeps Dialog and BottomSheet accessible and closes the sheet immediately with reduced motion', async () => {
+    const onSheetClose = jest.fn();
+    await render(
+      <SafeAreaProvider initialMetrics={{
+        frame: { x: 0, y: 0, width: 390, height: 844 },
+        insets: { top: 0, right: 0, bottom: 0, left: 0 },
+      }}>
+        <ThemeProvider initialPreference="light" initialReduceMotion>
+          <Dialog visible title="Confirm action" message="Continue?" testID="a11y-dialog"
+            onConfirm={jest.fn()} onCancel={jest.fn()} />
+          <BottomSheet visible title="Filters" testID="a11y-sheet" onClose={onSheetClose}>
+            <Button label="Apply filters" />
+          </BottomSheet>
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+
+    for (const id of ['a11y-dialog', 'a11y-sheet']) {
+      const modalContent = await screen.findByTestId(id);
+      expect(modalContent.props.accessibilityViewIsModal).toBe(true);
+      if (id === 'a11y-dialog') expect(modalContent.props.focusable).toBe(false);
+      const backdrop = await screen.findByTestId(`${id}-backdrop`);
+      expect(backdrop.props.accessible).toBe(false);
+      expect(backdrop.props.focusable).toBe(false);
+    }
+    expect(screen.getByText('Continue?')).toBeTruthy();
+    expect(screen.getByText('Apply filters')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Kapat'));
+    expect(onSheetClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByTestId('a11y-sheet')).toBeNull());
   });
 });

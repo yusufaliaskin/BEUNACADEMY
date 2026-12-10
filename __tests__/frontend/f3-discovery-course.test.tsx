@@ -94,12 +94,12 @@ jest.mock('react-native-reanimated', () => {
 
 jest.mock('react-native-gesture-handler', () => {
   const actual = jest.requireActual<typeof import('react-native-gesture-handler')>('react-native-gesture-handler');
-  const ReactActual = require('react');
-  const Native = require('react-native');
+  const ReactActual = jest.requireActual<typeof import('react')>('react');
+  const Native = jest.requireActual<typeof import('react-native')>('react-native');
   return {
     ...actual,
     GestureDetector: ({ children }: { children: React.ReactNode }) => children,
-    GestureHandlerRootView: ({ children, style }: { children?: React.ReactNode; style?: unknown }) =>
+    GestureHandlerRootView: ({ children, style }: { children?: React.ReactNode; style?: React.ComponentProps<typeof Native.View>['style'] }) =>
       ReactActual.createElement(Native.View, { style }, children),
   };
 });

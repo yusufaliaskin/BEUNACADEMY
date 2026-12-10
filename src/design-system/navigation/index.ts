@@ -29,7 +29,3 @@ export {
   type FloatingTabBarGeometry,
   type TabBarInsetMetrics,
 } from './useTabBarInset';
-export {
-  TabSlotPlaceholder,
-  type TabSlotPlaceholderProps,
-} from './TabSlotPlaceholder';

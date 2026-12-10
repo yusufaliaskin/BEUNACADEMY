@@ -92,6 +92,7 @@ function ActiveVideoPlayer({
   const lastPositionRef = useRef(Math.max(0, initialPositionSeconds));
   const isPlayingRef = useRef(false);
   const refreshingRef = useRef(false);
+  const retryGenerationRef = useRef(0);
   const resumePositionRef = useRef<number | null>(null);
   const callbacksRef = useRef({ onPlayingChange, onPositionChange });
 
@@ -220,6 +221,8 @@ function ActiveVideoPlayer({
     });
 
     return () => {
+      retryGenerationRef.current += 1;
+      refreshingRef.current = false;
       for (const sub of subs) {
         sub?.remove?.();
       }
@@ -311,20 +314,26 @@ function ActiveVideoPlayer({
   const handleRetrySource = useCallback(() => {
     if (refreshingRef.current) return;
     refreshingRef.current = true;
+    const generation = retryGenerationRef.current;
     setIsBuffering(true);
     void (async () => {
       try {
         const source = refreshSource ? await refreshSource() : safeUri;
+        if (retryGenerationRef.current !== generation) return;
         if (!source) throw new Error('missing_video_source');
         resumePositionRef.current = lastPositionRef.current;
         await player.replaceAsync(source);
+        if (retryGenerationRef.current !== generation) return;
         setErrorMessage(null);
       } catch {
+        if (retryGenerationRef.current !== generation) return;
         resumePositionRef.current = null;
         setErrorMessage('Video kaynağı yeniden yüklenemedi.');
       } finally {
-        refreshingRef.current = false;
-        setIsBuffering(false);
+        if (retryGenerationRef.current === generation) {
+          refreshingRef.current = false;
+          setIsBuffering(false);
+        }
       }
     })();
   }, [player, refreshSource, safeUri]);

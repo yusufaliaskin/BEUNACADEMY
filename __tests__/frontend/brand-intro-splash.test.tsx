@@ -31,7 +31,7 @@ jest.mock('@/providers/PushNotificationBridge', () => ({
 }));
 
 jest.mock('expo-status-bar', () => {
-  const ReactActual = require('react');
+  const ReactActual = jest.requireActual<typeof import('react')>('react');
   return {
     StatusBar: ({ style }: { style?: string }) =>
       ReactActual.createElement('StatusBarMock', { testID: 'expo-status-bar', style }),
@@ -53,7 +53,7 @@ function loadIsolatedBrandIntro() {
   let BrandIntro!: typeof import('@/components/BrandIntro').BrandIntro;
   jest.isolateModules(() => {
     setupSharedIsolatedMocks();
-    ({ BrandIntro } = require('@/components/BrandIntro'));
+    ({ BrandIntro } = jest.requireActual<typeof import('@/components/BrandIntro')>('@/components/BrandIntro'));
   });
   return BrandIntro;
 }
@@ -64,9 +64,9 @@ function loadIsolatedRootAndIndex() {
   let IndexScreen!: typeof import('@/app/index').default;
   jest.isolateModules(() => {
     setupSharedIsolatedMocks();
-    ({ BrandIntro } = require('@/components/BrandIntro'));
-    RootLayout = require('@/app/_layout').default;
-    IndexScreen = require('@/app/index').default;
+    ({ BrandIntro } = jest.requireActual<typeof import('@/components/BrandIntro')>('@/components/BrandIntro'));
+    RootLayout = jest.requireActual<typeof import('@/app/_layout')>('@/app/_layout').default;
+    IndexScreen = jest.requireActual<typeof import('@/app/index')>('@/app/index').default;
   });
   return { BrandIntro, RootLayout, IndexScreen };
 }

@@ -17,6 +17,16 @@ const routeFilter = new Set((process.env.BEUN_AUDIT_ROUTES || '').split(',').fil
 const themes = process.env.AUDIT_WIDE === '1' ? ['light', 'dark'] : ['light'];
 const widths = [320, 360, 390, 412, 768, 1024, 1440];
 const axePath = process.env.AXE_JS_PATH;
+const browserName = process.env.BEUN_AUDIT_BROWSER || 'chromium';
+if (!['chromium', 'firefox', 'webkit'].includes(browserName)) throw new Error('Unsupported audit browser.');
+const fullPage = process.env.BEUN_AUDIT_FULL_PAGE === '1';
+const captureAll = process.env.BEUN_AUDIT_CAPTURE_ALL === '1';
+const axeAll = process.env.BEUN_AUDIT_AXE_ALL === '1';
+const axeTargets = process.env.BEUN_AUDIT_AXE_TARGETS === '1';
+const waitSkeleton = process.env.BEUN_AUDIT_SETTLE === '1';
+const reducedMotion = process.env.BEUN_AUDIT_MOTION === 'native' ? 'no-preference' : 'reduce';
+const outputSuffix = `${browserName === 'chromium' ? '' : `-${browserName}`}${reducedMotion === 'reduce' ? '' : '-motion'}${fullPage ? '-full' : ''}${captureAll ? '-all' : ''}${axeAll ? '-axe-all' : ''}${axeTargets ? '-axe-targets' : ''}${waitSkeleton ? '-settled' : ''}`;
+const namedOutput = (name) => name.replace(/(\.[^.]+)$/, `${outputSuffix}$1`);
 
 function readEnv(file) {
   const name = path.join(root, file);
@@ -30,6 +40,9 @@ const lesson = env.BEUN_AUDIT_LESSON_ID || 'lesson-beun-linux-m1-l1';
 const quiz = env.BEUN_AUDIT_QUIZ_ID || 'quiz-beun-linux-m1';
 const revisionFixture = env.BEUN_AUDIT_REVISION_FIXTURE === '1' ? createRevisionFixture(course) : null;
 const coverFixtureEnabled = env.BEUN_AUDIT_COVER_FIXTURE === '1';
+const videoFixtureEnabled = Boolean(revisionFixture && env.BEUN_AUDIT_VIDEO_FIXTURE === '1');
+const videoFixture = { signs: 0, puts: 0, cancelled: 0, completed: 0, readSigns: 0, reads: 0, uploadedBytes: 0, lastReadStatus: null, lastReadBytes: 0 };
+const videoBytes = new Map();
 const fixtures = {
   'category/[id]': env.BEUN_AUDIT_CATEGORY_ID || 'linux-sistem-yonetimi',
   'learning-paths/[id]': env.BEUN_AUDIT_PATH_ID || 'path-beun-systems-networks',
@@ -41,6 +54,7 @@ const fixtures = {
 const safeReadRpc = new Set([
   'admin_list_instructors', 'admin_list_users', 'admin_user_detail',
   'api_course_completion', 'api_final_detail', 'api_final_intro', 'api_final_result',
+  'api_get_course_revision', 'api_list_course_revision_reviews',
   'api_quiz_detail', 'api_quiz_receipt_by_client', 'api_studio_quiz_detail', 'api_studio_students', 'instructor_course_stats',
 ]);
 const instructorScreens = new Set(['studio', 'studio/courses', 'studio/content', 'studio/statistics', 'studio/[courseId]', 'studio/[courseId]/revision']);
@@ -76,6 +90,67 @@ async function protectHosted(context, mode, theme, held) {
     const req = route.request();
     const url = new URL(req.url());
     const pathname = url.pathname;
+    if (videoFixtureEnabled && mode === 'instructor') {
+      const readPrefix = '/storage/v1/object/sign/course-media/';
+      if (pathname.startsWith(readPrefix)) {
+        const mediaPath = decodeURIComponent(pathname.slice(readPrefix.length));
+        const bytes = videoBytes.get(mediaPath);
+        if (!bytes) return await route.fulfill({ status: 404, json: { message: 'Fixture media missing.' } });
+        if (req.method() === 'POST') {
+          videoFixture.readSigns += 1;
+          return await route.fulfill({ json: { signedURL: `/object/sign/course-media/${mediaPath}?token=fixture` } });
+        }
+        if (req.method() === 'GET') {
+          videoFixture.reads += 1;
+          const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers().range || '');
+          const start = range ? Number(range[1]) : 0;
+          const end = range && range[2] ? Math.min(Number(range[2]), bytes.length - 1) : bytes.length - 1;
+          if (start >= bytes.length || end < start) {
+            return await route.fulfill({ status: 416, headers: { 'content-range': `bytes */${bytes.length}` } });
+          }
+          const body = bytes.subarray(start, end + 1);
+          const status = range ? 206 : 200;
+          videoFixture.lastReadStatus = status;
+          videoFixture.lastReadBytes = body.length;
+          return await route.fulfill({ status, body, headers: {
+            'content-type': 'video/webm', 'content-length': String(body.length),
+            'access-control-allow-origin': '*', 'accept-ranges': 'bytes',
+            ...(range ? { 'content-range': `bytes ${start}-${end}/${bytes.length}` } : {}),
+          } }).catch(() => undefined);
+        }
+      }
+      const prefix = '/storage/v1/object/upload/sign/course-media/';
+      if (pathname.startsWith(prefix)) {
+        const mediaPath = decodeURIComponent(pathname.slice(prefix.length));
+        const parts = mediaPath.split('/');
+        const allowed = parts.length === 4 && parts[0] === 'courses' && parts[1] === course &&
+          revisionFixture.hasSavedLesson(parts[2]);
+        if (!allowed) return await route.fulfill({ status: 403, json: { message: 'Fixture path denied.' } });
+        if (req.method() === 'POST') {
+          videoFixture.signs += 1;
+          return await route.fulfill({ json: { url: `/object/upload/sign/course-media/${mediaPath}?token=fixture` } });
+        }
+        if (req.method() === 'PUT') {
+          videoFixture.puts += 1;
+          if (videoFixture.puts === 1) {
+            await new Promise((resolve) => {
+              const finish = (request) => {
+                if (request === req) { videoFixture.cancelled += 1; context.off('requestfailed', finish); resolve(); }
+              };
+              context.on('requestfailed', finish);
+              setTimeout(() => { context.off('requestfailed', finish); resolve(); }, 10000);
+            });
+            return await route.abort().catch(() => undefined);
+          }
+          const body = req.postDataBuffer();
+          if (!body?.length) return await route.fulfill({ status: 400, json: { message: 'Fixture upload empty.' } });
+          videoBytes.set(mediaPath, body);
+          videoFixture.uploadedBytes = body.length;
+          videoFixture.completed += 1;
+          return await route.fulfill({ status: 200, json: { Key: `course-media/${mediaPath}` } }).catch(() => undefined);
+        }
+      }
+    }
     if (coverFixtureEnabled && mode === 'admin') {
       if (pathname === '/rest/v1/courses' && url.searchParams.get('id') === `eq.${course}`) {
         try {
@@ -176,12 +251,26 @@ async function inspect(page, item, mode, theme, guard, issues) {
   await page.waitForFunction(() => document.body.innerText.trim().length > 10 &&
     !/^(Oturum|Hesap) denetleniyor/.test(document.body.innerText.trim()), undefined, { timeout: 20000 });
   await page.waitForTimeout(900);
+  const skeletonIds = ['home-loading-skeleton', 'course-loading-skeleton', 'lesson-loading-skeleton',
+    'explore-loading-skeleton', 'my-learning-loading-skeleton', 'profile-loading-skeleton',
+    'notifications-loading-skeleton', 'stats-loading-skeleton', 'admin-analytics-loading-skeleton',
+    'editor-loading-skeleton', 'list-loading-skeleton', 'studio-course-loading-skeleton',
+    'saved-loading-skeleton', 'search-loading-skeleton', 'curriculum-loading-skeleton',
+    'home-bootstrap-skeleton', 'course-preview-loading'];
+  if (waitSkeleton) {
+    await page.waitForFunction((ids) => !ids.some((id) => [...document.querySelectorAll('[data-testid]')]
+      .some((element) => element.getAttribute('data-testid') === id && element.getClientRects().length > 0)),
+    skeletonIds, { timeout: 8000 }).catch(() => undefined);
+  }
+  const skeletonVisible = await page.evaluate((ids) => ids.filter((id) => [...document.querySelectorAll('[data-testid]')]
+    .some((element) => element.getAttribute('data-testid') === id && element.getClientRects().length > 0)), skeletonIds);
   const content = await page.locator('body').innerText();
   const result = {
     ...item, mode, theme, actual: new URL(page.url()).pathname,
     status: 'RENDERED',
     headingCount: await page.getByRole('heading').count(),
     bodyLength: content.length,
+    skeletonVisible,
     navigationTiming: await page.evaluate(() => {
       const navigation = performance.getEntriesByType('navigation')[0];
       return navigation ? { domContentLoadedMs: Math.round(navigation.domContentLoadedEventEnd) } : null;
@@ -209,16 +298,41 @@ async function inspect(page, item, mode, theme, guard, issues) {
     if (overflow > 1) result.overflow.push({ width, overflow });
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  if (capture.has(item.route) && !guard) {
+  const includeTargets = axeTargets && ['dev/gallery', 'dev/glass-lab'].includes(item.route);
+  if (captureAll || axeAll || includeTargets || (capture.has(item.route) && !guard)) {
     const name = `${mode}-${theme}-${item.route.replace(/[^a-z0-9]+/gi, '-')}.png`;
-    await page.screenshot({ path: path.join(out, name), timeout: 15000 });
-    result.screenshot = name;
-    if (axePath) {
+    await page.screenshot({ path: path.join(out, namedOutput(name)), fullPage, timeout: 15000 });
+    result.screenshot = namedOutput(name);
+    if (axePath && (axeAll || includeTargets || (capture.has(item.route) && !guard))) {
       await page.addScriptTag({ path: axePath });
-      result.axe = await page.evaluate(async () => {
-        const { violations } = await window.axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'] });
-        return violations.map(({ id, impact, nodes }) => ({ id, impact, nodes: nodes.length }));
-      });
+      result.axe = await page.evaluate(async (withTargets) => {
+        const tags = ['wcag2a', 'wcag2aa', 'wcag21aa'];
+        if (window.axe.getRules().some((rule) => rule.tags.includes('wcag22aa'))) tags.push('wcag22aa');
+        const { violations } = await window.axe.run({ runOnly: tags });
+        const knownTestIds = new Set(['glass-lab-screen', 'glass-lab-status-badge', 'glass-lab-stage',
+          'glass-lab-pattern', 'glass-lab-lens', 'glass-lab-toggle-fallback']);
+        const knownChecks = new Set(['aria-required-attr', 'aria-valid-attr-value', 'aria-allowed-attr',
+          'aria-required-children', 'aria-required-parent', 'aria-valid-attr', 'aria-roles']);
+        return violations.map(({ id, impact, nodes }) => ({
+          id, impact, nodes: nodes.length,
+          ...(withTargets ? { targets: nodes.slice(0, 10).map((node) => {
+            const selector = node.target.find((part) => typeof part === 'string');
+            let element = null;
+            try { if (selector) element = document.querySelector(selector); } catch { /* Unsupported selector. */ }
+            const role = element?.getAttribute('role');
+            const ancestor = element?.closest('[data-testid]');
+            const testId = ancestor?.getAttribute('data-testid');
+            return {
+              path: node.target.filter((part) => typeof part === 'string')
+                .map((part) => part.replace(/\[[^\]]*\]/g, '').replace(/[^a-zA-Z0-9_#.:>+~ -]/g, '').slice(0, 200))
+                .filter(Boolean),
+              role: role && /^[a-z-]{1,40}$/.test(role) ? role : null,
+              testId: testId && /^[A-Za-z0-9-]{1,60}$/.test(testId) && knownTestIds.has(testId) ? testId : null,
+              checks: [...node.any, ...node.all, ...node.none].map((check) => check.id).filter((check) => knownChecks.has(check)),
+            };
+          }) } : {}),
+        }));
+      }, includeTargets);
     }
   }
   result.browserIssues = [...issues];
@@ -227,6 +341,7 @@ async function inspect(page, item, mode, theme, guard, issues) {
 
 async function interactions(page, mode) {
   const steps = [];
+  let stage = null;
   async function visit(pathname, screen) {
     await page.goto(new URL(pathname, web).href, { waitUntil: 'domcontentloaded' });
     await page.getByTestId(screen).waitFor({ timeout: 20000 });
@@ -237,7 +352,22 @@ async function interactions(page, mode) {
       await run();
       steps.push({ name, status: 'PASS' });
     } catch (error) {
-    steps.push({ name, status: 'FAILED', error: diagnosticError(error) });
+      const failure = { name, status: 'FAILED', ...(stage ? { stage } : {}), error: diagnosticError(error) };
+      if (stage?.startsWith('video-preview-')) {
+        failure.mediaDiagnostic = await page.locator('video').evaluateAll((videos) => videos.map((video) => ({
+          readyState: video.readyState, networkState: video.networkState, errorCode: video.error?.code ?? null,
+          currentTime: Number.isFinite(video.currentTime) ? video.currentTime : null,
+          duration: Number.isFinite(video.duration) ? video.duration : null, paused: video.paused,
+        }))).catch(() => []);
+      }
+      if (name === 'unauthenticated-home-guard') {
+        failure.guardDiagnostic = {
+          pathname: new URL(page.url()).pathname,
+          guardVisible: await page.getByTestId('protected-scene-boundary').isVisible().catch(() => false),
+          buttonCount: await page.getByRole('button').count().catch(() => -1),
+        };
+      }
+      steps.push(failure);
     }
   }
 
@@ -250,8 +380,11 @@ async function interactions(page, mode) {
       await page.getByLabel('Soyad', { exact: true }).waitFor();
     });
     await step('unauthenticated-home-guard', async () => {
+      stage = 'guard-navigate';
       await visit('/home', 'protected-scene-boundary');
+      stage = 'guard-login-button';
       await page.getByRole('button', { name: 'Giriş ekranına git' }).click();
+      stage = 'guard-login-route';
       await page.waitForURL(/\/login$/, { timeout: 10000 });
     });
   } else if (mode === 'user') {
@@ -285,11 +418,17 @@ async function interactions(page, mode) {
       await page.waitForURL(/\/studio\/review$/, { timeout: 10000 });
     });
     if (revisionFixture) await step('approve-and-publish-revision-fixture', async () => {
+      stage = 'open-review-queue';
       await visit('/studio/revision-reviews', 'studio-revision-review-queue');
+      stage = 'open-submitted-revision';
       await page.getByText('Revised curriculum', { exact: true }).click({ timeout: 10000 });
+      stage = 'approve-and-publish';
+      await page.getByRole('button', { name: 'Onayla', exact: true }).waitFor({ timeout: 10000 });
+      await page.screenshot({ path: path.join(out, namedOutput('admin-revision-review.png')), fullPage });
       await page.getByRole('button', { name: 'Onayla', exact: true }).click();
       await page.getByRole('button', { name: 'Revizyonu Yayınla' }).click();
       await page.getByTestId('confirm-publish-course-revision').click();
+      stage = 'verify-published';
       await page.getByText('Yayında', { exact: true }).waitFor();
     });
     if (coverFixtureEnabled) await step('select-upload-and-save-cover-fixture', async () => {
@@ -313,11 +452,135 @@ async function interactions(page, mode) {
       await page.getByTestId('instructor-content-screen').waitFor({ timeout: 10000 });
     });
     if (revisionFixture) await step('edit-save-submit-revision-fixture', async () => {
+      stage = 'open-revision-draft';
       await visit(`/studio/${course}/revision`, 'studio-course-revision');
       await page.getByTestId('open-revision-draft').click();
+      await page.getByTestId('course-revision-title').waitFor({ timeout: 10000 });
+      await page.screenshot({ path: path.join(out, namedOutput('instructor-revision-editor.png')), fullPage });
+      stage = 'add-module-and-lesson';
+      await page.getByText('Müfredat', { exact: true }).click();
+      await page.getByTestId('revision-add-module').waitFor({ timeout: 10000 });
+      await page.screenshot({ path: path.join(out, namedOutput('instructor-revision-curriculum.png')), fullPage });
+      const assertRevisionTabsFit = async (width) => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.getByTestId('revision-editor-tabs').waitFor({ timeout: 10000 });
+        for (const label of ['Eğitim', 'Müfredat', 'Sınavlar', 'Projeler']) {
+          const text = page.getByText(label, { exact: true });
+          const lineCount = await text.evaluate((element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            return [...range.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0).length;
+          });
+          if (lineCount !== 1) throw new Error(`Revision tab label layout failed at ${width}px.`);
+        }
+        await page.screenshot({ path: path.join(out, namedOutput(`instructor-revision-tabs-${width}.png`)), fullPage });
+      };
+      stage = 'verify-compact-tab-labels';
+      await assertRevisionTabsFit(320);
+      await assertRevisionTabsFit(390);
+      await page.setViewportSize({ width: 390, height: 844 });
+      const moduleCount = await page.getByText(/^Modül \d+$/).count();
+      await page.getByTestId('revision-add-module').click();
+      await page.getByText(/^Modül \d+$/).nth(moduleCount).waitFor({ timeout: 10000 });
+      const lessonAddButtons = page.locator('[data-testid^="revision-add-lesson-"]');
+      const lessonAddCount = await lessonAddButtons.count();
+      if (!lessonAddCount) throw new Error('Revision editor has no module lesson controls after adding a module.');
+      const lessonCount = await page.getByText('Yeni ders', { exact: true }).count();
+      await lessonAddButtons.last().click();
+      await page.getByText(/Yeni ders/).nth(lessonCount).waitFor({ timeout: 10000 });
+      await page.getByText('Ders düzenle', { exact: true }).waitFor({ timeout: 10000 });
+      await page.getByText('Video yüklemek için önce “Taslağı Kaydet” seçeneğini kullanın.', { exact: true }).waitFor({ timeout: 10000 });
+      const uploadButton = page.getByRole('button', { name: 'Video yükle', exact: true });
+      if (!(await uploadButton.isDisabled())) throw new Error('New lesson upload control should be disabled until draft save.');
+
+      stage = 'add-quiz-and-final';
+      await page.getByText('Sınavlar', { exact: true }).click();
+      await page.getByTestId('revision-add-quiz').waitFor({ timeout: 10000 });
+      const quizCount = await page.getByText('Quiz adı', { exact: true }).count();
+      await page.getByTestId('revision-add-quiz').click();
+      await page.getByText('Quiz adı', { exact: true }).nth(quizCount).waitFor({ timeout: 10000 });
+      await page.getByTestId('revision-add-final').waitFor({ timeout: 10000 });
+      await page.getByTestId('revision-add-final').click();
+      await page.getByText('Final adı', { exact: true }).waitFor({ timeout: 10000 });
+
+      stage = 'add-project';
+      await page.getByText('Projeler', { exact: true }).click();
+      const projectCount = await page.getByText('Mini proje', { exact: true }).count();
+      await page.getByTestId('revision-add-project').click();
+      await page.getByText('Mini proje', { exact: true }).nth(projectCount).waitFor({ timeout: 10000 });
+      stage = 'save-and-submit-revision';
+      await page.getByText('Eğitim', { exact: true }).click();
       await page.getByTestId('course-revision-title').fill('Revised curriculum', { timeout: 10000 });
       await page.getByTestId('save-revision-draft').click();
+      stage = 'verify-saved-lesson-upload-control';
+      await page.getByText('Müfredat', { exact: true }).click();
+      await page.getByRole('button', { name: 'Video yükle', exact: true }).waitFor({ timeout: 10000 });
+      if (await page.getByRole('button', { name: 'Video yükle', exact: true }).isDisabled()) {
+        throw new Error('Saved lesson upload control should be enabled.');
+      }
+      if (videoFixtureEnabled) {
+        stage = 'video-upload-cancel-and-retry';
+        // Original 64x64, eight-frame VP9 fixture, generated locally for this isolated audit.
+        const encodedVideo = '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';
+        const selectVideo = async () => {
+          const chooser = page.waitForEvent('filechooser', { timeout: 10000 });
+          await page.getByRole('button', { name: 'Video yükle', exact: true }).click();
+          await (await chooser).setFiles({ name: 'fixture.webm', mimeType: 'video/webm', buffer: Buffer.from(encodedVideo, 'base64') });
+        };
+        stage = 'video-first-picker';
+        const firstPut = page.waitForRequest((request) => request.method() === 'PUT' && new URL(request.url()).pathname.includes('/object/upload/sign/course-media/'));
+        await selectVideo();
+        await firstPut;
+        stage = 'video-first-put-cancel';
+        const aborted = page.waitForEvent('requestfailed', { predicate: (request) => request.method() === 'PUT' &&
+          new URL(request.url()).pathname.includes('/object/upload/sign/course-media/'), timeout: 10000 });
+        await page.getByRole('button', { name: 'İptal', exact: true }).click();
+        await aborted;
+        stage = 'video-retry-picker';
+        const uploaded = page.waitForResponse((response) => response.request().method() === 'PUT' &&
+          new URL(response.url()).pathname.includes('/object/upload/sign/course-media/') && response.ok(), { timeout: 10000 });
+        await selectVideo();
+        await uploaded;
+        stage = 'video-retry-render';
+        try {
+          await page.waitForFunction(() => [...document.querySelectorAll('input')].some((input) =>
+            input.value.startsWith('storage://course-media/')), null, { timeout: 10000 });
+        } catch (error) {
+          const inputCount = await page.locator('input').count().catch(() => -1);
+          const mediaCount = await page.locator('input').evaluateAll((inputs) => inputs.filter((input) =>
+            input.value.startsWith('storage://course-media/')).length).catch(() => -1);
+          stage = `video-retry-render-inputs-${inputCount}-media-${mediaCount}`;
+          throw error;
+        }
+        stage = 'video-preview-playback';
+        if (videoFixture.readSigns || videoFixture.reads) throw new Error('Preview loaded before request.');
+        await page.getByRole('button', { name: 'Videoyu önizle', exact: true }).click();
+        stage = 'video-preview-element';
+        const video = page.getByTestId('revision-video-preview').locator('video');
+        await video.waitFor({ timeout: 10000 });
+        stage = 'video-preview-play-button';
+        await page.getByTestId('video-play-pause-btn').click();
+        stage = 'video-preview-time-advance';
+        await page.waitForFunction(() => [...document.querySelectorAll('video')].some((element) =>
+          element.currentTime > 0), null, { timeout: 10000 });
+        if (videoFixture.readSigns !== 1 || videoFixture.reads < 1 || videoFixture.lastReadStatus !== 206) throw new Error('Fixture preview did not read uploaded media.');
+        await page.getByRole('button', { name: 'Video önizlemesini kapat', exact: true }).click();
+        stage = 'video-draft-save';
+        const savedVideo = page.waitForResponse((response) => response.request().method() === 'POST' &&
+          new URL(response.url()).pathname.endsWith('/api_save_course_revision_draft') && response.ok(), { timeout: 10000 });
+        await page.getByTestId('save-revision-draft').click();
+        await savedVideo;
+        stage = 'video-persisted-check';
+        const blocks = revisionFixture.snapshot().blocks.filter((block) => block.type === 'video');
+        if (blocks.length !== 1 || blocks[0].payload_json?.uri !== blocks[0].payload_json?.url ||
+            !blocks[0].payload_json?.uri?.startsWith('storage://course-media/') || videoFixture.completed !== 1 || videoFixture.signs !== 2 || videoFixture.puts !== 2 || videoFixture.cancelled !== 1) {
+          stage = `video-persisted-check-count-${blocks.length}-matched-${Boolean(blocks[0]?.payload_json?.uri && blocks[0].payload_json.uri === blocks[0].payload_json.url)}-stored-${Boolean(blocks[0]?.payload_json?.uri?.startsWith('storage://course-media/'))}`;
+          throw new Error('Video fixture saved reference mismatch.');
+        }
+      }
+      await page.getByText('Eğitim', { exact: true }).click();
       await page.getByTestId('submit-revision-draft').click();
+      stage = 'verify-submitted';
       await page.getByText('İnceleme bekliyor', { exact: true }).waitFor({ timeout: 10000 });
     });
   }
@@ -325,10 +588,10 @@ async function interactions(page, mode) {
 }
 
 async function audit(browser, mode, theme, routes) {
-  const context = await browser.newContext({ colorScheme: theme, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  const context = await browser.newContext({ colorScheme: theme, reducedMotion, serviceWorkers: 'block' });
   const held = new Set();
   const issues = new Set();
-  const report = { mode, theme, routes: [], blockedWrites: [], revisionFixture: Boolean(revisionFixture), coverFixture: coverFixtureEnabled };
+  const report = { mode, theme, routes: [], blockedWrites: [], revisionFixture: Boolean(revisionFixture), coverFixture: coverFixtureEnabled, videoFixture: videoFixtureEnabled, browser: browserName, reducedMotion, fullPage, captureAll, axeAll, axeTargets, waitSkeleton };
   await context.addInitScript((value) => localStorage.setItem('beun.theme.preference.v1', value), theme);
   await protectHosted(context, mode, theme, held);
   const page = await context.newPage();
@@ -363,7 +626,12 @@ async function audit(browser, mode, theme, routes) {
         console.log(mode, theme, result.status, item.route || '/', result.overflow.length || '');
       } catch (error) {
         const diagnostic = diagnosticError(error);
-        report.routes.push({ ...item, mode, theme, status: 'FAILED', error: diagnostic, browserIssues: [...issues] });
+        const failed = { ...item, mode, theme, status: 'FAILED', error: diagnostic, browserIssues: [...issues] };
+        if (captureAll) {
+          const name = namedOutput(`${mode}-${theme}-${item.route.replace(/[^a-z0-9]+/gi, '-')}.png`);
+          try { await page.screenshot({ path: path.join(out, name), fullPage, timeout: 15000 }); failed.screenshot = name; } catch { /* Preserve the route failure if capture also fails. */ }
+        }
+        report.routes.push(failed);
         console.log(mode, theme, 'FAILED', item.route || '/', diagnostic);
       }
     }
@@ -373,7 +641,8 @@ async function audit(browser, mode, theme, routes) {
     console.log(mode, theme, 'LOGIN_FAILED', report.loginFailed);
   } finally {
     report.blockedWrites = [...held];
-    fs.writeFileSync(path.join(out, `${mode}-${theme}.json`), JSON.stringify(report, null, 2));
+    if (videoFixtureEnabled) report.videoFixtureCounts = { ...videoFixture };
+    fs.writeFileSync(path.join(out, namedOutput(`${mode}-${theme}.json`)), JSON.stringify(report, null, 2));
     await context.close();
   }
   return report;
@@ -381,7 +650,7 @@ async function audit(browser, mode, theme, routes) {
 
 async function main() {
   fs.mkdirSync(out, { recursive: true });
-  const browser = await resolvePlaywright().chromium.launch({ channel: 'chrome', headless: true });
+  const browser = await resolvePlaywright()[browserName].launch(browserName === 'chromium' ? { channel: 'chrome', headless: true } : { headless: true });
   try {
     const all = inventory();
     const selected = modes.length ? modes : ['public', 'user', 'admin', 'instructor'];

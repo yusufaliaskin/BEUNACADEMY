@@ -64,9 +64,10 @@ export function QuizOption({
         onPressOut={press.onPressOut}
         accessibilityRole={mode === 'single' ? 'radio' : 'checkbox'}
         accessibilityLabel={label}
+        aria-checked={selected}
         accessibilityState={
           mode === 'single'
-            ? { selected, disabled }
+            ? { selected, checked: selected, disabled }
             : { checked: selected, disabled }
         }
         style={[

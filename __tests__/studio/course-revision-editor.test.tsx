@@ -1,8 +1,23 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { CourseRevisionEditor } from '@/features/studio/ui/CourseRevisionEditor';
+import { ok } from '@/contracts/errors';
+import { pickCourseVideo, uploadCourseVideo } from '@/features/media/services/courseMedia';
 import type { CourseRevisionSnapshot } from '@/features/studio/data/courseRevisionRepository';
+
+jest.mock('@/features/media/ui/LessonVideoPlayer', () => ({
+  LessonVideoPlayer: ({ trackProgress }: { trackProgress: boolean }) => {
+    const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+    return <Text testID="revision-video-preview">{trackProgress ? 'tracking' : 'no tracking'}</Text>;
+  },
+}));
+
+jest.mock('@/features/media/services/courseMedia', () => ({
+  ...jest.requireActual('@/features/media/services/courseMedia'),
+  pickCourseVideo: jest.fn(),
+  uploadCourseVideo: jest.fn(),
+}));
 
 function baseSnapshot(): CourseRevisionSnapshot {
   return {
@@ -30,7 +45,7 @@ function baseSnapshot(): CourseRevisionSnapshot {
 function renderEditor(onChange: jest.Mock) {
   return render(
     <ThemeProvider>
-      <CourseRevisionEditor snapshot={baseSnapshot()} disabled={false} onChange={onChange} />
+      <CourseRevisionEditor snapshot={baseSnapshot()} savedLessonIds={['lesson-1']} disabled={false} onChange={onChange} />
     </ThemeProvider>,
   );
 }
@@ -82,4 +97,93 @@ it('adds lessons, quizzes, finals and mini projects only inside the snapshot', a
   expect(next.projects).toHaveLength(1);
   expect(next.projects[0]?.slug).toBe(next.projects[0]?.id);
   expect(next.projects[0]?.title).toBe('Yeni mini proje');
+});
+
+beforeEach(() => { jest.clearAllMocks(); });
+
+it('merges a finished upload into the latest draft without losing intervening edits', async () => {
+  const video = { uri: 'file:///video.mp4', name: 'video.mp4', mimeType: 'video/mp4', sizeBytes: 10 };
+  jest.mocked(pickCourseVideo).mockResolvedValueOnce(ok(video));
+  let finish!: (value: ReturnType<typeof ok<{ storageUri: string; path: string; sizeBytes: number; mimeType: string }>>) => void;
+  jest.mocked(uploadCourseVideo).mockReturnValueOnce({ cancel: jest.fn(), promise: new Promise((resolve) => { finish = resolve; }) });
+  const onChange = jest.fn();
+  const view = await render(<ThemeProvider><CourseRevisionEditor snapshot={baseSnapshot()} savedLessonIds={['lesson-1']} disabled={false} onChange={onChange} /></ThemeProvider>);
+  await fireEvent.press(screen.getByText('Müfredat'));
+  await fireEvent.press(screen.getByLabelText('Dersi düzenle'));
+  await fireEvent.press(screen.getByText('Video yükle'));
+  const edited = baseSnapshot();
+  edited.course.title = 'Changed while uploading';
+  await view.rerender(<ThemeProvider><CourseRevisionEditor snapshot={edited} savedLessonIds={['lesson-1']} disabled={false} onChange={onChange} /></ThemeProvider>);
+  await act(async () => { finish(ok({ storageUri: 'storage://course-media/video', path: 'video', sizeBytes: 10, mimeType: 'video/mp4' })); });
+  expect(latest(onChange).course.title).toBe('Changed while uploading');
+  expect(latest(onChange).blocks[1]?.payload_json).toMatchObject({
+    uri: 'storage://course-media/video', url: 'storage://course-media/video',
+  });
+});
+
+it('ignores a picker result when its lesson has been removed', async () => {
+  let finish!: (value: ReturnType<typeof ok<{ uri: string; name: string; mimeType: string; sizeBytes: number }>>) => void;
+  jest.mocked(pickCourseVideo).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+  const onChange = jest.fn();
+  const view = await render(<ThemeProvider><CourseRevisionEditor snapshot={baseSnapshot()} savedLessonIds={['lesson-1']} disabled={false} onChange={onChange} /></ThemeProvider>);
+  await fireEvent.press(screen.getByText('Müfredat'));
+  await fireEvent.press(screen.getByLabelText('Dersi düzenle'));
+  await fireEvent.press(screen.getByText('Video yükle'));
+  const edited = baseSnapshot();
+  edited.lessons = [];
+  await view.rerender(<ThemeProvider><CourseRevisionEditor snapshot={edited} savedLessonIds={['lesson-1']} disabled={false} onChange={onChange} /></ThemeProvider>);
+  await act(async () => { finish(ok({ uri: 'file:///video.mp4', name: 'video.mp4', mimeType: 'video/mp4', sizeBytes: 10 })); });
+  expect(uploadCourseVideo).not.toHaveBeenCalled();
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+
+it('cancels an upload when leaving the curriculum and permits another on return', async () => {
+  const video = { uri: 'file:///video.mp4', name: 'video.mp4', mimeType: 'video/mp4', sizeBytes: 10 };
+  jest.mocked(pickCourseVideo).mockResolvedValue(ok(video));
+  const cancel = jest.fn();
+  jest.mocked(uploadCourseVideo).mockReturnValue({ cancel, promise: new Promise(() => {}) });
+  await renderEditor(jest.fn());
+  await fireEvent.press(screen.getByText('Müfredat'));
+  await fireEvent.press(screen.getByLabelText('Dersi düzenle'));
+  await fireEvent.press(screen.getByText('Video yükle'));
+  await fireEvent.press(screen.getByText('Eğitim'));
+  expect(cancel).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByText('Müfredat'));
+  await fireEvent.press(screen.getByText('Video yükle'));
+  expect(uploadCourseVideo).toHaveBeenCalledTimes(2);
+});
+
+
+it('requires saving a new lesson before opening the video picker', async () => {
+  const onChange = jest.fn();
+  const snapshot = baseSnapshot();
+  const view = await render(<ThemeProvider><CourseRevisionEditor snapshot={snapshot} savedLessonIds={[]} disabled={false} onChange={onChange} /></ThemeProvider>);
+  await fireEvent.press(screen.getByText('Müfredat'));
+  await fireEvent.press(screen.getByLabelText('Dersi düzenle'));
+  expect(screen.getByText('Video yüklemek için önce “Taslağı Kaydet” seçeneğini kullanın.')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Video yükle'));
+  expect(pickCourseVideo).not.toHaveBeenCalled();
+  expect(uploadCourseVideo).not.toHaveBeenCalled();
+  jest.mocked(pickCourseVideo).mockResolvedValueOnce(ok(null));
+  await view.rerender(<ThemeProvider><CourseRevisionEditor snapshot={snapshot} savedLessonIds={['lesson-1']} disabled={false} onChange={onChange} /></ThemeProvider>);
+  await fireEvent.press(screen.getByText('Video yükle'));
+  expect(pickCourseVideo).toHaveBeenCalledTimes(1);
+});
+
+
+it('opens video preview only on request and unmounts it when leaving the curriculum', async () => {
+  const snapshot = baseSnapshot();
+  snapshot.blocks.push({ id: 'video-block', lesson_id: 'lesson-1', type: 'video', position: 2,
+    payload_json: { provider: 'native', uri: 'storage://course-media/courses/course-1/lesson-1/video.mp4' } });
+  await render(<ThemeProvider><CourseRevisionEditor snapshot={snapshot} savedLessonIds={['lesson-1']} disabled={false} onChange={jest.fn()} /></ThemeProvider>);
+  await fireEvent.press(screen.getByText('Müfredat'));
+  await fireEvent.press(screen.getByLabelText('Dersi düzenle'));
+  expect(screen.queryByTestId('revision-video-preview')).toBeNull();
+  await fireEvent.press(screen.getByText('Videoyu önizle'));
+  expect(screen.getByTestId('revision-video-preview').props.children).toBe('no tracking');
+  await fireEvent.press(screen.getByText('Eğitim'));
+  expect(screen.queryByTestId('revision-video-preview')).toBeNull();
+  await fireEvent.press(screen.getByText('Müfredat'));
+  expect(screen.queryByTestId('revision-video-preview')).toBeNull();
 });

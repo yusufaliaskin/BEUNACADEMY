@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/immutability, react-hooks/refs -- Reanimated shared values and runOnJS callbacks are touched from gesture/effect callbacks by design. */
-import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
@@ -26,6 +26,7 @@ import {
 } from '@/design-system/tokens';
 import { IconButton } from './IconButton';
 import { Text } from './Text';
+import { useModalReturnFocus } from './useModalReturnFocus';
 
 export interface BottomSheetProps {
   visible: boolean;
@@ -33,6 +34,7 @@ export interface BottomSheetProps {
   onClose: () => void;
   children: React.ReactNode;
   testID?: string;
+  onReturnFocus?: () => boolean;
 }
 
 const OPEN_RISE = 48;
@@ -47,14 +49,15 @@ const EXIT_FALLBACK_BUFFER_MS = MOTION_DURATION.micro.max;
  * finishes before the sheet unmounts. The drag handle (not the body) captures the
  * pan so inner scrolling never fights the dismiss gesture.
  */
-export function BottomSheet({ visible, title, onClose, children, testID }: BottomSheetProps) {
+export function BottomSheet({ visible, title, onClose, children, testID, onReturnFocus }: BottomSheetProps) {
   const { colors, resolvedMode } = useTheme();
   const { reduceMotion } = useMotionConfig();
   const { height, isShortLandscape, isMediumOrLarger, dialogMaxWidth } = useWindowSizeClass();
+  const [mounted, setMounted] = useState(visible);
+  const restoreFocus = useModalReturnFocus(visible, onReturnFocus);
   const insets = useContext(SafeAreaInsetsContext) ?? { top: 0, right: 0, bottom: 0, left: 0 };
   const maxSheetHeight = Math.max(220, Math.round(height * (isShortLandscape ? 0.9 : 0.85)));
 
-  const [mounted, setMounted] = useState(visible);
   const closingRef = useRef(false);
   const closeFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const translateY = useSharedValue(visible ? 0 : OPEN_RISE);
@@ -65,6 +68,10 @@ export function BottomSheet({ visible, title, onClose, children, testID }: Botto
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  useLayoutEffect(() => {
+    if (!mounted) restoreFocus();
+  }, [mounted, restoreFocus]);
 
   const clearCloseTimer = useCallback(() => {
     if (closeFallbackTimerRef.current) {
@@ -140,15 +147,6 @@ export function BottomSheet({ visible, title, onClose, children, testID }: Botto
     };
   }, [clearCloseTimer, fade, translateY]);
 
-  useEffect(() => {
-    if (!visible || typeof document === 'undefined') return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') requestClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [requestClose, visible]);
-
   const panGesture = Gesture.Pan()
     .enabled(!reduceMotion)
     .onUpdate((event) => {
@@ -162,6 +160,7 @@ export function BottomSheet({ visible, title, onClose, children, testID }: Botto
       translateY.value = withSpring(0, SPRING_PRESETS.sheet);
     });
 
+
   const backdropStyle = useAnimatedStyle(() => ({
     opacity: fade.value * interpolate(translateY.value, [0, CLOSE_DISTANCE], [1, 0], 'clamp'),
   }));
@@ -173,16 +172,18 @@ export function BottomSheet({ visible, title, onClose, children, testID }: Botto
   if (!mounted) return null;
 
   return (
-    <Modal visible transparent animationType="none" onRequestClose={requestClose}>
+    <Modal visible transparent accessibilityLabel={title} animationType="none" onRequestClose={requestClose}>
       <GestureHandlerRootView style={styles.root}>
         <Animated.View
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }, backdropStyle]}
         />
         <Pressable
+          testID={testID ? `${testID}-backdrop` : undefined}
           style={StyleSheet.absoluteFill}
           onPress={requestClose}
-          accessibilityLabel={TR_STRINGS.common.close}
+          accessible={false}
+          focusable={false}
         />
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}

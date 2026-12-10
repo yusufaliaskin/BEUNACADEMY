@@ -3,7 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { randomUUID } from 'expo-crypto';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
-import { accountAbortedResult, defaultAccountScopeManager } from '@/services/auth/accountScope';
+import { accountAbortedResult, defaultAccountScopeManager, type AccountScopeManager } from '@/services/auth/accountScope';
 import { getSupabaseClient } from '@/services/supabase/client';
 
 export const COURSE_MEDIA_BUCKET = 'course-media';
@@ -146,11 +146,12 @@ export function uploadCourseVideo(
     readonly courseId: string;
     readonly lessonId: string;
     readonly video: PickedVideo;
+    readonly accountScope?: AccountScopeManager;
   },
   onProgress: (percent: number) => void,
 ): VideoUploadHandle {
   const controller = new AbortController();
-  const { signal: accountSignal } = defaultAccountScopeManager.captureRequestContext();
+  const { signal: accountSignal } = (input.accountScope ?? defaultAccountScopeManager).captureRequestContext();
   const { signal } = controller;
   let cancelTransfer: (() => void) | undefined;
   const cancel = () => {

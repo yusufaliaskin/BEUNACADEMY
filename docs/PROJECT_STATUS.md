@@ -22,7 +22,7 @@ Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 8
 | G13 Widgets | SOURCE PASS | APK receivers verified; launcher NOT_RUN_DEVICE |
 | G14 Shortcuts | SOURCE PASS | APK resource verified; launcher NOT_RUN_DEVICE |
 | G15 Offline behavior | PARTIAL | identity restore; content cache device check pending |
-| G16 Backend/RLS | LOCAL PASS | 0037–0045 tested with isolated PostgreSQL/PGlite fixtures. Hosted rollout awaits approval |
+| G16 Backend/RLS | LOCAL PASS | 0037–0048 tested with isolated PostgreSQL/PGlite fixtures. Hosted rollout awaits approval |
 | G17 Security regression | PASS | Jest/contracts, manifest review |
 | G18 Performance measured | NOT_RUN_DEVICE | no release-device baseline |
 | G19 Memory/battery | NOT_RUN_DEVICE | no device profiling |
@@ -146,3 +146,55 @@ Pending approvals: Edge Function deployment (`admin-invite-instructor` + secrets
   scenario and physical-device gates remain pending approval (`NOT_RUN_DEVICE` /
   `BLOCKED_EXTERNAL`). No hosted mutation, APK build, versionCode change, tag, push or
   release in this session.
+
+
+## 2026-12-09 V2 directive takeover
+
+- Head `d00f524`, clean tree; revision system preserved (no rewrite).
+- `AGENTS.md` now allows bounded, economical subagents only when the active directive grants
+  conditional delegation; the main agent still owns contracts, migrations and verification.
+- Three read-only audit subagents were attempted and all stopped with a daily-quota 403 before
+  returning results, so work continued single-agent and the broad screen audit remains open.
+- Gates: `tsc` 0; ESLint **0 errors / 9 warnings** (down from 15; the 6 auto-fixable import
+  order warnings were fixed and their suite still passes; the remaining 9 are `require()`
+  calls inside `jest.mock` factories); Jest 98 suites / 596 tests PASS; both PGlite SQL gates PASS.
+- Screen inventory reconciled: `src/app` has 81 route files; five studio/revision routes were
+  missing from `docs/SCREEN_COVERAGE.md` and are now listed.
+- Hosted migration history (read-only `list_migrations`): last recorded version is
+  `20261206132044` (v14f). 0035 has no history record (known, disclosed) and **0037–0045 are not
+  applied**; the pending approval list is therefore 0037–0045 plus the 0035 history record.
+- Fixed defect: `MfaScreen` called Supabase Auth MFA directly from the screen. The calls moved to
+  `src/features/settings/data/mfaRepository.ts` behind `useMfaRepository`; new
+  `__tests__/features/mfa-repository.test.ts` 5/5 PASS.
+
+## 2026-12-09 mobile integration
+
+- Local migration 0046 follows published revision support in 0045. Lesson writes
+  resolve their owning module. Revision removal preserves learner-linked rows,
+  including highlights and study sessions. Ordinary draft deletion still cascades.
+- Compact quizzes place navigation above submit. Quiz and final navigation stays locked
+  during submission. Video components invalidate pending work across lesson, tab,
+  unmount or account changes.
+- Local migration 0047 authorizes private media for new lessons in an owned, saved
+  revision. The editor enables the upload control after a confirmed save. The
+  isolated gate covers URI-only media publication and legacy alias conflicts.
+- Chromium opened 82 screens across 182 route, role and theme states. Hosted rollout
+  approval remains open for 0037–0047. The existing APK and physical-device verification
+  status are recorded in the implementation report.
+
+## 2026-12-10 quality refinement
+
+- 0048 preserves quiz, final, and mini project history when revision publication
+  removes their content. The isolated revision database runner passed 15 groups.
+- Chromium opened and captured all 82 screen files across 182 role and theme states.
+  Explore's filter sheet passed keyboard entry, cycling, Escape, and focus return.
+  Firefox and WebKit passed the public navigation smoke.
+- Revision authoring now offers an on-demand video preview. A Chromium fixture
+  verifies actual playback time progression from intercepted range-served media,
+  upload cancellation and retry, and review/publish. Published learner playback
+  and a real hosted progress write remain pending.
+- The current hosted ledger reports `20261206132044`, with 0035 and 0037–0048 missing
+  from the ledger. A read-only catalog query confirmed 0035 role tables and absence of
+  the sampled later revision objects. Deployment awaits separate approval.
+- The Kotlin compile passed. Device evidence is `NOT_RUN_DEVICE` and the existing APK
+  remains archived. Its version/build identity is tied to its source checkpoint.

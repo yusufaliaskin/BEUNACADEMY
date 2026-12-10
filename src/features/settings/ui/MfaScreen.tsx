@@ -2,84 +2,62 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SvgXml } from 'react-native-svg';
-import { getSupabaseClient } from '@/services/supabase/client';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { BORDER_WIDTH, BRAND_COLORS, RADIUS, SPACING } from '@/design-system/tokens';
 import { Badge, Button, Card, CodeInput, ErrorState, Header, SafeKeyboardContainer, Screen, Skeleton, Text } from '@/design-system/primitives';
-
-interface TotpFactor {
-  readonly id: string;
-  readonly status: string;
-  readonly friendlyName: string | null;
-}
-
-interface EnrollmentDraft {
-  readonly factorId: string;
-  readonly qrCode: string;
-  readonly secret: string;
-}
+import { useMfaRepository } from '../hooks/useMfaRepository';
+import type { MfaEnrollment, MfaFactor } from '../data/mfaRepository';
 
 export function MfaScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const { session } = useAuthGate();
-  const [factors, setFactors] = useState<TotpFactor[]>([]);
+  const repo = useMfaRepository();
+  const [factors, setFactors] = useState<MfaFactor[]>([]);
   const [loading, setLoading] = useState(Boolean(session));
   const [error, setError] = useState<string | null>(null);
-  const [draft, setDraft] = useState<EnrollmentDraft | null>(null);
+  const [draft, setDraft] = useState<MfaEnrollment | null>(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [factorToRemove, setFactorToRemove] = useState<TotpFactor | null>(null);
+  const [factorToRemove, setFactorToRemove] = useState<MfaFactor | null>(null);
   const [removeCode, setRemoveCode] = useState('');
 
   const load = useCallback(async () => {
-    const clientRes = getSupabaseClient();
-    if (!clientRes.ok) {
-      setError(clientRes.error.safeMessage);
+    try {
+      const list = await repo.listFactors();
+      setFactors([...list]);
+      setError(null);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Doğrulama faktörleri yüklenemedi.');
+    } finally {
       setLoading(false);
-      return;
     }
-    const { data, error: listError } = await clientRes.data.auth.mfa.listFactors();
-    if (listError) setError('Doğrulama faktörleri yüklenemedi.');
-    else {
-      setFactors((data?.totp ?? []).map((factor) => ({
-        id: factor.id, status: factor.status, friendlyName: factor.friendly_name ?? null,
-      })));
-    }
-    setLoading(false);
-  }, []);
+  }, [repo]);
 
   useEffect(() => {
     if (!session) return;
     let active = true;
     void (async () => {
-      const clientRes = getSupabaseClient();
-      if (!clientRes.ok) return;
-      const { data, error: listError } = await clientRes.data.auth.mfa.listFactors();
-      if (!active) return;
-      if (listError) setError('Doğrulama faktörleri yüklenemedi.');
-      else {
-        setFactors((data?.totp ?? []).map((factor) => ({
-          id: factor.id, status: factor.status, friendlyName: factor.friendly_name ?? null,
-        })));
+      try {
+        const list = await repo.listFactors();
+        if (active) setFactors([...list]);
+      } catch (caught) {
+        if (active) setError(caught instanceof Error ? caught.message : 'Doğrulama faktörleri yüklenemedi.');
+      } finally {
+        if (active) setLoading(false);
       }
-      setLoading(false);
     })();
     return () => { active = false; };
-  }, [session]);
+  }, [session, repo]);
 
   const startEnrollment = async () => {
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
-      const clientRes = getSupabaseClient();
-      if (!clientRes.ok) throw new Error(clientRes.error.safeMessage);
-      const { data, error: enrollError } = await clientRes.data.auth.mfa.enroll({ factorType: 'totp' });
-      if (enrollError || !data) throw new Error('MFA kurulumu başlatılamadı.');
-      setDraft({ factorId: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret });
+      setDraft(await repo.enrollTotp());
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'MFA kurulumu başlatılamadı.');
     } finally {
@@ -92,14 +70,7 @@ export function MfaScreen() {
     setBusy(true);
     setError(null);
     try {
-      const clientRes = getSupabaseClient();
-      if (!clientRes.ok) throw new Error(clientRes.error.safeMessage);
-      const challenge = await clientRes.data.auth.mfa.challenge({ factorId: draft.factorId });
-      if (challenge.error || !challenge.data) throw new Error('Doğrulama başlatılamadı.');
-      const verify = await clientRes.data.auth.mfa.verify({
-        factorId: draft.factorId, challengeId: challenge.data.id, code: code.trim(),
-      });
-      if (verify.error) throw new Error('Kod doğrulanamadı.');
+      await repo.verifyTotp(draft.factorId, code);
       setDraft(null);
       setCode('');
       setMessage('İki aşamalı doğrulama etkinleştirildi.');
@@ -117,18 +88,8 @@ export function MfaScreen() {
     setError(null);
     setMessage(null);
     try {
-      const clientRes = getSupabaseClient();
-      if (!clientRes.ok) throw new Error(clientRes.error.safeMessage);
-      const challenge = await clientRes.data.auth.mfa.challenge({ factorId: factorToRemove.id });
-      if (challenge.error || !challenge.data) throw new Error('Doğrulama başlatılamadı.');
-      const verify = await clientRes.data.auth.mfa.verify({
-        factorId: factorToRemove.id,
-        challengeId: challenge.data.id,
-        code: removeCode.trim(),
-      });
-      if (verify.error) throw new Error('Kod doğrulanamadı.');
-      const { error: unenrollError } = await clientRes.data.auth.mfa.unenroll({ factorId: factorToRemove.id });
-      if (unenrollError) throw new Error('Faktör kaldırılamadı.');
+      await repo.verifyTotp(factorToRemove.id, removeCode);
+      await repo.unenrollTotp(factorToRemove.id);
       setFactorToRemove(null);
       setRemoveCode('');
       setMessage('İki aşamalı doğrulama kapatıldı.');

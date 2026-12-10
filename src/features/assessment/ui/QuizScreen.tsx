@@ -373,6 +373,31 @@ export function QuizScreen({
   const isCompactPhone = metrics.width < 360;
   const footerBottomPad = Math.max(insets.bottom, SPACING.md);
   const scrollBottomClearance = footerBottomPad + Math.max(44, getMinTouchTarget()) + SPACING.xxxl;
+  const goToPreviousQuestion = () => {
+    setQuestionDirection(-1);
+    setCurrentIndex((i) => Math.max(0, i - 1));
+  };
+  const goToNextQuestion = () => {
+    setQuestionDirection(1);
+    setCurrentIndex((i) => Math.min(questions.length - 1, i + 1));
+  };
+  const previousButton = (
+    <Button testID="quiz-prev-btn" label="Önceki" variant="secondary" size="md"
+      leadingIcon={isCompactPhone ? undefined : 'chevron-back'}
+      disabled={safeIndex === 0 || isSubmitting} onPress={goToPreviousQuestion}
+      style={isCompactPhone ? styles.flex1 : undefined} />
+  );
+  const nextButton = safeIndex < questions.length - 1 ? (
+    <Button testID="quiz-next-btn" label="Sonraki" size="md"
+      trailingIcon={isCompactPhone ? undefined : 'chevron-forward'} disabled={isSubmitting}
+      onPress={goToNextQuestion} style={styles.flex1} />
+  ) : null;
+  const submitButton = (
+    <Button testID="quiz-submit-btn" label="Gönder"
+      variant={safeIndex === questions.length - 1 || isReady ? 'primary' : 'secondary'} size="md"
+      fullWidth={isCompactPhone} loading={isSubmitting} disabled={!isReady || isSubmitting}
+      onPress={() => void handleSubmit()} style={!isCompactPhone && safeIndex === questions.length - 1 ? styles.flex1 : undefined} />
+  );
 
   return (
     <SafeKeyboardContainer>
@@ -468,44 +493,20 @@ export function QuizScreen({
             },
           ]}
         >
-          <View style={[styles.bottomBarInner, { maxWidth: metrics.quizMaxWidth }]}>
-            <Button
-              testID="quiz-prev-btn"
-              label="Önceki"
-              variant="secondary"
-              size="md"
-              leadingIcon={isCompactPhone ? undefined : 'chevron-back'}
-              disabled={safeIndex === 0 || isSubmitting}
-              onPress={() => {
-                setQuestionDirection(-1);
-                setCurrentIndex((i) => Math.max(0, i - 1));
-              }}
-            />
-
-            {safeIndex < questions.length - 1 ? (
-              <Button
-                testID="quiz-next-btn"
-                label="Sonraki"
-                size="md"
-                trailingIcon={isCompactPhone ? undefined : 'chevron-forward'}
-                onPress={() => {
-                  setQuestionDirection(1);
-                  setCurrentIndex((i) => Math.min(questions.length - 1, i + 1));
-                }}
-                style={styles.flex1}
-              />
-            ) : null}
-
-            <Button
-              testID="quiz-submit-btn"
-              label="Gönder"
-              variant={safeIndex === questions.length - 1 || isReady ? 'primary' : 'secondary'}
-              size="md"
-              loading={isSubmitting}
-              disabled={!isReady || isSubmitting}
-              onPress={() => void handleSubmit()}
-              style={safeIndex === questions.length - 1 ? styles.flex1 : undefined}
-            />
+          <View style={[styles.bottomBarInner, { maxWidth: metrics.quizMaxWidth }, isCompactPhone && styles.compactBottomBarInner]}>
+            {isCompactPhone ? (
+              <>
+                <View style={styles.compactNavigationRow} testID="quiz-compact-navigation">
+                  {previousButton}
+                  {nextButton ?? <View style={styles.flex1} />}
+                </View>
+                {submitButton}
+              </>
+            ) : <>
+              {previousButton}
+              {nextButton}
+              {submitButton}
+            </>}
           </View>
         </View>
       </View>
@@ -564,6 +565,14 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  compactBottomBarInner: {
+    flexDirection: 'column',
+  },
+  compactNavigationRow: {
+    width: '100%',
+    flexDirection: 'row',
     gap: SPACING.sm,
   },
   flex1: {

@@ -1,13 +1,20 @@
-import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { Button, Card, Chip, IconButton, Segment, Switch, Text, TextField } from '@/design-system/primitives';
-import { SPACING } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
+import { useTheme } from '@/providers/ThemeProvider';
+import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { defaultAccountScopeManager } from '@/services/auth/accountScope';
 import {
   MAX_COURSE_VIDEO_BYTES,
+  isStorageMediaUri,
   pickCourseVideo,
   uploadCourseVideo,
 } from '@/features/media/services/courseMedia';
+import { LessonVideoPlayer } from '@/features/media/ui/LessonVideoPlayer';
+import { sanitizeMediaUri } from '@/features/learning/domain/lessonContent';
 import { StudioCoverField } from './StudioCoverField';
 import type {
   CourseRevisionSnapshot,
@@ -55,6 +62,7 @@ type AnyQuestion = {
 
 interface EditorProps {
   snapshot: CourseRevisionSnapshot;
+  savedLessonIds?: readonly string[];
   disabled: boolean;
   onChange: (next: CourseRevisionSnapshot) => void;
 }
@@ -99,28 +107,61 @@ function reorderGroup<T>(items: readonly T[], member: (item: T) => boolean, inde
 }
 
 /** Owner-only controls for a draft revision. Every change stays inside the snapshot. */
-export function CourseRevisionEditor({ snapshot, disabled, onChange }: EditorProps) {
+export function CourseRevisionEditor({ snapshot, savedLessonIds = [], disabled, onChange }: EditorProps) {
   const [tab, setTab] = useState<RevisionTab>('course');
   const [lessonId, setLessonId] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
-  const [upload, setUpload] = useState<{ lessonId: string; percent: number; cancel: () => void } | null>(null);
+  const metrics = useWindowSizeClass();
+  const { colors } = useTheme();
   const update = (patch: Partial<CourseRevisionSnapshot>) => onChange({ ...snapshot, ...patch });
 
   return (
     <View style={styles.stack}>
-      <Segment options={TABS} value={tab} onChange={setTab} testID="revision-editor-tabs" />
+      {metrics.width < 420 ? (
+        <View
+          testID="revision-editor-tabs"
+          accessibilityRole="tablist"
+          style={[styles.compactTabs, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}
+        >
+          {TABS.map((option) => {
+            const selected = option.value === tab;
+            return (
+              <Pressable
+                key={option.value}
+                accessibilityRole="tab"
+                accessibilityLabel={option.label}
+                accessibilityState={{ selected }}
+                disabled={disabled}
+                onPress={() => setTab(option.value)}
+                style={[
+                  styles.compactTab,
+                  {
+                    minHeight: getMinTouchTarget(),
+                    borderRadius: RADIUS.control,
+                    backgroundColor: selected ? colors.surface : 'transparent',
+                    borderColor: selected ? colors.border.subtle : 'transparent',
+                  },
+                ]}
+              >
+                <Text variant="label" tone={selected ? 'primary' : 'secondary'} numberOfLines={1}>
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : <Segment options={TABS} value={tab} onChange={setTab} testID="revision-editor-tabs" />}
       {tab === 'course' && <CourseDetails snapshot={snapshot} disabled={disabled} onChange={onChange} />}
       {tab === 'curriculum' && (
         <CurriculumEditor
           snapshot={snapshot}
+          savedLessonIds={savedLessonIds}
           disabled={disabled}
           update={update}
           lessonId={lessonId}
           setLessonId={setLessonId}
           mediaError={mediaError}
           setMediaError={setMediaError}
-          upload={upload}
-          setUpload={setUpload}
         />
       )}
       {tab === 'exams' && <ExamsEditor snapshot={snapshot} disabled={disabled} update={update} />}
@@ -170,17 +211,52 @@ function CourseDetails({ snapshot, disabled, onChange }: EditorProps) {
   );
 }
 
+function RevisionVideoPreview({ courseId, lessonId, uri }: { courseId: string; lessonId: string; uri: string }) {
+  const [open, setOpen] = useState(false);
+  const safeUri = sanitizeMediaUri(uri);
+  if (!safeUri || (isStorageMediaUri(safeUri) &&
+    !safeUri.startsWith(`storage://course-media/courses/${courseId}/${lessonId}/`))) return null;
+  return (
+    <View style={styles.stack}>
+      <Button label={open ? 'Video önizlemesini kapat' : 'Videoyu önizle'} variant="secondary" size="sm"
+        onPress={() => setOpen((value) => !value)} />
+      {open && <LessonVideoPlayer lessonId={lessonId} uri={safeUri} trackProgress={false} testID="revision-video-preview" />}
+    </View>
+  );
+}
+
 interface CurriculumProps extends Omit<EditorProps, 'onChange'> {
   update: (patch: Partial<CourseRevisionSnapshot>) => void;
   lessonId: string | null;
   setLessonId: (id: string | null) => void;
   mediaError: string | null;
   setMediaError: (message: string | null) => void;
-  upload: { lessonId: string; percent: number; cancel: () => void } | null;
-  setUpload: (next: { lessonId: string; percent: number; cancel: () => void } | null) => void;
 }
 
-function CurriculumEditor({ snapshot, disabled, update, lessonId, setLessonId, mediaError, setMediaError, upload, setUpload }: CurriculumProps) {
+function CurriculumEditor({ snapshot, savedLessonIds = [], disabled, update, lessonId, setLessonId, mediaError, setMediaError }: CurriculumProps) {
+  const isCompact = useWindowSizeClass().width < 420;
+  const [upload, setUpload] = useState<{ lessonId: string; percent: number; cancel: () => void } | null>(null);
+  const accountScope = useOptionalAppServices()?.accountScope ?? defaultAccountScopeManager;
+  const latestRef = useRef({ snapshot, savedLessonIds, disabled, update });
+  const generationRef = useRef(0);
+  const busyRef = useRef(false);
+  const transferRef = useRef<ReturnType<typeof uploadCourseVideo> | null>(null);
+  useLayoutEffect(() => { latestRef.current = { snapshot, savedLessonIds, disabled, update }; }, [snapshot, savedLessonIds, disabled, update]);
+  useEffect(() => {
+    const invalidate = () => {
+      generationRef.current += 1;
+      busyRef.current = false;
+      transferRef.current?.cancel();
+      transferRef.current = null;
+    };
+    const unsubscribe = accountScope.onTransition(() => {
+      invalidate();
+      setUpload(null);
+      setMediaError(null);
+    });
+    return () => { unsubscribe(); invalidate(); };
+  }, [accountScope, setMediaError, setUpload]);
+
   const lessonsOf = (moduleId: string) => snapshot.lessons.filter((lesson) => lesson.module_id === moduleId);
   const selected = snapshot.lessons.find((lesson) => lesson.id === lessonId) ?? null;
 
@@ -229,28 +305,56 @@ function CurriculumEditor({ snapshot, disabled, update, lessonId, setLessonId, m
   };
 
   const startVideoUpload = async (lesson: RevisionLesson) => {
-    setMediaError(null);
-    const picked = await pickCourseVideo();
-    if (!picked.ok) { setMediaError(picked.error.safeMessage); return; }
-    if (!picked.data) return;
-    if (picked.data.sizeBytes !== null && picked.data.sizeBytes > MAX_COURSE_VIDEO_BYTES) {
-      setMediaError('Video 50 MB sınırını aşıyor.');
-      return;
-    }
-    let handle: ReturnType<typeof uploadCourseVideo> | null = null;
-    handle = uploadCourseVideo(
-      { courseId: snapshot.course.id, lessonId: lesson.id, video: picked.data },
-      (percent) => setUpload({ lessonId: lesson.id, percent, cancel: () => handle?.cancel() }),
-    );
-    const result = await handle.promise;
-    setUpload(null);
-    if (!result.ok) { setMediaError(result.error.safeMessage); return; }
-    const block: RevisionBlock = {
-      id: `block-${randomUUID()}`, lesson_id: lesson.id, type: 'video',
-      position: snapshot.blocks.filter((item) => item.lesson_id === lesson.id).length + 1,
-      payload_json: { provider: 'native', uri: result.data.storageUri, caption: '' },
+    if (busyRef.current || !latestRef.current.savedLessonIds.includes(lesson.id)) return;
+    busyRef.current = true;
+    const generation = generationRef.current;
+    const courseId = snapshot.course.id;
+    const valid = () => generationRef.current === generation && !latestRef.current.disabled &&
+      latestRef.current.snapshot.course.id === courseId &&
+      latestRef.current.savedLessonIds.includes(lesson.id) &&
+      latestRef.current.snapshot.lessons.some((item) => item.id === lesson.id);
+    const cancel = () => {
+      generationRef.current += 1;
+      busyRef.current = false;
+      transferRef.current?.cancel();
+      transferRef.current = null;
+      setUpload(null);
     };
-    update({ blocks: [...snapshot.blocks, block] });
+    setMediaError(null);
+    setUpload({ lessonId: lesson.id, percent: 0, cancel });
+    try {
+      const picked = await pickCourseVideo();
+      if (!valid()) return;
+      if (!picked.ok) { setMediaError(picked.error.safeMessage); return; }
+      if (!picked.data) return;
+      if (picked.data.sizeBytes !== null && picked.data.sizeBytes > MAX_COURSE_VIDEO_BYTES) {
+        setMediaError('Video 50 MB sınırını aşıyor.');
+        return;
+      }
+      const handle = uploadCourseVideo(
+        { courseId, lessonId: lesson.id, video: picked.data, accountScope },
+        (percent) => { if (valid()) setUpload({ lessonId: lesson.id, percent, cancel }); },
+      );
+      transferRef.current = handle;
+      const result = await handle.promise;
+      if (!valid()) return;
+      if (!result.ok) { setMediaError(result.error.safeMessage); return; }
+      const current = latestRef.current.snapshot;
+      const block: RevisionBlock = {
+        id: `block-${randomUUID()}`, lesson_id: lesson.id, type: 'video',
+        position: current.blocks.filter((item) => item.lesson_id === lesson.id).length + 1,
+        payload_json: { provider: 'native', uri: result.data.storageUri, url: result.data.storageUri, caption: '' },
+      };
+      latestRef.current.update({ blocks: [...current.blocks, block] });
+    } catch {
+      if (valid()) setMediaError('Video yüklenemedi.');
+    } finally {
+      if (generationRef.current === generation) {
+        busyRef.current = false;
+        transferRef.current = null;
+        setUpload(null);
+      }
+    }
   };
 
   return (
@@ -274,11 +378,11 @@ function CurriculumEditor({ snapshot, disabled, update, lessonId, setLessonId, m
             <TextField label="Modül adı" value={module.name} editable={!disabled}
               onChangeText={(name) => update({ modules: snapshot.modules.map((item) => item.id === module.id ? { ...item, name } : item) })} />
             {lessons.map((lesson, lessonIndex) => (
-              <View key={lesson.id} style={[styles.rowBetween, styles.lessonRow]}>
-                <Text variant="body" onPress={() => setLessonId(lesson.id)}>
+              <View key={lesson.id} style={[styles.rowBetween, styles.lessonRow, isCompact && styles.lessonRowCompact]}>
+                <Text variant="body" onPress={() => setLessonId(lesson.id)} style={isCompact ? styles.lessonTitleCompact : undefined}>
                   {`${lessonIndex + 1}. ${lesson.title}`}
                 </Text>
-                <View style={styles.row}>
+                <View style={[styles.row, isCompact && styles.lessonActionsCompact]}>
                   <IconButton name="create-outline" accessibilityLabel="Dersi düzenle" disabled={disabled}
                     onPress={() => setLessonId(lesson.id)} />
                   <IconButton name="chevron-up" accessibilityLabel="Dersi yukarı taşı" disabled={disabled || lessonIndex === 0}
@@ -322,7 +426,7 @@ function CurriculumEditor({ snapshot, disabled, update, lessonId, setLessonId, m
           {snapshot.blocks.filter((block) => block.lesson_id === selected.id).map((block, blockIndex, blocks) => {
             const text = typeof block.payload_json.text === 'string' ? block.payload_json.text : null;
             const videoUri = typeof block.payload_json.uri === 'string' ? block.payload_json.uri
-              : typeof block.payload_json.videoUrl === 'string' ? block.payload_json.videoUrl : null;
+              : typeof block.payload_json.url === 'string' ? block.payload_json.url : typeof block.payload_json.videoUrl === 'string' ? block.payload_json.videoUrl : null;
             return (
               <Card key={block.id} style={styles.stack}>
                 <View style={styles.rowBetween}>
@@ -346,7 +450,10 @@ function CurriculumEditor({ snapshot, disabled, update, lessonId, setLessonId, m
                   <TextField label={block.type === 'youtube' ? 'YouTube bağlantısı' : 'Video adresi'}
                     value={videoUri} editable={!disabled} autoCapitalize="none"
                     onChangeText={(value) => update({ blocks: snapshot.blocks.map((item) => item.id === block.id
-                      ? { ...item, payload_json: block.type === 'youtube' ? { ...item.payload_json, videoUrl: value } : { ...item.payload_json, uri: value } } : item) })} />
+                      ? { ...item, payload_json: block.type === 'youtube' ? { ...item.payload_json, url: value } : { ...item.payload_json, uri: value, url: value } } : item) })} />
+                )}
+                {block.type === 'video' && videoUri !== null && (
+                  <RevisionVideoPreview key={`${selected.id}:${block.id}:${videoUri}`} courseId={snapshot.course.id} lessonId={selected.id} uri={videoUri} />
                 )}
                 {text === null && videoUri === null && (
                   <Text variant="caption" tone="secondary">Bu blok türü burada salt okunur.</Text>
@@ -366,19 +473,22 @@ function CurriculumEditor({ snapshot, disabled, update, lessonId, setLessonId, m
               const position = snapshot.blocks.filter((block) => block.lesson_id === selected.id).length + 1;
               update({ blocks: [...snapshot.blocks, {
                 id: `block-${randomUUID()}`, lesson_id: selected.id, type: 'video', position,
-                payload_json: { provider: 'native', uri: '' },
+                payload_json: { provider: 'native', uri: '', url: '' },
               }] });
             }} />
             <Button label="YouTube" variant="secondary" disabled={disabled} onPress={() => {
               const position = snapshot.blocks.filter((block) => block.lesson_id === selected.id).length + 1;
               update({ blocks: [...snapshot.blocks, {
                 id: `block-${randomUUID()}`, lesson_id: selected.id, type: 'youtube', position,
-                payload_json: { videoUrl: '' },
+                payload_json: { url: '' },
               }] });
             }} />
             <Button label={upload?.lessonId === selected.id ? `Yükleniyor %${upload.percent}` : 'Video yükle'}
               variant="secondary" leadingIcon="cloud-upload-outline"
-              disabled={disabled || Boolean(upload)} onPress={() => void startVideoUpload(selected)} />
+              disabled={disabled || Boolean(upload) || !savedLessonIds.includes(selected.id)} onPress={() => void startVideoUpload(selected)} />
+            {!savedLessonIds.includes(selected.id) && (
+              <Text variant="caption" tone="secondary">Video yüklemek için önce “Taslağı Kaydet” seçeneğini kullanın.</Text>
+            )}
             {upload?.lessonId === selected.id && (
               <Button label="İptal" variant="secondary" onPress={() => { upload.cancel(); setUpload(null); }} />
             )}
@@ -670,9 +780,29 @@ function ProjectsEditor({ snapshot, disabled, update }: Omit<EditorProps, 'onCha
 
 const styles = StyleSheet.create({
   stack: { gap: SPACING.md },
+  compactTabs: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.xs,
+    padding: SPACING.xs,
+    borderWidth: BORDER_WIDTH.thin,
+    borderColor: 'rgba(128,128,128,0.25)',
+    borderRadius: RADIUS.control,
+  },
+  compactTab: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.sm,
+    borderWidth: BORDER_WIDTH.thin,
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   flex: { flex: 1 },
   lessonRow: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(128,128,128,0.25)', paddingTop: SPACING.sm },
+  lessonRowCompact: { flexDirection: 'column', alignItems: 'stretch' },
+  lessonTitleCompact: { width: '100%', flexShrink: 1 },
+  lessonActionsCompact: { alignSelf: 'flex-end' },
 });

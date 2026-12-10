@@ -40,6 +40,53 @@ transitions: topology additions, learner-data removal guard with transaction rol
 safe removals and version bumping. The rollout order and Edge Function configuration are in
 the implementation report.
 
+Local migration 0046 resolves lesson ownership through both parent modules and guards
+learner-linked rows during revision publication. The same local runner verifies
+rollback and ordinary draft cascades. Local migration 0047 recognizes a new lesson
+in an owned, saved, editable revision before allowing private video upload. The
+editor requires a successful draft save before enabling the picker. Learner reads
+still require a published course, enrollment and a matching live block. The local
+runner verifies legacy `uri` links, conflicting aliases, draft object retention and
+publication. Detached objects for a removed draft lesson may need a controlled
+cleanup path. Local migration 0048 adds delete-time reference checks to quizzes,
+quiz questions, finals, final questions and mini projects under the revision
+publication transaction. It extends the learner history guards from 0046.
+Hosted rollout 0037–0048 requires approval.
+
+### Hosted migration preflight and recovery
+
+1. Capture the current remote ledger and compare it with the mobile and shared web
+   SQL histories. The 10 December 2026 read-only CLI check found `20261206132044` as
+   the latest recorded migration and no ledger rows for 0035 or 0037–0048. The
+   metadata-only probe found the hosted assignment and invitation tables, and did
+   not find the revision publish RPC or the 0046–0048 guard/reference objects.
+   Confirm the live definitions and privileges against the source before requesting
+   a history-only repair. Keep the nonnumeric legacy files and the shared web baseline
+   out of any blind directory-wide push. The mobile sequence has no 0036 migration.
+   [Supabase migration list](https://supabase.com/docs/reference/cli/supabase-migration-list)
+2. Confirm a restore point, rehearse restoration in an authorized isolated environment,
+   and capture Storage object recovery separately from the database. Compare row counts
+   and schema fingerprints for courses, enrollment, progress, attempts, and Storage
+   lifecycle metadata. Keep credentials and backups outside the repo.
+   [Supabase backup and restore](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)
+3. Rehearse approved changes in order on the shared web baseline: 0037 role/invitation,
+   0038 review revisions, 0039 media integrity, 0040 atomic blocks, 0041 revision drafts,
+   0042 reorder, 0043 covers, 0044 existing publication, 0045 full topology, 0046 learner
+   guards, 0047 revision Storage, and 0048 assessment/project history. Verify the target's
+   transaction isolation for PostgREST and rehearse history retention on that setting.
+   Run the SQL gates, then verify scoped RLS, grants and private Storage with learner,
+   assigned instructor, unrelated instructor and admin.
+4. Validate older shared web publication callers, then request separate approval for
+   hosted rollout, ledger repair if needed, the invitation Edge Function, SMTP configuration
+   and any hosted smoke writes. Check the invitation redirect and email template before
+   sending to an authorized test recipient. Use dedicated test content for the complete
+   invite, sign-in, save, upload, submit, approval, publication, playback and progress chain.
+5. At deployment, compare the ledger after each transaction and stop on first mismatch.
+   A failed atomic migration should roll back its own transaction. For an already committed
+   regression, stop roll-forward, preserve rows and logs, and rehearse a reviewed forward fix
+   or an approved recovery from the restore point. Treat database and Storage recovery as
+   separate operations and reconcile writes made since backup before any restore.
+
 ## Instructor invitation
 
 The administrator creates a pending invitation before the Edge Function sends the email.

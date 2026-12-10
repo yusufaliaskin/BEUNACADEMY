@@ -251,7 +251,7 @@ export function StudioSupportScreen() {
         value={search}
         onChangeText={setSearch}
         onClear={() => setSearch('')}
-        placeholder="Konu, açıklama veya öğrenci ara"
+        placeholder="Konu, açıklama veya kullanıcı ara"
         accessibilityLabel="Destek taleplerinde ara"
         testID="admin-support-search"
       />

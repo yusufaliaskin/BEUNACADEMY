@@ -132,6 +132,18 @@ export function ExploreScreen({
   const [viewModeOverride, setViewModeOverride] = useState<'grid' | 'list' | null>(null);
   const viewMode: 'grid' | 'list' = viewModeOverride ?? (isMediumOrLarger ? 'grid' : 'list');
   const [filterSheetVisible, setFilterSheetVisible] = useState(false);
+  const filterOpenerRef = useRef<React.ComponentRef<typeof Pressable> | null>(null);
+  const openFilterSheet = useCallback(() => {
+    setFilterSheetVisible(true);
+  }, []);
+  const restoreFilterFocus = useCallback(() => {
+    const opener = filterOpenerRef.current;
+    if (typeof document === 'undefined' || !opener) return false;
+    const webOpener = opener as unknown as HTMLElement;
+    if (!webOpener.isConnected) return false;
+    webOpener.focus();
+    return true;
+  }, []);
   const [sortSheetVisible, setSortSheetVisible] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState<string | null>(null);
   const paginationScope = [accountId ?? 'public', activePublicCatalogRepo ? 'public' : 'fallback', selectedCategoryId ?? '', filters.difficulty ?? '', filters.sort].join(':');
@@ -277,11 +289,12 @@ export function ExploreScreen({
             />
             <View style={styles.filterWrap}>
               <IconButton
+                ref={filterOpenerRef}
                 name="options-outline"
                 variant="surface"
                 accessibilityLabel={hasActiveFilters ? `Filtrele, ${activeFilterCount} etkin filtre` : 'Filtrele'}
                 selected={hasActiveFilters}
-                onPress={() => setFilterSheetVisible(true)}
+                onPress={openFilterSheet}
                 testID="explore-filter-button"
               />
               {hasActiveFilters ? (
@@ -521,6 +534,7 @@ export function ExploreScreen({
         onClear={handleClearFilters}
         onClose={() => setFilterSheetVisible(false)}
         testID="explore-filter-sheet"
+        onReturnFocus={restoreFilterFocus}
       />
 
       <BottomSheet

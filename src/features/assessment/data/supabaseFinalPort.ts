@@ -11,12 +11,14 @@ import type {
 } from '@/contracts/models';
 import type { FinalAssessmentPort } from '@/contracts/repositories';
 import type { SupabaseAssessmentExtrasRepository } from '@/features/assessment/data/supabaseAssessmentExtrasRepository';
+import type { QuizDraftPort } from '@/features/assessment/data/supabaseAssessmentRepository';
 
 /** Supabase-backed final assessment port over the 0015 final bridge RPCs. */
 export function createSupabaseFinalPort(options: {
   readonly extras: SupabaseAssessmentExtrasRepository;
   readonly courseId: string;
   readonly accountId: UserId;
+  readonly draftPort?: QuizDraftPort;
 }): FinalAssessmentPort {
   return {
     async getCourseFinal(_courseId): Promise<Result<FinalAssessmentDetailDto | null>> {
@@ -65,8 +67,17 @@ export function createSupabaseFinalPort(options: {
     async listMyFinalAttempts(): Promise<Result<readonly FinalAttemptSummaryDto[]>> {
       return options.extras.myFinalAttempts(options.courseId as never);
     },
-    async loadDraft(_quizId: QuizId, _quizVersion: number): Promise<Result<QuizDraft | null>> {
-      return ok(null);
+    async loadDraft(quizId: QuizId, quizVersion: number): Promise<Result<QuizDraft | null>> {
+      if (!options.draftPort) return ok(null);
+      return options.draftPort.loadDraft(options.accountId, quizId, quizVersion);
+    },
+    async saveDraft(draft: QuizDraft): Promise<Result<QuizDraft>> {
+      if (!options.draftPort) return ok(draft);
+      return options.draftPort.saveDraft(draft);
+    },
+    async clearDraft(quizId: QuizId, quizVersion: number): Promise<Result<void>> {
+      if (!options.draftPort) return ok(undefined);
+      return options.draftPort.clearDraft(options.accountId, quizId, quizVersion);
     },
   };
 }

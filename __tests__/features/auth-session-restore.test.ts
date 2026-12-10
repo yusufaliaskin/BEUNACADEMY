@@ -1,9 +1,3 @@
-jest.mock('@/services/auth/sessionCache', () => ({
-  readCachedSession: jest.fn(),
-  writeCachedSession: jest.fn(async () => undefined),
-  clearCachedSession: jest.fn(async () => undefined),
-}));
-
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AuthSession } from '@/contracts';
 import type { Database } from '@/data/supabase/database.types';
@@ -14,6 +8,12 @@ import {
   readCachedSession,
   writeCachedSession,
 } from '@/services/auth/sessionCache';
+
+jest.mock('@/services/auth/sessionCache', () => ({
+  readCachedSession: jest.fn(),
+  writeCachedSession: jest.fn(async () => undefined),
+  clearCachedSession: jest.fn(async () => undefined),
+}));
 
 const readCached = readCachedSession as jest.MockedFunction<typeof readCachedSession>;
 const writeCached = writeCachedSession as jest.MockedFunction<typeof writeCachedSession>;

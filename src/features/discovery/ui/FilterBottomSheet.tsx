@@ -21,6 +21,7 @@ export interface FilterBottomSheetProps {
   onClear: () => void;
   onClose: () => void;
   testID?: string;
+  onReturnFocus?: () => boolean;
 }
 
 const DIFFICULTY_OPTIONS: readonly CourseDifficulty[] = ['beginner', 'intermediate', 'advanced'];
@@ -133,6 +134,7 @@ export function FilterBottomSheet({
   onClear,
   onClose,
   testID,
+  onReturnFocus,
 }: FilterBottomSheetProps) {
   return (
     <BottomSheet
@@ -140,6 +142,7 @@ export function FilterBottomSheet({
       title="Filtrele"
       onClose={onClose}
       testID={testID}
+      onReturnFocus={onReturnFocus}
     >
       {visible ? (
         <FilterSheetContent

@@ -208,6 +208,33 @@ export class SupabaseLearningRepository implements LearningRepository {
     if (!clientRes.ok) return clientRes;
     const userRes = await this.requireUserId(clientRes.data);
     if (!userRes.ok) return userRes;
+
+    // 0050 api_start_lesson persists in_progress + started_at server-side.
+    // When the RPC is not yet deployed the call fails with a schema error;
+    // fall back to a local-only marker so the UI still unblocks.
+    try {
+      const { data, error } = await (clientRes.data as unknown as {
+        rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
+      }).rpc('api_start_lesson', { p_lesson: input.lessonId });
+      if (!error && data && typeof data === 'object') {
+        const row = data as Record<string, unknown>;
+        return ok({
+          id: String(row.id ?? `${userRes.data}:${input.lessonId}`),
+          profileId: userRes.data as never,
+          lessonId: input.lessonId,
+          courseId: String(row.courseId ?? '') as never,
+          status: (row.status === 'completed' ? 'completed' : 'in_progress') as LessonProgress['status'],
+          progressPercent: Number(row.progressPercent ?? 0),
+          positionSeconds: Number(row.positionSeconds ?? 0),
+          revision: Number(row.revision ?? 1),
+          startedAt: (row.startedAt ?? this.now()) as never,
+          completedAt: (row.completedAt ?? null) as never,
+        });
+      }
+    } catch {
+      // RPC unavailable (pre-0050 hosted): fall through to the local marker.
+    }
+
     return ok({
       id: `${userRes.data}:${input.lessonId}`,
       profileId: userRes.data as never,

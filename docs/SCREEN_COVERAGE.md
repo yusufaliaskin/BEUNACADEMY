@@ -177,3 +177,40 @@ The targeted Chromium runs exercise revision editing and publication with
 in-memory RPC fixtures, and cover selection with a Storage and metadata fixture.
 Evidence is in `implementation-continuation-web/`, `implementation-revision-web/`
 and `implementation-cover-web/` under `artifacts/verification/`.
+
+
+## 2026-12-09 source inventory reconciliation
+
+`src/app` currently contains **81 route files** (layouts, `+not-found` and
+`+native-intent` excluded). The five routes below were added by the role and revision work
+and were missing from the table above; their native status is unchanged (`NOT_RUN_DEVICE`).
+
+| Route | Family | Status |
+|---|---|---|
+| `studio/content` | instructor workspace | NOT_RUN_DEVICE |
+| `studio/courses` | instructor workspace | NOT_RUN_DEVICE |
+| `studio/statistics` | instructor workspace | NOT_RUN_DEVICE |
+| `studio/revision-reviews` | admin revision queue | NOT_RUN_DEVICE |
+| `studio/[courseId]/revision` | instructor/admin revision editor and review | WEB_FIXTURE_PASS (2026-12-09), NOT_RUN_DEVICE |
+
+`/dev/gallery` and `/dev/glass-lab` are development-only routes; both redirect to `/(tabs)/home`
+outside `__DEV__`.
+
+The latest light/dark browser matrix has 182 records across 82 screen files
+in `implementation-product-web/`. Revision and cover interaction evidence is
+in `implementation-product-revision/` and `implementation-product-cover/`.
+The independent read-only admin queue run records the hosted RPC availability in
+`implementation-product-admin-read/`.
+The targeted `implementation-product-authoring-final/` run also verifies module,
+lesson, quiz, final and project authoring, submission, approval and publication
+with an in-memory fixture. It checks the private video control before and after a
+draft save and captures single-line tab labels at 320 and 390 pixels.
+
+## 2026-12-10 visual review
+
+`implementation-refinement-all/` contains 182 Chromium captures covering 82 route
+files across roles and both themes. Contact sheets in `implementation-refinement-visual/`
+were reviewed for hierarchy, alignment, states, and spacing. Captures include expected
+guards, missing legal/receipt fixture data, and loading states. A loading capture
+does not verify the final visual state. Firefox and WebKit separately exercised
+login-to-registration and the unauthenticated Home guard.

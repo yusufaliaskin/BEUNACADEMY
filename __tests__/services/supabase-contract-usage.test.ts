@@ -8,7 +8,7 @@ import path from 'node:path';
  * Hosted availability is tracked separately in docs/BACKEND.md.
  */
 const ROOT = path.resolve(__dirname, '../..');
-const SCAN_DIRS = ['src/data/supabase', 'src/features'];
+const SCAN_DIRS = ['src/data/supabase', 'src/features', 'src/services'];
 
 /** Supabase-only mobile contract surface (2026-12-02). */
 const EXPECTED_RPCS = [
@@ -54,6 +54,7 @@ const EXPECTED_RPCS = [
   'api_restore_course',
   'api_save_lesson_blocks',
   'api_save_video_position',
+  'api_start_lesson',
   'api_save_quiz_questions',
   'api_set_course_like',
   'api_studio_quiz_detail',
@@ -62,6 +63,7 @@ const EXPECTED_RPCS = [
   'enroll_course_self',
   'is_course_instructor',
   'record_study_session',
+  'revoke_push_device',
 ] as const;
 
 /** Tables the Supabase-only client may touch (storage buckets share these names). */
@@ -136,7 +138,7 @@ function collect(pattern: RegExp): string[] {
 
 describe('Supabase contract usage (S3 preparation)', () => {
   it('uses only the reviewed RPC surface', () => {
-    const used = collect(/\.(?:rpc|request)\(\s*['"]((?:api_|admin_|accept_|enroll_|complete_|record_|instructor_|is_)[A-Za-z0-9_]+)['"]/g);
+    const used = collect(/\.(?:rpc|request)\(\s*['"]((?:api_|admin_|accept_|enroll_|complete_|record_|instructor_|is_|revoke_)[A-Za-z0-9_]+)['"]/g);
     expect(used).toEqual([...EXPECTED_RPCS].sort());
   });
 

@@ -12,7 +12,7 @@ function createRevisionFixture(courseId) {
     draft = { ...draft, ...patch, updatedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, clock)).toISOString() };
     return { status: 200, json: draft };
   };
-  return (rpc, input, role) => {
+  const fixture = (rpc, input, role) => {
     if (rpc === 'api_list_course_revision_reviews') {
       const queue = draft && ['submitted', 'approved'].includes(draft.status) ? [{
         courseId, revision: draft.revision, status: draft.status, updatedAt: draft.updatedAt,
@@ -36,6 +36,10 @@ function createRevisionFixture(courseId) {
     if (rpc === 'api_publish_course_revision' && role === 'admin' && draft.status === 'approved') return move({ status: 'published' });
     return { status: 403, json: { code: '42501' } };
   };
+  fixture.hasSavedLesson = (lessonId) => Boolean(draft && ['draft', 'changes_requested'].includes(draft.status) &&
+    draft.snapshot.lessons.some((lesson) => lesson.id === lessonId));
+  fixture.snapshot = () => draft ? structuredClone(draft.snapshot) : null;
+  return fixture;
 }
 
 module.exports = { createRevisionFixture };

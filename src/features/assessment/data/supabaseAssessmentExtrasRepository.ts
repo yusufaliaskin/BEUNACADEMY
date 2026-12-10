@@ -438,6 +438,8 @@ export class SupabaseAssessmentExtrasRepository {
         requirements.push({ key: 'final', label: 'Final sınavı', done: finalPassed, detail: finalPassed ? 'Geçti' : 'Bekliyor' });
       }
 
+      const nextCourse = await this.resolveNextCourseInPath(client, courseId);
+
       return ok({
         courseId,
         courseTitle: course?.title ?? '',
@@ -456,9 +458,55 @@ export class SupabaseAssessmentExtrasRepository {
         } : null,
         finalRequired,
         requirements,
-        nextCourse: null,
+        nextCourse,
       });
     });
+  }
+
+  /**
+   * Resolves the next published course in the same learning path.
+   * Returns null when the course is not in a path, when it is the last
+   * course, or when the next course is unpublished.
+   */
+  private async resolveNextCourseInPath(
+    client: SupabaseClient<Database>,
+    courseId: CourseId,
+  ): Promise<{ id: string; slug: string; title: string } | null> {
+    try {
+      const loose = client as unknown as {
+        from(table: string): {
+          select(columns: string): {
+            eq(column: string, value: unknown): PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }>;
+          };
+        };
+      };
+      const links = await loose.from('learning_path_courses').select('path_id, course_id, position').eq('course_id', courseId);
+      if (links.error || !Array.isArray(links.data) || links.data.length === 0) return null;
+
+      const pathId = String(links.data[0]!.path_id);
+      const currentPosition = num(links.data[0]!.position, 0);
+
+      const siblings = await loose.from('learning_path_courses').select('course_id, position').eq('path_id', pathId);
+      if (siblings.error || !Array.isArray(siblings.data)) return null;
+
+      const next = siblings.data
+        .filter((row) => num(row.position, 0) > currentPosition)
+        .sort((a, b) => num(a.position, 0) - num(b.position, 0))[0];
+      if (!next) return null;
+
+      const nextId = String(next.course_id);
+      const course = await client.from('courses').select('id, slug, title, published')
+        .eq('id', nextId).maybeSingle();
+      if (course.error || !course.data || course.data.published !== true) return null;
+
+      return {
+        id: String(course.data.id),
+        slug: String(course.data.slug ?? ''),
+        title: String(course.data.title ?? ''),
+      };
+    } catch {
+      return null;
+    }
   }
 
   finalReceiptByAttempt(input: {

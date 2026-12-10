@@ -9,8 +9,8 @@
   invitations, lesson blocks, publication reviews and Storage policy behavior.
 - `node scripts/db/test-course-revision-drafts.cjs` — PGlite gate for published-course revisions:
   draft lifecycle, full topology/assessment publication (0045), learner-data removal guard with
-  rollback, safe removals and quiz version bumping. Also runs the `supabase/tests/0044` and
-  `0045` contract checks.
+  rollback, revision Storage, assessment and project history retention (0048), safe removals
+  and quiz version bumping. Also runs the `supabase/tests/0044` and `0045` contract checks.
 - `__tests__/studio/course-revision-editor.test.tsx` — snapshot editor adds modules, lessons,
   quizzes, finals and mini projects without mutating live rows.
 - Translation coverage gate: every Turkish UI literal has an English entry.
@@ -54,3 +54,21 @@ The instructor pass renders a client-side role fixture while the hosted account
 retains its actual permissions. Device gates use Android evidence.
 
 Set `BEUN_AUDIT_INTERACTIONS=1` for additional navigation and search flows.
+Set `BEUN_AUDIT_CAPTURE_ALL=1` to keep a capture for every route outcome and
+`BEUN_AUDIT_AXE_ALL=1` with `AXE_JS_PATH` to extend automated WCAG checks beyond
+the default sample. `BEUN_AUDIT_FULL_PAGE=1` requests document captures.
+`BEUN_AUDIT_BROWSER=firefox` or `webkit` uses the installed Playwright engines.
+`BEUN_AUDIT_MOTION=native` leaves the browser motion preference at `no-preference`.
+These flags produce separate output names.
+
+For the revision upload browser fixture, set `BEUN_AUDIT_INTERACTIONS=1`,
+`BEUN_AUDIT_REVISION_FIXTURE=1`, and `BEUN_AUDIT_VIDEO_FIXTURE=1`, then run
+`node scripts/e2e/implementation-screen-audit.cjs instructor admin`. The upload
+signing, binary transfer and publication responses are intercepted in the browser.
+The isolated SQL runners cover real PostgreSQL behavior. Hosted Storage and role
+verification still require an authorized test environment.
+
+Run `node scripts/e2e/responsive-focus-check.cjs` with `BEUN_AUDIT_MODAL_FOCUS=1`
+to exercise Explore's filter sheet by keyboard and pointer. The default reduced
+motion context can be changed to `no-preference` with `BEUN_AUDIT_MOTION=native`.
+The gate checks focus entry, cycling in both directions, Escape and trigger restoration.

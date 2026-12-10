@@ -151,6 +151,7 @@ describe('F1 Learning Shared Components', () => {
     expect(screen.getByText('Tamamlandı')).toBeTruthy();
     expect(screen.getByText('Kilitli')).toBeTruthy();
     expect(screen.getByTestId('quiz-opt').props.accessibilityRole).toBe('radio');
+    expect(screen.getByTestId('quiz-opt').props.accessibilityState).toMatchObject({ selected: true, checked: true });
     expect(screen.getByTestId('media-ph')).toBeTruthy();
   });
 

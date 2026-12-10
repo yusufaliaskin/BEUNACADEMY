@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Application from 'expo-application';
 import { SPACING } from '@/design-system/tokens';
@@ -59,7 +59,11 @@ export function UpdateSettingsScreen() {
       <Card style={styles.card}>
         <View style={styles.row}>
           <Text variant="body">Mevcut sürüm</Text>
-          <Text variant="label" tabular>{update.currentVersionName} ({update.currentVersionCode})</Text>
+          <Text variant="label" tabular>
+            {Platform.OS === 'web'
+              ? update.currentVersionName
+              : `${update.currentVersionName} (${update.currentVersionCode})`}
+          </Text>
         </View>
         <Divider />
         <View style={styles.row}>

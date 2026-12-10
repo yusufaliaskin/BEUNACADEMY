@@ -5,7 +5,7 @@
 - Display name: `BEÜN Academy`.
 - Production package: `dev.beun.academy`. Internal test suffix `.qa` (same debug certificate for
   in-place test updates).
-- Current version: 0.1.2, versionCode 3. Internal test builds keep the canonical versionName.
+- Current version: 0.1.2, versionCode 8. Internal test builds keep the canonical versionName.
 
 ## Generated tree
 
@@ -36,6 +36,25 @@ After a clean prebuild restore `android/gradle.properties`: `reactNativeArchitec
 `aapt2 dump badging/resources`, `apksigner verify --print-certs`, embedded
 `assets/index.android.bundle`, widget receivers, shortcuts, notification meta-data, permission
 list, package/version/signing. `scripts/e2e/v16-package.cjs` performs fail-closed checks.
+
+### Physical Android acceptance
+
+Record the device and OS, viewport and font scale, navigation mode, package/version,
+and artifact hash with each run. Mark each item `PASS`, `FAIL`, or `NOT_RUN_DEVICE`.
+
+| Area | Exercise on device |
+| --- | --- |
+| Startup and authentication | Cold launch, splash, sign-in, session restoration, expiry, sign-out |
+| Navigation and gestures | Five tabs, back gesture, nested studio, sheets, momentum scroll, split/tablet layout where supported |
+| Layout and visual | Gesture and three-button navigation bars, keyboard resize, safe areas, Light/Dark, Liquid Glass |
+| Video | Start, pause, seek, rate, background/resume, slow/offline retry, cleanup after navigation |
+| Accessibility | TalkBack order and announcements, focused controls, large font, reduced animation |
+| Notifications | Permission denied/granted, known test deep link, delivery when credentials and device are available |
+| Performance | Repeat navigation/video; profile frame timing, memory after leaving video, and prolonged thermal/battery behavior |
+
+An already installed QA artifact is useful for its own source checkpoint. Record
+its provenance before attributing any result to current source. Kotlin compilation
+validates sources. Current native runtime behavior requires a matching artifact and device.
 
 ## Signing
 

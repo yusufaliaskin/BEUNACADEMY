@@ -1,4 +1,4 @@
-import React, { useContext, useEffect } from 'react';
+import React, { useContext } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -13,6 +13,7 @@ import {
 } from '@/design-system/tokens';
 import { Button } from './Button';
 import { Text } from './Text';
+import { useModalReturnFocus } from './useModalReturnFocus';
 
 export interface DialogProps {
   visible: boolean;
@@ -40,29 +41,23 @@ export function Dialog({
   const { colors, resolvedMode } = useTheme();
   const { reduceMotion } = useMotionConfig();
   const { dialogMaxWidth, height, isShortLandscape } = useWindowSizeClass();
+  const restoreFocus = useModalReturnFocus(visible);
   const insets = useContext(SafeAreaInsetsContext) ?? { top: 0, right: 0, bottom: 0, left: 0 };
   const maxDialogHeight = Math.max(
     220,
     height - Math.max(insets.top + insets.bottom, SPACING.xxxl * 2),
   );
-
-  useEffect(() => {
-    if (!visible || typeof document === 'undefined') return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCancel();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onCancel, visible]);
-
   return (
     <Modal
       visible={visible}
       transparent
+      accessibilityLabel={title}
       animationType={reduceMotion ? 'none' : 'fade'}
       onRequestClose={onCancel}
+      onDismiss={restoreFocus}
     >
       <Pressable
+        testID={testID ? `${testID}-backdrop` : undefined}
         style={[
           styles.backdrop,
           {
@@ -73,11 +68,14 @@ export function Dialog({
           },
         ]}
         onPress={onCancel}
-        accessibilityLabel={cancelLabel}
+        accessible={false}
+        focusable={false}
       >
+        {/* Stops backdrop taps without creating an extra tab stop; child actions remain accessible. */}
         <Pressable
           testID={testID}
           accessibilityViewIsModal
+          focusable={false}
           onPress={(e) => e.stopPropagation()}
           style={[
             styles.card,

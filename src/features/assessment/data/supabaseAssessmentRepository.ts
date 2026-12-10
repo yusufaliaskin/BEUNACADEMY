@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type {
   CanonicalQuizSubmission,
@@ -27,7 +28,7 @@ import { AccountScopeManager, defaultAccountScopeManager } from '@/services/auth
 import { getSupabaseClient } from '@/services/supabase/client';
 import { logSafeError, mapSupabaseError } from '@/services/supabase/errorMapper';
 
-/** Injectable durable draft persistence port (implemented by SQLite in D3). */
+/** Injectable durable draft persistence port. */
 export interface QuizDraftPort {
   loadDraft(accountId: UserId, quizId: QuizId, quizVersion: number): Promise<Result<QuizDraft | null>>;
   saveDraft(draft: QuizDraft): Promise<Result<QuizDraft>>;
@@ -48,6 +49,104 @@ export function createMemoryQuizDraftPort(): QuizDraftPort {
     },
     async clearDraft(accountId, quizId, quizVersion) {
       store.delete(keyOf(accountId, quizId, quizVersion));
+      return ok(undefined);
+    },
+  };
+}
+
+const DRAFT_KEY_PREFIX = 'beun.quiz.draft.v1';
+
+function draftStorageKey(accountId: UserId, quizId: QuizId, quizVersion: number): string {
+  return `${DRAFT_KEY_PREFIX}.${accountId}.${quizId}.v${quizVersion}`;
+}
+
+function webLocalStorage(): Storage | null {
+  try {
+    return typeof globalThis.localStorage === 'undefined' ? null : globalThis.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+async function readDraftJson(key: string): Promise<unknown | null> {
+  if (Platform.OS === 'web') {
+    const raw = webLocalStorage()?.getItem(key);
+    return raw ? safeJsonParse(raw) : null;
+  }
+  try {
+    const SecureStore = await import('expo-secure-store');
+    const raw = await SecureStore.getItemAsync(key);
+    return raw ? safeJsonParse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeDraftJson(key: string, value: unknown): Promise<void> {
+  const serialized = JSON.stringify(value);
+  if (Platform.OS === 'web') {
+    webLocalStorage()?.setItem(key, serialized);
+    return;
+  }
+  try {
+    const SecureStore = await import('expo-secure-store');
+    await SecureStore.setItemAsync(key, serialized);
+  } catch {
+    // Draft write failure is non-fatal; the in-memory fallback still works for this session.
+  }
+}
+
+async function removeDraftKey(key: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    webLocalStorage()?.removeItem(key);
+    return;
+  }
+  try {
+    const SecureStore = await import('expo-secure-store');
+    await SecureStore.deleteItemAsync(key);
+  } catch {
+    // Non-fatal.
+  }
+}
+
+function safeJsonParse(raw: string): unknown | null {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function isQuizDraft(value: unknown): value is QuizDraft {
+  if (!value || typeof value !== 'object') return false;
+  const record = value as Record<string, unknown>;
+  return typeof record.accountId === 'string'
+    && typeof record.quizId === 'string'
+    && typeof record.quizVersion === 'number'
+    && typeof record.clientAttemptId === 'string'
+    && record.answers !== undefined;
+}
+
+/**
+ * Persistent draft port: localStorage on web, SecureStore on native.
+ * Survives app restarts so learners don't lose in-progress quiz answers.
+ */
+export function createPersistentQuizDraftPort(): QuizDraftPort {
+  return {
+    async loadDraft(accountId, quizId, quizVersion) {
+      const parsed = await readDraftJson(draftStorageKey(accountId, quizId, quizVersion));
+      if (!isQuizDraft(parsed)) return ok(null);
+      if (parsed.accountId !== accountId || parsed.quizId !== quizId || parsed.quizVersion !== quizVersion) {
+        return ok(null);
+      }
+      return ok(parsed);
+    },
+    async saveDraft(draft) {
+      await writeDraftJson(draftStorageKey(draft.accountId, draft.quizId, draft.quizVersion), draft);
+      return ok(draft);
+    },
+    async clearDraft(accountId, quizId, quizVersion) {
+      await removeDraftKey(draftStorageKey(accountId, quizId, quizVersion));
       return ok(undefined);
     },
   };

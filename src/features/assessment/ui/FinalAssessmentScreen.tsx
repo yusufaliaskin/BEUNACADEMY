@@ -55,6 +55,7 @@ function finalRepoOf(
       extras: services.assessmentExtras,
       courseId,
       accountId: accountId as never,
+      draftPort: services.draftPort,
     });
   }
   return null;
@@ -216,7 +217,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="final-screen">
         <Screen maxWidth="quiz">
           <Header title="Final Değerlendirmesi" centerTitle showBack onBack={() => router.back()} />
-          <ErrorState message="Final değerlendirmesini açmak için öğrenci oturumu gerekli." />
+          <ErrorState message="Final değerlendirmesini açmak için oturum açmanız gerekli." />
         </Screen>
       </View>
     );
@@ -508,7 +509,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
                 variant="secondary"
                 size="md"
                 leadingIcon={isCompactPhone ? undefined : 'chevron-back'}
-                disabled={currentIndex === 0}
+                disabled={currentIndex === 0 || submitMutation.isPending}
                 onPress={() => {
                   setQuestionDirection(-1);
                   setCurrentIndex((index) => Math.max(0, index - 1));
@@ -521,7 +522,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
                   variant="primary"
                   size="md"
                   trailingIcon={isCompactPhone ? undefined : 'chevron-forward'}
-                  disabled={!answered}
+                  disabled={!answered || submitMutation.isPending}
                   onPress={() => {
                     setQuestionDirection(1);
                     setCurrentIndex((index) => Math.min(questions.length - 1, index + 1));

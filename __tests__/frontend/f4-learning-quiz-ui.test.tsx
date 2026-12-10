@@ -40,6 +40,7 @@ import {
 } from '@/features/assessment/ui/questions';
 import { QuizScreen } from '@/features/assessment/ui/QuizScreen';
 import { QuizResultScreen } from '@/features/assessment/ui/QuizResultScreen';
+import * as AdaptiveLayout from '@/design-system/layout/useWindowSizeClass';
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -1036,6 +1037,41 @@ describe('F4 — Ders Okuyucu, Video/Notlar ve 7 Quiz Tipi UI', () => {
   });
 
   describe('5. QuizScreen Akışı, Taslak Koruma, Double-Tap Kilidi ve Sonuç Ekranı', () => {
+    it('keeps compact-phone navigation in its own row and disables both navigation controls while submitting', async () => {
+      const layoutSpy = jest.spyOn(AdaptiveLayout, 'useWindowSizeClass')
+        .mockReturnValue(AdaptiveLayout.getAdaptiveLayoutMetrics(320, 720));
+      const twoQuestionQuiz: QuizDetailDto = {
+        ...sampleQuizDetail,
+        quiz: { ...sampleQuizDetail.quiz, questionCount: 2 },
+        questions: [sevenTypeQuestions[0]!, sevenTypeQuestions[2]!],
+      };
+      const answers = {
+        'q-single': { type: 'single' as const, selectedOptionId: 's-1' },
+        'q-boolean': { type: 'boolean' as const, selectedOptionId: 'b-true' },
+      };
+      const repo = createMockAssessmentRepo(twoQuestionQuiz, {
+        loadDraft: jest.fn().mockResolvedValue(ok<QuizDraft>({
+          accountId: 'user-1', quizId: 'quiz-1', quizVersion: 1,
+          clientAttemptId: 'att-compact', state: 'READY', answers,
+          updatedAt: '2026-11-26T10:00:00Z',
+        })),
+        submitQuiz: jest.fn().mockReturnValue(new Promise<ReturnType<typeof ok<SubmitQuizOutcome>>>(() => {})),
+      });
+      try {
+        await renderWithProviders(<QuizScreen quizId="quiz-1" assessmentRepo={repo} />);
+        await waitFor(() => expect(screen.getByTestId('quiz-compact-navigation')).toBeTruthy());
+        const compactNavigation = screen.getByTestId('quiz-compact-navigation');
+        within(compactNavigation).getByTestId('quiz-prev-btn');
+        within(compactNavigation).getByTestId('quiz-next-btn');
+        expect(within(compactNavigation).queryByTestId('quiz-submit-btn')).toBeNull();
+        await fireEvent.press(screen.getByTestId('quiz-submit-btn'));
+        await waitFor(() => expect((screen.getByTestId('quiz-prev-btn').props.accessibilityState as { disabled?: boolean } | undefined)?.disabled).toBe(true));
+        expect((screen.getByTestId('quiz-next-btn').props.accessibilityState as { disabled?: boolean } | undefined)?.disabled).toBe(true);
+      } finally {
+        layoutSpy.mockRestore();
+      }
+    });
+
     it('opens a fresh attempt with a start card and enters the first question', async () => {
       const repo = createMockAssessmentRepo(sampleQuizDetail);
       await renderWithProviders(<QuizScreen quizId="quiz-1" assessmentRepo={repo} />);

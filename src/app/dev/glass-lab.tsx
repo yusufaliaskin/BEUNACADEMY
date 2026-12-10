@@ -157,6 +157,8 @@ export default function GlassLabScreen() {
         <ScrollView
           testID="glass-lab-pattern"
           nestedScrollEnabled
+          focusable={Platform.OS === 'web'}
+          accessibilityLabel="BEÜN Kırılma & Kontrast Deseni"
           contentContainerStyle={styles.patternScroll}
         >
           <Animated.View style={[styles.stripeGrid, patternAnimatedStyle]}>

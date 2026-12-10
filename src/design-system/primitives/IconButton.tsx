@@ -15,6 +15,7 @@ export const HeaderSlotIconVariantContext = createContext<
 >(null);
 
 export interface IconButtonProps {
+  ref?: React.Ref<React.ComponentRef<typeof Pressable>>;
   name: IconName;
   accessibilityLabel: string;
   onPress?: () => void;
@@ -27,6 +28,7 @@ export interface IconButtonProps {
 }
 
 export function IconButton({
+  ref: pressableRef,
   name,
   accessibilityLabel,
   onPress,
@@ -60,6 +62,7 @@ export function IconButton({
   return (
     <Animated.View style={[press.animatedStyle, style]}>
       <Pressable
+        ref={pressableRef}
         testID={testID}
         disabled={disabled}
         onPress={onPress}

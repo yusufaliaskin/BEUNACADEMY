@@ -73,7 +73,7 @@ test('renders the final start card with pass rule and empty history', async () =
 test('starts a graded attempt and shows the first question', async () => {
   await show();
   await waitFor(() => expect(screen.getByTestId('final-start-btn')).toBeTruthy());
-  fireEvent.press(screen.getByTestId('final-start-btn'));
+  await fireEvent.press(screen.getByTestId('final-start-btn'));
   await waitFor(() => expect(screen.getByTestId('final-question-q1')).toBeTruthy());
   expect(screen.getByText('Doğru seçenek hangisi?')).toBeTruthy();
   expect(screen.getByTestId('final-prev-btn').props.accessibilityState.disabled).toBe(true);
@@ -91,7 +91,7 @@ test('lists previous attempts and opens a stored receipt', async () => {
   }));
   await show();
   await waitFor(() => expect(screen.getByTestId('final-history-attempt-1')).toBeTruthy());
-  fireEvent.press(screen.getByTestId('final-history-view-attempt-1'));
+  await fireEvent.press(screen.getByTestId('final-history-view-attempt-1'));
   await waitFor(() => expect(screen.getByTestId('final-result-card')).toBeTruthy());
   expect(screen.getByText('Geçtiniz')).toBeTruthy();
 });
@@ -99,10 +99,10 @@ test('lists previous attempts and opens a stored receipt', async () => {
 test('opens the submit confirmation after answering and pressing submit', async () => {
   await show();
   await waitFor(() => expect(screen.getByTestId('final-start-btn')).toBeTruthy());
-  fireEvent.press(screen.getByTestId('final-start-btn'));
+  await fireEvent.press(screen.getByTestId('final-start-btn'));
   await waitFor(() => expect(screen.getByTestId('final-question-q1')).toBeTruthy());
-  fireEvent.press(screen.getByText('Doğru cevap'));
+  await fireEvent.press(screen.getByText('Doğru cevap'));
   await waitFor(() => expect(screen.getByText('Yanıtlandı')).toBeTruthy());
-  fireEvent.press(screen.getByTestId('final-submit-btn'));
+  await fireEvent.press(screen.getByTestId('final-submit-btn'));
   await waitFor(() => expect(screen.getByText('Finali gönder')).toBeTruthy());
 });
