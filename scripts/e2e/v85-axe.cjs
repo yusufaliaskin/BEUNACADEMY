@@ -7,7 +7,7 @@ const { chromium } = require(PW);
 const ORIGIN = process.env.APP_ORIGIN || 'http://localhost:18082';
 const OUT = path.resolve(__dirname, '../../artifacts/design/v85/axe');
 fs.mkdirSync(OUT, { recursive: true });
-const ROUTES = ['/login', '/register', '/reset-password', '/explore', '/legal/privacy'];
+const ROUTES = process.env.ROUTES ? process.env.ROUTES.split(',') : ['/login', '/register', '/reset-password', '/explore', '/legal/privacy', '/onboarding', '/verify-email', '/session-expired', '/legal'];
 
 (async () => {
   const browser = await chromium.launch();
