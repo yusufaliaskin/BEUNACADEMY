@@ -1403,4 +1403,6 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   "Önizleme dersi": "Preview lesson",
   "Yayındaki sürüme göre değişiklikler": "Changes compared to the published version",
   "Yayındaki içerikle fark yok.": "No difference from the published content.",
+  "Bu sayfada eğitim yok": "No courses on this page",
+  "Seçili duruma uyan eğitim bu sayfada bulunmuyor.": "No courses matching the selected status were found on this page.",
 };

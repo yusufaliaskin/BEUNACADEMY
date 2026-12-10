@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import type { UserId } from '@/contracts/models';
 import type { AuthRepository } from '@/contracts/repositories';
@@ -12,6 +13,9 @@ import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { clearPendingProtectedPath } from '@/providers/AuthSceneBoundary';
 import { SPACING } from '@/design-system/tokens';
+import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
+import { useContentRevealMotion } from '@/design-system/motion';
+import { translateText } from '@/localization/languageStore';
 import {
   Badge,
   Button,
@@ -41,6 +45,8 @@ export function SettingsScreen({
   const router = useRouter();
   const { session, signOutLocal } = useAuthGate();
   const accountId = accountIdProp !== undefined ? accountIdProp : (session?.user.id ?? null);
+  const metrics = useWindowSizeClass();
+  const isTablet = metrics.isMediumOrLarger;
 
   const appServices = useOptionalAppServices();
   const aRepo = useMemo(
@@ -92,11 +98,14 @@ export function SettingsScreen({
     setDeleteNotice('Hesap silme talebiniz alındı. Yetkili ekip kimlik doğrulaması sonrası talebi işleyecek.');
   };
 
+  const contentReveal = useContentRevealMotion();
+
   return (
     <Screen scroll contentStyle={styles.container} testID="settings-screen">
+      <Animated.View style={contentReveal.animatedStyle}>
       <Header title="Ayarlar" subtitle="Hesap, görünüm, öğrenim ve destek" showBack onBack={() => router.back()} />
 
-      <Text variant="label" tone="secondary" style={styles.sectionLabel}>HESAP</Text>
+      <Text variant="label" tone="secondary" style={styles.sectionLabel}>{translateText('HESAP')}</Text>
       <Card style={styles.listCard}>
         <View style={styles.accountHeader}>
           <UserAvatar accountId={accountId} profileRepo={pRepo} size={56} testID="settings-avatar" />
@@ -138,126 +147,132 @@ export function SettingsScreen({
         />
       </Card>
 
-      <Text variant="label" tone="secondary" style={styles.sectionLabel}>KİŞİSELLEŞTİRME</Text>
-      <Card style={styles.listCard}>
-        <ListRow
-          title="Görünüm"
-          subtitle="Tema, Liquid Glass ve saydamlık"
-          leading={<SettingsIconBadge name="color-palette-outline" />}
-          onPress={() => router.push('/settings/appearance' as never)}
-          testID="settings-appearance-row"
-        />
-        <Divider />
-        <ListRow
-          title="Bildirimler"
-          subtitle="Kurs güncellemeleri, duyurular ve hatırlatıcılar"
-          leading={<SettingsIconBadge name="notifications-outline" />}
-          onPress={() => router.push('/settings/notifications' as never)}
-          testID="settings-notifications-row"
-        />
-        <Divider />
-        <ListRow
-          title="İzinler ve Cihaz"
-          subtitle="Bildirim, fotoğraf ve biyometrik izin durumları"
-          leading={<SettingsIconBadge name="options-outline" />}
-          onPress={() => router.push('/settings/permissions' as never)}
-          testID="settings-permissions-row"
-        />
-        <Divider />
-        <ListRow
-          title="Ana Ekran Widget'ları"
-          subtitle="Ana ekran widget'larını ekleyin"
-          leading={<SettingsIconBadge name="grid-outline" />}
-          onPress={() => router.push('/settings/widgets' as never)}
-          testID="settings-widgets-row"
-        />
-        <Divider />
-        <ListRow
-          title="Öğrenim Tercihleri"
-          subtitle="Hedefler, video, okuma teması ve plan"
-          leading={<SettingsIconBadge name="school-outline" />}
-          onPress={() => router.push('/settings/learning' as never)}
-          testID="settings-learning-row"
-        />
-        <Divider />
-        <ListRow
-          title="Erişilebilirlik"
-          subtitle="Kontrast, yazı boyutu ve okuma ölçeği"
-          leading={<SettingsIconBadge name="accessibility-outline" />}
-          onPress={() => router.push('/settings/accessibility' as never)}
-          testID="settings-accessibility-row"
-        />
-        <Divider />
-        <ListRow
-          title="Dil"
-          subtitle="Türkçe / English"
-          leading={<SettingsIconBadge name="globe-outline" />}
-          onPress={() => router.push('/settings/language' as never)}
-          testID="settings-language-row"
-        />
-      </Card>
+      <View style={isTablet ? styles.sectionsGrid : styles.sectionsStack}>
+        <View style={styles.sectionsStack}>
+          <Text variant="label" tone="secondary" style={styles.sectionLabel}>{translateText('KİŞİSELLEŞTİRME')}</Text>
+          <Card style={styles.listCard}>
+            <ListRow
+              title="Görünüm"
+              subtitle="Tema, Liquid Glass ve saydamlık"
+              leading={<SettingsIconBadge name="color-palette-outline" />}
+              onPress={() => router.push('/settings/appearance' as never)}
+              testID="settings-appearance-row"
+            />
+            <Divider />
+            <ListRow
+              title="Bildirimler"
+              subtitle="Kurs güncellemeleri, duyurular ve hatırlatıcılar"
+              leading={<SettingsIconBadge name="notifications-outline" />}
+              onPress={() => router.push('/settings/notifications' as never)}
+              testID="settings-notifications-row"
+            />
+            <Divider />
+            <ListRow
+              title="İzinler ve Cihaz"
+              subtitle="Bildirim, fotoğraf ve biyometrik izin durumları"
+              leading={<SettingsIconBadge name="options-outline" />}
+              onPress={() => router.push('/settings/permissions' as never)}
+              testID="settings-permissions-row"
+            />
+            <Divider />
+            <ListRow
+              title="Ana Ekran Widget'ları"
+              subtitle="Ana ekran widget'larını ekleyin"
+              leading={<SettingsIconBadge name="grid-outline" />}
+              onPress={() => router.push('/settings/widgets' as never)}
+              testID="settings-widgets-row"
+            />
+            <Divider />
+            <ListRow
+              title="Öğrenim Tercihleri"
+              subtitle="Hedefler, video, okuma teması ve plan"
+              leading={<SettingsIconBadge name="school-outline" />}
+              onPress={() => router.push('/settings/learning' as never)}
+              testID="settings-learning-row"
+            />
+            <Divider />
+            <ListRow
+              title="Erişilebilirlik"
+              subtitle="Kontrast, yazı boyutu ve okuma ölçeği"
+              leading={<SettingsIconBadge name="accessibility-outline" />}
+              onPress={() => router.push('/settings/accessibility' as never)}
+              testID="settings-accessibility-row"
+            />
+            <Divider />
+            <ListRow
+              title="Dil"
+              subtitle="Türkçe / English"
+              leading={<SettingsIconBadge name="globe-outline" />}
+              onPress={() => router.push('/settings/language' as never)}
+              testID="settings-language-row"
+            />
+          </Card>
 
-      <Text variant="label" tone="secondary" style={styles.sectionLabel}>GİZLİLİK</Text>
-      <Card style={styles.listCard}>
-        <ListRow
-          title="Gizlilik ve Verilerim"
-          subtitle="İzinler, veri dışa aktarma ve talepler"
-          leading={<SettingsIconBadge name="lock-closed-outline" />}
-          onPress={() => router.push('/settings/privacy' as never)}
-          testID="settings-privacy-row"
-        />
-        <Divider />
-        <ListRow
-          title="Yasal Belgeler"
-          subtitle="Koşullar ve veri işleme durumu"
-          leading={<SettingsIconBadge name="document-text-outline" />}
-          onPress={() => router.push('/settings/legal' as never)}
-          testID="settings-legal-row"
-        />
-        <Divider />
-        <ListRow
-          title="Onaylarım"
-          subtitle="Kabul edilen belgeler ve sürümler"
-          leading={<SettingsIconBadge name="checkmark-circle-outline" />}
-          onPress={() => router.push('/settings/consents' as never)}
-          testID="settings-consents-row"
-        />
-      </Card>
+          <Text variant="label" tone="secondary" style={styles.sectionLabel}>{translateText('GİZLİLİK')}</Text>
+          <Card style={styles.listCard}>
+            <ListRow
+              title="Gizlilik ve Verilerim"
+              subtitle="İzinler, veri dışa aktarma ve talepler"
+              leading={<SettingsIconBadge name="lock-closed-outline" />}
+              onPress={() => router.push('/settings/privacy' as never)}
+              testID="settings-privacy-row"
+            />
+            <Divider />
+            <ListRow
+              title="Yasal Belgeler"
+              subtitle="Koşullar ve veri işleme durumu"
+              leading={<SettingsIconBadge name="document-text-outline" />}
+              onPress={() => router.push('/settings/legal' as never)}
+              testID="settings-legal-row"
+            />
+            <Divider />
+            <ListRow
+              title="Onaylarım"
+              subtitle="Kabul edilen belgeler ve sürümler"
+              leading={<SettingsIconBadge name="checkmark-circle-outline" />}
+              onPress={() => router.push('/settings/consents' as never)}
+              testID="settings-consents-row"
+            />
+          </Card>
+        </View>
 
-      <Text variant="label" tone="secondary" style={styles.sectionLabel}>UYGULAMA</Text>
-      <Card style={styles.listCard}>
-        <ListRow
-          title="Yazılım Güncelleme"
-          subtitle="Sürüm kontrolü ve güvenli kurulum"
-          leading={<SettingsIconBadge name="cloud-download-outline" />}
-          onPress={() => router.push('/settings/update' as never)}
-          testID="settings-update-row"
-        />
-        <Divider />
-        <ListRow
-          title="Yardım Merkezi"
-          subtitle="Hesap, kurslar ve sık sorulan sorular"
-          leading={<SettingsIconBadge name="help-circle-outline" />}
-          onPress={() => router.push('/settings/help' as never)}
-          testID="settings-help-row"
-        />
-        <Divider />
-        <ListRow
-          title="Destek Taleplerim"
-          subtitle="Yeni talep, geçmiş ve yanıtlar"
-          leading={<SettingsIconBadge name="chatbubble-ellipses-outline" />}
-          onPress={() => router.push('/settings/support' as never)}
-          testID="settings-support-row"
-        />
-        <Divider />
-        <ListRow
-          title="Uygulama Hakkında"
-          subtitle="Sürüm ve açık kaynak lisansları"
-          leading={<SettingsIconBadge name="information-circle-outline" />}
-          onPress={() => router.push('/settings/about' as never)}
-          testID="settings-about-row"
-        />
-      </Card>
+        <View style={styles.sectionsStack}>
+          <Text variant="label" tone="secondary" style={styles.sectionLabel}>{translateText('UYGULAMA')}</Text>
+          <Card style={styles.listCard}>
+            <ListRow
+              title="Yazılım Güncelleme"
+              subtitle="Sürüm kontrolü ve güvenli kurulum"
+              leading={<SettingsIconBadge name="cloud-download-outline" />}
+              onPress={() => router.push('/settings/update' as never)}
+              testID="settings-update-row"
+            />
+            <Divider />
+            <ListRow
+              title="Yardım Merkezi"
+              subtitle="Hesap, kurslar ve sık sorulan sorular"
+              leading={<SettingsIconBadge name="help-circle-outline" />}
+              onPress={() => router.push('/settings/help' as never)}
+              testID="settings-help-row"
+            />
+            <Divider />
+            <ListRow
+              title="Destek Taleplerim"
+              subtitle="Yeni talep, geçmiş ve yanıtlar"
+              leading={<SettingsIconBadge name="chatbubble-ellipses-outline" />}
+              onPress={() => router.push('/settings/support' as never)}
+              testID="settings-support-row"
+            />
+            <Divider />
+            <ListRow
+              title="Uygulama Hakkında"
+              subtitle="Sürüm ve açık kaynak lisansları"
+              leading={<SettingsIconBadge name="information-circle-outline" />}
+              onPress={() => router.push('/settings/about' as never)}
+              testID="settings-about-row"
+            />
+          </Card>
+        </View>
+      </View>
 
       {deleteNotice ? <Text variant="caption" tone="success">{deleteNotice}</Text> : null}
       <Button
@@ -294,6 +309,7 @@ export function SettingsScreen({
         onConfirm={(input) => void handleDeleteAccountConfirm(input)}
         onCancel={() => setDeleteDialogVisible(false)}
       />
+      </Animated.View>
     </Screen>
   );
 }
@@ -312,4 +328,6 @@ const styles = StyleSheet.create({
   accountTitleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, flexWrap: 'wrap' },
   flexShrink: { flexShrink: 1 },
   sectionLabel: { marginTop: SPACING.sm, letterSpacing: 0.8 },
+  sectionsStack: { gap: SPACING.md, flex: 1, minWidth: 0 },
+  sectionsGrid: { flexDirection: 'row', gap: SPACING.lg, alignItems: 'flex-start' },
 });

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import type { UserId } from '@/contracts/models';
@@ -29,10 +30,12 @@ import {
   Snackbar,
   Text,
   BottomSheet,
+  Radio,
 } from '@/design-system/primitives';
 import { ExploreSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 import { CourseCard } from '@/design-system/learning';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
+import { useContentRevealMotion } from '@/design-system/motion';
 import {
   buildBookmarkLookup,
   createUiOperationId,
@@ -449,12 +452,15 @@ export function ExploreScreen({
     [numColumns, viewMode, accountId, activePublicCatalogRepo, bookmarkLookup, router],
   );
 
+  const contentReveal = useContentRevealMotion({ active: !browse.coursesQuery.isLoading });
+
   return (
     <Screen
       scroll={false}
       bottomInset="none"
       testID="tab-slot-explore"
     >
+      <Animated.View style={[contentReveal.animatedStyle, styles.exploreContentWrap]}>
       {!online && displayedItems.length === 0 ? (
         <View style={[styles.loadingWrap, { paddingBottom: scrollBottomPadding }]}>
           {renderHeaderControls()}
@@ -547,39 +553,18 @@ export function ExploreScreen({
           {(['newest', 'duration', 'title', 'liked'] as const).map((sortOption) => {
             const isSelected = filters.sort === sortOption;
             return (
-              <Pressable
+              <Radio
                 key={sortOption}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: isSelected }}
-                onPress={() => {
+                label={SORT_LABELS[sortOption]}
+                selected={isSelected}
+                onSelect={() => {
                   const next = { ...filters, sort: sortOption };
                   setFilters(next);
                   syncFiltersToUrl(next);
                   setSortSheetVisible(false);
                 }}
                 testID={`explore-sort-${sortOption}`}
-                style={({ pressed }) => [
-                  styles.sortOptionRow,
-                  {
-                    backgroundColor: isSelected ? colors.accent.subtle : colors.surface,
-                    borderColor: isSelected ? colors.accent.primary : colors.border.subtle,
-                    opacity: pressed ? 0.8 : 1,
-                  },
-                ]}
-              >
-                <Text
-                  variant="label"
-                  tone={isSelected ? 'accent' : 'primary'}
-                  style={styles.sortOptionLabel}
-                >
-                  {SORT_LABELS[sortOption]}
-                </Text>
-                <Icon
-                  name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
-                  size={20}
-                  tone={isSelected ? 'accent' : 'muted'}
-                />
-              </Pressable>
+              />
             );
           })}
         </View>
@@ -593,11 +578,15 @@ export function ExploreScreen({
         onAction={() => setSnackbarMessage(null)}
         testID="explore-snackbar"
       />
+      </Animated.View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  exploreContentWrap: {
+    flex: 1,
+  },
   pathsCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -653,21 +642,6 @@ const styles = StyleSheet.create({
   },
   sortOptions: {
     gap: SPACING.sm,
-  },
-  sortOptionRow: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.md,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.control,
-    borderWidth: BORDER_WIDTH.thin,
-  },
-  sortOptionLabel: {
-    flex: 1,
-    minWidth: 0,
   },
   filterCount: {
     position: 'absolute',

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CourseId, LessonDetail, LessonId, QuizId, UserId } from '@/contracts/models';
@@ -57,6 +58,7 @@ import {
 } from '@/features/learning/domain/studentExtrasTypes';
 import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
+import { useContentRevealMotion } from '@/design-system/motion';
 import { TR_STRINGS } from '@/localization';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
@@ -421,6 +423,8 @@ function LessonScreenContent({
     );
   }, [completeLessonMutation, detail, navigateToLesson, navigateToQuiz, preferencesQuery.data?.autoNextLesson]);
 
+  const contentReveal = useContentRevealMotion({ active: Boolean(detail) });
+
   if (!lessonDetailOverride && !courseId && !effectiveCourseId && resolveError) {
     return (
       <Screen testID="lesson-resolve-error">
@@ -525,6 +529,7 @@ function LessonScreenContent({
       const scrollBottomClearance = footerBottomPad + footerButtonHeight + SPACING.xxxl;
 
       return (
+    <Animated.View style={contentReveal.animatedStyle}>
     <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="lesson-screen">
       <View style={styles.scrollRegion}>
       <Screen
@@ -1021,6 +1026,7 @@ function LessonScreenContent({
         onAction={() => setSnackbarMessage(null)}
       />
     </View>
+    </Animated.View>
       );
     }}
     </LessonThemeSurface>

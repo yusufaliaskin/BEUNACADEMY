@@ -93,6 +93,48 @@ function CourseMetaChip({
   );
 }
 
+function CourseDetailHero({
+  title,
+  subtitle,
+  categoryName,
+  coverUrl,
+}: {
+  readonly title: string;
+  readonly subtitle?: string | null;
+  readonly categoryName?: string | null;
+  readonly coverUrl?: string | null;
+}) {
+  const { colors } = useTheme();
+  return (
+    <>
+      <View style={[styles.coverWrap, { borderColor: colors.border.subtle }]}>
+        <CourseCover
+          aspectRatio={16 / 9}
+          radius={RADIUS.card}
+          icon={getSubjectVisual(categoryName ?? title).icon}
+          tone={getSubjectVisual(categoryName ?? title).tone}
+        />
+        {coverUrl ? (
+          <Image
+            source={{ uri: courseCoverVariant(coverUrl, 960) ?? coverUrl }}
+            style={styles.coverOverlay}
+            resizeMode="cover"
+            accessibilityLabel={title}
+          />
+        ) : null}
+      </View>
+
+      <View style={styles.titleBlock}>
+        {categoryName ? <Badge label={categoryName} tone="info" /> : null}
+        <Text variant="pageTitle">{title}</Text>
+        {subtitle ? (
+          <Text variant="body" tone="secondary">{subtitle}</Text>
+        ) : null}
+      </View>
+    </>
+  );
+}
+
 function AuthenticatedCourseDetailScreen({
   courseId,
   catalogRepo,
@@ -253,7 +295,7 @@ function AuthenticatedCourseDetailScreen({
   return (
     <Screen scroll maxWidth="reading" testID="course-detail-screen">
       <Header
-        title="Kurs Detayı"
+        title={detail?.course.title ?? 'Kurs Detayı'}
         showBack
         onBack={() => router.back()}
         rightSlot={
@@ -317,34 +359,12 @@ function AuthenticatedCourseDetailScreen({
         />
       ) : (
         <>
-          <View style={[styles.coverWrap, { borderColor: colors.border.subtle }]}>
-            <CourseCover
-              aspectRatio={16 / 9}
-              radius={RADIUS.card}
-              icon={getSubjectVisual(detail.course.category?.name ?? detail.course.title).icon}
-              tone={getSubjectVisual(detail.course.category?.name ?? detail.course.title).tone}
-            />
-            {detail.course.coverUrl ? (
-              <Image
-                source={{ uri: courseCoverVariant(detail.course.coverUrl, 960) ?? detail.course.coverUrl }}
-                style={styles.coverOverlay}
-                resizeMode="cover"
-                accessibilityLabel={detail.course.title}
-              />
-            ) : null}
-          </View>
-
-          <View style={styles.titleBlock}>
-            {detail.course.category?.name ? (
-              <Badge label={detail.course.category.name} tone="info" />
-            ) : null}
-            <Text variant="pageTitle">{detail.course.title}</Text>
-            {detail.course.subtitle ? (
-              <Text variant="body" tone="secondary">
-                {detail.course.subtitle}
-              </Text>
-            ) : null}
-          </View>
+          <CourseDetailHero
+            title={detail.course.title}
+            subtitle={detail.course.subtitle}
+            categoryName={detail.course.category?.name}
+            coverUrl={detail.course.coverUrl}
+          />
 
           <View style={styles.metaBar}>
             <View style={styles.metaChips}>
@@ -586,7 +606,7 @@ function PublicCourseDetailScreen({
   return (
     <Screen scroll maxWidth="reading" testID="course-detail-screen">
       <Header
-        title="Kurs Detayı"
+        title={detail?.title ?? 'Kurs Detayı'}
         showBack
         onBack={() => router.back()}
         rightSlot={detail ? (
@@ -694,27 +714,12 @@ function PublicCourseMetadata({
   );
   return (
     <>
-      <View style={[styles.coverWrap, { borderColor: colors.border.subtle }]}>
-        <CourseCover
-          aspectRatio={16 / 9}
-          radius={RADIUS.card}
-          icon={getSubjectVisual(detail.category?.name ?? detail.title).icon}
-          tone={getSubjectVisual(detail.category?.name ?? detail.title).tone}
-        />
-        {detail.coverUrl ? (
-          <Image
-            source={{ uri: courseCoverVariant(detail.coverUrl, 960) ?? detail.coverUrl }}
-            style={styles.coverOverlay}
-            resizeMode="cover"
-            accessibilityLabel={detail.title}
-          />
-        ) : null}
-      </View>
-      <View style={styles.titleBlock}>
-        {detail.category ? <Badge label={detail.category.name} tone="info" /> : null}
-        <Text variant="pageTitle">{detail.title}</Text>
-        {detail.subtitle ? <Text variant="body" tone="secondary">{detail.subtitle}</Text> : null}
-      </View>
+      <CourseDetailHero
+        title={detail.title}
+        subtitle={detail.subtitle}
+        categoryName={detail.category?.name}
+        coverUrl={detail.coverUrl}
+      />
       <View style={styles.metaChips}>
         <CourseMetaChip
           icon="speedometer-outline"

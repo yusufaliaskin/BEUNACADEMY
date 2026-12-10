@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import type { UserId } from '@/contracts/models';
@@ -38,6 +39,7 @@ import {
 import { HomeSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 import { CategoryCard, ContinueCard, ContinueCourseCard, CourseCard } from '@/design-system/learning';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
+import { useContentRevealMotion } from '@/design-system/motion';
 import {
   buildBookmarkLookup,
   createUiOperationId,
@@ -310,6 +312,8 @@ export function HomeScreen({
     [canAccessPersonalData, personalAccountId, activePublicCatalogRepo, bookmarkLookup, featuredCardWidth, featuredCardMinHeight, router],
   );
 
+  const contentReveal = useContentRevealMotion({ active: !isLoading });
+
   return (
     <Screen
       scroll
@@ -317,6 +321,7 @@ export function HomeScreen({
       safeBottomInset={safeBottomInset}
       testID="tab-slot-home"
     >
+      <Animated.View style={contentReveal.animatedStyle}>
       <View style={styles.headerRow}>
         <View style={styles.brandBlock}>
           {viewportWidth < 768 ? (
@@ -474,8 +479,8 @@ export function HomeScreen({
                     <Icon name="compass-outline" size={22} color={colors.brand.primary} />
                   </View>
                   <View style={styles.flex1}>
-                    <Text variant="cardTitle">Öğrenmeye başlayın</Text>
-                    <Text variant="bodySmall" tone="secondary">
+                    <Text variant="cardTitle" numberOfLines={2}>Öğrenmeye başlayın</Text>
+                    <Text variant="bodySmall" tone="secondary" numberOfLines={3}>
                       Açık kursları keşfedin; ilerlemeniz hesabınıza bağlanır.
                     </Text>
                   </View>
@@ -614,6 +619,7 @@ export function HomeScreen({
         onAction={() => setSnackbarMessage(null)}
         testID="home-snackbar"
       />
+      </Animated.View>
     </Screen>
   );
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
@@ -8,6 +8,7 @@ import type { LearningPathSummary, MyLearningPath } from '@/features/learning/do
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { Badge, Button, Card, Divider, EmptyState, ErrorState, Header, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { AdaptiveSplitView } from '@/design-system/layout/AdaptiveSplitView';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 
@@ -32,6 +33,9 @@ export function LearningPathsScreen() {
   const repo = services?.learningPaths ?? null;
   const isTablet = metrics.sizeClass !== 'compact';
   const isCompactPhone = metrics.width < 360;
+  const pathColumns = metrics.sizeClass === 'expanded' || metrics.sizeClass === 'large' ? 3
+    : isTablet ? 2
+    : 1;
 
   const pathsQuery = useQuery<readonly LearningPathSummary[], AppError>({
     queryKey: ['learning-paths', 'public'],
@@ -104,22 +108,105 @@ export function LearningPathsScreen() {
   );
 
   const paths = pathsQuery.data ?? [];
-  const pathPairs: [LearningPathSummary, LearningPathSummary | null][] = [];
-  if (isTablet) {
-    for (let i = 0; i < paths.length; i += 2) {
-      pathPairs.push([paths[i]!, paths[i + 1] ?? null]);
+  const pathGroups: LearningPathSummary[][] = [];
+  if (pathColumns > 1) {
+    for (let i = 0; i < paths.length; i += pathColumns) {
+      pathGroups.push(paths.slice(i, i + pathColumns));
     }
+  }
+
+  const hasEnrolled = Boolean(mineQuery.data && mineQuery.data.length > 0);
+  const useSplit = metrics.isExpandedOrLarger && hasEnrolled;
+
+  const enrolledPane = hasEnrolled ? (
+    <View style={styles.splitMaster}>
+      <Text variant="sectionTitle">Yollarım</Text>
+      <Card elevated style={styles.mineCard}>
+        {mineQuery.data!.map((path, index) => (
+          <React.Fragment key={path.id}>
+            {index > 0 ? <Divider /> : null}
+            <View style={[styles.mineRow, isCompactPhone && styles.mineRowCompact]}>
+              <View style={styles.flex1}>
+                <Text variant="cardTitle" numberOfLines={1}>{path.title}</Text>
+                <Text variant="caption" tone="secondary" tabular>
+                  {`${path.completedCourses}/${path.courseCount} kurs · %${path.percent}`}
+                </Text>
+                <Progress value={path.percent} testID={`learning-path-mine-progress-${path.id}`} />
+              </View>
+              <Button
+                label="Devam"
+                variant="secondary"
+                size="sm"
+                fullWidth={isCompactPhone}
+                trailingIcon="chevron-forward"
+                onPress={() => openPath(path)}
+              />
+            </View>
+          </React.Fragment>
+        ))}
+      </Card>
+    </View>
+  ) : null;
+
+  const publicPane = pathsQuery.isLoading ? (
+    <View style={styles.section}>
+      <Skeleton height={164} radius={RADIUS.card} />
+      <Skeleton height={164} radius={RADIUS.card} />
+    </View>
+  ) : pathsQuery.error ? (
+    <ErrorState message={pathsQuery.error.safeMessage} onRetry={() => void pathsQuery.refetch()} />
+  ) : paths.length > 0 ? (
+    <View style={styles.section}>
+      {pathColumns > 1
+        ? pathGroups.map((group) => (
+            <View key={group[0]!.id} style={styles.gridRow}>
+              {group.map((path) => (
+                <View key={path.id} style={styles.gridCell}>{renderPathCard(path)}</View>
+              ))}
+            </View>
+          ))
+        : paths.map(renderPathCard)}
+    </View>
+  ) : (
+    <EmptyState
+      title="Yayınlanmış öğrenme yolu yok"
+      description="Yayınlanmış kurslardan oluşturulan yollar burada görünür."
+      icon="map-outline"
+    />
+  );
+
+  if (useSplit) {
+    return (
+      <Screen scroll={false} safeBottomInset={safeBottomInset} testID="learning-paths-screen">
+        {header}
+        <AdaptiveSplitView
+          master={
+            <ScrollView contentContainerStyle={styles.splitMasterContent}>
+              {enrolledPane}
+            </ScrollView>
+          }
+          detail={
+            <ScrollView contentContainerStyle={styles.splitDetailContent}>
+              {publicPane}
+            </ScrollView>
+          }
+          minBreakpoint="expanded"
+          masterWidth={320}
+          testID="learning-paths-split"
+        />
+      </Screen>
+    );
   }
 
   return (
     <Screen scroll safeBottomInset={safeBottomInset} testID="learning-paths-screen">
       {header}
 
-      {mineQuery.data && mineQuery.data.length > 0 ? (
+      {hasEnrolled ? (
         <View style={styles.section}>
           <Text variant="sectionTitle">Yollarım</Text>
           <Card elevated style={styles.mineCard}>
-            {mineQuery.data.map((path, index) => (
+            {mineQuery.data!.map((path, index) => (
               <React.Fragment key={path.id}>
                 {index > 0 ? <Divider /> : null}
                 <View style={[styles.mineRow, isCompactPhone && styles.mineRowCompact]}>
@@ -145,31 +232,7 @@ export function LearningPathsScreen() {
         </View>
       ) : null}
 
-      {pathsQuery.isLoading ? (
-        <View style={styles.section}>
-          <Skeleton height={164} radius={RADIUS.card} />
-          <Skeleton height={164} radius={RADIUS.card} />
-        </View>
-      ) : pathsQuery.error ? (
-        <ErrorState message={pathsQuery.error.safeMessage} onRetry={() => void pathsQuery.refetch()} />
-      ) : paths.length > 0 ? (
-        <View style={styles.section}>
-          {isTablet
-            ? pathPairs.map(([left, right]) => (
-                <View key={left.id} style={styles.gridRow}>
-                  <View style={styles.gridCell}>{renderPathCard(left)}</View>
-                  <View style={styles.gridCell}>{right ? renderPathCard(right) : null}</View>
-                </View>
-              ))
-            : paths.map(renderPathCard)}
-        </View>
-      ) : (
-        <EmptyState
-          title="Yayınlanmış öğrenme yolu yok"
-          description="Yayınlanmış kurslardan oluşturulan yollar burada görünür."
-          icon="map-outline"
-        />
-      )}
+      {publicPane}
     </Screen>
   );
 }
@@ -186,4 +249,7 @@ const styles = StyleSheet.create({
   mineRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   mineRowCompact: { flexDirection: 'column', alignItems: 'stretch', gap: SPACING.sm },
   flex1: { flex: 1, minWidth: 0, gap: SPACING.xs },
+  splitMaster: { gap: SPACING.md },
+  splitMasterContent: { padding: SPACING.md, gap: SPACING.md },
+  splitDetailContent: { padding: SPACING.md },
 });

@@ -308,7 +308,6 @@ export function StudioScreen({
                             },
                           ]}
                         />
-                        <Badge label={category.accent} />
                       </View>
                     }
                   />

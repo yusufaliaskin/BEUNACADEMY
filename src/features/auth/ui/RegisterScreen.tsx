@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, ActivityIndicator } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { env } from '@/config/env';
@@ -365,14 +365,16 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
             checked={acceptTerms}
             onChange={setAcceptTerms}
           />
-          {legalDocsQuery.data && legalDocsQuery.data.length > 0 ? (
+          {legalDocsQuery.isLoading ? (
+            <ActivityIndicator size="small" />
+          ) : legalDocsQuery.data && legalDocsQuery.data.length > 0 ? (
             <View style={styles.legalLinks}>
               {legalDocsQuery.data.map((doc) => (
                 <Pressable
                   key={doc.id}
                   accessibilityRole="button"
                   accessibilityLabel={`${doc.title} (v${doc.version})`}
-                  hitSlop={4}
+                  hitSlop={8}
                   onPress={() => router.push(`/legal/${doc.id}` as Href)}
                   style={({ pressed }) => [styles.inlineLink, { opacity: pressed ? 0.65 : 1 }]}
                 >

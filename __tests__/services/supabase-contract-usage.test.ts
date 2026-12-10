@@ -63,6 +63,7 @@ const EXPECTED_RPCS = [
   'enroll_course_self',
   'is_course_instructor',
   'record_study_session',
+  'register_push_device',
   'revoke_push_device',
 ] as const;
 
@@ -101,6 +102,7 @@ const EXPECTED_TABLES = [
   'mini_project_progress',
   'mini_projects',
   'notifications',
+  'notification_reads',
   'privacy_requests',
   'profiles',
   'questions',
@@ -128,7 +130,10 @@ function collect(pattern: RegExp): string[] {
       if (!/\.(ts|tsx)$/.test(entry.name)) continue;
       const source = fs.readFileSync(full, 'utf8');
       for (const match of source.matchAll(pattern)) {
-        found.add(match[1]!);
+        for (let g = 1; g < match.length; g++) {
+          const v = match[g];
+          if (v) found.add(v);
+        }
       }
     }
   };
@@ -138,7 +143,7 @@ function collect(pattern: RegExp): string[] {
 
 describe('Supabase contract usage (S3 preparation)', () => {
   it('uses only the reviewed RPC surface', () => {
-    const used = collect(/\.(?:rpc|request)\(\s*['"]((?:api_|admin_|accept_|enroll_|complete_|record_|instructor_|is_|revoke_)[A-Za-z0-9_]+)['"]/g);
+    const used = collect(/\.(?:rpc|request)\(\s*['"]((?:api_|admin_|accept_|enroll_|complete_|record_|register_|instructor_|is_|revoke_)[A-Za-z0-9_]+)['"]|(?:^|[^.])rpc\([^)]*\)\(\s*['"]((?:api_|admin_|accept_|enroll_|complete_|record_|register_|instructor_|is_|revoke_)[A-Za-z0-9_]+)['"]/g);
     expect(used).toEqual([...EXPECTED_RPCS].sort());
   });
 
@@ -147,6 +152,8 @@ describe('Supabase contract usage (S3 preparation)', () => {
       ...collect(/(?<!Array)\.from(?:<[^>]*>)?\(\s*['"]([A-Za-z0-9_]+)['"]/g),
       // Loose-row/count helpers take the table name as a string argument; keep them visible.
       ...collect(/(?:looseRows|countRows)\(\s*client,\s*['"]([A-Za-z0-9_]+)['"]/g),
+      // Curried loose(client)('table') accessor used by notification and bookmark repos.
+      ...collect(/(?:^|[^.])loose\([^)]*\)\(\s*['"]([A-Za-z0-9_]+)['"]/g),
     ])].sort();
     expect(used).toEqual([...EXPECTED_TABLES].sort());
   });

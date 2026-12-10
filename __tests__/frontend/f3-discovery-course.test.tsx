@@ -899,7 +899,7 @@ describe('F3 — Discovery, Search, Course & Library UI', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText('Algoritma ve Veri Yapıları')).toBeTruthy();
+        expect(screen.getAllByText('Algoritma ve Veri Yapıları').length).toBeGreaterThanOrEqual(1);
       });
 
       // Null instructorName must not render instructor card

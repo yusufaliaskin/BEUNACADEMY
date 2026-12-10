@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import type { CourseProgress, CourseSummary, UserId } from '@/contracts/models';
 import type { SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
@@ -26,6 +27,7 @@ import {
 import { MyLearningSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 import { CourseCard } from '@/design-system/learning';
 import { RADIUS, SPACING } from '@/design-system/tokens';
+import { useContentRevealMotion } from '@/design-system/motion';
 import {
   getDefaultCatalogRepo,
   isOfflineError,
@@ -75,7 +77,11 @@ export function MyLearningScreen({
   const accountId = canAccessPersonalData ? scopedAccountId : null;
   const { scrollBottomPadding } = useTabBarInset();
   const metrics = useWindowSizeClass();
-  const numColumns = metrics.sizeClass === 'compact' ? 1 : 2;
+  const numColumns =
+    metrics.sizeClass === 'expanded' ? 3
+    : metrics.sizeClass === 'large' ? 3
+    : metrics.isCompact ? 1
+    : 2;
 
   const appServices = useOptionalAppServices();
   const resolvedCatalogRepo = useMemo(
@@ -129,6 +135,8 @@ export function MyLearningScreen({
     }
   };
 
+  const contentReveal = useContentRevealMotion({ active: !isBootstrapping && !coursesQuery.isLoading });
+
   return (
     <Screen
       scroll={false}
@@ -137,6 +145,7 @@ export function MyLearningScreen({
       bottomInset="none"
       testID="tab-slot-my-learning"
     >
+      <Animated.View style={[contentReveal.animatedStyle, { flex: 1 }]}>
       <View style={styles.headerBlock}>
         <Header title="Öğrenimlerim" />
 
@@ -249,7 +258,11 @@ export function MyLearningScreen({
           }}
           ListEmptyComponent={
             coursesQuery.hasNextPage ? (
-              <Text tone="secondary">Bu sayfada seçili duruma uyan eğitim yok.</Text>
+              <EmptyState
+                title="Bu sayfada eğitim yok"
+                description="Seçili duruma uyan eğitim bu sayfada bulunmuyor."
+                icon="book-outline"
+              />
             ) : (
               <EmptyState
                 title={emptyTitles[segment]}
@@ -271,6 +284,7 @@ export function MyLearningScreen({
           }
         />
       )}
+      </Animated.View>
     </Screen>
   );
 }

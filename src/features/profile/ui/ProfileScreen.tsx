@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import type { ThemePreference, UserId, UserRole } from '@/contracts/models';
@@ -10,7 +11,6 @@ import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQue
 import { getLearningStats } from '@/features/learning/data/learningInsightsRepository';
 import { getStudyProgress } from '@/features/learning/data/studySessionRepository';
 import { UserAvatar } from './UserAvatar';
-import { GuestAuthSheet } from '@/components/GuestAuthSheet';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -18,6 +18,7 @@ import { persistThemePreference } from '@/providers/themePreferenceStorage';
 import { setLanguage, useLanguage } from '@/localization/languageStore';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
+import { useContentRevealMotion } from '@/design-system/motion';
 import {
   Badge,
   Button,
@@ -97,7 +98,6 @@ export function ProfileScreen({
   const { colors, themePreference, setThemePreference } = useTheme();
   const language = useLanguage();
   const { width, fontScale } = useWindowSizeClass();
-  const [gateVisible, setGateVisible] = useState(false);
   const [signOutDialogVisible, setSignOutDialogVisible] = useState(false);
 
   const appServices = useOptionalAppServices();
@@ -222,12 +222,13 @@ export function ProfileScreen({
     </Card>
   );
 
+  const contentReveal = useContentRevealMotion({ active: !isBootstrapping && !profileQuery.isLoading });
+
   return (
     <Screen scroll contentStyle={styles.container} testID="profile-screen">
+      <Animated.View style={contentReveal.animatedStyle}>
       <Header
         title="Profil"
-        showBack
-        onBack={() => router.back()}
         rightSlot={canAccessPersonalData ? (
           <IconButton
             name="settings-outline"
@@ -517,13 +518,7 @@ export function ProfileScreen({
         onCancel={() => setSignOutDialogVisible(false)}
         testID="profile-sign-out-dialog"
       />
-
-      <GuestAuthSheet
-        visible={gateVisible}
-        onClose={() => setGateVisible(false)}
-        pendingPath="/profile"
-        testID="profile-auth-sheet"
-      />
+      </Animated.View>
     </Screen>
   );
 }

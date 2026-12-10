@@ -235,6 +235,7 @@ interface CurriculumProps extends Omit<EditorProps, 'onChange'> {
 
 function CurriculumEditor({ snapshot, savedLessonIds = [], disabled, update, lessonId, setLessonId, mediaError, setMediaError }: CurriculumProps) {
   const isCompact = useWindowSizeClass().width < 420;
+  const { colors } = useTheme();
   const [upload, setUpload] = useState<{ lessonId: string; percent: number; cancel: () => void } | null>(null);
   const accountScope = useOptionalAppServices()?.accountScope ?? defaultAccountScopeManager;
   const latestRef = useRef({ snapshot, savedLessonIds, disabled, update });
@@ -378,7 +379,7 @@ function CurriculumEditor({ snapshot, savedLessonIds = [], disabled, update, les
             <TextField label="Modül adı" value={module.name} editable={!disabled}
               onChangeText={(name) => update({ modules: snapshot.modules.map((item) => item.id === module.id ? { ...item, name } : item) })} />
             {lessons.map((lesson, lessonIndex) => (
-              <View key={lesson.id} style={[styles.rowBetween, styles.lessonRow, isCompact && styles.lessonRowCompact]}>
+              <View key={lesson.id} style={[styles.rowBetween, styles.lessonRow, { borderTopColor: colors.border.subtle }, isCompact && styles.lessonRowCompact]}>
                 <Text variant="body" onPress={() => setLessonId(lesson.id)} style={isCompact ? styles.lessonTitleCompact : undefined}>
                   {`${lessonIndex + 1}. ${lesson.title}`}
                 </Text>
@@ -786,7 +787,6 @@ const styles = StyleSheet.create({
     gap: SPACING.xs,
     padding: SPACING.xs,
     borderWidth: BORDER_WIDTH.thin,
-    borderColor: 'rgba(128,128,128,0.25)',
     borderRadius: RADIUS.control,
   },
   compactTab: {
@@ -801,7 +801,7 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   flex: { flex: 1 },
-  lessonRow: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(128,128,128,0.25)', paddingTop: SPACING.sm },
+  lessonRow: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: SPACING.sm },
   lessonRowCompact: { flexDirection: 'column', alignItems: 'stretch' },
   lessonTitleCompact: { width: '100%', flexShrink: 1 },
   lessonActionsCompact: { alignSelf: 'flex-end' },
