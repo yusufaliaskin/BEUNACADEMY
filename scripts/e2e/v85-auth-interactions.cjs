@@ -34,7 +34,7 @@ fs.mkdirSync(OUT, { recursive: true });
       await reveal.click({ timeout: 4000 });
       await page.waitForTimeout(300);
       typeAfter = await pwd.getAttribute('type');
-    } catch (e) {
+    } catch {
       typeAfter = 'reveal-missing';
     }
 
