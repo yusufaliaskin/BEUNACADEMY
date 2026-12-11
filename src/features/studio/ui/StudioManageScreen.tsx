@@ -51,7 +51,7 @@ export function StudioManageScreen() {
 
   return (
     <SafeKeyboardContainer>
-      <Screen scroll contentStyle={styles.container} testID="studio-manage-screen">
+      <Screen scroll maxWidth="reading" contentStyle={styles.container} testID="studio-manage-screen">
       {header}
 
       <StudioHorizontalTabs

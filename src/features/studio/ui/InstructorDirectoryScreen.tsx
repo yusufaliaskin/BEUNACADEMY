@@ -240,7 +240,7 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
   const invitationEntries = invitations.data ?? [];
 
   return (
-    <Screen scroll testID="instructor-directory-screen">
+    <Screen scroll maxWidth="reading" testID="instructor-directory-screen">
       <Header
         title="Eğitmenler"
         subtitle="Eğitmen yetkisi yalnızca yönetici tarafından verilir."

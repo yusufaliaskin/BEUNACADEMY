@@ -15,6 +15,7 @@ import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQue
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { getLanguage, localeTag } from '@/localization/languageStore';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import {
   Badge,
@@ -266,7 +267,7 @@ export function NotificationsScreen({
                           tone={item.read ? 'neutral' : 'accent'}
                         />
                         <Text variant="caption" tone="muted">
-                          {item.createdAt ? new Date(item.createdAt).toLocaleDateString('tr-TR') : ''}
+                          {item.createdAt ? new Date(item.createdAt).toLocaleDateString(localeTag(getLanguage())) : ''}
                         </Text>
                       </View>
                     }

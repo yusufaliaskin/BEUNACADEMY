@@ -50,7 +50,7 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
   const header = <Header title="Öğrenme Yolu" centerTitle showBack onBack={() => router.back()} />;
 
   if (!repo) {
-    return <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset}>{header}<EmptyState title="Öğrenme yolları kapalı" description="Yerel backend etkin değil." icon="map-outline" /></Screen>;
+    return <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset}>{header}<EmptyState title="Öğrenme yolu kullanılamıyor" description="Bağlantı sağlandığında içerik burada gösterilir." icon="map-outline" /></Screen>;
   }
   if (query.isLoading) {
     return <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset}>{header}<Skeleton height={160} radius={RADIUS.card} /><Skeleton height={220} radius={RADIUS.card} /></Screen>;

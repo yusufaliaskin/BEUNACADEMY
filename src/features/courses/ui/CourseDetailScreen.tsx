@@ -353,7 +353,7 @@ function AuthenticatedCourseDetailScreen({
       ) : !detail ? (
         <EmptyState
           title="Kurs bulunamadı"
-          description="Aradığınız kurs kaldırılmış veya erişime kapalı olabilir."
+          description="Bu kurs yayından kaldırılmış veya erişime kapalı olabilir."
           icon="book-outline"
           actionLabel={TR_STRINGS.learning.exploreCourses}
           onAction={() => router.push('/(tabs)/explore')}
@@ -774,7 +774,7 @@ function PublicCourseDetailScreen({
       ) : !detail ? (
         <EmptyState
           title="Kurs bulunamadı"
-          description="Aradığınız kurs kaldırılmış veya erişime kapalı olabilir."
+          description="Bu kurs yayından kaldırılmış veya erişime kapalı olabilir."
           icon="book-outline"
           actionLabel={TR_STRINGS.learning.exploreCourses}
           onAction={() => router.push('/(tabs)/explore')}

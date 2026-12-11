@@ -17,6 +17,7 @@ import {
   TextField,
 } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
+import { getLanguage, localeTag } from '@/localization/languageStore';
 import { useAuthGate } from '@/providers/AuthGateContext';
 
 export interface ContentReviewScreenProps {
@@ -25,7 +26,7 @@ export interface ContentReviewScreenProps {
 
 function formatDate(value: string | null): string {
   if (!value) return 'Tarih yok';
-  return new Date(value).toLocaleDateString('tr-TR');
+  return new Date(value).toLocaleDateString(localeTag(getLanguage()));
 }
 
 export function ContentReviewScreen({ repo }: ContentReviewScreenProps) {

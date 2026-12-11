@@ -71,8 +71,8 @@ export function LearningPathsScreen() {
       <Screen scroll safeBottomInset={safeBottomInset} testID="learning-paths-screen">
         {header}
         <EmptyState
-          title="Öğrenme yolları bu ortamda kapalı"
-          description="Yerel geliştirme backend'i etkinleştirildiğinde yollar burada listelenir."
+          title="Öğrenme yolları kullanılamıyor"
+          description="Bağlantı sağlandığında yollar burada listelenir."
           icon="map-outline"
         />
       </Screen>

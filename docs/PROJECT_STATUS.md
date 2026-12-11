@@ -233,3 +233,37 @@ deps 48. Checkpoints: `612bdfb`, `38a060d`, `690bc22`, `fbfa78c`, `e28a8ca`, `f9
 
 Blocked (external): authenticated screens and tablet master-detail need a hosted QA account;
 hosted rollout 0037–0051, Edge Function/SMTP and physical device QA await approval.
+
+## 2026-12-11 V12 wave
+
+Base `17c9ddd`, all four agents' changes integrated and committed as one checkpoint.
+
+Backend hardening (A02): courseMedia account-scoped upload cache with network-failure
+resume wiring and orphan cleanup; useLearning serialized video checkpoint saves;
+supabaseFinalPort cross-account draft guard; admin-invite-instructor edge function
+validation extracted to `validation.ts`; N+1 course-title loop batched in
+supabaseAssessmentExtrasRepository (single `.in()` query). New suites:
+media-upload-recovery, video-checkpoint-order, admin-invite-instructor-validation,
+updated final-draft-persistence and supabase-assessment-extras.
+
+Frontend (A01/A03): locale fixes (NotificationsScreen, ContentReviewScreen,
+UserManagementScreen, LessonVideoField), StudioManageAudit Divider token,
+CourseDetailScreen copy unify; tablet pass — QuizHistoryScreen and
+CourseRevisionQueueScreen 2-col grids, AnnouncementsScreen 2-col card grid,
+InstructorDirectoryScreen and StudioManageScreen reading width; stale local-backend
+empty-state copy replaced with connection-state copy and 6 orphaned en.ts keys removed.
+
+QA harness (A04): `scripts/e2e/v12w04-qa.cjs` + probes; results in
+`artifacts/verification/v12w04/qa-results.json` (local-only, gitignored dir).
+
+Gates at this tree: `tsc` exit 0; `eslint . --max-warnings=0` exit 0; Jest **105 suites /
+640 tests PASS**; PGlite revision harness **18/18** exit 0.
+
+Hosted ledger (read-only): latest `20261206132044`; 0035 absent from ledger; 0037–0052
+and v16_push_devices pending rollout. No hosted write.
+
+Approval queue: backup → 0035 reconciliation → 0037–0052 + push-device migration rollout
+→ Site URL / redirect allowlist / email template / SMTP → edge function deploy →
+OAuth + push credentials → Android keystore/signing → legal text review.
+
+Blocked (external): everything in the approval queue; physical device QA.

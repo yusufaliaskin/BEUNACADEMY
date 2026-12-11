@@ -8,11 +8,13 @@ import { useTheme } from '@/providers/ThemeProvider';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { Card, Divider, EmptyState, ErrorState, Header, Icon, OfflineBanner, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { RADIUS, SPACING } from '@/design-system/tokens';
+import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 
 export function AnnouncementsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const online = useOnlineStatus();
+  const { isMediumOrLarger } = useWindowSizeClass();
   const { accountId, isBootstrapping, canAccessPersonalData } = usePersonalAccountScope();
   const query = useQuery({
     queryKey: ['account', accountId ?? 'anonymous', 'announcements', 'screen'],
@@ -21,6 +23,23 @@ export function AnnouncementsScreen() {
     staleTime: 60_000,
   });
   const items = canAccessPersonalData ? (query.data ?? []) : [];
+
+  const renderAnnouncement = (item: { id: string; title: string; createdAt: string; body: string }) => (
+    <View key={item.id} accessibilityLabel={`Duyuru: ${item.title}, ${item.createdAt.slice(0, 10)}`}>
+      <View style={styles.item}>
+        <View style={styles.itemHeader}>
+          <View style={[styles.iconBadge, { backgroundColor: colors.brand.soft }]}>
+            <Icon name="megaphone-outline" size={16} color={colors.brand.primary} />
+          </View>
+          <View style={styles.flex1}>
+            <Text variant="label">{item.title}</Text>
+            <Text variant="caption" tone="muted">{item.createdAt.slice(0, 10)}</Text>
+          </View>
+        </View>
+        <Text variant="body" tone="secondary">{item.body}</Text>
+      </View>
+    </View>
+  );
 
   return (
     <Screen scroll maxWidth="reading" contentStyle={styles.container} testID="announcements-screen">
@@ -49,6 +68,21 @@ export function AnnouncementsScreen() {
           description="Yeni duyurular yayımlandığında burada listelenir."
           icon="megaphone-outline"
         />
+      ) : isMediumOrLarger && items.length > 1 ? (
+        <View style={styles.grid}>
+          {(() => {
+            const pairs: [typeof items[number], typeof items[number] | null][] = [];
+            for (let i = 0; i < items.length; i += 2) {
+              pairs.push([items[i]!, items[i + 1] ?? null]);
+            }
+            return pairs.map(([left, right]) => (
+              <View key={left.id} style={styles.gridRow}>
+                <Card style={styles.gridCard}><View style={styles.gridCell}>{renderAnnouncement(left)}</View></Card>
+                <Card style={styles.gridCard}><View style={styles.gridCell}>{right ? renderAnnouncement(right) : null}</View></Card>
+              </View>
+            ));
+          })()}
+        </View>
       ) : (
         <Card style={styles.card}>
           {items.map((item, idx) => (
@@ -89,4 +123,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   flex1: { flex: 1, minWidth: 0 },
+  grid: { gap: SPACING.md },
+  gridRow: { flexDirection: 'row', gap: SPACING.md, alignItems: 'stretch' },
+  gridCard: { flex: 1, minWidth: 0 },
+  gridCell: { flex: 1, minWidth: 0 },
 });

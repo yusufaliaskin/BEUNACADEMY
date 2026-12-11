@@ -5,7 +5,11 @@ import { randomUUID } from 'expo-crypto';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
 import { accountAbortedResult, defaultAccountScopeManager, type AccountScopeManager } from '@/services/auth/accountScope';
 import { getSupabaseClient } from '@/services/supabase/client';
-import { isNetworkOnline, subscribeNetworkStatus } from '@/services/supabase/networkStatus';
+import {
+  isNetworkOnline,
+  recordNetworkFailure,
+  subscribeNetworkStatus,
+} from '@/services/supabase/networkStatus';
 
 export const COURSE_MEDIA_BUCKET = 'course-media';
 export const MAX_COURSE_VIDEO_BYTES = 50 * 1024 * 1024;
@@ -212,22 +216,26 @@ function waitForForeground(signal: AbortSignal): Promise<boolean> {
   });
 }
 
-function getCacheKey(courseId: string, lessonId: string, fileUri: string): string {
-  return `${courseId}:${lessonId}:${fileUri}`;
+function getCacheKey(accountId: string | null, courseId: string, lessonId: string, fileUri: string): string {
+  return `${accountId ?? 'anonymous'}:${courseId}:${lessonId}:${fileUri}`;
 }
 
-function getCachedUpload(courseId: string, lessonId: string, fileUri: string): UploadedVideo | null {
-  const entry = uploadCache.get(getCacheKey(courseId, lessonId, fileUri));
+function getCachedUpload(key: string): UploadedVideo | null {
+  const entry = uploadCache.get(key);
   if (!entry) return null;
   if (Date.now() - entry.timestamp > UPLOAD_CACHE_TTL_MS) {
-    uploadCache.delete(getCacheKey(courseId, lessonId, fileUri));
+    uploadCache.delete(key);
     return null;
   }
   return entry.result;
 }
 
-function cacheUploadResult(courseId: string, lessonId: string, fileUri: string, result: UploadedVideo): void {
-  uploadCache.set(getCacheKey(courseId, lessonId, fileUri), { result, timestamp: Date.now() });
+function cacheUploadResult(key: string, result: UploadedVideo): void {
+  const now = Date.now();
+  for (const [existingKey, entry] of uploadCache) {
+    if (now - entry.timestamp > UPLOAD_CACHE_TTL_MS) uploadCache.delete(existingKey);
+  }
+  uploadCache.set(key, { result, timestamp: now });
 }
 
 export function clearUploadCache(): void {
@@ -244,7 +252,9 @@ export function uploadCourseVideo(
   onProgress: (percent: number) => void,
 ): VideoUploadHandle {
   const controller = new AbortController();
-  const { signal: accountSignal } = (input.accountScope ?? defaultAccountScopeManager).captureRequestContext();
+  const accountScope = input.accountScope ?? defaultAccountScopeManager;
+  const { signal: accountSignal } = accountScope.captureRequestContext();
+  const cacheKey = getCacheKey(accountScope.getAccountId(), input.courseId, input.lessonId, input.video.uri);
   const { signal } = controller;
   let cancelTransfer: (() => void) | undefined;
   const cancel = () => {
@@ -261,7 +271,7 @@ export function uploadCourseVideo(
     const invalid = validateVideo(input.video.mimeType, input.video.sizeBytes);
     if (invalid) return err(invalid);
 
-    const cached = getCachedUpload(input.courseId, input.lessonId, input.video.uri);
+    const cached = getCachedUpload(cacheKey);
     if (cached) {
       onProgress(100);
       return ok(cached);
@@ -313,7 +323,10 @@ export function uploadCourseVideo(
           xhr.upload.onprogress = (event) => {
             if (event.lengthComputable) reportProgress(event.loaded, event.total);
           };
-          xhr.onerror = () => resolve(err(fail('NETWORK', 'Video yüklenemedi. Ağ bağlantısını kontrol edin.')));
+          xhr.onerror = () => {
+            recordNetworkFailure();
+            resolve(err(fail('NETWORK', 'Video yüklenemedi. Ağ bağlantısını kontrol edin.')));
+          };
           xhr.onabort = () => resolve(cancelledUpload());
           xhr.onload = () => {
             if (xhr.status >= 200 && xhr.status < 300) resolve(ok(undefined));
@@ -339,9 +352,13 @@ export function uploadCourseVideo(
       cancelTransfer = () => {
         void task.cancelAsync().catch(() => undefined);
       };
-      const response = await task.uploadAsync();
+      const response = await task.uploadAsync().catch(() => null);
       if (signal.aborted) return cancelledUpload();
-      if (!response || response.status < 200 || response.status >= 300) {
+      if (!response || response.status === 0) {
+        recordNetworkFailure();
+        return err(fail('NETWORK', 'Video yüklenemedi. Ağ bağlantısını kontrol edin.'));
+      }
+      if (response.status < 200 || response.status >= 300) {
         return err(fail('NETWORK', 'Video yüklenemedi.'));
       }
       return ok(undefined);
@@ -375,7 +392,15 @@ export function uploadCourseVideo(
         lastResult = await performUpload();
       }
 
-      if (signal.aborted) return cancelledUpload();
+      if (signal.aborted) {
+        // The object may already be stored; account switch/cancel must not leave it orphaned.
+        try {
+          await client.data.storage.from(COURSE_MEDIA_BUCKET).remove([path]);
+        } catch {
+          // Best effort: cleanup failure must not mask the cancelled upload result.
+        }
+        return cancelledUpload();
+      }
       if (!lastResult.ok) return lastResult;
     } catch {
       if (signal.aborted) return cancelledUpload();
@@ -391,7 +416,7 @@ export function uploadCourseVideo(
       sizeBytes: size ?? 0,
       mimeType: input.video.mimeType,
     };
-    cacheUploadResult(input.courseId, input.lessonId, input.video.uri, uploaded);
+    cacheUploadResult(cacheKey, uploaded);
     return ok(uploaded);
   })().finally(() => accountSignal.removeEventListener('abort', cancel));
 

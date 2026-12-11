@@ -12,6 +12,7 @@ import { YouTubePlayer } from '@/features/media/ui/YouTubePlayer';
 import { resolveYouTubeVideoId, sanitizeMediaUri } from '@/features/learning/domain/lessonContent';
 import { Button, Progress, Text } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
+import { getLanguage, localeTag } from '@/localization/languageStore';
 import { defaultAccountScopeManager } from '@/services/auth/accountScope';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 
@@ -141,7 +142,7 @@ function LessonVideoFieldForLesson({
 
       {lastPicked ? (
         <Text variant="caption" tone="secondary" numberOfLines={1}>
-          {lastPicked.name}{lastPicked.sizeBytes !== null ? ` · ${(lastPicked.sizeBytes / (1024 * 1024)).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB` : ''}
+          {lastPicked.name}{lastPicked.sizeBytes !== null ? ` · ${(lastPicked.sizeBytes / (1024 * 1024)).toLocaleString(localeTag(getLanguage()), { maximumFractionDigits: 1 })} MB` : ''}
         </Text>
       ) : null}
 

@@ -49,7 +49,7 @@ export function ProjectListScreen({ courseId }: { courseId: string }) {
     return (
       <Screen scroll safeBottomInset={safeBottomInset} testID="project-list-screen">
         {header}
-        <EmptyState title="Mini projeler kapalı" description="Yerel geliştirme backend'i etkinleştirildiğinde projeler listelenir." icon="hammer-outline" />
+        <EmptyState title="Mini projeler kullanılamıyor" description="Bağlantı sağlandığında projeler burada listelenir." icon="hammer-outline" />
       </Screen>
     );
   }

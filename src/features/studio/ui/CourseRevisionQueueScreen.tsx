@@ -1,9 +1,10 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { AppError } from '@/contracts/errors';
 import { EmptyState, ErrorState, Header, ListRow, Screen, Skeleton } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
+import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useAppServices } from '@/providers/AppServicesProvider';
 import { CourseRevisionRepository } from '../data/courseRevisionRepository';
 import { revisionQueueKey } from './CourseRevisionScreen';
@@ -14,10 +15,16 @@ export function CourseRevisionQueueScreen({ accountId, onBack, open }: {
   open: (courseId: string, revision: number) => void;
 }) {
   const { accountScope } = useAppServices();
+  const { isMediumOrLarger } = useWindowSizeClass();
   const queue = useQuery({
     queryKey: revisionQueueKey(accountId),
     queryFn: () => new CourseRevisionRepository(accountId, accountScope).listReviews(),
   });
+  const renderQueueItem = (item: { courseId: string; revision: number; title?: string | null; status: string }) => (
+    <ListRow key={`${item.courseId}/${item.revision}`} title={item.title || item.courseId}
+      subtitle={item.status === 'approved' ? 'Yayın bekliyor' : 'İnceleme bekliyor'}
+      onPress={() => open(item.courseId, item.revision)} />
+  );
   return (
     <Screen scroll contentStyle={styles.stack} testID="studio-revision-review-queue">
       <Header title="Revizyon İncelemeleri" showBack onBack={onBack} />
@@ -25,11 +32,31 @@ export function CourseRevisionQueueScreen({ accountId, onBack, open }: {
       {queue.error && <ErrorState message={queue.error instanceof AppError ? queue.error.safeMessage : 'Revizyonlar yüklenemedi.'}
         onRetry={() => void queue.refetch()} />}
       {queue.data?.length === 0 && <EmptyState title="İncelenecek revizyon yok" icon="checkmark-done-outline" />}
-      {queue.data?.map((item) => <ListRow key={`${item.courseId}/${item.revision}`} title={item.title || item.courseId}
-        subtitle={item.status === 'approved' ? 'Yayın bekliyor' : 'İnceleme bekliyor'}
-        onPress={() => open(item.courseId, item.revision)} />)}
+      {queue.data && queue.data.length > 0 ? (
+        isMediumOrLarger && queue.data.length > 1 ? (() => {
+          const pairs: [typeof queue.data[number], typeof queue.data[number] | null][] = [];
+          for (let i = 0; i < queue.data.length; i += 2) {
+            pairs.push([queue.data[i]!, queue.data[i + 1] ?? null]);
+          }
+          return (
+            <View style={styles.grid}>
+              {pairs.map(([left, right]) => (
+                <View key={`${left.courseId}/${left.revision}`} style={styles.gridRow}>
+                  <View style={styles.gridCell}>{renderQueueItem(left)}</View>
+                  <View style={styles.gridCell}>{right ? renderQueueItem(right) : null}</View>
+                </View>
+              ))}
+            </View>
+          );
+        })() : queue.data.map((item) => renderQueueItem(item))
+      ) : null}
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({ stack: { gap: SPACING.md } });
+const styles = StyleSheet.create({
+  stack: { gap: SPACING.md },
+  grid: { gap: SPACING.md },
+  gridRow: { flexDirection: 'row', gap: SPACING.md, alignItems: 'stretch' },
+  gridCell: { flex: 1, minWidth: 0 },
+});

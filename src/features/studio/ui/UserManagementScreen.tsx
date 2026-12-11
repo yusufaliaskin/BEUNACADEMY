@@ -25,6 +25,7 @@ import {
   TextField,
 } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
+import { getLanguage, localeTag } from '@/localization/languageStore';
 
 export interface UserManagementScreenProps {
   readonly repo?: AdminUsersRepository;
@@ -223,7 +224,7 @@ export function UserManagementScreen({ repo }: UserManagementScreenProps) {
           ) : null}
           {detail.data ? (
             <Text variant="caption" tone="muted">
-              Son giriş: {detail.data.lastSignInAt ? new Date(detail.data.lastSignInAt).toLocaleString('tr-TR') : 'Bilinmiyor'}
+              Son giriş: {detail.data.lastSignInAt ? new Date(detail.data.lastSignInAt).toLocaleString(localeTag(getLanguage())) : 'Bilinmiyor'}
             </Text>
           ) : null}
           {notice ? <Text variant="caption" tone="muted">{notice}</Text> : null}

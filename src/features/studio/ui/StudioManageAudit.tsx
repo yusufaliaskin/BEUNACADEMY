@@ -8,6 +8,7 @@ import { getLanguage, localeTag } from '@/localization/languageStore';
 import {
   Badge,
   Card,
+  Divider,
   EmptyState,
   ErrorState,
   Skeleton,
@@ -59,7 +60,7 @@ export function StudioManageAudit({ repo }: StudioManageAuditProps) {
         />
         {audit.data.map((entry, index) => (
           <View key={entry.id}>
-            {index > 0 ? <View style={styles.divider} /> : null}
+            {index > 0 ? <Divider /> : null}
             <View style={styles.auditRow}>
               <View style={styles.flex1}>
                 <Text variant="label" numberOfLines={1}>{entry.action}</Text>
@@ -97,9 +98,5 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: SPACING.xs,
     paddingVertical: SPACING.sm,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: '#e0e0e0',
   },
 });

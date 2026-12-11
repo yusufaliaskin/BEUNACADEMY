@@ -165,6 +165,22 @@ describe('createSupabaseFinalPort draft persistence', () => {
     if (saved?.ok) expect(saved.data).toEqual(draft);
   });
 
+  it('rejects saving a draft that belongs to a different account', async () => {
+    const draftPort = createPersistentQuizDraftPort();
+    const save = jest.spyOn(draftPort, 'saveDraft');
+    const port = createSupabaseFinalPort({
+      extras: stubExtras(),
+      courseId: 'course-1',
+      accountId: ACCOUNT,
+      draftPort,
+    });
+
+    const rejected = await port.saveDraft?.(makeDraft({ accountId: 'user-0000-0000-0000-000000000002' as UserId }));
+    expect(rejected?.ok).toBe(false);
+    if (rejected && !rejected.ok) expect(rejected.error.causeCode).toBe('42501');
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it('clearDraft is a no-op when no draft port is provided', async () => {
     const port = createSupabaseFinalPort({
       extras: stubExtras(),

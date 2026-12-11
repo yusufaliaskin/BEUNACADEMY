@@ -106,6 +106,7 @@ export function useVideoCheckpoint(
   const pendingPositionRef = useRef<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
+  const flushChainRef = useRef<Promise<unknown>>(Promise.resolve());
 
   const clearPendingTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -134,7 +135,7 @@ export function useVideoCheckpoint(
   }, [clearPendingTimer, lessonId, observedServerRevision]);
 
   const flushNow = useCallback(
-    async (explicitPositionSeconds?: number): Promise<Result<VideoCheckpoint> | null> => {
+    (explicitPositionSeconds?: number): Promise<Result<VideoCheckpoint> | null> => {
       clearPendingTimer();
       const targetPosition =
         explicitPositionSeconds !== undefined
@@ -143,29 +144,34 @@ export function useVideoCheckpoint(
       pendingPositionRef.current = null;
 
       if (!enabled || targetPosition === null || !Number.isFinite(targetPosition) || !lessonId.trim()) {
-        return null;
+        return Promise.resolve(null);
       }
 
       revisionRef.current += 1;
       const revision = revisionRef.current;
-      const res = await repo.saveVideoPosition({
-        lessonId,
-        positionSeconds: Math.max(0, Math.trunc(targetPosition)),
-        revision,
-      });
+      const positionSeconds = Math.max(0, Math.trunc(targetPosition));
 
-      if (res.ok) {
-        revisionRef.current = Math.max(revisionRef.current, res.data.revision);
-      }
-
-      if (mountedRef.current) {
+      // Serialize saves: concurrent flushes can reach the server out of order, and
+      // api_save_video_position accepts one-step-stale revisions, which would let an
+      // older flush overwrite a newer playback position.
+      const run = async (): Promise<Result<VideoCheckpoint>> => {
+        const res = await repo.saveVideoPosition({ lessonId, positionSeconds, revision });
         if (res.ok) {
-          onSaved?.(res.data);
-        } else {
-          onError?.(res.error);
+          revisionRef.current = Math.max(revisionRef.current, res.data.revision);
         }
-      }
-      return res;
+        if (mountedRef.current) {
+          if (res.ok) {
+            onSaved?.(res.data);
+          } else {
+            onError?.(res.error);
+          }
+        }
+        return res;
+      };
+
+      const queued = flushChainRef.current.then(run, run);
+      flushChainRef.current = queued.then(() => undefined, () => undefined);
+      return queued;
     },
     [clearPendingTimer, enabled, lessonId, onError, onSaved, repo],
   );

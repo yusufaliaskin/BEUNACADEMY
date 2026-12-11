@@ -165,4 +165,87 @@ describe('SupabaseAssessmentExtrasRepository', () => {
     expect(anonRes.ok).toBe(false);
     if (!anonRes.ok) expect(anonRes.error.code).toBe('AUTH_REQUIRED');
   });
+
+  it('loads course titles for completed finals with one batched query', async () => {
+    const tableCalls: { table: string; method: string; args: unknown[] }[] = [];
+    const tableData: Record<string, Record<string, unknown>[]> = {
+      final_attempts: [
+        { id: 'a1', final_id: 'f1', course_id: 'course-1', status: 'completed', percent: 90, passed: true, completed_at: '2026-12-10T00:00:00Z', started_at: '2026-12-09T00:00:00Z' },
+        { id: 'a2', final_id: 'f2', course_id: 'course-1', status: 'completed', percent: 80, passed: true, completed_at: '2026-12-09T00:00:00Z', started_at: '2026-12-08T00:00:00Z' },
+      ],
+      course_finals: [{ id: 'f1', title: 'Final 1' }, { id: 'f2', title: 'Final 2' }],
+      courses: [{ id: 'course-1', title: 'Kurs 1' }],
+    };
+    const from = jest.fn((table: string) => {
+      let rows = tableData[table] ?? [];
+      const builder: Record<string, unknown> = {};
+      const record = (method: string, args: unknown[]) => {
+        tableCalls.push({ table, method, args });
+        return builder;
+      };
+      builder.select = (...args: unknown[]) => record('select', args);
+      builder.order = (...args: unknown[]) => record('order', args);
+      builder.limit = (...args: unknown[]) => record('limit', args);
+      builder.eq = (column: string, value: unknown) => {
+        rows = rows.filter((row) => row[column] === value);
+        return record('eq', [column, value]);
+      };
+      builder.in = (column: string, values: readonly unknown[]) => {
+        rows = rows.filter((row) => values.includes(row[column]));
+        return record('in', [column, values]);
+      };
+      builder.maybeSingle = async () => ({ data: rows[0] ?? null, error: null });
+      Object.defineProperty(builder, 'then', {
+        value: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(resolve),
+      });
+      return builder;
+    });
+    const client = {
+      auth: { getSession: jest.fn(async () => ({ data: { session: { user: { id: 'user-a' } } }, error: null })) },
+      rpc: jest.fn(),
+      from,
+    } as unknown as SupabaseClient<Database>;
+
+    const repo = new SupabaseAssessmentExtrasRepository({ client, accountScope: scopeFor() });
+    const res = await repo.myFinalAttempts();
+
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.data.map((row) => row.courseTitle)).toEqual(['Kurs 1', 'Kurs 1']);
+      expect(res.data.map((row) => row.finalTitle)).toEqual(['Final 1', 'Final 2']);
+    }
+    const courseQueries = tableCalls.filter((call) => call.table === 'courses');
+    expect(courseQueries.map((call) => call.method)).toEqual(['select', 'in']);
+    expect(courseQueries[1]?.args).toEqual(['id', ['course-1']]);
+    expect(from.mock.calls.filter(([table]) => table === 'courses')).toHaveLength(1);
+  });
+
+  it('keeps an empty course title when the batched lookup returns nothing', async () => {
+    const from = jest.fn((table: string) => {
+      const rows = table === 'final_attempts'
+        ? [{ id: 'a1', final_id: 'f1', course_id: 'missing-course', status: 'completed', percent: 90, passed: true, completed_at: '2026-12-10T00:00:00Z', started_at: null }]
+        : table === 'course_finals'
+          ? [{ id: 'f1', title: 'Final 1' }]
+          : [];
+      const builder: Record<string, unknown> = {};
+      for (const method of ['select', 'order', 'limit', 'eq', 'in']) {
+        builder[method] = () => builder;
+      }
+      Object.defineProperty(builder, 'then', {
+        value: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(resolve),
+      });
+      return builder;
+    });
+    const client = {
+      auth: { getSession: jest.fn(async () => ({ data: { session: { user: { id: 'user-a' } } }, error: null })) },
+      rpc: jest.fn(),
+      from,
+    } as unknown as SupabaseClient<Database>;
+
+    const repo = new SupabaseAssessmentExtrasRepository({ client, accountScope: scopeFor() });
+    const res = await repo.myFinalAttempts();
+
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.data[0]?.courseTitle).toBe('');
+  });
 });

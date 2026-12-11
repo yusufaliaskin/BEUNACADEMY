@@ -543,9 +543,11 @@ export class SupabaseAssessmentExtrasRepository {
       const finalTitles = new Map(finals.map((row) => [String(row.id), String(row.title)]));
       const courseTitles = new Map<string, string>();
       const courseIds = [...new Set(completed.map((row) => String(row.course_id)))];
-      for (const id of courseIds) {
-        const course = await client.from('courses').select('title').eq('id', id).maybeSingle();
-        if (course.data?.title) courseTitles.set(id, String(course.data.title));
+      const courses = courseIds.length
+        ? (await client.from('courses').select('id,title').in('id', courseIds)).data ?? []
+        : [];
+      for (const row of courses) {
+        if (row.title) courseTitles.set(String(row.id), String(row.title));
       }
       return ok(completed.map((row) => {
         const id = String(row.final_id);

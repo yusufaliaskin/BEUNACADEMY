@@ -1,4 +1,4 @@
-import { ok, type Result } from '@/contracts/errors';
+import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type {
   ClientAttemptId,
   FinalAssessmentDetailDto,
@@ -73,6 +73,14 @@ export function createSupabaseFinalPort(options: {
     },
     async saveDraft(draft: QuizDraft): Promise<Result<QuizDraft>> {
       if (!options.draftPort) return ok(draft);
+      if (draft.accountId !== options.accountId) {
+        return err(new AppError({
+          code: 'FORBIDDEN',
+          messageKey: 'error.forbidden',
+          safeMessage: 'Farklı bir hesaba ait taslak kaydedilemez.',
+          causeCode: '42501',
+        }));
+      }
       return options.draftPort.saveDraft(draft);
     },
     async clearDraft(quizId: QuizId, quizVersion: number): Promise<Result<void>> {

@@ -10,6 +10,7 @@ import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQue
 import { getLanguage, localeTag } from '@/localization/languageStore';
 import { Badge, EmptyState, ErrorState, Header, ListRow, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { RADIUS, SPACING } from '@/design-system/tokens';
+import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 
 function formatDate(value: string): string {
   const date = new Date(value);
@@ -22,6 +23,7 @@ export function QuizHistoryScreen() {
   const services = useOptionalAppServices();
   const { accountId, canAccessPersonalData } = usePersonalAccountScope();
   const repo = services?.quizHistory ?? null;
+  const { isMediumOrLarger } = useWindowSizeClass();
 
   const query = useQuery<readonly QuizHistoryItem[], AppError>({
     queryKey: ['account', accountId ?? 'anonymous', 'quiz-history'],
@@ -34,6 +36,25 @@ export function QuizHistoryScreen() {
   });
 
   const header = <Header title="Sınav Geçmişi" centerTitle showBack onBack={() => router.back()} />;
+
+  const renderAttempt = (item: QuizHistoryItem) => (
+    <ListRow
+      title={item.quizTitle}
+      subtitle={`${item.courseTitle} · %${item.percent} · ${formatDate(item.submittedAt)}`}
+      trailing={<Badge label={item.passed ? 'Geçti' : 'Kaldı'} tone={item.passed ? 'success' : 'danger'} />}
+      onPress={() => router.push({
+        pathname: '/quiz-history/[attemptId]',
+        params: {
+          attemptId: item.attemptId,
+          quizId: item.quizId,
+          courseId: item.courseId,
+          lessonId: item.lessonId,
+          quizTitle: item.quizTitle,
+        },
+      } as never)}
+      testID={`quiz-history-item-${item.attemptId}`}
+    />
+  );
 
   if (!repo || !canAccessPersonalData || !accountId) {
     return (
@@ -60,27 +81,27 @@ export function QuizHistoryScreen() {
       ) : query.error ? (
         <ErrorState message={query.error.safeMessage} onRetry={() => void query.refetch()} />
       ) : query.data && query.data.length > 0 ? (
-        <View style={styles.list}>
-          {query.data.map((item) => (
-            <ListRow
-              key={item.attemptId}
-              title={item.quizTitle}
-              subtitle={`${item.courseTitle} · %${item.percent} · ${formatDate(item.submittedAt)}`}
-              trailing={<Badge label={item.passed ? 'Geçti' : 'Kaldı'} tone={item.passed ? 'success' : 'danger'} />}
-              onPress={() => router.push({
-                pathname: '/quiz-history/[attemptId]',
-                params: {
-                  attemptId: item.attemptId,
-                  quizId: item.quizId,
-                  courseId: item.courseId,
-                  lessonId: item.lessonId,
-                  quizTitle: item.quizTitle,
-                },
-              } as never)}
-              testID={`quiz-history-item-${item.attemptId}`}
-            />
-          ))}
-        </View>
+        isMediumOrLarger && query.data.length > 1 ? (() => {
+          const attempts = query.data;
+          const pairs: [QuizHistoryItem, QuizHistoryItem | null][] = [];
+          for (let i = 0; i < attempts.length; i += 2) {
+            pairs.push([attempts[i]!, attempts[i + 1] ?? null]);
+          }
+          return (
+            <View style={styles.list}>
+              {pairs.map(([left, right]) => (
+                <View key={left.attemptId} style={styles.gridRow}>
+                  <View style={styles.gridCell}>{renderAttempt(left)}</View>
+                  <View style={styles.gridCell}>{right ? renderAttempt(right) : null}</View>
+                </View>
+              ))}
+            </View>
+          );
+        })() : (
+          <View style={styles.list}>
+            {query.data.map((item) => renderAttempt(item))}
+          </View>
+        )
       ) : (
         <EmptyState
           title="Henüz sınav çözmediniz"
@@ -99,4 +120,6 @@ const styles = StyleSheet.create({
   list: {
     gap: SPACING.sm,
   },
+  gridRow: { flexDirection: 'row', gap: SPACING.md, alignItems: 'stretch' },
+  gridCell: { flex: 1, minWidth: 0 },
 });

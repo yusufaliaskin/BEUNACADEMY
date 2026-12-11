@@ -1,8 +1,8 @@
 // eslint-disable-next-line import/no-unresolved -- Deno resolves the pinned URL import.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { CLAIM_ERROR_STATUS, parseInvitationIdRequest } from './validation.ts';
 
 const allowedHeaders = 'authorization, x-client-info, apikey, content-type';
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function result(body: unknown, status: number, headers: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
@@ -11,15 +11,7 @@ function result(body: unknown, status: number, headers: Record<string, string>):
   });
 }
 
-const claimErrors = new Map([
-  ['invitation_not_found', 404],
-  ['invitation_not_pending', 409],
-  ['invitation_expired', 410],
-  ['invite_rate_limited', 429],
-  ['existing_account_use_promotion', 409],
-]);
-
-Deno.serve(async (request) => {
+async function handleRequest(request: Request): Promise<Response> {
   const origin = request.headers.get('Origin');
   const allowedOrigins = (Deno.env.get('APP_WEB_ORIGINS') ?? '').split(',').map((value) => value.trim());
   const headers: Record<string, string> = {
@@ -73,10 +65,8 @@ Deno.serve(async (request) => {
       }
       body += decoder.decode(value, { stream: true });
     }
-    const parsed = JSON.parse(body + decoder.decode());
-    if (typeof parsed?.invitationId !== 'string' || !uuidPattern.test(parsed.invitationId)) {
-      return json({ error: 'invalid_invitation_id' }, 400);
-    }
+    const parsed = parseInvitationIdRequest(body + decoder.decode());
+    if (!parsed.ok) return json({ error: parsed.reason }, 400);
     invitationId = parsed.invitationId;
   } catch {
     return json({ error: 'invalid_body' }, 400);
@@ -91,7 +81,7 @@ Deno.serve(async (request) => {
   );
   if (claimError?.code === '42501') return json({ error: 'forbidden' }, 403);
   if (claimError || !claim) return json({ error: 'invitation_unavailable' }, 503);
-  if (claimErrors.has(claim.error)) return json({ error: claim.error }, claimErrors.get(claim.error)!);
+  if (CLAIM_ERROR_STATUS.has(claim.error)) return json({ error: claim.error }, CLAIM_ERROR_STATUS.get(claim.error)!);
   if (typeof claim.deliveryId !== 'string' || typeof claim.email !== 'string') {
     return json({ error: 'invitation_unavailable' }, 503);
   }
@@ -120,4 +110,16 @@ Deno.serve(async (request) => {
   if (linked !== true) return json({ error: 'invitation_not_pending' }, 409);
 
   return json({ status: 'invited' }, 200);
+}
+
+Deno.serve(async (request) => {
+  try {
+    return await handleRequest(request);
+  } catch {
+    // Never surface runtime internals; an early env/auth failure yields the same client contract.
+    return new Response(JSON.stringify({ error: 'server_error' }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Vary': 'Origin' },
+    });
+  }
 });
