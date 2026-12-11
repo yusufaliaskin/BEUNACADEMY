@@ -64,7 +64,7 @@ export function AppLockScreen() {
             variant="secondary"
             size="md"
             fullWidth
-            onPress={() => void authenticateWithBiometrics('BEÜN Academy doğrulama testi').then((ok) => setMessage(ok ? 'Doğrulama başarılı.' : 'Doğrulama tamamlanmadı.'))}
+            onPress={() => void authenticateWithBiometrics('BEUN Academy doğrulama testi').then((ok) => setMessage(ok ? 'Doğrulama başarılı.' : 'Doğrulama tamamlanmadı.'))}
           />
         ) : (
           <View style={[styles.infoBox, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>

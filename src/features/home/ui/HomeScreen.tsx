@@ -341,7 +341,7 @@ export function HomeScreen({
                 ellipsizeMode="tail"
                 style={styles.brandTitle}
               >
-                BEÜN Academy
+                BEUN Academy
               </Text>
             </>
           ) : null}

@@ -95,7 +95,7 @@ const DEV_BUNDLE_IDENTIFIER = 'dev.beun.academy';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: 'BEÜN Academy',
+  name: 'BEUN Academy',
   slug: 'beun-academy',
   version: '0.1.2',
   // Separate deep-link schemes prevent OAuth callbacks from crossing between the
@@ -111,7 +111,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     infoPlist: {
       CFBundleDevelopmentRegion: 'tr',
       CFBundleLocalizations: ['tr'],
-      CFBundleDisplayName: 'BEÜN Academy',
+      CFBundleDisplayName: 'BEUN Academy',
     },
   },
   android: {

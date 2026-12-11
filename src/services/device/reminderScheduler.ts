@@ -122,7 +122,7 @@ export async function syncReminderSchedule({
     for (const day of selectedDays) {
       const id = await Notifications.scheduleNotificationAsync({
         content: {
-          title: 'BEÜN Academy',
+          title: 'BEUN Academy',
           body: 'Öğrenmeye devam etme zamanı. Günlük hedefinizi tamamlayın.',
           sound: true,
         },

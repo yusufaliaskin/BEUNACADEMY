@@ -212,7 +212,7 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
     setUnlocking(true);
     setAuthFailed(false);
     try {
-      const ok = await authenticateWithBiometrics('BEÜN Academy kilidini aç');
+      const ok = await authenticateWithBiometrics('BEUN Academy kilidini aç');
       if (!ok) {
         setAuthFailed(true);
         return;

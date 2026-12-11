@@ -17,7 +17,7 @@ export function AboutScreen() {
 
       <Card style={styles.heroCard}>
         <BrandLogo variant="crest" size={68} />
-        <Text variant="pageTitle" align="center">BEÜN Academy</Text>
+        <Text variant="pageTitle" align="center">BEUN Academy</Text>
         <Text variant="body" tone="secondary" align="center">
           Zonguldak Bülent Ecevit Üniversitesi için ücretsiz eğitim uygulaması.
         </Text>

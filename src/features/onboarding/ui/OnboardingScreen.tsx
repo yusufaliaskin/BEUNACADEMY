@@ -43,7 +43,7 @@ const STEP_CARD_MAX_ASPECT = 1.25;
 
 const ONBOARDING_STEPS: readonly OnboardingStep[] = [
   {
-    title: 'BEÜN Öğrenme Alanı',
+    title: 'BEUN Öğrenme Alanı',
     shortLabel: 'Keşfet',
     description: 'Ders materyallerine, yazılı içeriklere ve modüllere tek yerden erişin.',
     motif: 'discover',

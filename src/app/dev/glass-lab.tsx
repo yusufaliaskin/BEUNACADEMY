@@ -156,7 +156,7 @@ export default function GlassLabScreen() {
           testID="glass-lab-pattern"
           nestedScrollEnabled
           focusable={Platform.OS === 'web'}
-          accessibilityLabel="BEÜN Kırılma & Kontrast Deseni"
+          accessibilityLabel="BEUN Kırılma & Kontrast Deseni"
           contentContainerStyle={styles.patternScroll}
         >
           <Animated.View style={[styles.stripeGrid, patternAnimatedStyle]}>
@@ -178,7 +178,7 @@ export default function GlassLabScreen() {
             ))}
           </Animated.View>
           <View style={styles.textBand}>
-            <Text variant="sectionTitle">BEÜN Kırılma & Kontrast Deseni</Text>
+            <Text variant="sectionTitle">BEUN Kırılma & Kontrast Deseni</Text>
             <Text variant="body" tone="secondary">
               Sürüklenebilir lens altındaki yüksek kontrastlı şeritler ve metinler gerçek AGSL GPU
               örneklemesi ile bükülür; kaydırarak çerçeve senkronunu doğrulayın.

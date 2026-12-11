@@ -215,7 +215,7 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
 
   test('1b. Onboarding renders 3 steps and allows instant skip to login', async () => {
     await renderWithProviders(<OnboardingScreen />);
-    expect(screen.getByText(/BEÜN Öğrenme Alanı/i)).toBeTruthy();
+    expect(screen.getByText(/BEUN Öğrenme Alanı/i)).toBeTruthy();
 
     const skipBtn = screen.getByRole('button', { name: 'Geç' });
     await fireEvent.press(skipBtn);

@@ -628,7 +628,7 @@ describe('F2 — Native Navigation, Liquid Glass & Motion Motor', () => {
       );
 
       expect(screen.getByTestId('glass-lab-pattern')).toBeTruthy();
-      expect(screen.getByTestId('glass-lab-pattern').props.accessibilityLabel).toBe('BEÜN Kırılma & Kontrast Deseni');
+      expect(screen.getByTestId('glass-lab-pattern').props.accessibilityLabel).toBe('BEUN Kırılma & Kontrast Deseni');
       expect(screen.getByTestId('glass-lab-lens')).toBeTruthy();
 
       const fallbackToggle = screen.getByTestId('glass-lab-toggle-fallback');

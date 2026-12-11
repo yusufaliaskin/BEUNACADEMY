@@ -71,7 +71,7 @@ describe('app.config tablet orientation and product identity', () => {
       EXPO_PUBLIC_APP_ENV: 'production',
       EXPO_PUBLIC_DISTRIBUTION_CHANNEL: 'play',
     });
-    expect(config.name).toBe('BEÜN Academy');
+    expect(config.name).toBe('BEUN Academy');
     expect(config.version).toBe('0.1.2');
     expect(config.android.versionCode).toBe(8);
     expect(config.ios.supportsTablet).toBe(true);

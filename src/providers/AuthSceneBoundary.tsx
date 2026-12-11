@@ -79,7 +79,7 @@ function AuthenticatedScene({
           {accountStatus === 'suspended' ? 'Hesabınız askıya alındı' : 'Hesabınız devre dışı'}
         </Text>
         <Text variant="body" tone="secondary" align="center">
-          Hesabınız hakkında bilgi almak için BEÜN Academy yöneticinizle iletişime geçin.
+          Hesabınız hakkında bilgi almak için BEUN Academy yöneticinizle iletişime geçin.
         </Text>
         {signOut.isError ? <Text tone="danger">Çıkış yapılamadı. Tekrar deneyin.</Text> : null}
       </View>

@@ -190,7 +190,7 @@ export function BrandIntro({ onDismiss }: BrandIntroProps = {}) {
     <Animated.View
       style={[styles.overlay, overlayStyle]}
       pointerEvents={blocking ? 'auto' : 'none'}
-      accessibilityLabel="BEÜN Academy açılıyor"
+      accessibilityLabel="BEUN Academy açılıyor"
       testID="brand-intro"
     >
       <View style={styles.logoStage}>
