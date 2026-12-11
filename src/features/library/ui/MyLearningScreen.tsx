@@ -27,7 +27,7 @@ import {
 import { MyLearningSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 import { CourseCard } from '@/design-system/learning';
 import { RADIUS, SPACING } from '@/design-system/tokens';
-import { useContentRevealMotion } from '@/design-system/motion';
+import { StaggeredListEntrance, useContentRevealMotion } from '@/design-system/motion';
 import {
   getDefaultCatalogRepo,
   isOfflineError,
@@ -141,13 +141,13 @@ export function MyLearningScreen({
   );
 
   const renderGridItem = useCallback(
-    ({ item }: { item: (typeof gridData)[number] }) => {
+    ({ item, index }: { item: (typeof gridData)[number]; index: number }) => {
       if (item.kind === 'spacer') {
         return <View style={styles.gridCell} />;
       }
       const entry = item.entry;
       return (
-        <View style={numColumns > 1 ? styles.gridCell : undefined}>
+        <StaggeredListEntrance index={index} style={numColumns > 1 ? styles.gridCell : undefined}>
           <CourseCard
             courseId={entry.course.id}
             variant={numColumns > 1 ? 'grid' : 'list'}
@@ -160,7 +160,7 @@ export function MyLearningScreen({
             onPress={() => handleOpenEntry(entry)}
             testID={`my-learning-course-${entry.course.id}`}
           />
-        </View>
+        </StaggeredListEntrance>
       );
     },
     [numColumns, handleOpenEntry],

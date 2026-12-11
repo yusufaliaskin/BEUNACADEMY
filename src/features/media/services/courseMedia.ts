@@ -1,15 +1,13 @@
-import { AppState, Platform, type AppStateStatus } from 'react-native';
+import { Platform } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { randomUUID } from 'expo-crypto';
+import * as tus from 'tus-js-client';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
 import { accountAbortedResult, defaultAccountScopeManager, type AccountScopeManager } from '@/services/auth/accountScope';
 import { getSupabaseClient } from '@/services/supabase/client';
-import {
-  isNetworkOnline,
-  recordNetworkFailure,
-  subscribeNetworkStatus,
-} from '@/services/supabase/networkStatus';
+import { env } from '@/config/env';
+import { recordNetworkFailure } from '@/services/supabase/networkStatus';
 
 export const COURSE_MEDIA_BUCKET = 'course-media';
 export const MAX_COURSE_VIDEO_BYTES = 50 * 1024 * 1024;
@@ -18,10 +16,26 @@ const STORAGE_URI_PREFIX = `storage://${COURSE_MEDIA_BUCKET}/`;
 const VIDEO_TYPES = { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' } as const;
 const SUPPORTED_VIDEO_TYPES: readonly string[] = Object.values(VIDEO_TYPES);
 
-const MAX_UPLOAD_RETRIES = 3;
-const BASE_RETRY_DELAY_MS = 1000;
-const NETWORK_WAIT_TIMEOUT_MS = 60_000;
+const TUS_CHUNK_SIZE = 6 * 1024 * 1024;
+const TUS_RETRY_DELAYS = [0, 3000, 5000, 10000, 20000];
 const UPLOAD_CACHE_TTL_MS = 5 * 60 * 1000;
+
+// TUS types (not exported from tus-js-client, defined locally)
+interface PreviousUpload {
+  size: number | null;
+  metadata: { [key: string]: string };
+  creationTime: string;
+  urlStorageKey: string;
+  uploadUrl: string | null;
+  parallelUploadUrls: string[] | null;
+}
+
+interface UrlStorage {
+  findAllUploads(): Promise<PreviousUpload[]>;
+  findUploadsByFingerprint(fingerprint: string): Promise<PreviousUpload[]>;
+  removeUpload(urlStorageKey: string): Promise<void>;
+  addUpload(fingerprint: string, upload: PreviousUpload): Promise<string>;
+}
 
 export interface PickedVideo {
   readonly uri: string;
@@ -52,6 +66,58 @@ const uploadCache = new Map<string, CachedUpload>();
 
 function fail(code: 'VALIDATION' | 'NETWORK' | 'UNKNOWN', message: string): AppError {
   return new AppError({ code, messageKey: 'media.uploadFailed', safeMessage: message, causeCode: code });
+}
+
+/**
+ * Derives the direct-storage TUS endpoint from the project URL.
+ * `https://{id}.supabase.co` → `https://{id}.storage.supabase.co/storage/v1/upload/resumable`
+ */
+export function getTusEndpoint(): string | null {
+  const base = env.EXPO_PUBLIC_SUPABASE_URL?.replace(/\/$/, '');
+  if (!base) return null;
+  const match = base.match(/^https:\/\/([^.]+)\.supabase\.co$/);
+  if (!match) return `${base}/storage/v1/upload/resumable`;
+  return `https://${match[1]}.storage.supabase.co/storage/v1/upload/resumable`;
+}
+
+/**
+ * In-memory TUS URL storage for React Native (no Web Storage API).
+ * Survives mid-session interruptions; does not survive app restarts.
+ */
+class MemoryUrlStorage implements UrlStorage {
+  private uploads: PreviousUpload[] = [];
+  private nextKey = 1;
+
+  findAllUploads(): Promise<PreviousUpload[]> {
+    return Promise.resolve([...this.uploads]);
+  }
+
+  findUploadsByFingerprint(fingerprint: string): Promise<PreviousUpload[]> {
+    return Promise.resolve(this.uploads.filter((u) => u.metadata?.fingerprint === fingerprint));
+  }
+
+  removeUpload(urlStorageKey: string): Promise<void> {
+    this.uploads = this.uploads.filter((u) => u.urlStorageKey !== urlStorageKey);
+    return Promise.resolve();
+  }
+
+  addUpload(fingerprint: string, upload: PreviousUpload): Promise<string> {
+    const key = `upload-${this.nextKey++}`;
+    this.uploads.push({ ...upload, urlStorageKey: key, metadata: { ...upload.metadata, fingerprint } });
+    return Promise.resolve(key);
+  }
+}
+
+async function getTusAuthHeaders(): Promise<Record<string, string>> {
+  const client = getSupabaseClient();
+  if (!client.ok) throw new Error('supabase_unavailable');
+  const { data } = await client.data.auth.getSession();
+  const token = data?.session?.access_token;
+  if (!token) throw new Error('no_session');
+  return {
+    authorization: `Bearer ${token}`,
+    'x-upsert': 'true',
+  };
 }
 
 function cancelledUpload(): Result<never> {
@@ -158,64 +224,6 @@ export async function deleteCourseVideo(storageUri: string): Promise<Result<void
   return ok(undefined);
 }
 
-function retryDelayMs(attempt: number): number {
-  return Math.min(BASE_RETRY_DELAY_MS * 2 ** attempt, 10_000);
-}
-
-function sleepWithAbort(ms: number, signal: AbortSignal): Promise<boolean> {
-  return new Promise<boolean>((resolve) => {
-    if (signal.aborted) { resolve(false); return; }
-    const timer = setTimeout(() => {
-      signal.removeEventListener('abort', onAbort);
-      resolve(true);
-    }, ms);
-    const onAbort = () => {
-      clearTimeout(timer);
-      resolve(false);
-    };
-    signal.addEventListener('abort', onAbort, { once: true });
-  });
-}
-
-function waitForOnline(signal: AbortSignal, timeoutMs: number): Promise<boolean> {
-  return new Promise<boolean>((resolve) => {
-    if (isNetworkOnline()) { resolve(true); return; }
-    let settled = false;
-    const timer = setTimeout(() => cleanup(false), timeoutMs);
-    const unsub = subscribeNetworkStatus(() => {
-      if (isNetworkOnline()) cleanup(true);
-    });
-    const onAbort = () => { cleanup(false); };
-    signal.addEventListener('abort', onAbort, { once: true });
-    const cleanup = (online: boolean) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      unsub();
-      signal.removeEventListener('abort', onAbort);
-      resolve(online);
-    };
-  });
-}
-
-function waitForForeground(signal: AbortSignal): Promise<boolean> {
-  return new Promise<boolean>((resolve) => {
-    let settled = false;
-    const sub = AppState.addEventListener('change', (nextState: AppStateStatus) => {
-      if (nextState === 'active') cleanup(true);
-    });
-    const onAbort = () => { cleanup(false); };
-    signal.addEventListener('abort', onAbort, { once: true });
-    const cleanup = (foreground: boolean) => {
-      if (settled) return;
-      settled = true;
-      sub.remove();
-      signal.removeEventListener('abort', onAbort);
-      resolve(foreground);
-    };
-  });
-}
-
 function getCacheKey(accountId: string | null, courseId: string, lessonId: string, fileUri: string): string {
   return `${accountId ?? 'anonymous'}:${courseId}:${lessonId}:${fileUri}`;
 }
@@ -256,11 +264,11 @@ export function uploadCourseVideo(
   const { signal: accountSignal } = accountScope.captureRequestContext();
   const cacheKey = getCacheKey(accountScope.getAccountId(), input.courseId, input.lessonId, input.video.uri);
   const { signal } = controller;
-  let cancelTransfer: (() => void) | undefined;
+  let tusUpload: tus.Upload | undefined;
   const cancel = () => {
     if (signal.aborted) return;
     controller.abort();
-    cancelTransfer?.();
+    tusUpload?.abort();
   };
   accountSignal.addEventListener('abort', cancel, { once: true });
   const reportProgress = (sent: number, total: number) => {
@@ -279,6 +287,10 @@ export function uploadCourseVideo(
 
     const client = getSupabaseClient();
     if (!client.ok) return err(client.error);
+
+    const endpoint = getTusEndpoint();
+    if (!endpoint) return err(fail('NETWORK', 'Sunucu yapılandırması eksik.'));
+
     let path: string;
     try {
       path = courseVideoPath(input.courseId, input.lessonId, input.video.name, input.video.mimeType);
@@ -287,14 +299,18 @@ export function uploadCourseVideo(
     }
 
     let size = input.video.sizeBytes;
-    let blob: Blob | undefined;
+    let fileInput: Blob | { uri: string; name: string; type: string };
     try {
       if (Platform.OS === 'web') {
-        blob = input.video.webFile ?? await (await fetch(input.video.uri, { signal })).blob();
+        const blob = input.video.webFile ?? await (await fetch(input.video.uri, { signal })).blob();
         size = blob.size;
-      } else if (size === null) {
-        const info = await FileSystem.getInfoAsync(input.video.uri);
-        size = info.exists && !info.isDirectory ? info.size : 0;
+        fileInput = blob;
+      } else {
+        if (size === null) {
+          const info = await FileSystem.getInfoAsync(input.video.uri);
+          size = info.exists && !info.isDirectory ? info.size : 0;
+        }
+        fileInput = { uri: input.video.uri, name: input.video.name, type: input.video.mimeType };
       }
     } catch {
       if (signal.aborted) return cancelledUpload();
@@ -305,119 +321,84 @@ export function uploadCourseVideo(
     const invalidSize = validateVideo(input.video.mimeType, size);
     if (invalidSize) return err(invalidSize);
 
-    const performUpload = async (): Promise<Result<void>> => {
-      const { data: signed, error: signedError } = await client.data.storage
-        .from(COURSE_MEDIA_BUCKET)
-        .createSignedUploadUrl(path);
-      if (signal.aborted) return cancelledUpload();
-      if (signedError || !signed?.signedUrl) {
-        return err(fail('NETWORK', 'Yükleme izni alınamadı.'));
-      }
+    return new Promise<Result<UploadedVideo>>((resolve) => {
+      const urlStorage = new MemoryUrlStorage();
 
-      if (blob) {
-        return new Promise<Result<void>>((resolve) => {
-          const xhr = new XMLHttpRequest();
-          cancelTransfer = () => xhr.abort();
-          xhr.open('PUT', signed.signedUrl, true);
-          xhr.setRequestHeader('Content-Type', input.video.mimeType);
-          xhr.upload.onprogress = (event) => {
-            if (event.lengthComputable) reportProgress(event.loaded, event.total);
-          };
-          xhr.onerror = () => {
-            recordNetworkFailure();
-            resolve(err(fail('NETWORK', 'Video yüklenemedi. Ağ bağlantısını kontrol edin.')));
-          };
-          xhr.onabort = () => resolve(cancelledUpload());
-          xhr.onload = () => {
-            if (xhr.status >= 200 && xhr.status < 300) resolve(ok(undefined));
-            else resolve(err(fail('NETWORK', `Video yüklenemedi (${xhr.status}).`)));
-          };
-          xhr.send(blob);
-        });
-      }
-
-      const task = FileSystem.createUploadTask(
-        signed.signedUrl,
-        input.video.uri,
-        {
-          httpMethod: 'PUT',
-          uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
-          headers: { 'Content-Type': input.video.mimeType },
-          sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
+      tusUpload = new tus.Upload(fileInput as any, {
+        endpoint,
+        retryDelays: TUS_RETRY_DELAYS,
+        chunkSize: TUS_CHUNK_SIZE,
+        uploadDataDuringCreation: true,
+        removeFingerprintOnSuccess: true,
+        urlStorage,
+        metadata: {
+          bucketName: COURSE_MEDIA_BUCKET,
+          objectName: path,
+          contentType: input.video.mimeType,
+          cacheControl: '3600',
         },
-        (progress) => {
-          reportProgress(progress.totalBytesSent, progress.totalBytesExpectedToSend);
+        onBeforeRequest: (req) => {
+          return getTusAuthHeaders().then((headers) => {
+            for (const [key, value] of Object.entries(headers)) {
+              req.setHeader(key, value);
+            }
+          }).catch(() => undefined);
         },
-      );
-      cancelTransfer = () => {
-        void task.cancelAsync().catch(() => undefined);
-      };
-      const response = await task.uploadAsync().catch(() => null);
-      if (signal.aborted) return cancelledUpload();
-      if (!response || response.status === 0) {
-        recordNetworkFailure();
-        return err(fail('NETWORK', 'Video yüklenemedi. Ağ bağlantısını kontrol edin.'));
-      }
-      if (response.status < 200 || response.status >= 300) {
-        return err(fail('NETWORK', 'Video yüklenemedi.'));
-      }
-      return ok(undefined);
-    };
-
-    try {
-      let lastResult: Result<void> = await performUpload();
-
-      for (let attempt = 1; attempt <= MAX_UPLOAD_RETRIES; attempt++) {
-        if (signal.aborted) return cancelledUpload();
-        if (lastResult.ok) break;
-        if (lastResult.error.causeCode !== 'NETWORK') break;
-
-        if (!isNetworkOnline()) {
-          const cameOnline = await waitForOnline(signal, NETWORK_WAIT_TIMEOUT_MS);
-          if (signal.aborted) return cancelledUpload();
-          if (!cameOnline) return lastResult;
-        }
-
-        const delayOk = await sleepWithAbort(retryDelayMs(attempt), signal);
-        if (signal.aborted) return cancelledUpload();
-        if (!delayOk) continue;
-
-        if (AppState.currentState !== 'active') {
-          const foregrounded = await waitForForeground(signal);
-          if (signal.aborted) return cancelledUpload();
-          if (!foregrounded) return lastResult;
-        }
-
-        onProgress(0);
-        lastResult = await performUpload();
-      }
+        onError: (error) => {
+          if (signal.aborted) {
+            resolve(cancelledUpload());
+            return;
+          }
+          recordNetworkFailure();
+          resolve(err(fail('NETWORK', `Video yüklenemedi: ${error.message}`)));
+        },
+        onProgress: (bytesUploaded, bytesTotal) => {
+          reportProgress(bytesUploaded, bytesTotal);
+        },
+        onSuccess: () => {
+          if (signal.aborted) {
+            try {
+              void client.data.storage.from(COURSE_MEDIA_BUCKET).remove([path]);
+            } catch {
+              // Best effort cleanup
+            }
+            resolve(cancelledUpload());
+            return;
+          }
+          onProgress(100);
+          const uploaded: UploadedVideo = {
+            storageUri: storageUriForPath(path),
+            path,
+            sizeBytes: size ?? 0,
+            mimeType: input.video.mimeType,
+          };
+          cacheUploadResult(cacheKey, uploaded);
+          resolve(ok(uploaded));
+        },
+      });
 
       if (signal.aborted) {
-        // The object may already be stored; account switch/cancel must not leave it orphaned.
-        try {
-          await client.data.storage.from(COURSE_MEDIA_BUCKET).remove([path]);
-        } catch {
-          // Best effort: cleanup failure must not mask the cancelled upload result.
-        }
-        return cancelledUpload();
+        resolve(cancelledUpload());
+        return;
       }
-      if (!lastResult.ok) return lastResult;
-    } catch {
-      if (signal.aborted) return cancelledUpload();
-      return err(fail('NETWORK', 'Video yüklenemedi. Ağ bağlantısını kontrol edin.'));
-    } finally {
-      cancelTransfer = undefined;
-    }
 
-    onProgress(100);
-    const uploaded: UploadedVideo = {
-      storageUri: storageUriForPath(path),
-      path,
-      sizeBytes: size ?? 0,
-      mimeType: input.video.mimeType,
-    };
-    cacheUploadResult(cacheKey, uploaded);
-    return ok(uploaded);
+      tusUpload.findPreviousUploads().then((previousUploads) => {
+        if (signal.aborted) {
+          resolve(cancelledUpload());
+          return;
+        }
+        if (previousUploads.length > 0) {
+          tusUpload!.resumeFromPreviousUpload(previousUploads[0]!);
+        }
+        tusUpload!.start();
+      }).catch(() => {
+        if (signal.aborted) {
+          resolve(cancelledUpload());
+          return;
+        }
+        resolve(err(fail('NETWORK', 'Yükleme başlatılamadı.')));
+      });
+    });
   })().finally(() => accountSignal.removeEventListener('abort', cancel));
 
   return {

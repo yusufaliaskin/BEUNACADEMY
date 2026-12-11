@@ -40,6 +40,7 @@ import {
 } from '@/design-system/primitives';
 import { CourseCard } from '@/design-system/learning';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
+import { StaggeredListEntrance } from '@/design-system/motion';
 import {
   buildBookmarkLookup,
   createUiOperationId,
@@ -251,23 +252,25 @@ export function SearchScreen({
   const resultKeyExtractor = useCallback((item: CourseSummary | PublicCatalogCourseSummary) => item.id, []);
 
   const renderSearchResult = useCallback(
-    ({ item }: { item: CourseSummary | PublicCatalogCourseSummary }) => (
-      <CourseCard
-        courseId={item.id}
-        variant="list"
-        title={item.title}
-        categoryName={getDistinctCategoryLabel(item.category?.name, item.title)}
-        categorySlug={item.category?.slug ?? item.category?.name}
-        difficultyLabel={DIFFICULTY_LABELS[item.difficulty]}
-        coverUrl={item.coverUrl}
-        lessonCount={'lessonCount' in item ? item.lessonCount : null}
-        estimatedMinutes={item.estimatedMinutes}
-        bookmarked={bookmarkLookup.has(item.id)}
-        onPress={() => router.push(`/course/${activePublicCatalogRepo ? item.slug : item.id}`)}
-        onBookmarkPress={accountId && !activePublicCatalogRepo ? () => handleBookmarkPress(item) : undefined}
-        style={styles.resultCard}
-        testID={`search-result-${item.id}`}
-      />
+    ({ item, index }: { item: CourseSummary | PublicCatalogCourseSummary; index: number }) => (
+      <StaggeredListEntrance index={index}>
+        <CourseCard
+          courseId={item.id}
+          variant="list"
+          title={item.title}
+          categoryName={getDistinctCategoryLabel(item.category?.name, item.title)}
+          categorySlug={item.category?.slug ?? item.category?.name}
+          difficultyLabel={DIFFICULTY_LABELS[item.difficulty]}
+          coverUrl={item.coverUrl}
+          lessonCount={'lessonCount' in item ? item.lessonCount : null}
+          estimatedMinutes={item.estimatedMinutes}
+          bookmarked={bookmarkLookup.has(item.id)}
+          onPress={() => router.push(`/course/${activePublicCatalogRepo ? item.slug : item.id}`)}
+          onBookmarkPress={accountId && !activePublicCatalogRepo ? () => handleBookmarkPress(item) : undefined}
+          style={styles.resultCard}
+          testID={`search-result-${item.id}`}
+        />
+      </StaggeredListEntrance>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [accountId, activePublicCatalogRepo, bookmarkLookup, router],

@@ -27,6 +27,7 @@ import {
 } from '@/design-system/primitives';
 import { CourseCard } from '@/design-system/learning';
 import { RADIUS, SPACING } from '@/design-system/tokens';
+import { StaggeredListEntrance } from '@/design-system/motion';
 import {
   buildBookmarkLookup,
   createUiOperationId,
@@ -215,7 +216,7 @@ function RemoteCategoryDetailScreen({
   );
 
   const renderGridItem = useCallback(
-    ({ item }: { item: (typeof gridData)[number] }) => {
+    ({ item, index }: { item: (typeof gridData)[number]; index: number }) => {
       if (isGridSpacerCell(item)) {
         return (
           <View
@@ -227,7 +228,7 @@ function RemoteCategoryDetailScreen({
         );
       }
       return (
-        <View style={numColumns > 1 ? styles.gridItem : undefined}>
+        <StaggeredListEntrance index={index} style={numColumns > 1 ? styles.gridItem : undefined}>
           <CourseCard
             courseId={item.id}
             variant={viewMode}
@@ -244,7 +245,7 @@ function RemoteCategoryDetailScreen({
             style={viewMode === 'list' ? styles.listCard : styles.gridCard}
             testID={`category-course-${item.id}`}
           />
-        </View>
+        </StaggeredListEntrance>
       );
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -378,7 +379,7 @@ function LocalCategoryDetailScreen({ categoryId, repo }: { categoryId: string; r
   );
 
   const renderLocalItem = useCallback(
-    ({ item }: { item: (typeof gridData)[number] }) => {
+    ({ item, index }: { item: (typeof gridData)[number]; index: number }) => {
       if (isGridSpacerCell(item)) {
         return (
           <View
@@ -390,7 +391,7 @@ function LocalCategoryDetailScreen({ categoryId, repo }: { categoryId: string; r
         );
       }
       return (
-        <View style={numColumns > 1 ? styles.gridItem : undefined}>
+        <StaggeredListEntrance index={index} style={numColumns > 1 ? styles.gridItem : undefined}>
           <CourseCard
             courseId={item.id}
             variant={viewMode}
@@ -404,7 +405,7 @@ function LocalCategoryDetailScreen({ categoryId, repo }: { categoryId: string; r
             style={viewMode === 'list' ? styles.listCard : styles.gridCard}
             testID={`category-course-${item.id}`}
           />
-        </View>
+        </StaggeredListEntrance>
       );
     },
     [numColumns, viewMode, router],

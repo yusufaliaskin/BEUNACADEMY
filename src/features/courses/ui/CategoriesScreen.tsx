@@ -19,6 +19,7 @@ import {
 } from '@/design-system/primitives';
 import { CategoryCard } from '@/design-system/learning';
 import { RADIUS, SPACING } from '@/design-system/tokens';
+import { StaggeredListEntrance } from '@/design-system/motion';
 import {
   getDefaultCatalogRepo,
   isGridSpacerCell,
@@ -75,7 +76,7 @@ export function CategoriesScreen({
   );
 
   const renderCategoryItem = useCallback(
-    ({ item }: { item: (typeof gridData)[number] }) => {
+    ({ item, index }: { item: (typeof gridData)[number]; index: number }) => {
       if (isGridSpacerCell(item)) {
         return (
           <View
@@ -87,14 +88,14 @@ export function CategoriesScreen({
         );
       }
       return (
-        <View style={numColumns > 1 ? styles.item : undefined}>
+        <StaggeredListEntrance index={index} style={numColumns > 1 ? styles.item : undefined}>
           <CategoryCard
             title={item.name}
             courseCount={courseCounts.get(item.slug) ?? 0}
             onPress={() => router.push(`/category/${item.slug}`)}
             testID={`categories-item-${item.slug}`}
           />
-        </View>
+        </StaggeredListEntrance>
       );
     },
     [numColumns, courseCounts, router],

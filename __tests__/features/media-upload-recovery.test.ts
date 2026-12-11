@@ -13,51 +13,72 @@ jest.mock('expo-crypto', () => {
   return { randomUUID: jest.fn(() => `uuid-${++counter}`) };
 });
 
+const mockFindPreviousUploads = jest.fn();
+const mockResumeFromPreviousUpload = jest.fn();
+const mockStart = jest.fn();
+const mockAbort = jest.fn();
+
+let lastTusCall: { file: unknown; options: Record<string, unknown> } | null = null;
+
+jest.mock('tus-js-client', () => {
+  const mockUpload = jest.fn().mockImplementation((file: unknown, options: Record<string, unknown>) => {
+    lastTusCall = { file, options };
+    return {
+      findPreviousUploads: mockFindPreviousUploads,
+      resumeFromPreviousUpload: mockResumeFromPreviousUpload,
+      start: mockStart,
+      abort: mockAbort,
+      urlStorage: options.urlStorage,
+    };
+  });
+  return {
+    Upload: mockUpload,
+    canStoreURLs: false,
+  };
+});
+
+// Import the mock after jest.mock to get reference
+const { Upload: mockTusUpload } = jest.requireMock('tus-js-client');
+
 jest.mock('@/services/supabase/client', () => {
   const { ok } = jest.requireActual('@/contracts/errors');
   const storage = {
-    createSignedUploadUrl: jest.fn(),
     remove: jest.fn(),
+  };
+  const auth = {
+    getSession: jest.fn(),
   };
   return {
     __storage: storage,
-    getSupabaseClient: () => ok({ storage: { from: () => storage } }),
+    __auth: auth,
+    getSupabaseClient: () => ok({ storage: { from: () => storage }, auth }),
   };
 });
 
-jest.mock('@/services/supabase/networkStatus', () => {
-  const state = { online: true, listeners: new Set<() => void>() };
-  return {
-    __state: state,
-    isNetworkOnline: () => state.online,
-    subscribeNetworkStatus: (listener: () => void) => {
-      state.listeners.add(listener);
-      return () => state.listeners.delete(listener);
-    },
-    recordNetworkFailure: jest.fn(() => {
-      state.online = false;
-    }),
-  };
-});
+jest.mock('@/services/supabase/networkStatus', () => ({
+  recordNetworkFailure: jest.fn(),
+}));
 
-import { AppState } from 'react-native';
-import * as FileSystem from 'expo-file-system/legacy';
+jest.mock('@/config/env', () => ({
+  env: {
+    EXPO_PUBLIC_SUPABASE_URL: 'https://test-project.supabase.co',
+  },
+}));
+
 import { AccountScopeManager } from '@/services/auth/accountScope';
-import * as networkStatus from '@/services/supabase/networkStatus';
 import * as supabaseClient from '@/services/supabase/client';
 import {
   clearUploadCache,
   uploadCourseVideo,
+  getTusEndpoint,
   type PickedVideo,
 } from '@/features/media/services/courseMedia';
 
 const storage = (supabaseClient as unknown as {
-  __storage: { createSignedUploadUrl: jest.Mock; remove: jest.Mock };
-}).__storage;
-const netState = (networkStatus as unknown as {
-  __state: { online: boolean; listeners: Set<() => void> };
-}).__state;
-const recordNetworkFailure = networkStatus.recordNetworkFailure as jest.Mock;
+  __storage: { remove: jest.Mock };
+  __auth: { getSession: jest.Mock };
+});
+const recordNetworkFailure = jest.requireMock('@/services/supabase/networkStatus').recordNetworkFailure as jest.Mock;
 
 const video: PickedVideo = {
   uri: 'file:///videos/lesson.mp4',
@@ -66,89 +87,184 @@ const video: PickedVideo = {
   sizeBytes: 1024,
 };
 
-function fakeUploadTask(responses: (() => Promise<{ status: number }>)[]) {
-  const uploadAsync = jest.fn(() => responses.shift()!());
-  (FileSystem.createUploadTask as jest.Mock).mockImplementation(() => ({
-    uploadAsync,
-    cancelAsync: jest.fn(async () => undefined),
-  }));
-  return uploadAsync;
+function captureTusOptions(): { file: unknown; options: Record<string, any> } {
+  lastTusCall = null;
+  mockFindPreviousUploads.mockResolvedValue([]);
+  mockStart.mockImplementation(() => undefined);
+  return { file: null, options: {} };
 }
 
-describe('course video upload recovery', () => {
+function triggerTusSuccess() {
+  if (!lastTusCall) throw new Error('No TUS upload call captured');
+  const options = lastTusCall.options as Record<string, any>;
+  options.onSuccess();
+}
+
+function triggerTusError(message: string) {
+  if (!lastTusCall) throw new Error('No TUS upload call captured');
+  const options = lastTusCall.options as Record<string, any>;
+  options.onError(new Error(message));
+}
+
+function triggerTusProgress(uploaded: number, total: number) {
+  if (!lastTusCall) throw new Error('No TUS upload call captured');
+  const options = lastTusCall.options as Record<string, any>;
+  options.onProgress(uploaded, total);
+}
+
+describe('course video upload with TUS', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     clearUploadCache();
-    netState.online = true;
-    netState.listeners.clear();
-    (AppState as unknown as { currentState: string }).currentState = 'active';
-    storage.createSignedUploadUrl.mockResolvedValue({ data: { signedUrl: 'https://signed/1' }, error: null });
-    storage.remove.mockResolvedValue({ data: [], error: null });
+    captureTusOptions();
+    storage.__storage.remove.mockResolvedValue({ data: [], error: null });
+    storage.__auth.getSession.mockResolvedValue({
+      data: { session: { access_token: 'test-token' } },
+      error: null,
+    });
   });
 
-  afterEach(() => {
-    jest.useRealTimers();
+  it('derives the direct-storage TUS endpoint from the project URL', () => {
+    expect(getTusEndpoint()).toBe('https://test-project.storage.supabase.co/storage/v1/upload/resumable');
+  });
+
+  it('creates a tus.Upload with correct metadata and chunk size', async () => {
+    const handle = uploadCourseVideo({ courseId: 'c', lessonId: 'l', video }, () => {});
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(lastTusCall).not.toBeNull();
+    const options = lastTusCall!.options as Record<string, any>;
+    expect(options.endpoint).toBe('https://test-project.storage.supabase.co/storage/v1/upload/resumable');
+    expect(options.chunkSize).toBe(6 * 1024 * 1024);
+    expect(options.metadata.bucketName).toBe('course-media');
+    expect(options.metadata.contentType).toBe('video/mp4');
+    expect(options.uploadDataDuringCreation).toBe(true);
+    expect(options.removeFingerprintOnSuccess).toBe(true);
+
+    handle.cancel();
+  });
+
+  it('resolves with uploaded video on TUS success', async () => {
+    const progress: number[] = [];
+    const handle = uploadCourseVideo({ courseId: 'c', lessonId: 'l', video }, (p) => progress.push(p));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    triggerTusProgress(512, 1024);
+    triggerTusSuccess();
+
+    const result = await handle.promise;
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.storageUri).toMatch(/^storage:\/\/course-media\//);
+      expect(result.data.mimeType).toBe('video/mp4');
+      expect(result.data.sizeBytes).toBe(1024);
+    }
+    expect(progress).toContain(50);
+    expect(progress[progress.length - 1]).toBe(100);
+  });
+
+  it('resolves with network error on TUS failure', async () => {
+    const handle = uploadCourseVideo({ courseId: 'c', lessonId: 'l', video }, () => {});
+    await Promise.resolve();
+    await Promise.resolve();
+
+    triggerTusError('connection reset');
+
+    const result = await handle.promise;
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('NETWORK');
+    }
+    expect(recordNetworkFailure).toHaveBeenCalled();
+  });
+
+  it('calls abort on the tus upload when cancelled', async () => {
+    const handle = uploadCourseVideo({ courseId: 'c', lessonId: 'l', video }, () => {});
+    await Promise.resolve();
+    await Promise.resolve();
+
+    handle.cancel();
+    triggerTusSuccess();
+
+    expect(mockAbort).toHaveBeenCalled();
+    const result = await handle.promise;
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.causeCode).toBe('ABORT_ERR');
+  });
+
+  it('resumes from a previous upload when findPreviousUploads returns results', async () => {
+    mockFindPreviousUploads.mockResolvedValue([{ uploadUrl: 'https://previous-upload-url' }]);
+
+    const handle = uploadCourseVideo({ courseId: 'c', lessonId: 'l', video }, () => {});
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(mockResumeFromPreviousUpload).toHaveBeenCalledWith({ uploadUrl: 'https://previous-upload-url' });
+    expect(mockStart).toHaveBeenCalled();
+
+    handle.cancel();
+    triggerTusSuccess();
+    await handle.promise;
   });
 
   it('never reuses a cached upload across an account switch', async () => {
     const scope = new AccountScopeManager();
     scope.transitionAccount('account-a');
-    fakeUploadTask([async () => ({ status: 200 }), async () => ({ status: 200 })]);
 
-    const first = await uploadCourseVideo({ courseId: 'c', lessonId: 'l', video, accountScope: scope }, () => {}).promise;
-    expect(first.ok).toBe(true);
-    expect(FileSystem.createUploadTask).toHaveBeenCalledTimes(1);
+    const first = uploadCourseVideo({ courseId: 'c', lessonId: 'l', video, accountScope: scope }, () => {});
+    await Promise.resolve();
+    await Promise.resolve();
+    triggerTusSuccess();
+    const firstResult = await first.promise;
+    expect(firstResult.ok).toBe(true);
+    expect(mockTusUpload).toHaveBeenCalledTimes(1);
 
     scope.transitionAccount('account-b');
-    const second = await uploadCourseVideo({ courseId: 'c', lessonId: 'l', video, accountScope: scope }, () => {}).promise;
-    expect(second.ok).toBe(true);
-    expect(FileSystem.createUploadTask).toHaveBeenCalledTimes(2);
-    if (first.ok && second.ok) expect(second.data.path).not.toBe(first.data.path);
+    captureTusOptions();
+    mockTusUpload.mockClear();
+
+    const second = uploadCourseVideo({ courseId: 'c', lessonId: 'l', video, accountScope: scope }, () => {});
+    await Promise.resolve();
+    await Promise.resolve();
+    triggerTusSuccess();
+    const secondResult = await second.promise;
+    expect(secondResult.ok).toBe(true);
+    expect(mockTusUpload).toHaveBeenCalledTimes(1);
+    if (firstResult.ok && secondResult.ok) {
+      expect(secondResult.data.path).not.toBe(firstResult.data.path);
+    }
   });
 
-  it('waits for connectivity after a transport failure before retrying', async () => {
-    jest.useFakeTimers();
-    const uploadAsync = fakeUploadTask([
-      async () => { throw new Error('socket hang up'); },
-      async () => ({ status: 200 }),
-    ]);
-    const progress: number[] = [];
+  it('refreshes auth headers via onBeforeRequest', async () => {
+    const handle = uploadCourseVideo({ courseId: 'c', lessonId: 'l', video }, () => {});
+    await Promise.resolve();
+    await Promise.resolve();
 
-    const handle = uploadCourseVideo({ courseId: 'c', lessonId: 'l', video }, (percent) => progress.push(percent));
-    await jest.advanceTimersByTimeAsync(0);
+    expect(lastTusCall).not.toBeNull();
+    const options = lastTusCall!.options as Record<string, any>;
+    const mockReq = { setHeader: jest.fn() };
 
-    expect(uploadAsync).toHaveBeenCalledTimes(1);
-    expect(recordNetworkFailure).toHaveBeenCalledTimes(1);
-    expect(netState.listeners.size).toBe(1);
+    await options.onBeforeRequest(mockReq);
 
-    netState.online = true;
-    for (const listener of [...netState.listeners]) listener();
-    await jest.advanceTimersByTimeAsync(2_000);
+    expect(storage.__auth.getSession).toHaveBeenCalled();
+    expect(mockReq.setHeader).toHaveBeenCalledWith('authorization', 'Bearer test-token');
+    expect(mockReq.setHeader).toHaveBeenCalledWith('x-upsert', 'true');
+
+    handle.cancel();
+    triggerTusSuccess();
+    await handle.promise;
+  });
+
+  it('rejects upload before TUS when video exceeds 50MB', async () => {
+    const bigVideo: PickedVideo = { ...video, sizeBytes: 51 * 1024 * 1024 };
+    const handle = uploadCourseVideo({ courseId: 'c', lessonId: 'l', video: bigVideo }, () => {});
 
     const result = await handle.promise;
-    expect(result.ok).toBe(true);
-    expect(uploadAsync).toHaveBeenCalledTimes(2);
-    expect(progress[progress.length - 1]).toBe(100);
-  });
-
-  it('honours cancel during the retry delay and does not poison the cache', async () => {
-    jest.useFakeTimers();
-    fakeUploadTask([
-      async () => ({ status: 500 }),
-      async () => ({ status: 200 }),
-    ]);
-
-    const handle = uploadCourseVideo({ courseId: 'c', lessonId: 'l', video }, () => {});
-    await jest.advanceTimersByTimeAsync(0);
-    handle.cancel();
-    await jest.advanceTimersByTimeAsync(2_000);
-
-    const cancelled = await handle.promise;
-    expect(cancelled.ok).toBe(false);
-    if (!cancelled.ok) expect(cancelled.error.causeCode).toBe('ABORT_ERR');
-
-    const retried = await uploadCourseVideo({ courseId: 'c', lessonId: 'l', video }, () => {}).promise;
-    expect(retried.ok).toBe(true);
-    expect(FileSystem.createUploadTask).toHaveBeenCalledTimes(2);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('VALIDATION');
+    expect(mockTusUpload).not.toHaveBeenCalled();
   });
 });

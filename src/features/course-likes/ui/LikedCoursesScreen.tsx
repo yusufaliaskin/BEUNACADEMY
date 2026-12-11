@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { RADIUS, SPACING } from '@/design-system/tokens';
+import { StaggeredListEntrance } from '@/design-system/motion';
 import { EmptyState, ErrorState, Header, Screen, Skeleton } from '@/design-system/primitives';
 import { CourseCard } from '@/design-system/learning';
 import {
@@ -33,7 +34,7 @@ export function LikedCoursesScreen() {
   );
 
   const renderLikedItem = useCallback(
-    ({ item: course }: { item: (typeof gridData)[number] }) => {
+    ({ item: course, index }: { item: (typeof gridData)[number]; index: number }) => {
       if (isGridSpacerCell(course)) {
         return (
           <View
@@ -45,7 +46,7 @@ export function LikedCoursesScreen() {
         );
       }
       return (
-        <View style={numColumns > 1 ? styles.gridItem : undefined}>
+        <StaggeredListEntrance index={index} style={numColumns > 1 ? styles.gridItem : undefined}>
           <CourseCard
             courseId={course.id}
             variant={variant}
@@ -59,7 +60,7 @@ export function LikedCoursesScreen() {
             style={variant === 'list' ? styles.listCard : styles.gridCard}
             testID={`liked-course-${course.id}`}
           />
-        </View>
+        </StaggeredListEntrance>
       );
     },
     [numColumns, variant, router],

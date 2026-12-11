@@ -28,6 +28,7 @@ import {
 } from '@/design-system/primitives';
 import { CourseCard } from '@/design-system/learning';
 import { RADIUS, SPACING } from '@/design-system/tokens';
+import { StaggeredListEntrance } from '@/design-system/motion';
 import {
   createUiOperationId,
   getDefaultBookmarkRepo,
@@ -180,7 +181,7 @@ export function SavedScreen({
   );
 
   const renderSavedItem = useCallback(
-    ({ item: cell }: { item: SavedGridCell }) => {
+    ({ item: cell, index }: { item: SavedGridCell; index: number }) => {
       if (cell.kind === 'spacer') {
         return (
           <View
@@ -193,7 +194,7 @@ export function SavedScreen({
       }
       const item = cell.item;
       return (
-        <View style={numColumns > 1 ? styles.gridCell : undefined}>
+        <StaggeredListEntrance index={index} style={numColumns > 1 ? styles.gridCell : undefined}>
           <CourseCard
             courseId={item.course?.id ?? item.bookmark.itemId}
             variant={numColumns > 1 ? 'grid' : 'list'}
@@ -218,7 +219,7 @@ export function SavedScreen({
             onBookmarkPress={() => handleRemoveBookmark(item)}
             testID={`saved-item-${item.bookmark.itemId}`}
           />
-        </View>
+        </StaggeredListEntrance>
       );
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
