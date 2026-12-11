@@ -216,7 +216,7 @@ export function NotificationsScreen({
             </View>
           ) : null}
 
-          {notificationsQuery.isLoading ? (
+          {notificationsQuery.isLoading && items.length === 0 ? (
             <NotificationListSkeleton />
           ) : notificationsQuery.isError ? (
             <ErrorState

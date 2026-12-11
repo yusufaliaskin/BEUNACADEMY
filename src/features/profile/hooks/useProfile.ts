@@ -30,6 +30,7 @@ export function useProfile(repo: SupabaseProfileRepository, accountId: UserId | 
     queryFn: async () => unwrapResult(await repo.getProfile(accountId)),
     enabled: queryEnabled,
     staleTime: 3 * 60_000,
+    refetchOnWindowFocus: false,
   });
 }
 

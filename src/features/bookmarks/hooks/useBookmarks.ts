@@ -23,6 +23,7 @@ export function useBookmarks(repo: SupabaseBookmarkRepository, accountId: UserId
     queryKey: bookmarkQueryKeys(accountId).list,
     queryFn: async () => unwrapResult(await repo.listBookmarks()),
     enabled: queryEnabled,
+    staleTime: 2 * 60_000,
   });
 }
 

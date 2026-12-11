@@ -205,7 +205,7 @@ export function QuizScreen({
     }
   }, [attempt]);
 
-  if (quizQuery.isLoading || attempt.isRestoring) {
+  if ((quizQuery.isLoading && !quizQuery.data) || attempt.isRestoring) {
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-screen">
         <Screen maxWidth="quiz" testID="quiz-loading-state">

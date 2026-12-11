@@ -445,7 +445,7 @@ function LocalCategoryDetailScreen({ categoryId, repo }: { categoryId: string; r
           </View>
         ) : null}
       </View>
-      {courses.isLoading ? (
+      {courses.isLoading && !courses.data ? (
         <View style={styles.stateWrap}>
           <Skeleton height={100} radius={RADIUS.row} />
           <Skeleton height={100} radius={RADIUS.row} />

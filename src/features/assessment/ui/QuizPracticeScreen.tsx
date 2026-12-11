@@ -107,7 +107,7 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
       </View>
     );
   }
-  if (receiptQuery.isLoading || quizQuery.isLoading) {
+  if ((receiptQuery.isLoading && !receiptQuery.data) || (quizQuery.isLoading && !quizQuery.data)) {
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-practice-screen">
         <Screen maxWidth="quiz">

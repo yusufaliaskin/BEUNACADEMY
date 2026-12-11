@@ -232,7 +232,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
       </View>
     );
   }
-  if (detailQuery.isLoading) {
+  if (detailQuery.isLoading && !detail) {
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="final-screen">
         <Screen maxWidth="quiz">
@@ -635,7 +635,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
 
         <View style={styles.historySection}>
           <Text variant="sectionTitle">Geçmiş denemeler</Text>
-          {historyQuery.isLoading ? <Skeleton height={88} radius={RADIUS.card} /> : null}
+          {historyQuery.isLoading && !historyQuery.data ? <Skeleton height={88} radius={RADIUS.card} /> : null}
           {historyQuery.error ? (
             <ErrorState
               message={(historyQuery.error as { safeMessage?: string }).safeMessage ?? 'Final geçmişi okunamadı.'}

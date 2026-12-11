@@ -74,7 +74,7 @@ export function PreferenceSectionScreen({
   return (
     <Screen scroll contentStyle={styles.container} testID={`settings-${section}-screen`}>
       <Header title={meta.title} subtitle={meta.description} showBack onBack={() => router.back()} />
-      {preferencesQuery.isLoading ? (
+      {preferencesQuery.isLoading && !preferencesQuery.data ? (
         <Card style={styles.card}>
           <Skeleton height={44} />
           <Skeleton height={44} />

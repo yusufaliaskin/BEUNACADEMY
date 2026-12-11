@@ -128,7 +128,7 @@ export function InstructorWorkspaceScreen({ accountId, studioRepo }: WorkspacePr
         <View style={styles.main}>
           <Card style={styles.section}>
             <Text variant="sectionTitle" accessibilityRole="header">Eğitim Durumu</Text>
-            {courses.isLoading ? <Skeleton height={88} /> : courses.error ? (
+            {courses.isLoading && !courses.data ? <Skeleton height={88} /> : courses.error ? (
               <ErrorState message={courses.error.safeMessage} onRetry={() => void courses.refetch()} />
             ) : courses.data ? (
               <WorkspaceMetrics items={[
@@ -182,7 +182,7 @@ export function AdminWorkspaceScreen({ accountId, studioRepo }: WorkspaceProps) 
         <View style={styles.main}>
           <Card style={styles.section}>
             <Text variant="sectionTitle" accessibilityRole="header">Platform Özeti</Text>
-            {analytics.isLoading ? <Skeleton height={88} /> : analytics.error ? (
+            {analytics.isLoading && !analytics.data ? <Skeleton height={88} /> : analytics.error ? (
               <ErrorState message={analytics.error.safeMessage} onRetry={() => void analytics.refetch()} />
             ) : totals ? (
               <WorkspaceMetrics items={[
@@ -196,7 +196,7 @@ export function AdminWorkspaceScreen({ accountId, studioRepo }: WorkspaceProps) 
           {repo.listReviewQueue ? (
             <Card style={styles.section}>
               <Text variant="sectionTitle" accessibilityRole="header">Yayın İş Akışı</Text>
-              {reviewQueue.isLoading ? <Skeleton height={52} /> : reviewQueue.error ? (
+              {reviewQueue.isLoading && !reviewQueue.data ? <Skeleton height={52} /> : reviewQueue.error ? (
                 <ErrorState message={reviewQueue.error.safeMessage} onRetry={() => void reviewQueue.refetch()} />
               ) : submitted != null && approved != null ? (
                 <WorkspaceMetrics items={[
@@ -248,7 +248,7 @@ export function InstructorContentScreen({ accountId, studioRepo }: WorkspaceProp
   return (
     <Screen scroll contentStyle={styles.screen} testID="instructor-content-screen">
       <Header title="İçerik" showBack onBack={() => router.replace('/studio')} />
-      {courses.isLoading ? <Skeleton height={120} /> : courses.error ? (
+      {courses.isLoading && !courses.data ? <Skeleton height={120} /> : courses.error ? (
         <ErrorState message={courses.error.safeMessage} onRetry={() => void courses.refetch()} />
       ) : courses.data?.length ? (
         <Card style={styles.section}>
@@ -284,7 +284,7 @@ export function InstructorStatisticsScreen({ accountId, studioRepo }: WorkspaceP
   return (
     <Screen scroll contentStyle={styles.screen} testID="instructor-statistics-screen">
       <Header title="İstatistikler" showBack onBack={() => router.replace('/studio')} />
-      {courses.isLoading ? <Skeleton height={120} /> : courses.error ? (
+      {courses.isLoading && !courses.data ? <Skeleton height={120} /> : courses.error ? (
         <ErrorState message={courses.error.safeMessage} onRetry={() => void courses.refetch()} />
       ) : selected ? (
         <>
@@ -306,7 +306,7 @@ export function InstructorStatisticsScreen({ accountId, studioRepo }: WorkspaceP
           <Card style={styles.section}>
             <Text variant="sectionTitle" accessibilityRole="header">{selected.title}</Text>
             {!getCourseStats ? <Text tone="secondary">Eğitim istatistikleri kullanılamıyor.</Text> :
-              stats.isLoading ? <Skeleton height={120} /> : stats.error ? (
+              stats.isLoading && !stats.data ? <Skeleton height={120} /> : stats.error ? (
                 <ErrorState message={(stats.error as AppError).safeMessage} onRetry={() => void stats.refetch()} />
               ) : data ? (
                 <WorkspaceMetrics items={[

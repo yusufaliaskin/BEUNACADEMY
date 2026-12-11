@@ -35,6 +35,7 @@ export function useNotifications(
     queryFn: async ({ pageParam }) => unwrapResult(await repo.listNotifications({ cursor: pageParam })),
     getNextPageParam: (last) => (last.hasMore ? last.nextCursor : undefined),
     enabled: queryEnabled,
+    staleTime: 2 * 60_000,
   });
 }
 

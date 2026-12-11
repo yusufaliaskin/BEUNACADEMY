@@ -340,7 +340,7 @@ function AuthenticatedCourseDetailScreen({
           }}
           testID="course-offline-state"
         />
-      ) : detailQuery.isLoading ? (
+      ) : detailQuery.isLoading && !detail ? (
         <CourseDetailSkeleton />
       ) : detailQuery.error ? (
         <ErrorState
@@ -754,7 +754,7 @@ function PublicCourseDetailScreen({
           />
         ) : undefined}
       />
-      {detailQuery.isLoading ? (
+      {detailQuery.isLoading && !detail ? (
         <CourseDetailSkeleton />
       ) : (detailQuery.error as { code?: string } | null | undefined)?.code === 'NOT_FOUND' ? (
         <EmptyState

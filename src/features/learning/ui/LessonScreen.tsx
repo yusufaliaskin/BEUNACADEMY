@@ -370,7 +370,7 @@ function LessonScreenContent({
     );
   }
 
-  if (!lessonDetailOverride && (!courseId && !effectiveCourseId || detailQuery.isLoading)) {
+  if (!lessonDetailOverride && !detailQuery.data && (!courseId && !effectiveCourseId || detailQuery.isLoading)) {
     if (loadTimedOut) {
       return (
         <Screen testID="lesson-load-timeout">

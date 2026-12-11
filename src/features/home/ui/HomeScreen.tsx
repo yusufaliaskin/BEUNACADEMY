@@ -250,7 +250,7 @@ export function HomeScreen({
     }
   };
 
-  const isLoading = browse.categoriesQuery.isLoading || browse.coursesQuery.isLoading;
+  const isLoading = (browse.categoriesQuery.isLoading || browse.coursesQuery.isLoading) && !hasCachedHomeContent;
   const primaryError = browse.categoriesQuery.error ?? browse.coursesQuery.error;
   const continueCardWidth = Math.min(
     312,

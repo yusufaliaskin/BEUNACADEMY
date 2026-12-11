@@ -361,7 +361,7 @@ export function ProfileScreen({
             />
           </Card>
         </View>
-      ) : profileQuery.isLoading ? (
+      ) : profileQuery.isLoading && !profile ? (
         <ProfileSkeleton />
       ) : profileQuery.isError ? (
         <ErrorState

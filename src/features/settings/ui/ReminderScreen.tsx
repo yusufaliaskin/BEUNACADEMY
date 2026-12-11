@@ -81,7 +81,7 @@ export function ReminderScreen({ accountId }: { accountId?: UserId | null }) {
             </View>
           </View>
         ) : null}
-        {!userId ? <ErrorState message="Hatırlatıcıları yönetmek için oturum açın." /> : preferences.isLoading ? (
+        {!userId ? <ErrorState message="Hatırlatıcıları yönetmek için oturum açın." /> : preferences.isLoading && !preferences.data ? (
           <Card style={styles.card}><Skeleton height={100} /></Card>
         ) : preferences.isError ? (
           <ErrorState message={preferences.error.safeMessage} onRetry={() => void preferences.refetch()} />

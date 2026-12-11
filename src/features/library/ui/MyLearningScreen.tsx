@@ -265,6 +265,9 @@ export function MyLearningScreen({
             styles.listContent,
             { paddingBottom: scrollBottomPadding },
           ]}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={5}
           renderItem={renderGridItem}
           ListEmptyComponent={
             coursesQuery.hasNextPage ? (

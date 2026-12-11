@@ -18,6 +18,8 @@ export function useManagedCourses(repo: StudioAdminRepository, accountId: UserId
     queryKey: studioQueryKeys(accountId),
     queryFn: async () => unwrapResult(await repo.listManagedCourses()),
     enabled: Boolean(accountId),
+    staleTime: 2 * 60_000,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -67,6 +69,8 @@ export function useReviewQueue(repo: StudioAdminRepository, accountId: UserId | 
   return useQuery<readonly import('@/features/studio/data/studioTypes').StudioReviewItem[], AppError>({
     queryKey: ['account', accountId ?? 'anonymous', 'studio', 'review-queue'],
     enabled: Boolean(repo.listReviewQueue),
+    staleTime: 2 * 60_000,
+    refetchOnWindowFocus: false,
     queryFn: async () => {
       if (!repo.listReviewQueue) return [];
       return unwrapResult(await repo.listReviewQueue());

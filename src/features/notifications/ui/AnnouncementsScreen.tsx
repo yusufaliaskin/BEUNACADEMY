@@ -58,7 +58,7 @@ export function AnnouncementsScreen() {
       ) : (
         <>
       <OfflineBanner visible={!online} />
-      {query.isLoading ? (
+      {query.isLoading && items.length === 0 ? (
         <Card style={styles.card}><Skeleton height={80} /><Skeleton height={80} /></Card>
       ) : query.isError ? (
         <ErrorState message="Duyurular yüklenemedi." onRetry={() => void query.refetch()} />

@@ -32,6 +32,8 @@ export function useLearnerCourses(repo: SupabaseCatalogRepository, accountId: Us
     queryFn: async ({ pageParam }) => unwrapResult(await repo.listLearnerCourses(accountId!, pageParam, completed, resumeOnly)),
     getNextPageParam: (page) => page.nextCursor === null ? undefined : Number(page.nextCursor),
     enabled: queryEnabled,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -41,6 +43,7 @@ export function useCategories(repo: SupabaseCatalogRepository, accountId: UserId
     queryKey: accountQueryKeys(accountId).categories,
     queryFn: async () => unwrapResult(await repo.listCategories()),
     staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -56,6 +59,7 @@ export function useCourses(
     queryFn: async () => unwrapResult(await repo.listCourses(query)),
     enabled,
     staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -71,6 +75,7 @@ export function useCourseDetail(
     queryFn: async () => unwrapResult(await repo.getCourse(courseIdOrSlug)),
     enabled: (options?.enabled ?? true) && courseIdOrSlug.trim().length > 0,
     staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -90,6 +95,7 @@ export function useLessonDetail(
     queryFn: async () => unwrapResult(await repo.getLesson(courseId, lessonId)),
     enabled: queryEnabled,
     staleTime: 2 * 60_000,
+    refetchOnWindowFocus: false,
   });
 }
 

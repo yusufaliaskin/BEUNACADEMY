@@ -89,7 +89,7 @@ export function useLikedCourses(repo: SupabaseCourseLikeRepository, accountId: U
     queryKey: likeQueryKeys(accountId).likedCourses,
     queryFn: async () => unwrap(await repo.listLikedCourses()),
     enabled: Boolean(accountId),
-    staleTime: 30_000,
+    staleTime: 60_000,
   });
 }
 

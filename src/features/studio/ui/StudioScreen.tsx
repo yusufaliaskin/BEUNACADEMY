@@ -201,7 +201,7 @@ export function StudioScreen({
           />
         </View>
 
-      {coursesQuery.isLoading ? (
+      {coursesQuery.isLoading && !coursesQuery.data ? (
         <Card style={styles.card}>
           <StudioSectionHeader title="Kurslar" />
           <Skeleton height={44} />
@@ -314,7 +314,7 @@ export function StudioScreen({
                 </View>
               ))}
             </View>
-          ) : categoriesQuery.isLoading ? (
+          ) : categoriesQuery.isLoading && !categoriesQuery.data ? (
             <Skeleton height={44} />
           ) : (
             <Text variant="caption" tone="secondary">
