@@ -42,6 +42,7 @@ import {
 import { BORDER_WIDTH, MOTION_DURATION, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useMotionConfig } from '@/design-system/motion';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { TR_STRINGS } from '@/localization';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
@@ -196,6 +197,8 @@ export function QuizScreen({
     }
   }, [attempt, isSubmitting]);
 
+  const showQuizSkeleton = useDelayedLoading(quizQuery.isLoading);
+
   const handleCheckStatus = useCallback(async () => {
     setIsCheckingStatus(true);
     try {
@@ -205,7 +208,7 @@ export function QuizScreen({
     }
   }, [attempt]);
 
-  if ((quizQuery.isLoading && !quizQuery.data) || attempt.isRestoring) {
+  if ((showQuizSkeleton && !quizQuery.data) || attempt.isRestoring) {
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-screen">
         <Screen maxWidth="quiz" testID="quiz-loading-state">

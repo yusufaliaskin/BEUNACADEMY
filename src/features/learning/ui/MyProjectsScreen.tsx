@@ -8,6 +8,7 @@ import type { MiniProject } from '@/features/learning/domain/studentExtrasTypes'
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { Badge, Card, EmptyState, ErrorState, Header, ListRow, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 
 export function MyProjectsScreen() {
@@ -26,6 +27,8 @@ export function MyProjectsScreen() {
     },
   });
 
+  const showProjectsSkeleton = useDelayedLoading(query.isLoading);
+
   const header = <Header title="Mini Projelerim" centerTitle showBack onBack={() => router.back()} />;
   if (!repo || !canAccessPersonalData || !accountId) {
     return (
@@ -43,7 +46,7 @@ export function MyProjectsScreen() {
   return (
     <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} testID="my-projects-screen">
       {header}
-      {query.isLoading ? (
+      {showProjectsSkeleton ? (
         <View style={styles.list}>
           <Skeleton height={88} radius={RADIUS.card} />
           <Skeleton height={76} radius={RADIUS.row} />

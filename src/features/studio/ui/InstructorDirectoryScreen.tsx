@@ -29,6 +29,7 @@ import { useManagedCourses } from '@/features/studio/hooks/useStudio';
 import { SupabaseStudioRepository } from '@/features/studio/data/supabaseStudioRepository';
 import type { CourseSummary, UserId } from '@/contracts/models';
 import { useAuthGate } from '@/providers/AuthGateContext';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 
 export interface InstructorDirectoryScreenProps {
   readonly repo?: InstructorAdminRepository;
@@ -96,6 +97,7 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
   const [editBio, setEditBio] = useState('');
   const [assignTarget, setAssignTarget] = useState<InstructorDirectoryEntry | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const showInstructorsSkeleton = useDelayedLoading(instructors.isLoading);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: instructorKey });
@@ -371,7 +373,7 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
 
       <Card style={styles.section} testID="instructor-list">
         <Text variant="sectionTitle">Eğitmenler ve yetkililer</Text>
-        {instructors.isLoading ? (
+        {showInstructorsSkeleton ? (
           <>
             <Skeleton height={64} />
             <Skeleton height={64} />

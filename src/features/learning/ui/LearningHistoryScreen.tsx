@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { Badge, Button, Card, EmptyState, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { getLearningHistory, type HistoryItem } from '../data/learningInsightsRepository';
@@ -18,6 +19,7 @@ export function LearningHistoryScreen() {
   const [loading, setLoading] = useState(Boolean(userId));
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const showLoading = useDelayedLoading(loading);
 
   useEffect(() => {
     if (!userId) return;
@@ -38,7 +40,7 @@ export function LearningHistoryScreen() {
   return (
     <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} contentStyle={styles.container} testID="learning-history-screen">
       <Header title="Öğrenim Geçmişi" centerTitle showBack onBack={() => router.back()} />
-      {!userId ? <ErrorState message="Geçmişi görmek için oturum açın." /> : loading ? (
+      {!userId ? <ErrorState message="Geçmişi görmek için oturum açın." /> : showLoading ? (
         <View style={styles.list}>
           <Skeleton height={88} radius={RADIUS.card} />
           <Skeleton height={88} radius={RADIUS.card} />

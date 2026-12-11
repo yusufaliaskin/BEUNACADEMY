@@ -10,6 +10,7 @@ import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { Badge, Button, Card, Divider, EmptyState, ErrorState, Header, ListRow, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { RADIUS, SPACING } from '@/design-system/tokens';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 
 export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
   const router = useRouter();
@@ -47,12 +48,14 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
     onError: (error: AppError) => setMessage(error.safeMessage),
   });
 
+  const showPathSkeleton = useDelayedLoading(query.isLoading);
+
   const header = <Header title="Öğrenme Yolu" centerTitle showBack onBack={() => router.back()} />;
 
   if (!repo) {
     return <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset}>{header}<EmptyState title="Öğrenme yolu kullanılamıyor" description="Bağlantı sağlandığında içerik burada gösterilir." icon="map-outline" /></Screen>;
   }
-  if (query.isLoading) {
+  if (showPathSkeleton) {
     return <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset}>{header}<Skeleton height={160} radius={RADIUS.card} /><Skeleton height={220} radius={RADIUS.card} /></Screen>;
   }
   if (query.error || !query.data) {

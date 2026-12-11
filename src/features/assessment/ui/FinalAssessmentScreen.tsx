@@ -38,6 +38,7 @@ import {
 import { BORDER_WIDTH, MOTION_DURATION, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useMotionConfig } from '@/design-system/motion';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -110,6 +111,8 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
   });
 
   const detail: FinalAssessmentDetailDto | null = detailQuery.data ?? null;
+  const showDetailSkeleton = useDelayedLoading(detailQuery.isLoading);
+  const showHistorySkeleton = useDelayedLoading(historyQuery.isLoading);
   const finalId = detail?.final.id ?? null;
   const draftQuery = useQuery({
     queryKey: ['account', accountId ?? 'anonymous', 'final-draft', finalId, detail?.final.version ?? 0],
@@ -232,7 +235,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
       </View>
     );
   }
-  if (detailQuery.isLoading && !detail) {
+  if (showDetailSkeleton && !detail) {
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="final-screen">
         <Screen maxWidth="quiz">
@@ -635,14 +638,14 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
 
         <View style={styles.historySection}>
           <Text variant="sectionTitle">Geçmiş denemeler</Text>
-          {historyQuery.isLoading && !historyQuery.data ? <Skeleton height={88} radius={RADIUS.card} /> : null}
+          {showHistorySkeleton && !historyQuery.data ? <Skeleton height={88} radius={RADIUS.card} /> : null}
           {historyQuery.error ? (
             <ErrorState
               message={(historyQuery.error as { safeMessage?: string }).safeMessage ?? 'Final geçmişi okunamadı.'}
               onRetry={() => void historyQuery.refetch()}
             />
           ) : null}
-          {!historyQuery.isLoading && previousAttempts.length === 0 ? (
+          {!showHistorySkeleton && previousAttempts.length === 0 ? (
             <EmptyState
               title="Henüz final denemesi yok"
               description="İlk finalinizi başlattığınızda sonuçlar burada listelenir."

@@ -9,6 +9,7 @@ import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { Badge, Card, EmptyState, ErrorState, Header, Icon, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 
 const LEVELS: Record<string, string> = { beginner: 'Başlangıç', intermediate: 'Orta', advanced: 'İleri seviye' };
 
@@ -34,6 +35,8 @@ export function ProjectListScreen({ courseId }: { courseId: string }) {
       return result.data;
     },
   });
+
+  const showProjectsSkeleton = useDelayedLoading(query.isLoading);
 
   const header = (
     <Header
@@ -98,7 +101,7 @@ export function ProjectListScreen({ courseId }: { courseId: string }) {
   return (
     <Screen scroll safeBottomInset={safeBottomInset} testID="project-list-screen">
       {header}
-      {query.isLoading ? (
+      {showProjectsSkeleton ? (
         <View style={styles.stack}>
           <Skeleton height={156} radius={RADIUS.card} />
           <Skeleton height={156} radius={RADIUS.card} />

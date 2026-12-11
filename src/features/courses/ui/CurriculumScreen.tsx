@@ -5,6 +5,7 @@ import type { LessonSummary, UserId } from '@/contracts/models';
 import type { SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
 import type { PublicCatalogRepository } from '@/features/courses/data/publicCatalogRepository';
 import { useCourseDetail } from '@/features/courses/hooks/useCatalog';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { TR_STRINGS } from '@/localization';
@@ -50,6 +51,7 @@ function RemoteCurriculumScreen({
     [catalogRepo, appServices],
   );
   const detailQuery = useCourseDetail(resolvedCatalogRepo, accountId, courseId);
+  const showDetailSkeleton = useDelayedLoading(detailQuery.isLoading);
 
   const [collapsedModuleIds, setCollapsedModuleIds] = useState<ReadonlySet<string>>(new Set());
 
@@ -84,7 +86,7 @@ function RemoteCurriculumScreen({
 
       <OfflineBanner visible={showOfflineBanner} testID="curriculum-offline-banner" />
 
-      {detailQuery.isLoading ? (
+      {showDetailSkeleton ? (
         <View style={styles.list} testID="curriculum-loading-skeleton">
           <Skeleton height={72} radius={RADIUS.row} />
           <Skeleton height={72} radius={RADIUS.row} />

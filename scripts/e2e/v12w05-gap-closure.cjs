@@ -31,7 +31,6 @@ const PUBLIC_ROUTES = [
   { id: 'login', route: '/login', mustHave: 'input', minText: 60 },
   { id: 'register', route: '/register', mustHave: 'input', minText: 60 },
   { id: 'legal', route: '/legal/privacy-policy', minText: 80 },
-  { id: 'course-preview', route: '/course-preview/siber-guvenlige-giris', minText: 80 },
   { id: 'not-found', route: '/this-route-does-not-exist-xyz', minText: 20 },
 ];
 
@@ -50,7 +49,12 @@ async function runBrowserFlows(browserType, label, bucket) {
       const t0 = Date.now();
       await page.goto(`${WEB}${item.route}`, { waitUntil: 'domcontentloaded', timeout: 120000 }).catch((e) => errors.push('goto:' + String(e).slice(0, 120)));
       await bootGate(page);
-      await page.waitForTimeout(item.route === '/login' ? 2500 : 1800);
+      if (item.id === 'course-preview') {
+        await page.locator('[data-testid="course-preview-loading"]').waitFor({ state: 'detached', timeout: 15000 }).catch(() => undefined);
+        await page.waitForTimeout(800);
+      } else {
+        await page.waitForTimeout(item.route === '/login' ? 2500 : 1800);
+      }
       const overflow = await page.evaluate(() => ({
         doc: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       }));
@@ -183,15 +187,60 @@ async function darkModeProof() {
   await browser.close();
 }
 
+async function authenticatedCoursePreview(bucket) {
+  const browser = await chromium.launch({ headless: true });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  page.setDefaultNavigationTimeout(120000);
+  const errors = [];
+  page.on('console', (msg) => { if (msg.type() === 'error') errors.push(msg.text().slice(0, 200)); });
+  page.on('pageerror', (err) => errors.push(String(err.message || err).slice(0, 200)));
+
+  await page.goto(`${WEB}/login`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await bootGate(page);
+  await page.waitForTimeout(1000);
+  const inputs = page.locator('input');
+  await inputs.nth(0).fill(env.BEUN_QA_STUDENT_EMAIL);
+  await inputs.nth(1).fill(env.BEUN_QA_STUDENT_PASSWORD);
+  await page.getByRole('button', { name: /giriş yap|sign in/i }).first().click();
+  await page.waitForURL(/\/home/, { timeout: 90000 });
+  await bootGate(page);
+  await page.waitForTimeout(1200);
+
+  errors.length = 0;
+  const t0 = Date.now();
+  await page.goto(`${WEB}/course-preview/siber-guvenlige-giris`, { waitUntil: 'domcontentloaded', timeout: 120000 }).catch((e) => errors.push('goto:' + String(e).slice(0, 120)));
+  await bootGate(page);
+  await page.locator('[data-testid="course-preview-loading"]').waitFor({ state: 'detached', timeout: 15000 }).catch(() => undefined);
+  await page.waitForTimeout(1000);
+  const textLen = await page.evaluate(() => document.body.innerText.trim().length);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const hasCta = (await page.locator('[data-testid="course-preview-cta"]').count()) > 0;
+  const pass = errors.length === 0 && overflow === 0 && textLen >= 80 && hasCta;
+  bucket.push({
+    id: 'chromium:course-preview-auth@390',
+    pass,
+    textLen, overflow, hasControl: hasCta,
+    consoleErrors: errors.slice(0, 2),
+    ms: Date.now() - t0,
+  });
+  console.log(`${pass ? 'PASS' : 'FAIL'} chromium:course-preview-auth@390 textLen=${textLen} ov=${overflow} cta=${hasCta} errs=${errors.length}`);
+  await ctx.close();
+  await browser.close();
+}
+
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   await runBrowserFlows(firefox, 'firefox', evidence.firefox);
   await runBrowserFlows(webkit, 'webkit', evidence.webkit);
+  evidence.authenticated = [];
+  await authenticatedCoursePreview(evidence.authenticated);
   await darkModeProof();
   const fx = evidence.firefox.filter((r) => !r.pass);
   const wk = evidence.webkit.filter((r) => !r.pass);
+  const auth = evidence.authenticated.filter((r) => !r.pass);
   fs.writeFileSync(path.join(OUT, 'v12w05-gap-closure.json'), JSON.stringify(evidence, null, 2));
-  console.log(`SUMMARY firefox=${evidence.firefox.length - fx.length}/${evidence.firefox.length} webkit=${evidence.webkit.length - wk.length}/${evidence.webkit.length} darkChanged=${evidence.darkMode.changedLightToDark} darkPersisted=${evidence.darkMode.persistedSameAsDark}`);
-  process.exitCode = (fx.length || wk.length || !evidence.darkMode.changedLightToDark || !evidence.darkMode.persistedSameAsDark) ? 1 : 0;
+  console.log(`SUMMARY firefox=${evidence.firefox.length - fx.length}/${evidence.firefox.length} webkit=${evidence.webkit.length - wk.length}/${evidence.webkit.length} auth=${evidence.authenticated.length - auth.length}/${evidence.authenticated.length} darkChanged=${evidence.darkMode.changedLightToDark} darkPersisted=${evidence.darkMode.persistedSameAsDark}`);
+  process.exitCode = (fx.length || wk.length || auth.length || !evidence.darkMode.changedLightToDark || !evidence.darkMode.persistedSameAsDark) ? 1 : 0;
 }
 main().catch((err) => { console.error('FATAL', err); process.exitCode = 2; });

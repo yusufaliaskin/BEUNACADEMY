@@ -11,6 +11,7 @@ import { getLanguage, localeTag } from '@/localization/languageStore';
 import { Badge, EmptyState, ErrorState, Header, ListRow, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 
 function formatDate(value: string): string {
   const date = new Date(value);
@@ -34,6 +35,8 @@ export function QuizHistoryScreen() {
       return result.data;
     },
   });
+
+  const showHistorySkeleton = useDelayedLoading(query.isLoading);
 
   const header = <Header title="Sınav Geçmişi" centerTitle showBack onBack={() => router.back()} />;
 
@@ -72,7 +75,7 @@ export function QuizHistoryScreen() {
   return (
     <Screen scroll maxWidth="quiz" safeBottomInset={safeBottomInset} testID="quiz-history-screen">
       {header}
-      {query.isLoading ? (
+      {showHistorySkeleton ? (
         <View style={styles.list}>
           {[0, 1, 2, 3].map((item) => (
             <Skeleton key={item} height={78} radius={RADIUS.row} />

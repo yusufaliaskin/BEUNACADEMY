@@ -19,6 +19,7 @@ import {
 import { SPACING } from '@/design-system/tokens';
 import { getLanguage, localeTag } from '@/localization/languageStore';
 import { useAuthGate } from '@/providers/AuthGateContext';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 
 export interface ContentReviewScreenProps {
   readonly repo?: StudioAdminRepository;
@@ -39,6 +40,7 @@ export function ContentReviewScreen({ repo }: ContentReviewScreenProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedRevision, setSelectedRevision] = useState<number | undefined>();
   const [note, setNote] = useState('');
+  const showReviewSkeleton = useDelayedLoading(queue.isLoading);
 
   const submit = (courseId: string, decision: 'approve' | 'request_changes' | 'publish') => {
     if (review.isPending || (selectedRevision !== undefined && decision === 'request_changes' && !note.trim())) return;
@@ -72,7 +74,7 @@ export function ContentReviewScreen({ repo }: ContentReviewScreenProps) {
         onPress={() => router.push('/studio/revision-reviews' as never)} />
       <Card style={styles.card}>
         {review.isError ? <ErrorState message={review.error.safeMessage} /> : null}
-        {queue.isLoading ? (
+        {showReviewSkeleton ? (
           <>
             <Skeleton height={72} />
             <Skeleton height={72} />

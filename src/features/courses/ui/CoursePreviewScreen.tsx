@@ -6,6 +6,7 @@ import { AppError } from '@/contracts/errors';
 import type { PublicCatalogRepository } from '@/features/courses/data/publicCatalogRepository';
 import { usePublicCourse } from '@/features/courses/hooks/useCatalogBrowse';
 import { useCourseDetail } from '@/features/courses/hooks/useCatalog';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { SharedPublicCatalogRepository } from '@/features/courses/data/sharedPublicCatalogRepository';
 import { sanitizeLessonBlocks } from '@/features/learning/domain/lessonContent';
 import { LessonBlockRenderer } from '@/features/learning/ui/LessonBlockRenderer';
@@ -76,6 +77,7 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
     retry: false,
   });
   const course = courseQuery.data;
+  const showCourseSkeleton = useDelayedLoading(courseQuery.isLoading);
   const likeState = useCourseLikeState(course?.id ?? '');
 
   const blocks = useMemo(() => {
@@ -117,7 +119,7 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
       />
       <OfflineBanner visible={showOfflineBanner} />
 
-      {courseQuery.isLoading ? (
+      {showCourseSkeleton ? (
         <View style={styles.skeleton} testID="course-preview-loading">
           <Skeleton height={180} radius={RADIUS.card} />
           <Skeleton height={32} width="70%" radius={RADIUS.sm} />

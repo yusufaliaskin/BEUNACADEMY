@@ -20,6 +20,7 @@ import {
 import { CategoryCard } from '@/design-system/learning';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { StaggeredListEntrance } from '@/design-system/motion';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import {
   getDefaultCatalogRepo,
   isGridSpacerCell,
@@ -69,6 +70,7 @@ export function CategoriesScreen({
 
   const error = browse.categoriesQuery.error ?? browse.coursesQuery.error;
   const isLoading = browse.categoriesQuery.isLoading || browse.coursesQuery.isLoading;
+  const showCategoriesSkeleton = useDelayedLoading(isLoading);
 
   const gridKeyExtractor = useCallback(
     (cell: (typeof gridData)[number]) => (isGridSpacerCell(cell) ? cell.key : cell.slug),
@@ -104,7 +106,7 @@ export function CategoriesScreen({
   return (
     <Screen scroll={false} bottomInset="none" testID="categories-screen">
       <Header title="Kategoriler" subtitle="Tüm öğrenme alanları" showBack onBack={() => router.back()} />
-      {isLoading ? (
+      {showCategoriesSkeleton ? (
         <View testID="categories-loading" style={[styles.list, { paddingBottom: scrollBottomPadding }]}>
           <Skeleton height={96} radius={RADIUS.row} />
           <Skeleton height={96} radius={RADIUS.row} />

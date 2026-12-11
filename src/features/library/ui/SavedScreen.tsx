@@ -29,6 +29,7 @@ import {
 import { CourseCard } from '@/design-system/learning';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { StaggeredListEntrance } from '@/design-system/motion';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import {
   createUiOperationId,
   getDefaultBookmarkRepo,
@@ -118,6 +119,7 @@ export function SavedScreen({
   const setBookmarkMutation = useSetBookmark(resolvedBookmarkRepo, accountId);
 
   const [snackbarMessage, setSnackbarMessage] = useState<string | null>(null);
+  const showSavedSkeleton = useDelayedLoading(bookmarksQuery.isLoading);
 
   const courseById = useMemo(() => {
     const map = new Map<string, CourseSummary>();
@@ -280,7 +282,7 @@ export function SavedScreen({
             </View>
           </Card>
         </View>
-      ) : bookmarksQuery.isLoading ? (
+      ) : showSavedSkeleton ? (
         <View style={styles.skeletonList} testID="saved-loading-skeleton">
           <Skeleton height={88} />
           <Skeleton height={88} />

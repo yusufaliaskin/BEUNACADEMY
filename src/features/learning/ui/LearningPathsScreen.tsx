@@ -11,6 +11,7 @@ import { Badge, Button, Card, Divider, EmptyState, ErrorState, Header, Progress,
 import { AdaptiveSplitView } from '@/design-system/layout/AdaptiveSplitView';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 
 const LEVEL_LABELS: Record<LearningPathSummary['level'], string> = {
   beginner: 'Başlangıç',
@@ -55,6 +56,8 @@ export function LearningPathsScreen() {
       return result.data;
     },
   });
+
+  const showPathsSkeleton = useDelayedLoading(pathsQuery.isLoading);
 
   const header = (
     <Header
@@ -148,7 +151,7 @@ export function LearningPathsScreen() {
     </View>
   ) : null;
 
-  const publicPane = pathsQuery.isLoading ? (
+  const publicPane = showPathsSkeleton ? (
     <View style={styles.section}>
       <Skeleton height={164} radius={RADIUS.card} />
       <Skeleton height={164} radius={RADIUS.card} />

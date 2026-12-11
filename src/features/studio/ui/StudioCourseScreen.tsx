@@ -37,6 +37,7 @@ import {
 import { SPACING } from '@/design-system/tokens';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import {
   getCourseReviewStatus,
   STUDIO_MULTILINE_WRAPPER,
@@ -116,6 +117,7 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
   const [blocksEditorLessonId, setBlocksEditorLessonId] = useState<string | null>(null);
   const [materialDrafts, setMaterialDrafts] = useState<Record<string, { title: string; url: string }>>({});
   const [busy, setBusy] = useState(false);
+  const showCourseSkeleton = useDelayedLoading(detail.isLoading);
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<'info' | 'success' | 'danger'>('info');
 
@@ -217,7 +219,7 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
     );
   }
 
-  if (detail.isLoading) {
+  if (showCourseSkeleton) {
     return (
       <Screen scroll contentStyle={styles.container} testID="studio-course-loading-skeleton">
         <Header title="İçerik Stüdyosu" showBack onBack={() => router.back()} />

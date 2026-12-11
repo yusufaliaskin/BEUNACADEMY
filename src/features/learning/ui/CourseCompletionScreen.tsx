@@ -13,6 +13,7 @@ import { MOTION_DURATION, RADIUS, SPACING } from '@/design-system/tokens';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useTheme } from '@/providers/ThemeProvider';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 
 interface CourseCompletionSource {
   getCourseCompletion(courseId: CourseId): Promise<{ readonly ok: boolean; readonly data?: CourseCompletionDto; readonly error?: unknown }>;
@@ -47,6 +48,8 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
     },
   });
 
+  const showCompletionSkeleton = useDelayedLoading(completionQuery.isLoading);
+
   const summary: CourseCompletionDto | null = completionQuery.data ?? null;
   const remaining = useMemo(
     () => summary?.requirements.filter((requirement) => !requirement.done) ?? [],
@@ -69,7 +72,7 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
       </Screen>
     );
   }
-  if (completionQuery.isLoading) {
+  if (showCompletionSkeleton) {
     return (
       <Screen maxWidth="reading" testID="course-completion-screen">
         <Header title="Kurs Tamamlanması" centerTitle showBack onBack={() => router.back()} />

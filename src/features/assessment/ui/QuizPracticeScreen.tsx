@@ -17,6 +17,7 @@ import { Badge, Button, Card, Divider, EmptyState, ErrorState, Header, Icon, Pro
 import { BORDER_WIDTH, MOTION_DURATION, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useMotionConfig } from '@/design-system/motion';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 
 /**
  * Counts valid practice answers so the submit gate and its hint share one rule:
@@ -84,6 +85,8 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
     },
   });
 
+  const showSkeleton = useDelayedLoading(receiptQuery.isLoading || quizQuery.isLoading);
+
   const wrongIds = useMemo(
     () => (receiptQuery.data?.outcomes ?? []).filter((outcome) => !outcome.correct).map((outcome) => outcome.questionId),
     [receiptQuery.data],
@@ -107,7 +110,7 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
       </View>
     );
   }
-  if ((receiptQuery.isLoading && !receiptQuery.data) || (quizQuery.isLoading && !quizQuery.data)) {
+  if (showSkeleton && (!receiptQuery.data || !quizQuery.data)) {
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-practice-screen">
         <Screen maxWidth="quiz">

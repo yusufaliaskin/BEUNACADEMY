@@ -10,6 +10,7 @@ import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQue
 import { useTheme } from '@/providers/ThemeProvider';
 import { Badge, Button, Card, ErrorState, Header, Icon, Progress, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 
 const LEVELS: Record<string, string> = { beginner: 'Başlangıç', intermediate: 'Orta', advanced: 'İleri seviye' };
 
@@ -64,12 +65,14 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
     onError: (error: AppError) => setMessage(error.safeMessage),
   });
 
+  const showProjectSkeleton = useDelayedLoading(query.isLoading);
+
   const header = <Header title="Mini Proje" centerTitle showBack onBack={() => router.back()} />;
 
   if (!repo || !canAccessPersonalData || !accountId) {
     return <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} testID="project-detail-screen">{header}<ErrorState message="Mini proje ilerlemesi için giriş yapmanız gerekiyor." /></Screen>;
   }
-  if (query.isLoading) {
+  if (showProjectSkeleton) {
     return <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} testID="project-detail-screen">{header}<Skeleton height={140} radius={RADIUS.card} /><Skeleton height={220} radius={RADIUS.card} /></Screen>;
   }
   if (query.error || !project) {

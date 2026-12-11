@@ -7,6 +7,7 @@ import { getDefaultAssessmentRepo } from '@/features/learning/ui/learningUiHelpe
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { ErrorState, Header, Screen, Skeleton } from '@/design-system/primitives';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 
 /** Read-only replay of a stored quiz receipt; never re-submits or re-grades. */
 export function QuizHistoryDetailScreen({ attemptId, quizId, courseId, lessonId, quizTitle }: {
@@ -31,7 +32,9 @@ export function QuizHistoryDetailScreen({ attemptId, quizId, courseId, lessonId,
     },
   });
 
-  if (query.isLoading) {
+  const showReceiptSkeleton = useDelayedLoading(query.isLoading);
+
+  if (showReceiptSkeleton) {
     return (
       <Screen maxWidth="quiz" testID="quiz-history-detail-loading">
         <Header title="Sınav Sonucu" centerTitle showBack onBack={() => router.back()} />

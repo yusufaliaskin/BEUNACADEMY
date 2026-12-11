@@ -5,6 +5,7 @@ import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import { Card, ErrorState, Header, IconButton, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { useTheme } from '@/providers/ThemeProvider';
 import { getLearningHistory, type HistoryItem } from '../data/learningInsightsRepository';
 import { getStudyPlan, type StudyPlanDay } from '../data/studyPlanRepository';
@@ -26,6 +27,7 @@ export function StudyCalendarScreen() {
   const [error, setError] = useState<string | null>(null);
   const [monthOffset, setMonthOffset] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
+  const showLoading = useDelayedLoading(loading);
 
   useEffect(() => {
     if (!userId) return;
@@ -76,7 +78,7 @@ export function StudyCalendarScreen() {
   return (
     <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} contentStyle={styles.container} testID="study-calendar-screen">
       <Header title="Öğrenim Takvimi" centerTitle showBack onBack={() => router.back()} />
-      {!userId ? <ErrorState message="Takvim için oturum açın." /> : loading ? (
+      {!userId ? <ErrorState message="Takvim için oturum açın." /> : showLoading ? (
         <Card style={styles.card}><Skeleton height={280} /></Card>
       ) : error ? <ErrorState message={error} onRetry={handleRetry} /> : (
         <>

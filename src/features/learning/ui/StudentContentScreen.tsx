@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { AppError } from '@/contracts/errors';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { Card, EmptyState, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { listStudentHighlights, listStudentNotes, type StudentHighlight, type StudentNote } from '../data/studentContentRepository';
@@ -28,6 +29,7 @@ export function StudentContentScreen({ mode }: { readonly mode: 'notes' | 'highl
     queryFn: listStudentHighlights,
   });
   const query = isNotes ? notesQuery : highlightsQuery;
+  const showContentSkeleton = useDelayedLoading(query.isLoading);
   const items: readonly (StudentNote | StudentHighlight)[] = isNotes
     ? (notesQuery.data ?? [])
     : (highlightsQuery.data ?? []);
@@ -37,7 +39,7 @@ export function StudentContentScreen({ mode }: { readonly mode: 'notes' | 'highl
       <Header title={isNotes ? 'Ders Notlarım' : 'Vurgularım'} centerTitle showBack onBack={() => router.back()} />
       {!accountId ? (
         <ErrorState message={isNotes ? 'Notlarınızı görmek için oturum açın.' : 'Vurgularınızı görmek için oturum açın.'} />
-      ) : query.isLoading ? (
+      ) : showContentSkeleton ? (
         <View style={styles.list}>
           <Skeleton height={88} radius={RADIUS.card} />
           <Skeleton height={88} radius={RADIUS.card} />

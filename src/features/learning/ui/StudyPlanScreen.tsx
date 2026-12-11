@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useLanguage } from '@/localization/languageStore';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { SPACING } from '@/design-system/tokens';
 import { Card, Chip, Divider, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { getStudyPlan, setStudyPlanDay, type StudyPlanDay } from '../data/studyPlanRepository';
@@ -32,6 +33,7 @@ export function StudyPlanScreen() {
   const [error, setError] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
+  const showLoading = useDelayedLoading(loading);
 
   useEffect(() => {
     if (!userId) return;
@@ -74,7 +76,7 @@ export function StudyPlanScreen() {
       <Header title="Çalışma Planı" centerTitle showBack onBack={() => router.back()} />
       {!userId ? <ErrorState message="Plan için oturum açın." /> : loadError ? (
         <ErrorState message="Çalışma planı yüklenemedi." onRetry={handleRetry} />
-      ) : loading ? (
+      ) : showLoading ? (
         <Card style={styles.card}><Skeleton height={180} /></Card>
       ) : (
         <Card style={styles.card}>

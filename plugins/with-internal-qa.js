@@ -30,7 +30,7 @@ const MANIFEST = `<manifest xmlns:android="http://schemas.android.com/apk/res/an
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
   <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" tools:node="remove" />
-  <application android:label="BEÜN Academy" tools:replace="android:label">
+  <application android:label="BEUN Academy" tools:replace="android:label">
     <activity android:name=".MainActivity">
       <intent-filter tools:node="removeAll" />
       <intent-filter>
