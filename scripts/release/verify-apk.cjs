@@ -42,7 +42,7 @@ const debuggable = /application-debuggable/.test(badging);
 
 const checks = {
   apkExists: fs.existsSync(APK),
-  labelIsBeünAcademy: label === 'BEÜN Academy',
+  labelIsBeunAcademy: label === 'BEUN Academy',
   allowedPackage: packageName === 'dev.beun.academy' || packageName === 'dev.beun.academy.qa' || packageName === 'dev.beun.academy.dev',
   versionNameMatchesPackageJson: versionName === pkg.version,
   versionCodeAtLeast3: Number.isFinite(versionCode) && versionCode >= 3,
@@ -75,7 +75,7 @@ const hash = sha256(target);
 fs.writeFileSync(path.join(releaseDir, 'SHA256SUMS.txt'), `${hash} *BEUN-Academy.apk\n`);
 
 const result = {
-  product: 'BEÜN Academy',
+  product: 'BEUN Academy',
   generatedAt: new Date().toISOString(),
   apk: path.relative(ROOT, target),
   sha256: hash,
