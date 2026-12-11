@@ -8,11 +8,11 @@ import type { LearningRepository } from '@/contracts/repositories';
 import type { SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { usePreferences, useUpdatePreferences } from '@/features/profile/hooks/useProfile';
-import { isLessonBookmarked, setLessonBookmark } from '@/features/learning/data/lessonBookmarksRepository';
-import { addLessonHighlight, deleteLessonHighlight, listLessonHighlights, type LessonHighlight } from '@/features/learning/data/lessonHighlightsRepository';
 import { LessonHighlightsPanel } from '@/features/learning/ui/LessonHighlightsPanel';
 import { LessonNotesPanel } from '@/features/learning/ui/LessonNotesPanel';
 import { LessonReportPanel } from '@/features/learning/ui/LessonReportPanel';
+import { LessonToolbar } from '@/features/learning/ui/LessonToolbar';
+import { LessonFooter } from '@/features/learning/ui/LessonFooter';
 import { useLessonDetail } from '@/features/courses/hooks/useCatalog';
 import { sanitizeMediaUri } from '@/features/learning/domain/lessonContent';
 import {
@@ -22,6 +22,9 @@ import {
 import { useReadingLineHeight, useReadingScale } from '@/features/learning/hooks/useReadingScale';
 import { useStudySessionTracker } from '@/features/learning/hooks/useStudySessionTracker';
 import { ReadingScaleControl } from '@/features/learning/ui/ReadingScaleControl';
+import { useVideoPlayer } from '@/features/learning/hooks/useVideoPlayer';
+import { useLessonBookmark } from '@/features/learning/hooks/useLessonBookmark';
+import { useLessonHighlights } from '@/features/learning/hooks/useLessonHighlights';
 import {
   LessonBlockRenderer,
   omitLeadingHeadingRepeatingTitle,
@@ -73,20 +76,6 @@ const HIGHLIGHTABLE_TYPES = new Set([
   'bullets', 'steps', 'flashcards', 'summary', 'table', 'term', 'expandable', 'comparison', 'references',
 ]);
 
-function highlightSnippet(block: ExtendedLessonBlock): string {
-  const value = block as unknown as Record<string, unknown>;
-  for (const key of ['text', 'title', 'prompt']) {
-    if (typeof value[key] === 'string' && (value[key] as string).trim()) return (value[key] as string).slice(0, 400);
-  }
-  if (Array.isArray(value.points)) {
-    return value.points.filter((item): item is string => typeof item === 'string').join(' · ').slice(0, 400);
-  }
-  if (Array.isArray(value.headers) && Array.isArray(value.rows)) {
-    return [...value.headers, ...value.rows.flat()].filter((item): item is string => typeof item === 'string').join(' | ').slice(0, 400);
-  }
-  return 'Ders içeriği';
-}
-
 export interface LessonScreenProps {
   courseId: CourseId;
   lessonId: LessonId;
@@ -98,38 +87,6 @@ export interface LessonScreenProps {
   onCopyCode?: (code: string) => void | Promise<void>;
 }
 
-interface MiniPlayerState {
-  visible: boolean;
-  title: string;
-  positionSeconds: number;
-  isPlaying: boolean;
-}
-
-function useVideoPlayer() {
-  const [miniPlayer, setMiniPlayer] = useState<MiniPlayerState | null>(null);
-
-  const handleMinimizeVideo = useCallback((state: { title: string; positionSeconds: number; isPlaying: boolean }) => {
-    setMiniPlayer({
-      visible: true,
-      title: state.title,
-      positionSeconds: state.positionSeconds,
-      isPlaying: state.isPlaying,
-    });
-  }, []);
-
-  const togglePlay = useCallback(() => {
-    setMiniPlayer((prev) => (prev ? { ...prev, isPlaying: !prev.isPlaying } : prev));
-  }, []);
-
-  const dismiss = useCallback(() => setMiniPlayer(null), []);
-
-  return { miniPlayer, handleMinimizeVideo, togglePlay, dismiss };
-}
-
-/**
- * Full-featured Lesson Reader screen: intro/objective, typed blocks with URI validation,
- * video & mini-player lifecycle, and policy-aware completion bar.
- */
 export function LessonScreen(props: LessonScreenProps) {
   return <LessonScreenContent key={JSON.stringify([props.courseId, props.lessonId])} {...props} />;
 }
@@ -159,11 +116,7 @@ function LessonScreenContent({
   const [readingOpen, setReadingOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
-  const [bookmarked, setBookmarked] = useState(false);
-  const [bookmarkBusy, setBookmarkBusy] = useState(false);
-  const [highlights, setHighlights] = useState<LessonHighlight[]>([]);
   const [highlightsOpen, setHighlightsOpen] = useState(false);
-  const [highlightBusy, setHighlightBusy] = useState(false);
   const resolvedCatalogRepo = useMemo(
     () => catalogRepo ?? appServices?.catalog ?? getDefaultLearningCatalogRepo(),
     [catalogRepo, appServices],
@@ -174,68 +127,12 @@ function LessonScreenContent({
   );
   const preferencesQuery = usePreferences(prefsRepo, accountId);
   const updatePreferences = useUpdatePreferences(prefsRepo, accountId);
-  useEffect(() => {
-    if (!accountId || !lessonId) return;
-    let active = true;
-    void listLessonHighlights(accountId, lessonId)
-      .then((items) => { if (active) setHighlights(items); })
-      .catch(() => undefined);
-    return () => { active = false; };
-  }, [accountId, lessonId]);
-
-  const saveHighlight = async (block: ExtendedLessonBlock) => {
-    if (!accountId || highlightBusy) return;
-    setHighlightBusy(true);
-    try {
-      const snippet = highlightSnippet(block);
-      await addLessonHighlight({ userId: accountId, lessonId, blockId: block.id, snippet });
-      setHighlights(await listLessonHighlights(accountId, lessonId));
-      setSnackbarMessage('İçerik vurgulandı.');
-    } catch {
-      setSnackbarMessage('Vurgu kaydedilemedi.');
-    } finally {
-      setHighlightBusy(false);
-    }
-  };
-
-  const removeHighlight = async (highlight: LessonHighlight) => {
-    if (!accountId) return;
-    await deleteLessonHighlight(accountId, highlight.id).catch(() => undefined);
-    setHighlights(await listLessonHighlights(accountId, lessonId).catch(() => []));
-  };
-
-  useEffect(() => {
-    if (!accountId || !lessonId) return;
-    let active = true;
-    void isLessonBookmarked(accountId, lessonId)
-      .then((saved) => { if (active) setBookmarked(saved); })
-      .catch(() => undefined);
-    return () => { active = false; };
-  }, [accountId, lessonId]);
-
-  const toggleBookmark = async () => {
-    if (!accountId || bookmarkBusy) return;
-    setBookmarkBusy(true);
-    try {
-      const next = !bookmarked;
-      await setLessonBookmark({ userId: accountId, lessonId, courseId: detail?.course.id ?? courseId, saved: next });
-      setBookmarked(next);
-      setSnackbarMessage(next ? 'Ders kaydedildi.' : 'Ders kaydı kaldırıldı.');
-    } catch {
-      setSnackbarMessage('Ders kaydı güncellenemedi.');
-    } finally {
-      setBookmarkBusy(false);
-    }
-  };
 
   const resolvedLearningRepo = useMemo(
     () => learningRepo ?? appServices?.learning ?? getDefaultLearningRepo(),
     [learningRepo, appServices],
   );
 
-  // The lesson route may arrive without a courseId (older deep links / quiz
-  // hand-offs). Resolve it from the hosted curriculum instead of leaving the
-  // query disabled forever (which caused an endless loading state).
   const [resolvedCourseId, setResolvedCourseId] = useState(courseId);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [resolveAttempt, setResolveAttempt] = useState(0);
@@ -247,32 +144,34 @@ function LessonScreenContent({
       if (result.ok) setResolvedCourseId(result.data);
       else setResolveError(result.error.safeMessage);
     });
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, [accountId, courseId, lessonId, resolvedCatalogRepo, resolveAttempt]);
+
   const effectiveCourseId = courseId || resolvedCourseId;
   const detailQuery = useLessonDetail(resolvedCatalogRepo, accountId, effectiveCourseId, lessonId);
   const showLessonSkeleton = useDelayedLoading(detailQuery.isLoading);
-  // Watchdog so a stalled request can never leave the reader on an endless skeleton.
   const [loadTimedOut, setLoadTimedOut] = useState(false);
   useEffect(() => {
     if (!detailQuery.isLoading) return;
     const timer = setTimeout(() => setLoadTimedOut(true), 12000);
     return () => clearTimeout(timer);
   }, [detailQuery.isLoading, lessonId]);
+
   const markStartedMutation = useMarkLessonStarted(resolvedLearningRepo, accountId);
   const completeLessonMutation = useCompleteLesson(resolvedLearningRepo, accountId, effectiveCourseId);
   const [startedLocally, setStartedLocally] = useState(false);
   const [completedLocally, setCompletedLocally] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState<string | null>(null);
-  const { miniPlayer, handleMinimizeVideo, togglePlay: toggleMiniPlay, dismiss: dismissMini } = useVideoPlayer();
 
   const detail = lessonDetailOverride ?? detailQuery.data ?? null;
+  const effectiveCourseIdForBookmark = detail?.course.id ?? courseId;
+
+  const { bookmarked, bookmarkBusy, toggleBookmark } = useLessonBookmark(accountId, lessonId, effectiveCourseIdForBookmark);
+  const { highlights, saveHighlight, removeHighlight } = useLessonHighlights(accountId, lessonId);
+  const { miniPlayer, handleMinimizeVideo, togglePlay: toggleMiniPlay, dismiss: dismissMini } = useVideoPlayer();
+
   useStudySessionTracker({ lessonId: lessonId ?? null, enabled: Boolean(accountId && detail) });
   const readingPreference = preferencesQuery.data?.readingTheme ?? 'system';
-  // 'system' follows the actually resolved app mode. Reading the raw preference here made a
-  // dark system fall back to a light reader surface with dark chrome tokens mixed in.
   const readingMode = resolveReadingMode(readingPreference, resolvedMode);
   const readingProviderPreference = readingProviderPreferenceFor(readingMode);
   const readingOverrides = readingPreference === 'sepia' ? SEPIA_READING_PALETTE : undefined;
@@ -368,6 +267,16 @@ function LessonScreenContent({
       },
     );
   }, [completeLessonMutation, detail, navigateToLesson, navigateToQuiz, preferencesQuery.data?.autoNextLesson]);
+
+  const handleToggleBookmark = useCallback(async () => {
+    const next = await toggleBookmark();
+    setSnackbarMessage(next ? 'Ders kaydedildi.' : 'Ders kaydı güncellenemedi.');
+  }, [toggleBookmark]);
+
+  const handleSaveHighlight = useCallback(async (block: ExtendedLessonBlock) => {
+    const msg = await saveHighlight(block);
+    setSnackbarMessage(msg);
+  }, [saveHighlight]);
 
   const contentReveal = useContentRevealMotion({ active: Boolean(detail) });
 
@@ -465,9 +374,6 @@ function LessonScreenContent({
     >
     {(colors) => {
       const surfaceBg = colors.surface ?? colors.surfaceElevated;
-      const neutralText = colors.text.secondary;
-      const brandSoftBg = colors.brand?.soft ?? colors.accent.subtle;
-      const brandPrimary = colors.brand.primary;
       const successBg = colors.successSubtle ?? colors.accent.subtle;
       const successFg = colors.success ?? colors.brand.primary;
       const footerBottomPad = Math.max(insets.bottom, SPACING.md);
@@ -557,115 +463,17 @@ function LessonScreenContent({
           ) : null}
         </Card>
 
-        <View style={styles.actionToolbar}>
-          <Pressable
-            testID="lesson-bookmark-toggle"
-            accessibilityRole="button"
-            accessibilityLabel={bookmarked ? 'Kaydedildi' : 'Kaydet'}
-            accessibilityState={{ selected: bookmarked, disabled: bookmarkBusy }}
-            onPress={() => void toggleBookmark()}
-            disabled={bookmarkBusy}
-            style={({ pressed }) => [
-              styles.toolbarItem,
-              isCompactPhone && styles.toolbarItemCompact,
-              {
-                backgroundColor: bookmarked ? colors.accent.subtle : surfaceBg,
-                borderColor: bookmarked ? colors.accent.primary : colors.border.subtle,
-                opacity: pressed ? 0.8 : 1,
-              },
-            ]}
-          >
-            <Icon
-              name={bookmarked ? 'bookmark' : 'bookmark-outline'}
-              size={20}
-              color={bookmarked ? colors.accent.primary : neutralText}
-            />
-            <Text
-              variant="caption"
-              numberOfLines={1}
-              style={{ color: bookmarked ? colors.accent.primary : neutralText }}
-            >
-              {bookmarked ? 'Kaydedildi' : 'Kaydet'}
-            </Text>
-          </Pressable>
-          <Pressable
-            testID="lesson-highlights-toggle"
-            accessibilityRole="button"
-            accessibilityLabel={highlights.length > 0 ? `Vurgular (${highlights.length})` : 'Vurgular'}
-            accessibilityState={{ selected: highlights.length > 0 }}
-            onPress={() => setHighlightsOpen(true)}
-            style={({ pressed }) => [
-              styles.toolbarItem,
-              isCompactPhone && styles.toolbarItemCompact,
-              {
-                backgroundColor: highlights.length > 0 ? brandSoftBg : surfaceBg,
-                borderColor: highlights.length > 0 ? brandPrimary : colors.border.subtle,
-                opacity: pressed ? 0.8 : 1,
-              },
-            ]}
-          >
-            <Icon
-              name={highlights.length > 0 ? 'color-fill' : 'color-fill-outline'}
-              size={20}
-              color={highlights.length > 0 ? brandPrimary : neutralText}
-            />
-            <Text
-              variant="caption"
-              numberOfLines={1}
-              style={{ color: highlights.length > 0 ? brandPrimary : neutralText }}
-            >
-              {highlights.length > 0 ? `Vurgu (${highlights.length})` : 'Vurgular'}
-            </Text>
-          </Pressable>
-          <Pressable
-            testID="lesson-notes-toggle"
-            accessibilityRole="button"
-            accessibilityLabel="Notlar"
-            onPress={() => setNotesOpen(true)}
-            style={({ pressed }) => [
-              styles.toolbarItem,
-              isCompactPhone && styles.toolbarItemCompact,
-              {
-                backgroundColor: surfaceBg,
-                borderColor: colors.border.subtle,
-                opacity: pressed ? 0.8 : 1,
-              },
-            ]}
-          >
-            <Icon
-              name="create-outline"
-              size={20}
-              color={neutralText}
-            />
-            <Text
-              variant="caption"
-              numberOfLines={1}
-              style={{ color: neutralText }}
-            >
-              Notlar
-            </Text>
-          </Pressable>
-          <Pressable
-            testID="lesson-report-toggle"
-            accessibilityRole="button"
-            accessibilityLabel="Bildir"
-            onPress={() => setReportOpen(true)}
-            style={({ pressed }) => [
-              styles.toolbarItem,
-              isCompactPhone && styles.toolbarItemCompact,
-              {
-                backgroundColor: surfaceBg,
-                borderColor: colors.border.subtle,
-                opacity: pressed ? 0.8 : 1,
-              },
-            ]}
-          >
-            <Icon name="flag-outline" size={20} color={neutralText} />
-            <Text variant="caption" numberOfLines={1} style={{ color: neutralText }}>
-              Bildir
-            </Text>
-          </Pressable>
-        </View>
+        <LessonToolbar
+          bookmarked={bookmarked}
+          bookmarkBusy={bookmarkBusy}
+          highlightsCount={highlights.length}
+          isCompactPhone={isCompactPhone}
+          colors={colors}
+          onToggleBookmark={() => void handleToggleBookmark()}
+          onOpenHighlights={() => setHighlightsOpen(true)}
+          onOpenNotes={() => setNotesOpen(true)}
+          onOpenReport={() => setReportOpen(true)}
+        />
 
         <ReadingScaleProvider scale={readingScale} lineHeightScale={readingLineHeight}>
           <View style={styles.blocksStack}>
@@ -688,7 +496,7 @@ function LessonScreenContent({
               return HIGHLIGHTABLE_TYPES.has(block.type) ? (
                 <Pressable
                   key={block.id}
-                  onLongPress={() => void saveHighlight(block)}
+                  onLongPress={() => void handleSaveHighlight(block)}
                   delayLongPress={450}
                   accessibilityRole="button"
                   accessibilityHint="İçeriği vurgulamak için uzun basın"
@@ -765,78 +573,28 @@ function LessonScreenContent({
         onDismiss={dismissMini}
       />
 
-      <View
-        style={[
-          styles.bottomBar,
-          {
-            backgroundColor: colors.surfaceElevated,
-            borderTopColor: colors.border.subtle,
-            paddingBottom: footerBottomPad,
-            paddingHorizontal: metrics.gutter,
-          },
-        ]}
-      >
-        <View style={[styles.bottomBarInner, { maxWidth: metrics.readingMaxWidth }]}>
-          <Button
-            testID="lesson-prev-btn"
-            label="Önceki"
-            variant="secondary"
-            size="md"
-            leadingIcon={isCompactFooter ? undefined : 'chevron-back'}
-            disabled={!detail.previousLesson}
-            onPress={() => {
-              if (detail.previousLesson) navigateToLesson(detail.previousLesson.id);
-            }}
-            style={styles.footerSideBtn}
-          />
-          {detail.lesson.completionRule === 'view' && isCompleted ? (
-            <Pressable
-              testID="lesson-complete-or-quiz-btn"
-              disabled
-              accessibilityRole="button"
-              accessibilityLabel={primaryLabel}
-              accessibilityState={{ disabled: true }}
-              style={[
-                styles.completedPill,
-                {
-                  minHeight: footerButtonHeight,
-                  backgroundColor: successBg,
-                  borderColor: successFg,
-                },
-              ]}
-            >
-              {isCompactFooter ? null : <Icon name="checkmark-circle" size={18} color={successFg} />}
-              <Text variant="button" numberOfLines={1} style={{ color: successFg }}>
-                {primaryLabel}
-              </Text>
-            </Pressable>
-          ) : (
-            <Button
-              testID="lesson-complete-or-quiz-btn"
-              label={primaryLabel}
-              size="md"
-              leadingIcon={isCompactFooter ? undefined : detail.lesson.completionRule === 'quiz_pass' ? 'clipboard-outline' : 'checkmark-outline'}
-              loading={completeLessonMutation.isPending}
-              disabled={false}
-              onPress={handleCompleteOrQuiz}
-              style={styles.footerPrimaryBtn}
-            />
-          )}
-          <Button
-            testID="lesson-next-btn"
-            label="Sonraki"
-            variant="secondary"
-            size="md"
-            trailingIcon={isCompactFooter ? undefined : 'chevron-forward'}
-            disabled={!detail.nextLesson}
-            onPress={() => {
-              if (detail.nextLesson) navigateToLesson(detail.nextLesson.id);
-            }}
-            style={styles.footerSideBtn}
-          />
-        </View>
-      </View>
-
+      <LessonFooter
+        detail={detail}
+        isCompleted={isCompleted}
+        isCompactFooter={isCompactFooter}
+        footerButtonHeight={footerButtonHeight}
+        footerBottomPad={footerBottomPad}
+        gutter={metrics.gutter}
+        readingMaxWidth={metrics.readingMaxWidth}
+        completeMutationPending={completeLessonMutation.isPending}
+        primaryLabel={primaryLabel}
+        surfaceElevatedColor={colors.surfaceElevated}
+        borderColor={colors.border.subtle}
+        successBg={successBg}
+        successFg={successFg}
+        onPrev={() => {
+          if (detail.previousLesson) navigateToLesson(detail.previousLesson.id);
+        }}
+        onNext={() => {
+          if (detail.nextLesson) navigateToLesson(detail.nextLesson.id);
+        }}
+        onCompleteOrQuiz={handleCompleteOrQuiz}
+      />
 
       <LessonHighlightsPanel
         visible={highlightsOpen}
@@ -915,11 +673,6 @@ function LessonScreenContent({
   );
 }
 
-/**
- * Scopes the reading palette to the reader surface. The render prop is evaluated
- * inside the nested ThemeProvider, so inline chrome colors and child primitives
- * resolve from the same reading theme (global dark / reading light / sepia).
- */
 function LessonThemeSurface({
   preference,
   overrides,
@@ -980,59 +733,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.sm,
   },
-  actionToolbar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.sm,
-  },
-  toolbarItem: {
-    flexGrow: 1,
-    flexBasis: '22%',
-    minWidth: 0,
-    minHeight: 54,
-    borderWidth: BORDER_WIDTH.thin,
-    borderRadius: RADIUS.control,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING.xs,
-    paddingHorizontal: SPACING.xs,
-    paddingVertical: SPACING.sm,
-  },
-  toolbarItemCompact: {
-    flexBasis: '46%',
-  },
   flex1: {
     flex: 1,
     minWidth: 0,
-  },
-  bottomBar: {
-    paddingTop: SPACING.md,
-    borderTopWidth: BORDER_WIDTH.hairline,
-  },
-  bottomBarInner: {
-    width: '100%',
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-  },
-  footerSideBtn: {
-    flexShrink: 0,
-  },
-  footerPrimaryBtn: {
-    flex: 1,
-    minWidth: 0,
-  },
-  completedPill: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING.xs,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.control,
-    borderWidth: BORDER_WIDTH.thin,
   },
 });

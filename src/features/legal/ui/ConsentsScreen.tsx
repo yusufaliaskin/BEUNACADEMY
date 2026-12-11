@@ -6,12 +6,14 @@ import { useAuthGate } from '@/providers/AuthGateContext';
 import { SPACING } from '@/design-system/tokens';
 import { Badge, Button, Card, EmptyState, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { useLegalConsent } from '../hooks/useLegal';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 
 export function ConsentsScreen({ accountId }: { accountId?: UserId | null }) {
   const router = useRouter();
   const { session } = useAuthGate();
   const userId = accountId !== undefined ? accountId : (session?.user.id ?? null);
   const legal = useLegalConsent(userId);
+  const showSkeleton = useDelayedLoading(legal.loading);
   const acceptanceMap = useMemo(
     () => new Map(legal.acceptances.map((item) => [item.documentId, item.acceptedAt])),
     [legal.acceptances],
@@ -20,7 +22,7 @@ export function ConsentsScreen({ accountId }: { accountId?: UserId | null }) {
   return (
     <Screen scroll contentStyle={styles.container} testID="consents-screen">
       <Header title="Onaylarım" showBack onBack={() => router.back()} />
-      {legal.loading ? (
+      {showSkeleton ? (
         <Card style={styles.card}><Skeleton height={64} /><Skeleton height={64} /></Card>
       ) : legal.error ? (
         <ErrorState message={legal.error} onRetry={() => void legal.reload()} />
@@ -76,5 +78,5 @@ const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
   card: { gap: SPACING.md },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: SPACING.sm },
-  flex1: { flex: 1, minWidth: 0, gap: 2 },
+  flex1: { flex: 1, minWidth: 0, gap: SPACING.xs },
 });

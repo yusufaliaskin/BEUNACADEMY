@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import type { UserId } from '@/contracts/models';
 import type { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
@@ -10,6 +11,7 @@ import { useAuthGate } from '@/providers/AuthGateContext';
 import { Badge, Card, Divider, Header, ListRow, Screen, Text } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
 import { setLanguage, type AppLanguage } from '@/localization/languageStore';
+import { useContentRevealMotion } from '@/design-system/motion';
 import { SettingsIconBadge } from './SettingsIconBadge';
 
 export interface LanguageScreenProps {
@@ -32,6 +34,7 @@ export function LanguageScreen({ profileRepo, accountId: accountIdProp }: Langua
   const preferencesQuery = usePreferences(repo, accountId);
   const update = useUpdatePreferences(repo, accountId);
   const activeLanguage = preferencesQuery.data?.language ?? TURKISH;
+  const contentReveal = useContentRevealMotion();
 
   const select = (language: AppLanguage) => {
     if (!repo || !accountId || update.isPending || activeLanguage === language) return;
@@ -43,6 +46,7 @@ export function LanguageScreen({ profileRepo, accountId: accountIdProp }: Langua
 
   return (
     <Screen scroll contentStyle={styles.container} testID="language-settings-screen">
+      <Animated.View style={contentReveal.animatedStyle}>
       <Header title="Dil" showBack onBack={() => router.back()} />
 
       <Text variant="caption" tone="secondary">
@@ -79,6 +83,7 @@ export function LanguageScreen({ profileRepo, accountId: accountIdProp }: Langua
       {update.isSuccess ? (
         <Text variant="caption" tone="success">Dil tercihi kaydedildi.</Text>
       ) : null}
+      </Animated.View>
     </Screen>
   );
 }

@@ -8,6 +8,7 @@ import { BORDER_WIDTH, BRAND_COLORS, RADIUS, SPACING } from '@/design-system/tok
 import { Badge, Button, Card, CodeInput, ErrorState, Header, SafeKeyboardContainer, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { useMfaRepository } from '../hooks/useMfaRepository';
 import type { MfaEnrollment, MfaFactor } from '../data/mfaRepository';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 
 export function MfaScreen() {
   const router = useRouter();
@@ -23,6 +24,7 @@ export function MfaScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const [factorToRemove, setFactorToRemove] = useState<MfaFactor | null>(null);
   const [removeCode, setRemoveCode] = useState('');
+  const showSkeleton = useDelayedLoading(loading);
 
   const load = useCallback(async () => {
     try {
@@ -107,7 +109,7 @@ export function MfaScreen() {
     <SafeKeyboardContainer>
       <Screen scroll contentStyle={styles.container} testID="mfa-screen">
         <Header title="İki Aşamalı Doğrulama" showBack onBack={() => router.back()} />
-        {!session ? <ErrorState message="Oturum açmanız gerekiyor." /> : loading ? (
+        {!session ? <ErrorState message="Oturum açmanız gerekiyor." /> : showSkeleton ? (
           <Card style={styles.card}><Skeleton height={64} /></Card>
         ) : (
           <>

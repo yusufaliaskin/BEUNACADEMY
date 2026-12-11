@@ -8,6 +8,7 @@ import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import {
   createSupportRequest, listMySupportRequests, type SupportCategory, type SupportRequest,
 } from '../data/supportRepository';
@@ -43,6 +44,7 @@ export function SupportScreen() {
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
   const [sending, setSending] = useState(false);
+  const showSkeleton = useDelayedLoading(loading);
 
   const load = useCallback(async () => {
     if (!userId) { setLoading(false); return; }
@@ -156,7 +158,7 @@ export function SupportScreen() {
                 onRetry={() => void load()}
                 testID="support-offline-state"
               />
-            ) : loading ? <Card style={styles.card}><Skeleton height={64} /></Card> : error ? (
+            ) : showSkeleton ? <Card style={styles.card}><Skeleton height={64} /></Card> : error ? (
               <Card style={styles.card}>
                 <Text variant="body" tone="danger">{error}</Text>
                 <Text variant="caption" tone="secondary">Bağlantı kurulduğunda talepleriniz yeniden yüklenebilir.</Text>

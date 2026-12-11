@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { getLanguage, translateText } from '@/localization/languageStore';
 import * as ImagePicker from 'expo-image-picker';
 import { useNavigation, useRouter } from 'expo-router';
@@ -11,7 +12,9 @@ import { UserAvatar } from './UserAvatar';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useTheme } from '@/providers/ThemeProvider';
-import { RADIUS, SPACING } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
+import { useContentRevealMotion } from '@/design-system/motion';
 import {
   Button,
   Card,
@@ -74,6 +77,9 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [removeAvatarDialogVisible, setRemoveAvatarDialogVisible] = useState(false);
+
+  const showProfileSkeleton = useDelayedLoading(profileQuery.isLoading);
+  const contentReveal = useContentRevealMotion({ active: !showProfileSkeleton && !profileQuery.isError });
 
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
@@ -210,8 +216,9 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
     <SafeKeyboardContainer>
       <Screen scroll contentStyle={styles.container} testID="edit-profile-screen">
         <Header title="Profili Düzenle" showBack onBack={handleBack} />
+        <Animated.View style={contentReveal.animatedStyle}>
 
-        {profileQuery.isLoading ? (
+        {showProfileSkeleton ? (
           <Card style={styles.card}>
             <Skeleton height={44} />
             <Skeleton height={44} />
@@ -337,6 +344,7 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
           onCancel={() => setRemoveAvatarDialogVisible(false)}
           testID="edit-profile-remove-avatar-dialog"
         />
+        </Animated.View>
       </Screen>
     </SafeKeyboardContainer>
   );
@@ -369,7 +377,7 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.md,
   },
   errorBox: {
-    borderWidth: 1,
+    borderWidth: BORDER_WIDTH.thin,
     padding: SPACING.md,
   },
 });

@@ -6,6 +6,7 @@ import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { StaggeredListEntrance } from '@/design-system/motion';
 import { EmptyState, ErrorState, Header, Screen, Skeleton } from '@/design-system/primitives';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { CourseCard } from '@/design-system/learning';
 import {
   getDistinctCategoryLabel,
@@ -24,6 +25,7 @@ export function LikedCoursesScreen() {
   const query = useLikedCourses(repo, accountId);
 
   const items = useMemo(() => query.data ?? [], [query.data]);
+  const showSkeleton = useDelayedLoading(query.isLoading);
   const numColumns = isMediumOrLarger ? columns : 1;
   const variant = numColumns > 1 ? 'grid' : 'list';
   const gridData = useMemo(() => padGridItems(items, numColumns), [items, numColumns]);
@@ -71,7 +73,7 @@ export function LikedCoursesScreen() {
       <Header title="Beğenilen Kurslar" showBack onBack={() => router.back()} />
       {!accountId ? (
         <ErrorState message="Beğenilen kursları görmek için oturum açın." />
-      ) : query.isLoading ? (
+      ) : showSkeleton ? (
         <View style={styles.list}>
           <Skeleton height={100} radius={RADIUS.row} />
           <Skeleton height={100} radius={RADIUS.row} />
