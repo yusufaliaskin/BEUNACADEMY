@@ -16,6 +16,7 @@ import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import {
   Badge,
   Button,
@@ -188,6 +189,7 @@ function AuthenticatedCourseDetailScreen({
   );
 
   const detail = detailQuery.data;
+  const showDetailSkeleton = useDelayedLoading(detailQuery.isLoading);
   const online = useOnlineStatus();
   const likeState = useCourseLikeState(courseId);
   const isBookmarked = detail
@@ -340,7 +342,7 @@ function AuthenticatedCourseDetailScreen({
           }}
           testID="course-offline-state"
         />
-      ) : detailQuery.isLoading && !detail ? (
+      ) : showDetailSkeleton && !detail ? (
         <CourseDetailSkeleton />
       ) : detailQuery.error ? (
         <ErrorState
@@ -730,6 +732,7 @@ function PublicCourseDetailScreen({
     retry: false,
   });
   const detail = detailQuery.data;
+  const showPublicDetailSkeleton = useDelayedLoading(detailQuery.isLoading);
   const { accountId, canAccessPersonalData } = usePersonalAccountScope(detailProps.accountIdOverride);
   const publicLikeState = useCourseLikeState(detail?.id ?? '');
 
@@ -754,7 +757,7 @@ function PublicCourseDetailScreen({
           />
         ) : undefined}
       />
-      {detailQuery.isLoading && !detail ? (
+      {showPublicDetailSkeleton && !detail ? (
         <CourseDetailSkeleton />
       ) : (detailQuery.error as { code?: string } | null | undefined)?.code === 'NOT_FOUND' ? (
         <EmptyState

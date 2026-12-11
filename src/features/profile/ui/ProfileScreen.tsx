@@ -19,6 +19,7 @@ import { setLanguage, useLanguage } from '@/localization/languageStore';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import { useContentRevealMotion } from '@/design-system/motion';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import {
   Badge,
   Button,
@@ -109,6 +110,7 @@ export function ProfileScreen({
   // The local authority exposes session identity, not the remote profile table.
   const profileQuery = useProfile(pRepo, accountId);
   const profile = canAccessPersonalData ? profileQuery.data : undefined;
+  const showProfileSkeleton = useDelayedLoading(profileQuery.isLoading);
   const canOpenStudio = canAccessPersonalData && canAccessStudio(profile?.role);
   const showMenu = canAccessPersonalData && Boolean(profile);
   const summaryQuery = useQuery({
@@ -361,7 +363,7 @@ export function ProfileScreen({
             />
           </Card>
         </View>
-      ) : profileQuery.isLoading && !profile ? (
+      ) : showProfileSkeleton && !profile ? (
         <ProfileSkeleton />
       ) : profileQuery.isError ? (
         <ErrorState

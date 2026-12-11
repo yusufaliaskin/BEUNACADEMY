@@ -15,6 +15,7 @@ import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
 import { useTabBarInset } from '@/design-system/navigation';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import {
   Badge,
   Button,
@@ -115,14 +116,14 @@ export function ExploreScreen({
     }));
   }, [routeCategory, routeDifficulty, routeSort, routeStateKey]);
 
-  const syncFiltersToUrl = (next: CatalogFilterState) => {
+  const syncFiltersToUrl = useCallback((next: CatalogFilterState) => {
     lastRouteStateKeyRef.current = `${next.category ?? ''}|${next.difficulty ?? ''}|${next.sort}`;
     router.setParams({
       category: next.category,
       difficulty: next.difficulty,
       sort: next.sort === DEFAULT_FILTERS.sort ? undefined : next.sort,
     } as never);
-  };
+  }, [router]);
   const selectedCategoryId = filters.category;
   const [extraItemsPage, setExtraItemsPage] = useState<{
     readonly scope: string;
@@ -195,7 +196,8 @@ export function ExploreScreen({
     [bookmarksQuery.data],
   );
 
-  const categories = browse.categoriesQuery.data ?? [];
+  const categories = useMemo(() => browse.categoriesQuery.data ?? [], [browse.categoriesQuery.data]);
+  const showExploreSkeleton = useDelayedLoading(browse.coursesQuery.isLoading);
   const numColumns = viewMode === 'grid' ? columns : 1;
   const gridData = useMemo(
     () => padGridItems(displayedItems, numColumns),
@@ -211,12 +213,12 @@ export function ExploreScreen({
       isOfflineError(browse.coursesQuery.error) ||
       isOfflineError(browse.categoriesQuery.error);
 
-  const handleSelectCategory = (categoryId: string | undefined) => {
+  const handleSelectCategory = useCallback((categoryId: string | undefined) => {
     paginationRequestId.current += 1;
     const next = { ...filters, category: categoryId };
     setFilters(next);
     syncFiltersToUrl(next);
-  };
+  }, [filters, syncFiltersToUrl]);
 
   const handleApplyFilters = (next: CatalogFilterState) => {
     paginationRequestId.current += 1;
@@ -276,7 +278,7 @@ export function ExploreScreen({
     );
   }, [bookmarkLookup, setBookmarkMutation]);
 
-  const renderHeaderControls = () => (
+  const renderHeaderControls = useCallback(() => (
     <View style={styles.controlsBlock}>
       <Header
         title="Keşfet"
@@ -410,7 +412,13 @@ export function ExploreScreen({
         />
       </View>
     </View>
-  );
+  ), [
+    filters.sort, filters.difficulty, hasActiveFilters, activeFilterCount,
+    openFilterSheet, colors, showOfflineBanner, appServices, isNarrow,
+    router, selectedCategoryId, categories, handleSelectCategory,
+    browse.categoriesQuery,
+    displayedItems.length, viewMode, gutter, setSortSheetVisible, setViewModeOverride,
+  ]);
 
   const gridKeyExtractor = useCallback(
     (cell: (typeof gridData)[number]) => (isGridSpacerCell(cell) ? cell.key : cell.id),
@@ -472,7 +480,7 @@ export function ExploreScreen({
             testID="explore-offline-state"
           />
         </View>
-      ) : browse.coursesQuery.isLoading && displayedItems.length === 0 ? (
+      ) : showExploreSkeleton && displayedItems.length === 0 ? (
         <View style={[styles.loadingWrap, { paddingBottom: scrollBottomPadding }]}>
           {renderHeaderControls()}
           <ExploreSkeleton />

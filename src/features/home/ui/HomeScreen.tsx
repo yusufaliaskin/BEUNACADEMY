@@ -21,6 +21,7 @@ import { translateText, useLanguage } from '@/localization/languageStore';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useTabBarInset } from '@/design-system/navigation';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import {
   BrandLogo,
   Button,
@@ -251,6 +252,7 @@ export function HomeScreen({
   };
 
   const isLoading = (browse.categoriesQuery.isLoading || browse.coursesQuery.isLoading) && !hasCachedHomeContent;
+  const showHomeSkeleton = useDelayedLoading(isLoading);
   const primaryError = browse.categoriesQuery.error ?? browse.coursesQuery.error;
   const continueCardWidth = Math.min(
     312,
@@ -432,7 +434,7 @@ export function HomeScreen({
         </View>
       </Pressable>
 
-      {isLoading ? (
+      {showHomeSkeleton ? (
         <HomeSkeleton />
       ) : primaryError && courses.length === 0 && categories.length === 0 ? (
         <ErrorState

@@ -6,6 +6,7 @@ import { listAnnouncements } from '../data/announcementsRepository';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { Card, Divider, EmptyState, ErrorState, Header, Icon, OfflineBanner, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
@@ -23,6 +24,7 @@ export function AnnouncementsScreen() {
     staleTime: 60_000,
   });
   const items = canAccessPersonalData ? (query.data ?? []) : [];
+  const showAnnouncementSkeleton = useDelayedLoading(query.isLoading);
 
   const renderAnnouncement = (item: { id: string; title: string; createdAt: string; body: string }) => (
     <View key={item.id} accessibilityLabel={`Duyuru: ${item.title}, ${item.createdAt.slice(0, 10)}`}>
@@ -58,7 +60,7 @@ export function AnnouncementsScreen() {
       ) : (
         <>
       <OfflineBanner visible={!online} />
-      {query.isLoading && items.length === 0 ? (
+      {showAnnouncementSkeleton && items.length === 0 ? (
         <Card style={styles.card}><Skeleton height={80} /><Skeleton height={80} /></Card>
       ) : query.isError ? (
         <ErrorState message="Duyurular yüklenemedi." onRetry={() => void query.refetch()} />

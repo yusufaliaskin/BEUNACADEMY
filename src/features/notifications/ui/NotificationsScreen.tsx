@@ -15,6 +15,7 @@ import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQue
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { getLanguage, localeTag } from '@/localization/languageStore';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import {
@@ -61,6 +62,7 @@ export function NotificationsScreen({
     [notificationRepo, appServices],
   );
   const notificationsQuery = useNotifications(repo, accountId);
+  const showNotificationsSkeleton = useDelayedLoading(notificationsQuery.isLoading);
   const markReadMutation = useMarkNotificationRead(repo, accountId);
   const markAllMutation = useMarkAllNotificationsRead(repo, accountId);
 
@@ -216,7 +218,7 @@ export function NotificationsScreen({
             </View>
           ) : null}
 
-          {notificationsQuery.isLoading && items.length === 0 ? (
+          {showNotificationsSkeleton && items.length === 0 ? (
             <NotificationListSkeleton />
           ) : notificationsQuery.isError ? (
             <ErrorState

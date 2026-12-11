@@ -39,7 +39,7 @@ export function StudioCourseReviewPreview({ detail, repo, accountId, onBack }: S
   });
 
   return (
-    <Screen scroll contentStyle={styles.stack} testID="studio-course-review-preview">
+    <Screen scroll maxWidth="reading" contentStyle={styles.stack} testID="studio-course-review-preview">
       <Header title={detail.course.title} showBack onBack={onBack} />
       <View style={styles.status}><StudioCourseStatus course={detail.course} /></View>
       <Text tone="secondary">Bu eğitim inceleme sırasında düzenlemeye kapalıdır.</Text>

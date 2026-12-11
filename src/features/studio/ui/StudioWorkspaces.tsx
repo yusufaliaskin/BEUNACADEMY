@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -116,7 +116,15 @@ export function InstructorWorkspaceScreen({ accountId, studioRepo }: WorkspacePr
   const repo = useStudioRepository(studioRepo);
   const courses = useManagedCourses(repo, accountId);
   const { isMediumOrLarger } = useWindowSizeClass();
-  const items = courses.data ?? [];
+  const items = useMemo(() => courses.data ?? [], [courses.data]);
+  const instructorMetrics = useMemo(() => [
+    { label: 'Eğitimlerim', value: items.length, icon: 'school-outline' as const },
+    { label: 'Taslak', value: items.filter((course) => getCourseReviewStatus(course) === 'draft').length, icon: 'document-text-outline' as const },
+    { label: 'İnceleme bekliyor', value: items.filter((course) => getCourseReviewStatus(course) === 'submitted').length, icon: 'time-outline' as const },
+    { label: 'Düzeltme istendi', value: items.filter((course) => getCourseReviewStatus(course) === 'changes_requested').length, icon: 'create-outline' as const },
+    { label: 'Onaylandı', value: items.filter((course) => getCourseReviewStatus(course) === 'approved').length, icon: 'checkmark-done-outline' as const },
+    { label: 'Yayında', value: items.filter((course) => course.published).length, icon: 'checkmark-circle-outline' as const },
+  ], [items]);
 
   return (
     <Screen scroll contentStyle={styles.screen} testID="instructor-workspace-screen">
@@ -131,14 +139,7 @@ export function InstructorWorkspaceScreen({ accountId, studioRepo }: WorkspacePr
             {courses.isLoading && !courses.data ? <Skeleton height={88} /> : courses.error ? (
               <ErrorState message={courses.error.safeMessage} onRetry={() => void courses.refetch()} />
             ) : courses.data ? (
-              <WorkspaceMetrics items={[
-                { label: 'Eğitimlerim', value: items.length, icon: 'school-outline' },
-                { label: 'Taslak', value: items.filter((course) => getCourseReviewStatus(course) === 'draft').length, icon: 'document-text-outline' },
-                { label: 'İnceleme bekliyor', value: items.filter((course) => getCourseReviewStatus(course) === 'submitted').length, icon: 'time-outline' },
-                { label: 'Düzeltme istendi', value: items.filter((course) => getCourseReviewStatus(course) === 'changes_requested').length, icon: 'create-outline' },
-                { label: 'Onaylandı', value: items.filter((course) => getCourseReviewStatus(course) === 'approved').length, icon: 'checkmark-done-outline' },
-                { label: 'Yayında', value: items.filter((course) => course.published).length, icon: 'checkmark-circle-outline' },
-              ]} />
+              <WorkspaceMetrics items={instructorMetrics} />
             ) : null}
           </Card>
           {courses.data ? (
@@ -169,8 +170,15 @@ export function AdminWorkspaceScreen({ accountId, studioRepo }: WorkspaceProps) 
   });
   const reviewQueue = useReviewQueue(repo, accountId);
   const totals = analytics.data;
-  const submitted = reviewQueue.data?.filter((item) => item.reviewStatus === 'submitted').length;
-  const approved = reviewQueue.data?.filter((item) => item.reviewStatus === 'approved').length;
+  const reviewQueueCounts = useMemo(() => {
+    const data = reviewQueue.data;
+    if (!data) return { submitted: undefined as number | undefined, approved: undefined as number | undefined };
+    return {
+      submitted: data.filter((item) => item.reviewStatus === 'submitted').length,
+      approved: data.filter((item) => item.reviewStatus === 'approved').length,
+    };
+  }, [reviewQueue.data]);
+  const { submitted, approved } = reviewQueueCounts;
 
   return (
     <Screen scroll contentStyle={styles.screen} testID="admin-workspace-screen">

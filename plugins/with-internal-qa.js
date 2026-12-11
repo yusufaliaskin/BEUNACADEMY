@@ -42,7 +42,6 @@ const MANIFEST = `<manifest xmlns:android="http://schemas.android.com/apk/res/an
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
         <data android:scheme="beunacademy-qa" />
-        <data android:scheme="beunacademy" />
       </intent-filter>
     </activity>
   </application>

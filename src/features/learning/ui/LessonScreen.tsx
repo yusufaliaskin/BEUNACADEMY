@@ -57,6 +57,7 @@ import { useContentRevealMotion } from '@/design-system/motion';
 import { TR_STRINGS } from '@/localization';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { ThemeProvider, useTheme } from '@/providers/ThemeProvider';
@@ -95,6 +96,34 @@ export interface LessonScreenProps {
   lessonDetailOverride?: LessonDetail;
   isOffline?: boolean;
   onCopyCode?: (code: string) => void | Promise<void>;
+}
+
+interface MiniPlayerState {
+  visible: boolean;
+  title: string;
+  positionSeconds: number;
+  isPlaying: boolean;
+}
+
+function useVideoPlayer() {
+  const [miniPlayer, setMiniPlayer] = useState<MiniPlayerState | null>(null);
+
+  const handleMinimizeVideo = useCallback((state: { title: string; positionSeconds: number; isPlaying: boolean }) => {
+    setMiniPlayer({
+      visible: true,
+      title: state.title,
+      positionSeconds: state.positionSeconds,
+      isPlaying: state.isPlaying,
+    });
+  }, []);
+
+  const togglePlay = useCallback(() => {
+    setMiniPlayer((prev) => (prev ? { ...prev, isPlaying: !prev.isPlaying } : prev));
+  }, []);
+
+  const dismiss = useCallback(() => setMiniPlayer(null), []);
+
+  return { miniPlayer, handleMinimizeVideo, togglePlay, dismiss };
 }
 
 /**
@@ -224,6 +253,7 @@ function LessonScreenContent({
   }, [accountId, courseId, lessonId, resolvedCatalogRepo, resolveAttempt]);
   const effectiveCourseId = courseId || resolvedCourseId;
   const detailQuery = useLessonDetail(resolvedCatalogRepo, accountId, effectiveCourseId, lessonId);
+  const showLessonSkeleton = useDelayedLoading(detailQuery.isLoading);
   // Watchdog so a stalled request can never leave the reader on an endless skeleton.
   const [loadTimedOut, setLoadTimedOut] = useState(false);
   useEffect(() => {
@@ -236,21 +266,7 @@ function LessonScreenContent({
   const [startedLocally, setStartedLocally] = useState(false);
   const [completedLocally, setCompletedLocally] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState<string | null>(null);
-  const [miniPlayer, setMiniPlayer] = useState<{
-    visible: boolean;
-    title: string;
-    positionSeconds: number;
-    isPlaying: boolean;
-  } | null>(null);
-
-  const handleMinimizeVideo = (state: { title: string; positionSeconds: number; isPlaying: boolean }) => {
-    setMiniPlayer({
-      visible: true,
-      title: state.title,
-      positionSeconds: state.positionSeconds,
-      isPlaying: state.isPlaying,
-    });
-  };
+  const { miniPlayer, handleMinimizeVideo, togglePlay: toggleMiniPlay, dismiss: dismissMini } = useVideoPlayer();
 
   const detail = lessonDetailOverride ?? detailQuery.data ?? null;
   useStudySessionTracker({ lessonId: lessonId ?? null, enabled: Boolean(accountId && detail) });
@@ -370,7 +386,7 @@ function LessonScreenContent({
     );
   }
 
-  if (!lessonDetailOverride && !detailQuery.data && (!courseId && !effectiveCourseId || detailQuery.isLoading)) {
+  if (!lessonDetailOverride && !detailQuery.data && (!courseId && !effectiveCourseId || showLessonSkeleton)) {
     if (loadTimedOut) {
       return (
         <Screen testID="lesson-load-timeout">
@@ -744,11 +760,9 @@ function LessonScreenContent({
         isPlaying={Boolean(miniPlayer?.isPlaying)}
         positionSeconds={miniPlayer?.positionSeconds ?? 0}
         bottomInset={footerBottomPad + footerButtonHeight + SPACING.lg}
-        onTogglePlay={() =>
-          setMiniPlayer((prev) => (prev ? { ...prev, isPlaying: !prev.isPlaying } : prev))
-        }
-        onExpand={() => setMiniPlayer(null)}
-        onDismiss={() => setMiniPlayer(null)}
+        onTogglePlay={toggleMiniPlay}
+        onExpand={dismissMini}
+        onDismiss={dismissMini}
       />
 
       <View

@@ -13,7 +13,7 @@ import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { persistThemePreference } from '@/providers/themePreferenceStorage';
 import { SPACING } from '@/design-system/tokens';
-import { Card, Divider, ErrorState, Header, ListRow, Screen, Segment, Skeleton, Switch, Text } from '@/design-system/primitives';
+import { Card, Divider, ErrorState, Header, ListRow, Screen, Segment, Switch, Text } from '@/design-system/primitives';
 import { SettingsIconBadge } from './SettingsIconBadge';
 
 export type PreferenceSection = 'appearance' | 'accessibility' | 'notifications' | 'learning';
@@ -74,20 +74,12 @@ export function PreferenceSectionScreen({
   return (
     <Screen scroll contentStyle={styles.container} testID={`settings-${section}-screen`}>
       <Header title={meta.title} subtitle={meta.description} showBack onBack={() => router.back()} />
-      {preferencesQuery.isLoading && !preferencesQuery.data ? (
-        <Card style={styles.card}>
-          <Skeleton height={44} />
-          <Skeleton height={44} />
-          <Skeleton height={44} />
-        </Card>
-      ) : preferencesQuery.isError ? (
+      {preferencesQuery.isError ? (
         <ErrorState
           message={preferencesQuery.error.safeMessage}
           onRetry={() => void preferencesQuery.refetch()}
         />
-      ) : !prefs ? (
-        <Skeleton height={160} />
-      ) : (
+      ) : prefs ? (
         <>
           {section === 'appearance' ? (
             <Card style={styles.card}>
@@ -290,7 +282,7 @@ export function PreferenceSectionScreen({
           ) : null}
           {message ? <Text variant="caption" tone="danger">{message}</Text> : null}
         </>
-      )}
+      ) : null}
     </Screen>
   );
 }

@@ -12,6 +12,7 @@ import { TR_STRINGS } from '@/localization';
 import { useTabBarInset } from '@/design-system/navigation';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import {
   Button,
   Card,
@@ -96,6 +97,7 @@ export function MyLearningScreen({
     segment === 'completed',
     canAccessPersonalData && learningEntries === undefined,
   );
+  const showMyLearningSkeleton = useDelayedLoading(coursesQuery.isLoading);
 
   const scopedEntries = useMemo(() => {
     if (!accountId) return [];
@@ -244,7 +246,7 @@ export function MyLearningScreen({
           }}
           testID="my-learning-offline-state"
         />
-      ) : learningEntries === undefined && coursesQuery.isLoading && scopedEntries.length === 0 && coursesQuery.data === undefined ? (
+      ) : learningEntries === undefined && showMyLearningSkeleton && scopedEntries.length === 0 && coursesQuery.data === undefined ? (
         <MyLearningSkeleton />
       ) : learningEntries === undefined && coursesQuery.error && scopedEntries.length === 0 && coursesQuery.data === undefined ? (
         <ErrorState

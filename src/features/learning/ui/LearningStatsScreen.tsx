@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
@@ -8,6 +8,7 @@ import { localeTag, useLanguage } from '@/localization/languageStore';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import { Badge, Card, ErrorState, Header, Progress, Screen, Text } from '@/design-system/primitives';
 import { StatisticsSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { getLearningStats, type LearningStats } from '../data/learningInsightsRepository';
 import { getStudyMinutesByDay, getStudyProgress, type StudyProgress } from '../data/studySessionRepository';
 
@@ -34,6 +35,7 @@ export function LearningStatsScreen() {
   const [loading, setLoading] = useState(Boolean(userId));
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const showStatsSkeleton = useDelayedLoading(loading);
 
   useEffect(() => {
     if (!userId) return;
@@ -60,7 +62,7 @@ export function LearningStatsScreen() {
     setReloadKey((k) => k + 1);
   };
 
-  const last7Days = Array.from({ length: 7 }, (_, offset) => {
+  const last7Days = useMemo(() => Array.from({ length: 7 }, (_, offset) => {
     const date = new Date();
     date.setDate(date.getDate() - (6 - offset));
     const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -69,14 +71,14 @@ export function LearningStatsScreen() {
       label: date.toLocaleDateString(localeTag(language), { weekday: 'short' }),
       minutes: minutesByDay[key] ?? 0,
     };
-  });
-  const last7Total = last7Days.reduce((sum, day) => sum + day.minutes, 0);
-  const last7Max = Math.max(1, ...last7Days.map((day) => day.minutes));
+  }), [minutesByDay, language]);
+  const last7Total = useMemo(() => last7Days.reduce((sum, day) => sum + day.minutes, 0), [last7Days]);
+  const last7Max = useMemo(() => Math.max(1, ...last7Days.map((day) => day.minutes)), [last7Days]);
 
   return (
     <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} contentStyle={styles.container} testID="learning-stats-screen">
       <Header title="Öğrenim İstatistikleri" centerTitle showBack onBack={() => router.back()} />
-      {!userId ? <ErrorState message="İstatistikler için oturum açın." /> : loading ? (
+      {!userId ? <ErrorState message="İstatistikler için oturum açın." /> : showStatsSkeleton ? (
         <StatisticsSkeleton />
       ) : error || !stats ? <ErrorState message={error ?? 'İstatistikler yüklenemedi.'} onRetry={handleRetry} /> : (
         <>

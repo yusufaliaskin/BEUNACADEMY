@@ -41,6 +41,7 @@ import {
   SORT_LABELS,
 } from './catalogUiHelpers';
 import { FilterBottomSheet, type CatalogFilterState } from './FilterBottomSheet';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 
 export interface CategoryDetailScreenProps {
   categoryId: string;
@@ -94,6 +95,7 @@ function RemoteCategoryDetailScreen({
     sort: filters.sort,
     limit: 12,
   });
+  const showCategorySkeleton = useDelayedLoading(coursesQuery.isLoading);
   const bookmarksQuery = useBookmarks(resolvedBookmarkRepo, accountId);
   const setBookmarkMutation = useSetBookmark(resolvedBookmarkRepo, accountId);
 
@@ -151,7 +153,7 @@ function RemoteCategoryDetailScreen({
   const showOfflineBanner =
     isOffline || Boolean(session?.isOfflineCached) || isOfflineError(coursesQuery.error);
 
-  const handleBookmarkPress = (course: CourseSummary) => {
+  const handleBookmarkPress = useCallback((course: CourseSummary) => {
     const existing = bookmarkLookup.get(course.id);
     setBookmarkMutation.mutate(
       {
@@ -167,7 +169,7 @@ function RemoteCategoryDetailScreen({
         },
       },
     );
-  };
+  }, [bookmarkLookup, setBookmarkMutation]);
 
   const renderHeader = () => (
     <View style={styles.headerBlock}>
@@ -248,13 +250,12 @@ function RemoteCategoryDetailScreen({
         </StaggeredListEntrance>
       );
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [numColumns, viewMode, bookmarkLookup, router],
+    [numColumns, viewMode, bookmarkLookup, router, handleBookmarkPress],
   );
 
   return (
     <Screen scroll={false} testID="category-detail-screen">
-      {coursesQuery.isLoading && displayedItems.length === 0 ? (
+      {showCategorySkeleton && displayedItems.length === 0 ? (
         <View style={styles.stateWrap}>
           {renderHeader()}
           <Skeleton height={100} radius={RADIUS.row} />
@@ -369,6 +370,7 @@ function LocalCategoryDetailScreen({ categoryId, repo }: { categoryId: string; r
     getNextPageParam: (page) => page.hasMore ? page.nextCursor : null,
   });
   const numColumns = viewMode === 'grid' ? columns : 1;
+  const showLocalCategorySkeleton = useDelayedLoading(courses.isLoading);
   const items = useMemo(() => courses.data?.pages.flatMap((page) => page.items) ?? [], [courses.data?.pages]);
   const gridData = useMemo(() => padGridItems(items, numColumns), [items, numColumns]);
   const category = categories.data?.find((item) => item.slug === categoryId);
@@ -445,7 +447,7 @@ function LocalCategoryDetailScreen({ categoryId, repo }: { categoryId: string; r
           </View>
         ) : null}
       </View>
-      {courses.isLoading && !courses.data ? (
+      {showLocalCategorySkeleton && !courses.data ? (
         <View style={styles.stateWrap}>
           <Skeleton height={100} radius={RADIUS.row} />
           <Skeleton height={100} radius={RADIUS.row} />
