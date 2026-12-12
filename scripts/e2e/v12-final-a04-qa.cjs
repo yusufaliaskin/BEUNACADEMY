@@ -139,7 +139,7 @@ async function testRoute(page, route, viewportName) {
       details.push('root-empty');
     }
     if (bodyText < 10 && !route.startsWith('/legal')) {
-      status = 'WARN';
+      if (status === 'PASS') status = 'WARN';
       details.push(`bodyText=${bodyText}`);
     }
 
@@ -165,6 +165,7 @@ async function testRoute(page, route, viewportName) {
 async function runAccessibilityAudit() {
   if (!AxeBuilder) {
     console.log('\naxe-core not available, skipping formal WCAG audit');
+    results.accessibility.push({ route: 'axe-core unavailable', status: 'FAIL' });
     return;
   }
 
@@ -202,7 +203,8 @@ async function runAccessibilityAudit() {
         totalViolations: totalCount,
         criticalSerious: criticalCount,
         passes: axeResults.passes?.length || 0,
-        status: criticalCount === 0 ? 'PASS' : 'FAIL',
+        violations: violations.map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.length })),
+        status: totalCount === 0 ? 'PASS' : 'FAIL',
       };
 
       results.accessibility.push(entry);
@@ -233,6 +235,11 @@ async function runAuthenticatedTests() {
   console.log('AUTHENTICATED FLOW TESTS');
   console.log('='.repeat(50));
 
+  if (process.env.QA_SKIP_AUTH === '1') {
+    console.log('  Authenticated tests skipped by QA_SKIP_AUTH');
+    return;
+  }
+
   const qaEnv = {};
   try {
     const envContent = require('fs').readFileSync(path.join(__dirname, '..', '..', '.env.qa.local'), 'utf-8');
@@ -244,7 +251,7 @@ async function runAuthenticatedTests() {
         qaEnv[trimmed.substring(0, eqIdx)] = trimmed.substring(eqIdx + 1).replace(/^["']|["']$/g, '');
       }
     }
-  } catch (e) {
+  } catch (_e) {
     console.log('  No .env.qa.local found, skipping authenticated tests');
     return;
   }
@@ -262,7 +269,7 @@ async function runAuthenticatedTests() {
   const page = await ctx.newPage();
 
   try {
-    console.log(`  Logging in as ${email}...`);
+    console.log('  Logging in with configured QA account...');
     await page.goto(`${ORIGIN}/login`, { waitUntil: 'networkidle', timeout: 60000 });
     await page.waitForTimeout(2000);
 
@@ -378,10 +385,12 @@ function printSummary() {
   console.log(`\n  TOTAL: ${totalPass}/${totalChecks} pass, ${totalWarn} warn, ${totalFail} fail`);
 
   const fs = require('fs');
-  const outDir = path.join(__dirname, '..', '..', 'artifacts', 'v12-final-a04');
+  const outDir = process.env.QA_OUTPUT_DIR
+    ? path.resolve(process.env.QA_OUTPUT_DIR)
+    : path.join(__dirname, '..', '..', 'artifacts', 'v12-final-a04');
   fs.mkdirSync(outDir, { recursive: true });
   const outFile = path.join(outDir, 'qa-results.json');
-  fs.writeFileSync(outFile, JSON.stringify(results, null, 2));
+  fs.writeFileSync(outFile, JSON.stringify(results, null, 2), process.env.QA_OUTPUT_DIR ? { flag: 'wx' } : undefined);
   console.log(`\n  Results saved to ${outFile}`);
 
   return { totalChecks, totalPass, totalWarn, totalFail };
