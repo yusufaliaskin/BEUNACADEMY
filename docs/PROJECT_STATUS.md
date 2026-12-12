@@ -21,11 +21,33 @@ Local focused media and invitation tests passed (15/15; 10/10 respectively), wit
 boundaries. Physical Android verification is NOT_RUN_DEVICE: `adb devices -l` returned no device,
 and the user cannot attach one now; no SDK emulator executable was found. The existing QA APK was
 archived and hash-verified (`93f2f6093bf1ca79bd8fdb6cb88e71d19dd23c169ee0046168691c2731cf1ddd`);
-the original remains in place. Current source has not yet produced a verified candidate APK.
+the original remains in place. The internal QA candidate was built and statically verified as recorded below.
 Production signing, hosted deployment, push and publication remain blocked or require approval.
 
 
 Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 8
+
+## 2026-12-12 QA candidate evidence
+
+- Source commit `61bbfe9e1a725e25581641e4ae9fa50fe1c3aa17`; tracked Android/app inputs match
+  that commit. The checkout also retains unrelated dirty docs, an E2E script, CLI state and
+  historical 0049/0052 edits; it was not clean. The candidate input/status manifest and build
+  log are in `artifacts/qa-candidate-20261212/`.
+- Offline `scripts/android/build-internal-qa.ps1` with isolated output paths: exit 0, 631.8 s.
+  Canonical verifier passed 14/14 and QA verifier passed. APK: `dev.beun.academy.qa`, label
+  `BEUN Academy`, version 0.1.2/code 8, min 24/target 36, arm64-v8a, non-debuggable,
+  Android debug certificate, v2 signature and embedded Hermes. Size 39,401,812 bytes; SHA-256
+  `97dac66f5e949361b6fd4846a904acc8ed043d675de641c4cc91d101f73afae4`. Desktop delivery
+  was hash-verified; the prior APK and an additional pre-swap copy remain archived.
+- Verification includes launcher, QA deep link isolation, widgets/shortcuts, manifest permission
+  checks and bundle credential-pattern checks. Those checks do not establish absence of every
+  possible secret. `verification/verification.json` and `qa/APK-QA.json` contain the check results.
+- Local TypeScript and ESLint exited 0; Jest 116 suites / 706 tests passed. Guest browser render
+  45/45 and guest axe 11/11 passed; evidence `artifacts/qa-a04-20261212-1935/qa-results.json`.
+  These checks do not prove authenticated or physical-device behavior.
+- The hosted rollout remains HELD; required hosted RPCs are absent. Production signing, real
+  push and physical-device acceptance remain blocked or require approval. This debug-signed APK
+  is for QA, not a production release.
 
 ## Gates
 

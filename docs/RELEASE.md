@@ -30,3 +30,10 @@ tag.
 The existing `0.1.2` internal artifact uses the `.qa` package and represents its recorded source
 checkpoint. The current source handoff keeps that artifact frozen. Production signing, push delivery,
 device QA and public release remain open gates. See `docs/PROJECT_STATUS.md`.
+
+## 2026-12-12 internal QA handoff
+
+A debug-signed, non-debuggable QA APK was built from source commit `61bbfe9` and verified
+locally; its QA identity and SHA-256 are recorded in `docs/PROJECT_STATUS.md`. The previous
+APK is preserved in the desktop APK directory. Hosted rollout is held and required endpoints
+are absent; no physical-device acceptance, production signing or publication has occurred.

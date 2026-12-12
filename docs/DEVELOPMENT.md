@@ -12,8 +12,8 @@ The QA build helper accepts optional `BEUN_RELEASE_OUTPUT_DIR` and
 requires fresh, non-overlapping output destinations before prebuild; retain a separate fresh
 `-OutputDirectory` for QA evidence. PowerShell and Node syntax checks, and relative, absolute and
 nested collision smoke checks, exited 0. The generated bundle cleanup paths must be rechecked under
-`android/app/build` immediately before a build. Run heavyweight gates serially; no build has been
-run for this checkpoint.
+`android/app/build` immediately before a build. Run heavyweight gates serially. The offline internal QA build exited 0 in 631.8 s;
+its log, timing, source manifest and sampled resources are in `artifacts/qa-candidate-20261212/`.
 
 
 ## Setup
