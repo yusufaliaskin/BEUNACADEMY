@@ -85,8 +85,12 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
   const [questionDirection, setQuestionDirection] = useState<1 | -1>(1);
   const [receipt, setReceipt] = useState<FinalAttemptReceiptDto | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [retryPending, setRetryPending] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [historyLoadingId, setHistoryLoadingId] = useState<string | null>(null);
+  // One client attempt id per final attempt: a retry after a mid-flight failure must resume
+  // the same server-side attempt instead of creating a second graded attempt.
+  const [clientAttemptId, setClientAttemptId] = useState(() => createUiOperationId('final-submit'));
   const mountedRef = useRef(true);
 
   useEffect(() => () => { mountedRef.current = false; }, []);
@@ -127,7 +131,6 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
   const submitMutation = useMutation({
     mutationFn: async (input: { answers: Record<string, QuizAnswerPayload> }) => {
       if (!repo || !detail) throw new Error('Final değerlendirmesi açılamadı.');
-      const operationId = createUiOperationId('final-submit');
       const requestHash = computeQuizRequestHash({
         quizId: detail.final.id,
         quizVersion: detail.final.version,
@@ -136,7 +139,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
       const result = await repo.submitFinalAttempt({
         finalId: detail.final.id,
         finalVersion: detail.final.version,
-        clientAttemptId: operationId,
+        clientAttemptId,
         requestHash,
         answers: input.answers,
       });
@@ -152,9 +155,14 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
       await queryClient.invalidateQueries({ queryKey: ['account', accountId, 'final-attempts'] });
       await queryClient.invalidateQueries({ queryKey: ['account', accountId, 'local'] });
     },
-    onError: (error: { safeMessage?: string }) => {
+    onError: (error: { safeMessage?: string; retryable?: boolean }) => {
       setConfirmOpen(false);
       setMessage(error.safeMessage ?? 'Final gönderilemedi. Yeniden deneyin.');
+      if (error.retryable) setRetryPending(true);
+      else {
+        setRetryPending(false);
+        setClientAttemptId(createUiOperationId('final-submit'));
+      }
     },
   });
 
@@ -169,6 +177,8 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
     }
     setReceipt(null);
     setMessage(null);
+    setRetryPending(false);
+    setClientAttemptId(createUiOperationId('final-submit'));
     setPhase('taking');
   }, [draftQuery.data]);
 
@@ -476,13 +486,13 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
                   {renderDynamicQuestion(
                     currentQuestion,
                     answer,
-                    (payload) => setAnswers((previous) => ({ ...previous, [currentQuestion.id]: payload })),
-                    () => setAnswers((previous) => {
+                    (payload) => { if (!retryPending) setAnswers((previous) => ({ ...previous, [currentQuestion.id]: payload })); },
+                    () => { if (!retryPending) setAnswers((previous) => {
                       const next = { ...previous };
                       delete next[currentQuestion.id];
                       return next;
-                    }),
-                    submitMutation.isPending,
+                    }); },
+                    submitMutation.isPending || retryPending,
                   )}
                 </Card>
               </Animated.View>
@@ -512,7 +522,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
                 variant="secondary"
                 size="md"
                 leadingIcon={isCompactPhone ? undefined : 'chevron-back'}
-                disabled={currentIndex === 0 || submitMutation.isPending}
+                disabled={currentIndex === 0 || submitMutation.isPending || retryPending}
                 onPress={() => {
                   setQuestionDirection(-1);
                   setCurrentIndex((index) => Math.max(0, index - 1));
@@ -525,7 +535,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
                   variant="primary"
                   size="md"
                   trailingIcon={isCompactPhone ? undefined : 'chevron-forward'}
-                  disabled={!answered || submitMutation.isPending}
+                  disabled={!answered || submitMutation.isPending || retryPending}
                   onPress={() => {
                     setQuestionDirection(1);
                     setCurrentIndex((index) => Math.min(questions.length - 1, index + 1));

@@ -63,9 +63,42 @@ interface CachedUpload {
 }
 
 const uploadCache = new Map<string, CachedUpload>();
+// Account-scoped TUS sessions and stable object names let a retried upload resume
+// from the server offset instead of starting over at byte 0.
+const tusUrlStorageByAccount = new Map<string, MemoryUrlStorage>();
+const uploadPathByKey = new Map<string, string>();
+const cacheIsolationScopes = new WeakSet<AccountScopeManager>();
 
 function fail(code: 'VALIDATION' | 'NETWORK' | 'UNKNOWN', message: string): AppError {
   return new AppError({ code, messageKey: 'media.uploadFailed', safeMessage: message, causeCode: code });
+}
+
+function authFail(code: 'AUTH_REQUIRED' | 'FORBIDDEN', message: string): AppError {
+  return new AppError({ code, messageKey: 'media.uploadAuthFailed', safeMessage: message, retryable: false, causeCode: code });
+}
+
+function getTusUrlStorage(accountId: string | null): MemoryUrlStorage {
+  const key = accountId ?? 'anonymous';
+  let storage = tusUrlStorageByAccount.get(key);
+  if (!storage) {
+    storage = new MemoryUrlStorage();
+    tusUrlStorageByAccount.set(key, storage);
+  }
+  return storage;
+}
+
+function getUploadPath(key: string, courseId: string, lessonId: string, video: PickedVideo): string {
+  const existing = uploadPathByKey.get(key);
+  if (existing) return existing;
+  const generated = courseVideoPath(courseId, lessonId, video.name, video.mimeType);
+  uploadPathByKey.set(key, generated);
+  return generated;
+}
+
+function ensureScopeCacheIsolation(scope: AccountScopeManager): void {
+  if (cacheIsolationScopes.has(scope)) return;
+  cacheIsolationScopes.add(scope);
+  scope.onTransition(() => clearUploadCache());
 }
 
 /**
@@ -248,6 +281,8 @@ function cacheUploadResult(key: string, result: UploadedVideo): void {
 
 export function clearUploadCache(): void {
   uploadCache.clear();
+  tusUrlStorageByAccount.clear();
+  uploadPathByKey.clear();
 }
 
 export function uploadCourseVideo(
@@ -290,10 +325,11 @@ export function uploadCourseVideo(
 
     const endpoint = getTusEndpoint();
     if (!endpoint) return err(fail('NETWORK', 'Sunucu yapılandırması eksik.'));
+    ensureScopeCacheIsolation(accountScope);
 
     let path: string;
     try {
-      path = courseVideoPath(input.courseId, input.lessonId, input.video.name, input.video.mimeType);
+      path = getUploadPath(cacheKey, input.courseId, input.lessonId, input.video);
     } catch {
       return err(fail('VALIDATION', 'Video yolu oluşturulamıyor.'));
     }
@@ -321,83 +357,169 @@ export function uploadCourseVideo(
     const invalidSize = validateVideo(input.video.mimeType, size);
     if (invalidSize) return err(invalidSize);
 
-    return new Promise<Result<UploadedVideo>>((resolve) => {
-      const urlStorage = new MemoryUrlStorage();
+    const urlStorage = getTusUrlStorage(accountScope.getAccountId());
 
-      tusUpload = new tus.Upload(fileInput as any, {
-        endpoint,
-        retryDelays: TUS_RETRY_DELAYS,
-        chunkSize: TUS_CHUNK_SIZE,
-        uploadDataDuringCreation: true,
-        removeFingerprintOnSuccess: true,
-        urlStorage,
-        metadata: {
-          bucketName: COURSE_MEDIA_BUCKET,
-          objectName: path,
-          contentType: input.video.mimeType,
-          cacheControl: '3600',
-        },
-        onBeforeRequest: (req) => {
-          return getTusAuthHeaders().then((headers) => {
-            for (const [key, value] of Object.entries(headers)) {
-              req.setHeader(key, value);
+    return new Promise<Result<UploadedVideo>>((resolve) => {
+      let settled = false;
+      let restarted = false;
+      let activeUploadUrl: string | null = null;
+
+      const finish = (result: Result<UploadedVideo>) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        resolve(result);
+      };
+      const onAbort = () => finish(cancelledUpload());
+      signal.addEventListener('abort', onAbort, { once: true });
+
+      const stopActiveUpload = () => {
+        try {
+          tusUpload?.abort();
+        } catch {
+          // Already stopped; nothing else to release.
+        }
+      };
+
+      const failAuth = (code: 'AUTH_REQUIRED' | 'FORBIDDEN', message: string) => {
+        if (settled) return;
+        finish(err(authFail(code, message)));
+        stopActiveUpload();
+      };
+
+      const statusOf = (error: unknown): number | null => {
+        const response = (error as { originalResponse?: { getStatus?: () => number } | null })?.originalResponse;
+        return typeof response?.getStatus === 'function' ? response.getStatus() : null;
+      };
+
+      const discardExpiredSession = async () => {
+        try {
+          const stored = await urlStorage.findAllUploads();
+          await Promise.all(stored
+            .filter((entry) => entry.uploadUrl === activeUploadUrl || entry.metadata?.objectName === path)
+            .map((entry) => urlStorage.removeUpload(entry.urlStorageKey)));
+        } catch {
+          // A missing stored upload is the desired post-condition of a clean restart.
+        }
+      };
+
+      const launch = () => {
+        const upload = new tus.Upload(fileInput as any, {
+          endpoint,
+          retryDelays: TUS_RETRY_DELAYS,
+          chunkSize: TUS_CHUNK_SIZE,
+          uploadDataDuringCreation: true,
+          removeFingerprintOnSuccess: true,
+          urlStorage,
+          metadata: {
+            bucketName: COURSE_MEDIA_BUCKET,
+            objectName: path,
+            contentType: input.video.mimeType,
+            cacheControl: '3600',
+          },
+          onBeforeRequest: (req) => {
+            return getTusAuthHeaders().then((headers) => {
+              for (const [key, value] of Object.entries(headers)) {
+                req.setHeader(key, value);
+              }
+            }).catch(() => {
+              failAuth('AUTH_REQUIRED', 'Oturum doğrulanamadı. Lütfen yeniden giriş yapın.');
+              throw new Error('upload_auth_unavailable');
+            });
+          },
+          onAfterResponse: (_req, res) => {
+            const status = typeof res?.getStatus === 'function' ? res.getStatus() : null;
+            if (status === 401) failAuth('AUTH_REQUIRED', 'Oturum süresi doldu. Lütfen yeniden giriş yapın.');
+            else if (status === 403) failAuth('FORBIDDEN', 'Bu videoyu yükleme yetkiniz yok.');
+          },
+          onShouldRetry: (error) => {
+            const status = statusOf(error);
+            return status !== 401 && status !== 403 && status !== 404 && status !== 410;
+          },
+          onUploadUrlAvailable: () => {
+            activeUploadUrl = upload.url ?? null;
+          },
+          onError: (error) => {
+            if (settled) return;
+            if (signal.aborted) {
+              finish(cancelledUpload());
+              return;
             }
-          }).catch(() => undefined);
-        },
-        onError: (error) => {
+            const status = statusOf(error);
+            if (status === 401 || status === 403) {
+              failAuth(
+                status === 403 ? 'FORBIDDEN' : 'AUTH_REQUIRED',
+                status === 403 ? 'Bu videoyu yükleme yetkiniz yok.' : 'Oturum doğrulanamadı. Lütfen yeniden giriş yapın.',
+              );
+              return;
+            }
+            if ((status === 404 || status === 410) && !restarted) {
+              restarted = true;
+              stopActiveUpload();
+              void discardExpiredSession().then(() => {
+                if (signal.aborted) {
+                  finish(cancelledUpload());
+                  return;
+                }
+                launch();
+              });
+              return;
+            }
+            recordNetworkFailure();
+            finish(err(fail('NETWORK', `Video yüklenemedi: ${error.message}`)));
+          },
+          onProgress: (bytesUploaded, bytesTotal) => {
+            reportProgress(bytesUploaded, bytesTotal);
+          },
+          onSuccess: () => {
+            if (signal.aborted) {
+              try {
+                void client.data.storage.from(COURSE_MEDIA_BUCKET).remove([path]);
+              } catch {
+                // Best effort cleanup
+              }
+              finish(cancelledUpload());
+              return;
+            }
+            onProgress(100);
+            const uploaded: UploadedVideo = {
+              storageUri: storageUriForPath(path),
+              path,
+              sizeBytes: size ?? 0,
+              mimeType: input.video.mimeType,
+            };
+            cacheUploadResult(cacheKey, uploaded);
+            uploadPathByKey.delete(cacheKey);
+            finish(ok(uploaded));
+          },
+        });
+        tusUpload = upload;
+
+        upload.findPreviousUploads().then((previousUploads) => {
+          if (settled) return;
           if (signal.aborted) {
-            resolve(cancelledUpload());
+            finish(cancelledUpload());
             return;
           }
-          recordNetworkFailure();
-          resolve(err(fail('NETWORK', `Video yüklenemedi: ${error.message}`)));
-        },
-        onProgress: (bytesUploaded, bytesTotal) => {
-          reportProgress(bytesUploaded, bytesTotal);
-        },
-        onSuccess: () => {
+          if (previousUploads.length > 0) {
+            upload.resumeFromPreviousUpload(previousUploads[0]!);
+          }
+          upload.start();
+        }).catch(() => {
+          if (settled) return;
           if (signal.aborted) {
-            try {
-              void client.data.storage.from(COURSE_MEDIA_BUCKET).remove([path]);
-            } catch {
-              // Best effort cleanup
-            }
-            resolve(cancelledUpload());
+            finish(cancelledUpload());
             return;
           }
-          onProgress(100);
-          const uploaded: UploadedVideo = {
-            storageUri: storageUriForPath(path),
-            path,
-            sizeBytes: size ?? 0,
-            mimeType: input.video.mimeType,
-          };
-          cacheUploadResult(cacheKey, uploaded);
-          resolve(ok(uploaded));
-        },
-      });
+          finish(err(fail('NETWORK', 'Yükleme başlatılamadı.')));
+        });
+      };
 
       if (signal.aborted) {
-        resolve(cancelledUpload());
+        finish(cancelledUpload());
         return;
       }
-
-      tusUpload.findPreviousUploads().then((previousUploads) => {
-        if (signal.aborted) {
-          resolve(cancelledUpload());
-          return;
-        }
-        if (previousUploads.length > 0) {
-          tusUpload!.resumeFromPreviousUpload(previousUploads[0]!);
-        }
-        tusUpload!.start();
-      }).catch(() => {
-        if (signal.aborted) {
-          resolve(cancelledUpload());
-          return;
-        }
-        resolve(err(fail('NETWORK', 'Yükleme başlatılamadı.')));
-      });
+      launch();
     });
   })().finally(() => accountSignal.removeEventListener('abort', cancel));
 

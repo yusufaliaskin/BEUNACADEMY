@@ -8,6 +8,33 @@ $ErrorActionPreference = 'Stop'
 $repositoryRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
 Push-Location -LiteralPath $repositoryRoot
 try {
+    # Fail before prebuild when a caller requests isolated evidence destinations that exist.
+    $isolatedOutputs = @($env:BEUN_RELEASE_OUTPUT_DIR, $env:BEUN_VERIFICATION_OUTPUT_DIR)
+    if ($env:BEUN_RELEASE_OUTPUT_DIR -or $env:BEUN_VERIFICATION_OUTPUT_DIR) {
+        $isolatedOutputs += $OutputDirectory
+    }
+    $resolvedOutputs = @()
+    foreach ($outputPath in $isolatedOutputs) {
+        if (!$outputPath) { continue }
+        $fullPath = if ([IO.Path]::IsPathRooted($outputPath)) {
+            [IO.Path]::GetFullPath($outputPath)
+        } else {
+            [IO.Path]::GetFullPath((Join-Path $repositoryRoot $outputPath))
+        }
+        if (Test-Path -LiteralPath $fullPath) {
+            throw "Isolated output directory already exists: $outputPath"
+        }
+        foreach ($other in $resolvedOutputs) {
+            $a = $fullPath.TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar)
+            $b = $other.TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar)
+            if ($a.Equals($b, [StringComparison]::OrdinalIgnoreCase) -or
+                $a.StartsWith($b + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) -or
+                $b.StartsWith($a + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+                throw 'Isolated output directories must not overlap.'
+            }
+        }
+        $resolvedOutputs += $fullPath
+    }
     $publicFile = Join-Path $repositoryRoot '.env.local'
     $publicValues = @{}
     if (Test-Path -LiteralPath $publicFile) {

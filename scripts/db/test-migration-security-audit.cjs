@@ -1,0 +1,435 @@
+#!/usr/bin/env node
+/*
+ * Fresh-install rehearsal for the pending hosted batch.
+ * Chain: shared web baseline -> mobile 0012-0035 -> hosted v13 stub ->
+ * v13f/v14/v14f (recorded hosted order) -> 0037-0053 -> v16.
+ * Asserts schema/RLS/privilege invariants and writes a JSON evidence report.
+ *
+ * Hosted-only web v13 DDL (course_likes, course_like_counts) is not present in
+ * either local repo; a minimal stub reproducing the recorded hosted surface is
+ * used so the recorded v14/v14f files can be replayed. The stub is test-only.
+ */
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { PGlite } = require('@electric-sql/pglite');
+
+const root = path.resolve(__dirname, '../..');
+const migrationDir = path.join(root, 'supabase', 'migrations');
+// Optional read-only directory containing the committed 0049/0052 files.
+const historicalDir = process.env.BEUN_HISTORICAL_MIGRATIONS;
+const sharedDir = process.env.BEUN_SHARED_MIGRATIONS || path.resolve(root, '../BEUN Academy Web/supabase/migrations');
+const outDir = path.join(root, 'artifacts', 'verification', 'hosted-migration-manifest');
+const reportFile = process.env.BEUN_AUDIT_REPORT || path.join(outDir, 'fresh-install-audit.json');
+const report = { generatedAt: new Date().toISOString(), checks: [], facts: {} };
+const results = [];
+
+function check(name, fn) {
+  return (async () => {
+    await fn();
+    results.push({ name, pass: true });
+    console.log('PASS', name);
+  })().catch((error) => {
+    results.push({ name, pass: false, error: error.message });
+    console.error('FAIL', name, '-', error.message);
+    throw error;
+  });
+}
+
+const sharedFiles = fs.readdirSync(sharedDir).filter((n) => /^\d{12}_.*\.sql$/.test(n)).sort();
+const ordered = [
+  /^00(?:1[2-9]|2\d|3[0-5])_.*\.sql$/,
+  /^00(?:3[7-9]|4\d|5\d)_.*\.sql$/,
+];
+const appFiles = fs.readdirSync(migrationDir).filter((n) => ordered.some((re) => re.test(n))).sort();
+const early = appFiles.filter((n) => /^00(?:1[2-9]|2\d|3[0-5])_/.test(n));
+const late = appFiles.filter((n) => /^00(?:3[7-9]|4\d|5\d)_/.test(n));
+const namedOrder = [
+  'v13f_course_catalog_like_count.sql',
+  'v14_secure_catalog_views.sql',
+  'v14_rate_limits.sql',
+  'v14f_rate_limit_atomicity.sql',
+  'v14f_advisor_like_totals.sql',
+  'v14f_advisor_anon_access.sql',
+  'v14f_advisor_rls_initplan.sql',
+  'v14f_advisor_policy_consolidation.sql',
+  'v14f_advisor_fk_indexes_and_prune.sql',
+  'v14f_advisor_anon_admin_and_support_cleanup.sql',
+];
+
+async function apply(db, files, dir) {
+  for (const file of files) {
+    try {
+      const historic = historicalDir && dir === migrationDir && /^00(?:49|52)_/.test(file);
+      await db.exec(fs.readFileSync(path.join(historic ? historicalDir : dir, file), 'utf8'));
+    } catch (error) {
+      throw new Error(file + ': ' + error.message, { cause: error });
+    }
+  }
+}
+
+async function asRole(db, role, callback, accountId) {
+  return db.transaction(async (tx) => {
+    await tx.exec(`SET LOCAL ROLE ${role}`);
+    await tx.query("select set_config('request.jwt.claim.role',$1,true)", [role]);
+    if (accountId) {
+      await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [accountId]);
+    }
+    return callback(tx);
+  });
+}
+
+async function main() {
+  const db = new PGlite();
+  try {
+    await db.exec(fs.readFileSync(path.join(root, 'supabase', 'tests', 'role-and-content-fixtures.sql'), 'utf8'));
+    await apply(db, sharedFiles.slice(0, 1), sharedDir);
+    await db.exec(`
+      INSERT INTO public.categories(id,slug,name) VALUES ('existing','existing','Existing catalogue');
+      INSERT INTO public.courses(id,slug,category_id,title,published)
+        SELECT id,id,'existing','Existing course',true
+        FROM unnest(ARRAY['course-beun-cybersec-101','course-beun-linux-101','course-beun-network-101']) AS courses(id);
+    `);
+    await apply(db, sharedFiles.slice(1), sharedDir);
+
+    const bootstrap = fs.readFileSync(path.join(migrationDir, '0004_rls_grants_views_and_triggers.sql'), 'utf8');
+    for (const name of ['is_content_manager', 'guard_profile_role']) {
+      const body = bootstrap.split('CREATE OR REPLACE FUNCTION public.' + name + '(')[1].split('$$;')[0];
+      await db.exec('CREATE OR REPLACE FUNCTION public.' + name + '(' + body + '$$;');
+    }
+    await db.exec(`CREATE TRIGGER trg_profiles_guard_role BEFORE INSERT OR UPDATE ON public.profiles
+      FOR EACH ROW EXECUTE FUNCTION public.guard_profile_role();`);
+    await apply(db, early, migrationDir);
+    for (const [prefix, table] of [['0001', 'user_preferences'], ['0002', 'user_levels']]) {
+      const file = fs.readdirSync(migrationDir).find((n) => n.startsWith(prefix + '_'));
+      const sql = fs.readFileSync(path.join(migrationDir, file), 'utf8');
+      const declaration = 'CREATE TABLE IF NOT EXISTS public.' + table + ' (';
+      await db.exec(declaration + sql.split(declaration)[1].split(';')[0] + ';');
+    }
+
+    // Test-only stand-in for the hosted-only web v13 migrations.
+    await db.exec(`
+      CREATE TABLE public.course_likes (
+        user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+        course_id text NOT NULL REFERENCES public.courses(id) ON DELETE CASCADE,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (user_id, course_id)
+      );
+      ALTER TABLE public.course_likes ENABLE ROW LEVEL SECURITY;
+      CREATE POLICY course_likes_self ON public.course_likes
+        FOR SELECT TO authenticated USING (user_id = auth.uid());
+      GRANT SELECT ON public.course_likes TO authenticated;
+      CREATE VIEW public.course_like_counts AS
+        SELECT course_id, count(*)::bigint AS like_count FROM public.course_likes GROUP BY course_id;
+      GRANT SELECT ON public.course_like_counts TO anon, authenticated;
+    `);
+    await apply(db, namedOrder, migrationDir);
+    await apply(db, late.filter((n) => !/^005[3456789]_/.test(n)), migrationDir);
+    await apply(db, ['v16_push_devices.sql'], migrationDir);
+    await apply(db, late.filter((n) => /^005[3456789]_/.test(n)), migrationDir);
+
+    // ------------------------------------------------------------------
+    // Facts
+    // ------------------------------------------------------------------
+    const tables = (await db.query(`select n.nspname as schema, c.relname as name, c.relrowsecurity as rls
+      from pg_class c join pg_namespace n on n.oid=c.relnamespace
+      where c.relkind in ('r','p') and n.nspname in ('public','app_private') order by 1,2`)).rows;
+    const routines = (await db.query(`select n.nspname as schema, p.proname as name,
+        pg_get_function_identity_arguments(p.oid) as args
+      from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+      where n.nspname in ('public','app_private') order by 1,2`)).rows;
+    const policies = (await db.query(`select schemaname, tablename, policyname, roles, cmd, qual, with_check
+      from pg_policies where schemaname in ('public','app_private','storage')`)).rows;
+    report.facts = {
+      tables: tables.length,
+      publicTables: tables.filter((t) => t.schema === 'public').length,
+      appPrivateTables: tables.filter((t) => t.schema === 'app_private').length,
+      routines: routines.length,
+      publicRoutines: routines.filter((r) => r.schema === 'public').length,
+      appPrivateRoutines: routines.filter((r) => r.schema === 'app_private').length,
+      policies: policies.length,
+    };
+
+    const bootstrapOnly = new Set(['user_preferences', 'user_levels']);
+    const policyExempt = new Set(['push_devices']);
+    const hostedArtifact = path.join(outDir, 'hosted-2026-12-12', '02-tables.json');
+    if (fs.existsSync(hostedArtifact)) {
+      const hostedPublic = JSON.parse(fs.readFileSync(hostedArtifact, 'utf8'))
+        .filter((t) => t.schema === 'public').map((t) => t.name).sort();
+      const localPublic = tables.filter((t) => t.schema === 'public').map((t) => t.name).sort();
+      report.facts.hostedPublicTables = hostedPublic.length;
+      report.facts.onlyInFreshInstall = localPublic.filter((n) => !hostedPublic.includes(n));
+      report.facts.onlyInHosted = hostedPublic.filter((n) => !localPublic.includes(n));
+    }
+
+    await check('every public table has RLS enabled', async () => {
+      const open = tables.filter((t) => t.schema === 'public' && !bootstrapOnly.has(t.name) && !t.rls);
+      assert.deepEqual(open.map((t) => t.name), [], 'tables without RLS');
+    });
+
+    await check('every public table has at least one policy', async () => {
+      const withPolicy = new Set(policies.filter((p) => p.schemaname === 'public').map((p) => p.tablename));
+      const gaps = tables.filter((t) => t.schema === 'public' && !bootstrapOnly.has(t.name) && !policyExempt.has(t.name) && !withPolicy.has(t.name)).map((t) => t.name);
+      assert.deepEqual(gaps, [], 'public tables without policies');
+    });
+
+    await check('anon can only SELECT published catalog surface', async () => {
+      const rows = (await db.query(`select c.relname as name,
+          has_table_privilege('anon', c.oid, 'SELECT') as s,
+          has_table_privilege('anon', c.oid, 'INSERT') as i,
+          has_table_privilege('anon', c.oid, 'UPDATE') as u,
+          has_table_privilege('anon', c.oid, 'DELETE') as d
+        from pg_class c join pg_namespace n on n.oid=c.relnamespace
+        where n.nspname='public' and c.relkind in ('r','v','m')`)).rows;
+      assert.deepEqual(rows.filter((r) => r.i || r.u || r.d).map((r) => r.name), [], 'anon writes');
+      const selectable = rows.filter((r) => r.s).map((r) => r.name).sort();
+      const expected = ['announcements', 'categories', 'course_like_counts', 'course_modules', 'courses',
+        'legal_documents', 'lesson_assets', 'lesson_blocks', 'lessons', 'notifications', 'quizzes',
+        'v_course_catalog'].sort();
+      assert.deepEqual(selectable, expected, 'anon read surface');
+    });
+
+    await check('anon executes no public SECURITY DEFINER function except the catalog view dependency', async () => {
+      const rows = (await db.query(`select p.proname as name, has_function_privilege('anon', p.oid, 'EXECUTE') as exec
+        from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+        where n.nspname='public' and p.prosecdef`)).rows;
+      const anon = rows.filter((r) => r.exec).map((r) => r.name).sort();
+      assert.deepEqual(anon, [], 'anon executable definer functions');
+      const appPriv = (await db.query(`select p.proname as name, has_function_privilege('anon', p.oid, 'EXECUTE') as exec,
+          has_function_privilege('authenticated', p.oid, 'EXECUTE') as auth
+        from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='app_private'`)).rows;
+      assert.equal(appPriv.find((r) => r.name === 'course_enrollment_count').exec, true, 'anon view dependency');
+      const rate = appPriv.filter((r) => r.name !== 'course_enrollment_count');
+      assert.deepEqual(rate.filter((r) => r.exec || r.auth).map((r) => r.name), [], 'app_private client exec');
+      assert.equal((await db.query("select has_schema_privilege('anon','app_private','USAGE') as u")).rows[0].u, true,
+        'app_private USAGE needed by security_invoker view');
+      assert.equal((await db.query("select has_schema_privilege('authenticated','app_private','USAGE') as u")).rows[0].u, true,
+        'authenticated invoker view also requires app_private USAGE');
+    });
+
+    await check('authenticated keeps RLS helper and studio RPC execute', async () => {
+      const names = ['is_admin', 'is_admin_uuid', 'is_content_manager', 'can_edit_course', 'can_edit_lesson',
+        'can_access_course_media', 'can_upload_course_cover', 'api_save_lesson_blocks',
+        'api_get_or_create_course_revision_draft', 'api_publish_course_revision', 'api_start_lesson',
+        'register_push_device', 'tr_normalize_text', 'tr_sort_key'];
+      const rows = (await db.query(`select p.proname as name, bool_or(has_function_privilege('authenticated', p.oid, 'EXECUTE')) as exec
+        from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+        where n.nspname='public' and p.proname = any($1::text[]) group by 1`, [names])).rows;
+      const granted = new Set(rows.filter((r) => r.exec).map((r) => r.name));
+      assert.deepEqual(names.filter((n) => !granted.has(n)), [], 'authenticated missing grants');
+    });
+
+    await check('internal trigger/snapshot helpers are executable by no client role', async () => {
+      const names = ['guard_course_publish', 'guard_curriculum_edit', 'guard_profile_role',
+        'capture_course_review_snapshot', 'course_revision_snapshot_final_content',
+        'api_score_question', 'api_empty_answer'];
+      const rows = (await db.query(`select p.proname as name,
+          bool_or(has_function_privilege('anon', p.oid, 'EXECUTE')) as a,
+          bool_or(has_function_privilege('authenticated', p.oid, 'EXECUTE')) as u
+        from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+        where n.nspname='public' and p.proname = any($1::text[]) group by 1`, [names])).rows;
+      assert.deepEqual(rows.filter((r) => r.a || r.u).map((r) => r.name), [], 'client-executable internals');
+    });
+
+    await check('no PUBLIC-role policy resolves a definer helper', async () => {
+      const roleText = (roles) => (Array.isArray(roles) ? roles.join(',') : String(roles).replace(/[{}]/g, ''));
+      const bad = policies.filter((p) => roleText(p.roles) === 'public' &&
+        /is_admin|can_edit_|is_content_manager|is_course_/.test((p.qual || '') + ' ' + (p.with_check || '')));
+      assert.deepEqual(bad.map((p) => p.schemaname + '.' + p.tablename + '.' + p.policyname), []);
+    });
+
+    await check('final assessment answer keys are RLS-gated and not client-readable', async () => {
+      const t = tables.find((x) => x.name === 'final_answer_options');
+      assert.equal(t.rls, true);
+      const priv = (await db.query(`select has_table_privilege('anon','public.final_answer_options','SELECT') as anon_sel,
+          has_table_privilege('authenticated','public.answer_options','SELECT') as answer_table`)).rows[0];
+      assert.equal(priv.anon_sel, false);
+      assert.equal(priv.answer_table, false, 'answer_options table SELECT must stay revoked');
+      const student = '00000000-0000-4000-8000-000000000010';
+      await db.query("insert into auth.users(id,email,email_confirmed_at) values ($1,'student@example.test',now())", [student]);
+      await db.query("update public.profiles set role='user' where id=$1", [student]);
+      const visible = await asRole(db, 'authenticated', (tx) => tx.query(
+        'select count(*)::int as n from public.final_answer_options'), student);
+      assert.equal(visible.rows[0].n, 0, 'learner must see no final answer options');
+    });
+
+    await check('push device registry is server-only', async () => {
+      const t = tables.find((x) => x.name === 'push_devices');
+      assert.ok(t && t.rls);
+      const priv = (await db.query(`select has_table_privilege('anon','public.push_devices','SELECT') as a,
+          has_table_privilege('authenticated','public.push_devices','SELECT') as u`)).rows[0];
+      assert.deepEqual(priv, { a: false, u: false });
+      const fn = (await db.query(`select has_function_privilege('anon','public.register_push_device(text,text,text,text,text)','EXECUTE') as a,
+          has_function_privilege('authenticated','public.register_push_device(text,text,text,text,text)','EXECUTE') as u`)).rows[0];
+      assert.deepEqual(fn, { a: false, u: true });
+    });
+
+    await check('storage buckets and avatar policies match hosted parity', async () => {
+      const expected = {
+        'course-covers': [true, 2097152],
+        'lesson-images': [true, 2097152],
+        'avatars': [true, 2097152],
+        'brand-assets': [true, 1048576],
+        'course-media': [false, 52428800],
+      };
+      const rows = (await db.query(
+        "select id, public, file_size_limit from storage.buckets where id = any($1::text[])",
+        [Object.keys(expected)])).rows;
+      assert.equal(rows.length, 5, 'all five hosted buckets defined');
+      for (const row of rows) {
+        assert.deepEqual([row.public, Number(row.file_size_limit)], expected[row.id], row.id);
+      }
+      assert.equal((await db.query(
+        "select count(*)::int as n from storage.buckets where id in ('user-avatars','lesson-media')")).rows[0].n, 0,
+        'legacy aliases are not created on the approved chain');
+      const names = (await db.query(
+        "select policyname from pg_policies where schemaname='storage' and tablename='objects'")).rows.map((r) => r.policyname);
+      for (const policy of ['beun_public_read_covers', 'beun_avatars_owner_insert',
+        'beun_avatars_owner_update', 'beun_avatars_owner_delete']) {
+        assert.ok(names.includes(policy), 'missing storage policy ' + policy);
+      }
+    });
+
+    await check('invitation claim survives unknown outcome and only matching release permits retry', async () => {
+      const admin = '00000000-0000-4000-8000-000000000012';
+      const invited = '00000000-0000-4000-8000-000000000013';
+      await db.query("insert into auth.users(id,email,email_confirmed_at) values ($1,'invite-admin@example.test',now())", [admin]);
+      await db.query("update public.profiles set role='admin' where id=$1", [admin]);
+      const invite = (await db.query(
+        `insert into public.instructor_invitations (email, first_name, last_name, invited_by, delivery_id, delivery_requested_at)
+         values ('invitee@example.test','Inv','Itee',$1,gen_random_uuid(),now() - interval '1 day') returning id, delivery_id`, [admin])).rows[0];
+      const begin = () => asRole(db, 'authenticated', (tx) => tx.query(
+        'select public.admin_begin_instructor_invitation_delivery($1) as dto', [invite.id]), admin);
+      const release = (id) => asRole(db, 'service_role', (tx) => tx.query(
+        'select public.release_instructor_invitation_delivery($1,$2,$3) as dto', [invite.id,id,admin]));
+      assert.equal((await begin()).rows[0].dto.error, 'invite_delivery_unconfirmed');
+      assert.equal((await release('00000000-0000-4000-8000-000000000099')).rows[0].dto.reason, 'claim_mismatch');
+      assert.equal((await begin()).rows[0].dto.error, 'invite_delivery_unconfirmed');
+      assert.equal((await release(invite.delivery_id)).rows[0].dto.released, true);
+      const claim = (await begin()).rows[0].dto.deliveryId;
+      assert.equal(typeof claim, 'string');
+      assert.equal((await release(invite.delivery_id)).rows[0].dto.reason, 'claim_mismatch');
+      await db.query("insert into auth.users(id,email,invited_at) values ($1,'invitee@example.test',now())", [invited]);
+      assert.equal((await asRole(db, 'service_role', (tx) => tx.query(
+        'select public.finish_instructor_invitation_delivery($1,$2,$3,$4) as ok', [invite.id,claim,invited,admin]))).rows[0].ok, true);
+      assert.equal((await begin()).rows[0].dto.error, 'invitation_already_delivered');
+    });
+
+    await check('support submission is idempotent on a stable request key', async () => {
+      const requester = '00000000-0000-4000-8000-000000000011';
+      const key = 'support-request-key-0001';
+      const base = ['technical', 'Sign-in loop', 'The app returns to the sign-in screen after a correct password.'];
+      await db.query("insert into auth.users(id,email,email_confirmed_at) values ($1,'support@example.test',now())", [requester]);
+      const submit = (payload) => asRole(db, 'authenticated', (tx) => tx.query(
+        'select public.api_submit_support_request($1,$2,$3,$4) as dto',
+        [key, ...payload]), requester);
+
+      const first = (await submit(base)).rows[0].dto;
+      const second = (await submit(base)).rows[0].dto;
+      assert.equal(second.id, first.id, 'same key + same payload must return the same row');
+      assert.equal(first.duplicate, false);
+      assert.equal(second.duplicate, true);
+
+      await assert.rejects(
+        submit(['account', 'Sign-in loop', 'The app returns to the sign-in screen after a correct password.']),
+        (error) => error.code === '22023' && /SUPPORT_REQUEST_KEY_CONFLICT/.test(error.message),
+      );
+      assert.equal((await db.query(
+        'select count(*)::int as n from public.support_requests where user_id=$1 and request_key=$2',
+        [requester, key])).rows[0].n, 1, 'mismatched retry must not insert');
+
+      // Unique-index backstop for genuinely concurrent transactions.
+      await assert.rejects(asRole(db, 'authenticated', (tx) => tx.query(
+        `insert into public.support_requests (user_id, category, subject, description, request_key)
+         values ($1,'technical','Sign-in loop','The app returns to the sign-in screen after a correct password.',$2)`,
+        [requester, key]), requester), { code: '23505' });
+
+      // Legacy rows keep a nullable key; two NULL keys do not collide.
+      await asRole(db, 'authenticated', (tx) => tx.query(
+        `insert into public.support_requests (user_id, category, subject, description)
+         values ($1,'other','Legacy one','Legacy row without an idempotency key.')`, [requester]), requester);
+      await asRole(db, 'authenticated', (tx) => tx.query(
+        `insert into public.support_requests (user_id, category, subject, description)
+         values ($1,'other','Legacy two','Second legacy row without a request key.')`, [requester]), requester);
+      assert.equal((await db.query(
+        "select count(*)::int as n from public.support_requests where user_id=$1 and request_key is null",
+        [requester])).rows[0].n, 2);
+    });
+
+    await check('idempotency uniques exist for enrollment, attempts, receipts, reads, likes', async () => {
+      const rows = (await db.query(`select c.relname as tbl, pg_get_indexdef(i.indexrelid) as def
+        from pg_index i join pg_class c on c.oid=i.indrelid
+        join pg_namespace n on n.oid=c.relnamespace
+        where i.indisunique and n.nspname='public'`)).rows;
+      const flat = rows.map((r) => r.tbl + ' ' + r.def).join('\n');
+      for (const fragment of ['enrollments USING btree (profile_id, course_id)', 'quiz_attempts USING btree (profile_id, client_attempt_id)',
+        'final_attempts USING btree (profile_id, client_attempt_id)', 'practice_attempts USING btree (profile_id, client_attempt_id)',
+        'quiz_receipts USING btree (attempt_id)', 'notification_reads USING btree (profile_id, notification_id)',
+        'course_likes USING btree (user_id, course_id)', 'study_sessions USING btree (profile_id, operation_id)']) {
+        assert.ok(flat.includes(fragment), 'missing ' + fragment);
+      }
+    });
+
+    await check('security_invoker catalog views work for anon after privilege hardening', async () => {
+      const v = (await db.query(`select relname, array_to_string(reloptions, ',') as opts from pg_class
+        where relname in ('v_course_catalog','course_like_counts')`)).rows;
+      assert.equal(v.length, 2);
+      for (const row of v) assert.ok(row.opts.includes('security_invoker=true'), row.relname);
+      const n = await asRole(db, 'anon', (tx) => tx.query('select count(*)::int as n from public.v_course_catalog'));
+      assert.ok(n.rows[0].n >= 1, 'anon must read published catalog');
+      const likes = await asRole(db, 'anon', (tx) => tx.query('select count(*)::int as n from public.course_like_counts'));
+      assert.equal(likes.rows[0].n, 0);
+    });
+
+    await check('foreign keys are covered by an index', async () => {
+      const rows = (await db.query(`select con.conname, c.relname as tbl, con.conkey::int[] as cols,
+          exists (select 1 from pg_index i where i.indrelid=con.conrelid and i.indisvalid
+            and i.indkey::int[] @> con.conkey::int[]) as indexed
+        from pg_constraint con join pg_class c on c.oid=con.conrelid
+        join pg_namespace n on n.oid=c.relnamespace
+        where con.contype='f' and n.nspname='public'`)).rows;
+      const missing = rows.filter((r) => !r.indexed).map((r) => r.tbl + '.' + r.conname);
+      report.facts.unindexedForeignKeys = missing;
+      assert.deepEqual(missing, [], 'unindexed foreign keys');
+    });
+
+    await check('score range checks and ordering uniqueness exist', async () => {
+      const checks = (await db.query(`select c.relname as tbl, pg_get_constraintdef(con.oid) as def
+        from pg_constraint con join pg_class c on c.oid=con.conrelid
+        join pg_namespace n on n.oid=c.relnamespace
+        where con.contype='c' and n.nspname='public'
+          and c.relname = any($1::text[])`,
+        [['quiz_attempts', 'final_attempts', 'questions']])).rows;
+      for (const table of ['quiz_attempts', 'final_attempts', 'questions']) {
+        assert.ok(checks.some((r) => r.tbl === table), 'missing check constraint on ' + table);
+      }
+      assert.ok(checks.some((r) => /percent/i.test(r.def)), 'missing percent range check');
+      const uniques = (await db.query(`select pg_get_indexdef(i.indexrelid) as def from pg_index i
+        where i.indisunique`)).rows.map((r) => r.def).join('\n');
+      for (const fragment of ['course_modules USING btree (course_id, "position")',
+        'lessons USING btree (module_id, "position")',
+        'lesson_blocks USING btree (lesson_id, "position")']) {
+        assert.ok(uniques.includes(fragment) || uniques.includes(fragment.replaceAll('"', '')), 'missing ordering uniqueness: ' + fragment);
+      }
+      report.facts.checkConstraintSample = checks.slice(0, 40);
+    });
+
+    report.checks = results;
+    report.status = results.every((r) => r.pass) ? 'PASS' : 'FAIL';
+    fs.mkdirSync(path.dirname(reportFile), { recursive: true });
+    fs.writeFileSync(reportFile, JSON.stringify(report, null, 2));
+    console.log('\n' + report.status + ' — ' + results.length + ' checks');
+  } finally {
+    await db.close();
+  }
+}
+
+main().catch((error) => {
+  report.checks = results;
+  report.status = 'FAIL';
+  fs.mkdirSync(path.dirname(reportFile), { recursive: true });
+  fs.writeFileSync(reportFile, JSON.stringify(report, null, 2));
+  console.error(error);
+  process.exit(1);
+});

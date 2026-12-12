@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   Badge, Button, Card, Chip, EmptyState, ErrorState, Header, SafeKeyboardContainer, Screen, Skeleton, Text, TextField,
 } from '@/design-system/primitives';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
+import { isAppError } from '@/contracts/errors';
+import { createUiOperationId } from '@/features/discovery/ui/catalogUiHelpers';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
@@ -44,6 +46,11 @@ export function SupportScreen() {
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
   const [sending, setSending] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const submitLock = useRef(false);
+  // One request key per distinct submission; retries of the same payload reuse it so the
+  // server can deduplicate, and any edit starts a new submission attempt.
+  const [submitRequestKey, setSubmitRequestKey] = useState<string | null>(null);
   const showSkeleton = useDelayedLoading(loading);
 
   const load = useCallback(async () => {
@@ -86,19 +93,39 @@ export function SupportScreen() {
   );
 
   const submit = async () => {
-    if (!userId || !canSubmit) return;
+    if (!userId || !canSubmit || submitLock.current) return;
+    submitLock.current = true;
+    const requestKey = submitRequestKey ?? createUiOperationId('support-request');
+    if (!submitRequestKey) setSubmitRequestKey(requestKey);
     setSending(true);
-    setError(null);
+    setSubmitError(null);
     try {
-      await createSupportRequest(userId, { category, subject, description });
+      await createSupportRequest(userId, { category, subject, description }, requestKey);
+      setSubmitRequestKey(null);
       setSubject('');
       setDescription('');
       await load();
-    } catch {
-      setError('Talep gönderilemedi. Lütfen tekrar deneyin.');
+    } catch (error) {
+      setSubmitError(
+        isAppError(error) ? error.safeMessage : 'Talep gönderilemedi. Lütfen tekrar deneyin.',
+      );
     } finally {
+      submitLock.current = false;
       setSending(false);
     }
+  };
+
+  const editCategory = (next: SupportCategory) => {
+    setCategory(next);
+    setSubmitRequestKey(null);
+  };
+  const editSubject = (next: string) => {
+    setSubject(next);
+    setSubmitRequestKey(null);
+  };
+  const editDescription = (next: string) => {
+    setDescription(next);
+    setSubmitRequestKey(null);
   };
 
   return (
@@ -116,7 +143,7 @@ export function SupportScreen() {
                     key={item.value}
                     label={item.label}
                     selected={category === item.value}
-                    onPress={() => setCategory(item.value)}
+                    onPress={() => editCategory(item.value)}
                   />
                 ))}
               </View>
@@ -124,7 +151,7 @@ export function SupportScreen() {
                 label="Konu"
                 placeholder="Kısa ve açıklayıcı başlık"
                 value={subject}
-                onChangeText={setSubject}
+                onChangeText={editSubject}
                 maxLength={160}
                 reserveMessageSpace
               />
@@ -132,7 +159,7 @@ export function SupportScreen() {
                 label="Açıklama"
                 placeholder="Karşılaştığınız durumu en az 10 karakterle açıklayın"
                 value={description}
-                onChangeText={setDescription}
+                onChangeText={editDescription}
                 multiline
                 numberOfLines={4}
                 textAlignVertical="top"
@@ -140,7 +167,11 @@ export function SupportScreen() {
                 maxLength={4000}
                 reserveMessageSpace
               />
-              {error ? <Text variant="caption" tone="danger" accessibilityRole="alert">{error}</Text> : null}
+              {submitError ? (
+                <Text variant="caption" tone="danger" accessibilityRole="alert" testID="support-submit-error">
+                  {submitError}
+                </Text>
+              ) : null}
               <Button
                 label="Talebi Gönder"
                 variant="primary"
@@ -149,6 +180,7 @@ export function SupportScreen() {
                 loading={sending}
                 disabled={!canSubmit}
                 onPress={() => void submit()}
+                testID="support-submit"
               />
             </Card>
             <Text variant="sectionTitle">Taleplerim</Text>

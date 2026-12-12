@@ -1,5 +1,30 @@
 # Project Status
 
+## 2026-12-12 working checkpoint (in progress)
+
+This checkpoint supersedes historical gate and artifact claims below where they differ. HEAD is
+`d9fc839`; the working tree contains preserved user changes. Final acceptance remains open.
+Hosted Supabase was inspected read-only (CLI 3.6.0, `supabase db query --remote --read-only`,
+exit 0): ledger 30, latest `20261206132044`; 0035/0049/0052 have no ledger entries. Catalog:
+55 public tables, 89 public functions (47 `api_*`), 156 public policies, zero public tables with
+RLS disabled. Several required learning, support, invitation and push RPCs are absent. Partial
+0035 comparison matched 28 function bodies, 38 policy name/command/role tuples, five validated
+constraints and seven indexes; full equivalence is unverified. No hosted writes occurred.
+
+Hosted rollout remains HELD: complete 0035 reconciliation, migration ordering/version mapping,
+verified backup and restore, fresh/upgrade/atomic rehearsal and explicit approval are required.
+Candidate order is 0037–0052, `v16_push_devices`, 0053–0059; 0052/0053/0059 need an atomic
+plan. The schema dump dry run exited 0, but the actual schema-only attempt exited 1 because Docker
+was missing. No verified backup exists; Auth config, Storage bytes and restore are unverified.
+
+Local focused media and invitation tests passed (15/15; 10/10 respectively), with mocked service
+boundaries. Physical Android verification is NOT_RUN_DEVICE: `adb devices -l` returned no device,
+and the user cannot attach one now; no SDK emulator executable was found. The existing QA APK was
+archived and hash-verified (`93f2f6093bf1ca79bd8fdb6cb88e71d19dd23c169ee0046168691c2731cf1ddd`);
+the original remains in place. Current source has not yet produced a verified candidate APK.
+Production signing, hosted deployment, push and publication remain blocked or require approval.
+
+
 Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 8
 
 ## Gates

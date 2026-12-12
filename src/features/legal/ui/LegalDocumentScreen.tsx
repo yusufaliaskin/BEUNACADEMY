@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SPACING } from '@/design-system/tokens';
 import { Card, EmptyState, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { listPublishedLegalDocuments, type LegalDocument } from '../data/legalRepository';
 
 export function LegalDocumentScreen() {
@@ -16,6 +17,13 @@ export function LegalDocumentScreen() {
   const [error, setError] = useState<string | null>(null);
   const [noPublishedDocuments, setNoPublishedDocuments] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [reloadToken, setReloadToken] = useState(0);
+  const showSkeleton = useDelayedLoading(loading);
+  const reload = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    setReloadToken((token) => token + 1);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -26,16 +34,16 @@ export function LegalDocumentScreen() {
         const found = docs.find((item) => item.id === id) ?? null;
         setDoc(found);
       })
-      .catch(() => setError('Belge yüklenemedi.'))
+      .catch(() => { if (active) setError('Belge yüklenemedi.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [id]);
+  }, [id, reloadToken]);
 
   return (
     <Screen scroll contentStyle={styles.container}>
       <Header title={doc?.title ?? 'Yasal Belge'} showBack onBack={goBack} />
-      {loading ? <Card style={styles.card}><Skeleton height={180} /></Card> : error ? (
-        <View style={styles.centered}><ErrorState message={error} onRetry={goBack} /></View>
+      {showSkeleton ? <Card style={styles.card}><Skeleton height={180} testID="legal-loading-skeleton" /></Card> : error ? (
+        <View style={styles.centered}><ErrorState message={error} onRetry={reload} /></View>
       ) : noPublishedDocuments ? (
         <View style={styles.centered}>
           <EmptyState

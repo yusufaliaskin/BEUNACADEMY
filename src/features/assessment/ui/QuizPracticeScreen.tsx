@@ -57,6 +57,7 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
   const [index, setIndex] = useState(0);
   const [questionDirection, setQuestionDirection] = useState<1 | -1>(1);
   const [submitting, setSubmitting] = useState(false);
+  const [retryPending, setRetryPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [result, setResult] = useState<{
     outcomes: readonly { questionId: string; correct: boolean; pointsAwarded: number; maxPoints: number; explanation: string | null }[];
@@ -65,6 +66,10 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
     maxScore: number;
   } | null>(null);
   const submitLock = useRef(false);
+  // One client attempt id per practice session: a retry after a mid-flight failure must
+  // resume the same server-side practice attempt instead of starting a second one.
+  const [clientAttemptId, setClientAttemptId] = useState(() => createUiOperationId('quiz-practice'));
+  const lockedSubmission = useRef<{ answers: Record<string, QuizAnswerPayload>; requestHash: string } | null>(null);
 
   const receiptQuery = useQuery({
     queryKey: ['account', accountId ?? 'anonymous', 'quiz-practice', 'receipt', attemptId],
@@ -253,17 +258,26 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
     setMessage(null);
     try {
       const questionIds = practiceQuestions.map((entry) => entry.id);
-      const requestHash = computeQuizRequestHash({ quizId, quizVersion: quizQuery.data!.quiz.version, answers });
+      const submission = lockedSubmission.current ?? {
+        answers,
+        requestHash: computeQuizRequestHash({ quizId, quizVersion: quizQuery.data!.quiz.version, answers }),
+      };
+      lockedSubmission.current = submission;
       const response = await repo.submitPracticeAttempt({
         quizId,
-        clientAttemptId: createUiOperationId('quiz-practice'),
+        clientAttemptId,
         quizVersion: quizQuery.data!.quiz.version,
-        requestHash,
-        answers,
+        requestHash: submission.requestHash,
+        answers: submission.answers,
         questionIds,
       });
       if (!response.ok) {
         setMessage(response.error.safeMessage);
+        if (response.error.retryable) setRetryPending(true);
+        else {
+          lockedSubmission.current = null;
+          setClientAttemptId(createUiOperationId('quiz-practice'));
+        }
         return;
       }
       setResult({
@@ -320,13 +334,13 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
               {renderDynamicQuestion(
                 question,
                 currentAnswer,
-                (payload) => setAnswers((previous) => ({ ...previous, [question.id]: payload })),
-                () => setAnswers((previous) => {
+                (payload) => { if (!retryPending) setAnswers((previous) => ({ ...previous, [question.id]: payload })); },
+                () => { if (!retryPending) setAnswers((previous) => {
                   const next = { ...previous };
                   delete next[question.id];
                   return next;
-                }),
-                submitting,
+                }); },
+                submitting || retryPending,
               )}
             </Animated.View>
             {!currentValidation.ok && currentAnswer !== undefined ? (
@@ -358,7 +372,7 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
               variant="secondary"
               size="md"
               leadingIcon={isCompactPhone ? undefined : 'chevron-back'}
-              disabled={safeIndex === 0 || submitting}
+              disabled={safeIndex === 0 || submitting || retryPending}
               onPress={() => {
                 setQuestionDirection(-1);
                 setIndex((value) => Math.max(0, value - 1));
@@ -370,6 +384,7 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
                 size="md"
                 trailingIcon={isCompactPhone ? undefined : 'chevron-forward'}
                 style={styles.flex1}
+                disabled={retryPending}
                 onPress={() => {
                   setQuestionDirection(1);
                   setIndex((value) => Math.min(practiceQuestions.length - 1, value + 1));

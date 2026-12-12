@@ -90,7 +90,8 @@ try {
     $archive.Dispose()
 }
 
-$output = New-Item -ItemType Directory -Force -Path (Join-Path $repositoryRoot $OutputDirectory)
+$outputPath = if ([IO.Path]::IsPathRooted($OutputDirectory)) { $OutputDirectory } else { Join-Path $repositoryRoot $OutputDirectory }
+$output = New-Item -ItemType Directory -Force -Path $outputPath
 $apkName = 'BEUN-Academy-QA.apk'
 $destination = Join-Path $output.FullName $apkName
 Copy-Item -LiteralPath $apk -Destination $destination -Force

@@ -1,10 +1,11 @@
 import {
   CLAIM_ERROR_STATUS,
+  classifyReleaseResult,
+  isReleaseRpcMissing,
   parseInvitationIdRequest,
 } from '../../supabase/functions/admin-invite-instructor/validation';
 
 const VALID = '123e4567-e89b-42d3-a456-426614174000';
-
 describe('admin-invite-instructor request validation', () => {
   it('accepts a well-formed invitation id', () => {
     expect(parseInvitationIdRequest(JSON.stringify({ invitationId: VALID }))).toEqual({
@@ -43,6 +44,27 @@ describe('admin-invite-instructor request validation', () => {
       invitation_expired: 410,
       invite_rate_limited: 429,
       existing_account_use_promotion: 409,
+      invite_delivery_unconfirmed: 409,
+      invitation_already_delivered: 409,
     });
   });
+
+  it('classifies release RPC results and treats unknown payloads as unavailable', () => {
+    expect(classifyReleaseResult({ released: true, reason: 'released' })).toBe('released');
+    expect(classifyReleaseResult({ released: false, reason: 'claim_mismatch' })).toBe('claim_mismatch');
+    expect(classifyReleaseResult({ released: false, reason: 'not_pending' })).toBe('not_pending');
+    expect(classifyReleaseResult({ released: false, reason: 'not_found' })).toBe('not_found');
+    expect(classifyReleaseResult(null)).toBe('unavailable');
+    expect(classifyReleaseResult('released')).toBe('unavailable');
+    expect(classifyReleaseResult({ reason: 42 })).toBe('unavailable');
+    expect(classifyReleaseResult({})).toBe('unavailable');
+  });
+
+  it('detects a missing release RPC (PGRST202) without treating other errors as missing', () => {
+    expect(isReleaseRpcMissing({ code: 'PGRST202' })).toBe(true);
+    expect(isReleaseRpcMissing({ code: '42501' })).toBe(false);
+    expect(isReleaseRpcMissing(null)).toBe(false);
+    expect(isReleaseRpcMissing(undefined)).toBe(false);
+  });
+
 });

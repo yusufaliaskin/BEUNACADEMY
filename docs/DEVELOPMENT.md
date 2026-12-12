@@ -1,5 +1,21 @@
 # Development
 
+## 2026-12-12 local release environment
+
+Observed Windows host: Intel i7-1265U, 10 cores / 12 logical processors, 16,802,729,984 bytes RAM;
+Node v26.13.1 and Temurin OpenJDK 17.0.21.1. Android SDK and JDK 17 are present. ADB reports no
+attached device; physical acceptance remains NOT_RUN_DEVICE. Build and native behavior are not
+proven by web or mock tests.
+
+The QA build helper accepts optional `BEUN_RELEASE_OUTPUT_DIR` and
+`BEUN_VERIFICATION_OUTPUT_DIR` to keep existing evidence untouched. When either is set, the helper
+requires fresh, non-overlapping output destinations before prebuild; retain a separate fresh
+`-OutputDirectory` for QA evidence. PowerShell and Node syntax checks, and relative, absolute and
+nested collision smoke checks, exited 0. The generated bundle cleanup paths must be rechecked under
+`android/app/build` immediately before a build. Run heavyweight gates serially; no build has been
+run for this checkpoint.
+
+
 ## Setup
 
 ```bash

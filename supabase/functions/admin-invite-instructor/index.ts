@@ -1,8 +1,19 @@
 // eslint-disable-next-line import/no-unresolved -- Deno resolves the pinned URL import.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
-import { CLAIM_ERROR_STATUS, parseInvitationIdRequest } from './validation.ts';
+import {
+  CLAIM_ERROR_STATUS,
+  parseInvitationIdRequest,
+} from './validation.ts';
+import { deliverInvitation } from './delivery.ts';
 
 const allowedHeaders = 'authorization, x-client-info, apikey, content-type';
+
+interface DeliveryClaim {
+  readonly deliveryId: string;
+  readonly email: string;
+  readonly firstName: string | null;
+  readonly lastName: string | null;
+}
 
 function result(body: unknown, status: number, headers: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
@@ -46,6 +57,7 @@ async function handleRequest(request: Request): Promise<Response> {
   });
   const { data: identity, error: identityError } = await userClient.auth.getUser(token);
   if (identityError || !identity.user) return json({ error: 'unauthorized' }, 401);
+  const actorId = identity.user.id;
 
   // The request contains a UUID only. Bound the body before parsing.
   const reader = request.body?.getReader();
@@ -74,42 +86,64 @@ async function handleRequest(request: Request): Promise<Response> {
     reader?.releaseLock();
   }
 
+  const admin = createClient(url, serviceKey, { auth: authOptions });
+
   // The database checks the current admin role, then atomically claims this delivery and rate limit.
-  const { data: claim, error: claimError } = await userClient.rpc(
-    'admin_begin_instructor_invitation_delivery',
-    { p_invitation_id: invitationId },
-  );
-  if (claimError?.code === '42501') return json({ error: 'forbidden' }, 403);
-  if (claimError || !claim) return json({ error: 'invitation_unavailable' }, 503);
-  if (CLAIM_ERROR_STATUS.has(claim.error)) return json({ error: claim.error }, CLAIM_ERROR_STATUS.get(claim.error)!);
-  if (typeof claim.deliveryId !== 'string' || typeof claim.email !== 'string') {
-    return json({ error: 'invitation_unavailable' }, 503);
+  async function claimDelivery(): Promise<{ claim: DeliveryClaim } | { response: Response }> {
+    const { data: claim, error: claimError } = await userClient.rpc(
+      'admin_begin_instructor_invitation_delivery',
+      { p_invitation_id: invitationId },
+    );
+    if (claimError?.code === '42501') return { response: json({ error: 'forbidden' }, 403) };
+    if (claimError || !claim) return { response: json({ error: 'invitation_unavailable' }, 503) };
+    if (CLAIM_ERROR_STATUS.has(claim.error)) {
+      return { response: json({ error: claim.error }, CLAIM_ERROR_STATUS.get(claim.error)!) };
+    }
+    if (typeof claim.deliveryId !== 'string' || typeof claim.email !== 'string') {
+      return { response: json({ error: 'invitation_unavailable' }, 503) };
+    }
+    return {
+      claim: {
+        deliveryId: claim.deliveryId,
+        email: claim.email,
+        firstName: typeof claim.firstName === 'string' ? claim.firstName : null,
+        lastName: typeof claim.lastName === 'string' ? claim.lastName : null,
+      },
+    };
   }
 
-  const admin = createClient(url, serviceKey, { auth: authOptions });
-  const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(claim.email, {
-    redirectTo,
-    data: {
-      first_name: claim.firstName,
-      last_name: claim.lastName,
-      display_name: [claim.firstName, claim.lastName].join(' '),
-      instructor_invitation_id: invitationId,
+  const initial = await claimDelivery();
+  if ('response' in initial) return initial.response;
+  const claim = initial.claim;
+
+  // A provider call can send mail even when its response or the later link is lost.
+  // Retain the claim on every uncertain result for manual reconciliation.
+  const outcome = await deliverInvitation(
+    async () => {
+      const { data, error } = await admin.auth.admin.inviteUserByEmail(claim.email, {
+        redirectTo,
+        data: {
+          first_name: claim.firstName,
+          last_name: claim.lastName,
+          display_name: [claim.firstName, claim.lastName].join(' '),
+          instructor_invitation_id: invitationId,
+        },
+      });
+      return { userId: error ? null : data?.user?.id ?? null };
     },
-  });
-  if (inviteError?.code === 'email_exists') return json({ error: 'existing_account_use_promotion' }, 409);
-  if (inviteError?.status === 429) return json({ error: 'invite_rate_limited' }, 429);
-  if (inviteError || !invited.user) return json({ error: 'invite_delivery_failed' }, 502);
-
-  const { data: linked, error: linkError } = await admin.rpc('finish_instructor_invitation_delivery', {
-    p_invitation_id: invitationId,
-    p_delivery_id: claim.deliveryId,
-    p_auth_user_id: invited.user.id,
-    p_actor_id: identity.user.id,
-  });
-  if (linkError) return json({ error: 'invite_delivery_unconfirmed' }, 502);
-  if (linked !== true) return json({ error: 'invitation_not_pending' }, 409);
-
-  return json({ status: 'invited' }, 200);
+    async (userId) => {
+      const { data, error } = await admin.rpc('finish_instructor_invitation_delivery', {
+        p_invitation_id: invitationId,
+        p_delivery_id: claim.deliveryId,
+        p_auth_user_id: userId,
+        p_actor_id: actorId,
+      });
+      return !error && data === true;
+    },
+  );
+  return outcome === 'invited'
+    ? json({ status: 'invited' }, 200)
+    : json({ error: outcome }, 409);
 }
 
 Deno.serve(async (request) => {

@@ -156,7 +156,9 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
       setInviteExpertise('');
       setInviteBio('');
       setInviteError(null);
-      setActionNotice(sent ? 'Davet e-postası gönderildi.' : 'Davet kaydedildi. E-posta gönderimi doğrulanamadı. Bekleyen davetlerden yeniden gönderebilirsiniz.');
+      setActionNotice(sent
+        ? 'Davet e-postası gönderildi.'
+        : 'Davet kaydedildi ancak e-posta teslimi doğrulanamadı. Tekrar göndermeden önce e-posta adresini ve davet durumunu doğrulayın; emin değilseniz kurumsal yöneticinizle iletişime geçin.');
       refresh();
     },
     onError: (error) => setInviteError(error instanceof Error ? error.message : 'Davet oluşturulamadı.'),

@@ -65,8 +65,13 @@ if (failed.length) {
   process.exit(1);
 }
 
-const releaseDir = path.join(ROOT, 'artifacts', 'release');
-const verificationDir = path.join(ROOT, 'artifacts', 'verification');
+const releaseOverride = process.env.BEUN_RELEASE_OUTPUT_DIR;
+const verificationOverride = process.env.BEUN_VERIFICATION_OUTPUT_DIR;
+const releaseDir = releaseOverride ? path.resolve(ROOT, releaseOverride) : path.join(ROOT, 'artifacts', 'release');
+const verificationDir = verificationOverride ? path.resolve(ROOT, verificationOverride) : path.join(ROOT, 'artifacts', 'verification');
+if ((releaseOverride && fs.existsSync(releaseDir)) || (verificationOverride && fs.existsSync(verificationDir))) {
+  throw new Error('Custom release and verification output directories must be fresh.');
+}
 fs.mkdirSync(releaseDir, { recursive: true });
 fs.mkdirSync(verificationDir, { recursive: true });
 const target = path.join(releaseDir, 'BEUN-Academy.apk');

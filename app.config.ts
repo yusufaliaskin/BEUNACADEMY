@@ -142,6 +142,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ['expo-router', { root: './src/app' }],
     './plugins/with-release-signing.js',
     './plugins/with-dev-application-id.js',
+    './plugins/with-gradle-capacity.js',
     './plugins/with-internal-qa.js',
     './plugins/with-native-product.js',
     'expo-status-bar',

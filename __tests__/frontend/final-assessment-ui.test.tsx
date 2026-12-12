@@ -1,7 +1,7 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { ok } from '@/contracts/errors';
+import { ok, err, AppError } from '@/contracts/errors';
 import { FinalAssessmentScreen } from '@/features/assessment/ui/FinalAssessmentScreen';
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }) }));
@@ -105,4 +105,45 @@ test('opens the submit confirmation after answering and pressing submit', async 
   await waitFor(() => expect(screen.getByText('Yanıtlandı')).toBeTruthy());
   await fireEvent.press(screen.getByTestId('final-submit-btn'));
   await waitFor(() => expect(screen.getByText('Finali gönder')).toBeTruthy());
+});
+
+test('reuses one client attempt id across final submit retries', async () => {
+  const receipt = {
+    attemptId: 'attempt-1', clientAttemptId: 'client', finalId: 'final-1', finalVersion: 1,
+    accountId: 'student-a', requestHash: 'a'.repeat(64), score: 5, maxScore: 5, percent: 100,
+    passPercent: 70, passed: true, verifiedAt: '2026-12-01T10:00:00.000Z',
+    outcomes: [{ questionId: 'q1', correct: true, pointsAwarded: 5, maxPoints: 5, explanation: null }],
+  };
+  mockRepo.submitFinalAttempt
+    .mockResolvedValueOnce(err(new AppError({
+      code: 'NETWORK', messageKey: 'net', safeMessage: 'Bağlantı hatası.', retryable: true,
+    })))
+    .mockResolvedValueOnce(ok(receipt));
+
+  await show();
+  await waitFor(() => expect(screen.getByTestId('final-start-btn')).toBeTruthy());
+  await fireEvent.press(screen.getByTestId('final-start-btn'));
+  await waitFor(() => expect(screen.getByTestId('final-question-q1')).toBeTruthy());
+  await fireEvent.press(screen.getByText('Doğru cevap'));
+  await waitFor(() => expect(screen.getByText('Yanıtlandı')).toBeTruthy());
+
+  await fireEvent.press(screen.getByTestId('final-submit-btn'));
+  await fireEvent.press(screen.getByText('Gönder'));
+  await waitFor(() => expect(screen.getByText('Bağlantı hatası.')).toBeTruthy());
+  const lockedOption = screen.getByTestId('single-option-o2');
+  expect(lockedOption.props.accessibilityState.disabled).toBe(true);
+  await fireEvent.press(lockedOption);
+
+  await fireEvent.press(screen.getByTestId('final-submit-btn'));
+  await fireEvent.press(screen.getByText('Gönder'));
+  await waitFor(() => expect(mockRepo.submitFinalAttempt).toHaveBeenCalledTimes(2));
+
+  const firstId = mockRepo.submitFinalAttempt.mock.calls[0]![0].clientAttemptId;
+  const secondId = mockRepo.submitFinalAttempt.mock.calls[1]![0].clientAttemptId;
+  expect(typeof firstId).toBe('string');
+  expect(secondId).toBe(firstId);
+  expect(mockRepo.submitFinalAttempt.mock.calls[1]![0].requestHash)
+    .toBe(mockRepo.submitFinalAttempt.mock.calls[0]![0].requestHash);
+  expect(mockRepo.submitFinalAttempt.mock.calls[1]![0].answers)
+    .toEqual(mockRepo.submitFinalAttempt.mock.calls[0]![0].answers);
 });
