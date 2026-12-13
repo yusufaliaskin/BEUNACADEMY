@@ -88,6 +88,9 @@ artifacts/v10.4/export/
 # Local scratch scripts
 /scripts/tmp-*
 
+# Supabase CLI link state (project ref, pooler URL, local version stamps)
+/supabase/.temp/
+
 # Generated course cover source images (uploaded to Supabase Storage)
 /vibe_images/
 
