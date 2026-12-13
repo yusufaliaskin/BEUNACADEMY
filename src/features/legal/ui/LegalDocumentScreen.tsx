@@ -4,14 +4,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SPACING } from '@/design-system/tokens';
 import { Card, EmptyState, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { useDelayedLoading } from '@/hooks/useDelayedLoading';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { listPublishedLegalDocuments, type LegalDocument } from '../data/legalRepository';
 
 export function LegalDocumentScreen() {
   const router = useRouter();
-  const goBack = () => {
-    if (typeof router.canGoBack === 'function' && router.canGoBack()) router.back();
-    else router.replace('/');
-  };
+  const goBack = () => safeBack(router, '/');
   const { id } = useLocalSearchParams<{ id?: string }>();
   const [doc, setDoc] = useState<LegalDocument | null>(null);
   const [error, setError] = useState<string | null>(null);

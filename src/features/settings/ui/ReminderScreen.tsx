@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import type { UserId } from '@/contracts/models';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { usePreferences, useUpdatePreferences } from '@/features/profile/hooks/useProfile';
@@ -69,7 +70,7 @@ export function ReminderScreen({ accountId }: { accountId?: UserId | null }) {
   return (
     <SafeKeyboardContainer>
       <Screen scroll contentStyle={styles.container} testID="reminders-screen">
-        <Header title="Öğrenim Hatırlatıcıları" showBack onBack={() => router.back()} />
+        <Header title="Öğrenim Hatırlatıcıları" showBack onBack={() => safeBack(router, '/settings')} />
         {!notificationsAvailable ? (
           <View style={[styles.infoBanner, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
             <Icon name="information-circle-outline" size={18} tone="secondary" />

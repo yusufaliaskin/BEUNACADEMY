@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
@@ -232,7 +233,7 @@ export function StudioSupportScreen() {
   if (!session) {
     return (
       <Screen contentStyle={styles.container}>
-        <Header title="Destek Yönetimi" showBack onBack={() => router.back()} />
+        <Header title="Destek Yönetimi" showBack onBack={() => safeBack(router, '/studio')} />
         <ErrorState message="Yönetici oturumu gerekli." />
       </Screen>
     );
@@ -244,7 +245,7 @@ export function StudioSupportScreen() {
       <Header
         title="Destek Yönetimi"
         showBack
-        onBack={() => router.back()}
+        onBack={() => safeBack(router, '/studio')}
       />
 
       <SearchField

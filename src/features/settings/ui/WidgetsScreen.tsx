@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useTheme } from '@/providers/ThemeProvider';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { Button, Card, Header, Icon, Screen, Text } from '@/design-system/primitives';
@@ -50,7 +51,7 @@ export function WidgetsScreen() {
 
   return (
     <Screen scroll contentStyle={styles.container} testID="widgets-screen">
-      <Header title="Ana Ekran Widget'ları" showBack onBack={() => router.back()} />
+      <Header title="Ana Ekran Widget'ları" showBack onBack={() => safeBack(router, '/settings')} />
       <Text variant="body" tone="secondary">
         {"Widget'lar gerçek hesap verilerinizi gösterir ve uygulamaya güvenli bağlantıyla açılır."}
       </Text>

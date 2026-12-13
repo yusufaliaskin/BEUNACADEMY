@@ -209,7 +209,6 @@ const { chromium } = require(process.env.PW_PATH);
 
         // Landmarks
         const hasMain = document.querySelector('main, [role="main"]');
-        const hasNav = document.querySelector('nav, [role="navigation"]');
         if (!hasMain) issues.push('no-main-landmark');
 
         return { issues, imageCount: images.length, buttonCount: buttons.length, inputCount: inputs.length };

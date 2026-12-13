@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useTheme } from '@/providers/ThemeProvider';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import { Button, Card, Header, Icon, Screen, Segment, Switch, Text } from '@/design-system/primitives';
@@ -37,7 +38,7 @@ export function AppLockScreen() {
 
   return (
     <Screen scroll contentStyle={styles.container} testID="app-lock-screen">
-      <Header title="Uygulama Kilidi" showBack onBack={() => router.back()} />
+      <Header title="Uygulama Kilidi" showBack onBack={() => safeBack(router, '/settings/security')} />
       <Card style={styles.card}>
         <Switch
           label="Biyometrik uygulama kilidi"

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useDelayedLoading } from '@/hooks/useDelayedLoading';
@@ -39,7 +40,7 @@ export function LearningHistoryScreen() {
 
   return (
     <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} contentStyle={styles.container} testID="learning-history-screen">
-      <Header title="Öğrenim Geçmişi" centerTitle showBack onBack={() => router.back()} />
+      <Header title="Öğrenim Geçmişi" centerTitle showBack onBack={() => safeBack(router, '/settings')} />
       {!userId ? <ErrorState message="Geçmişi görmek için oturum açın." /> : showLoading ? (
         <View style={styles.list}>
           <Skeleton height={88} radius={RADIUS.card} />

@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { RADIUS, SPACING } from '@/design-system/tokens';
@@ -70,9 +71,14 @@ export function LikedCoursesScreen() {
 
   return (
     <Screen scroll={false} testID="liked-courses-screen">
-      <Header title="Beğenilen Kurslar" showBack onBack={() => router.back()} />
+      <Header title="Beğenilen Kurslar" showBack onBack={() => safeBack(router, '/profile')} />
       {!accountId ? (
-        <ErrorState message="Beğenilen kursları görmek için oturum açın." />
+        <ErrorState
+          message="Beğenilen kursları görmek için oturum açın."
+          actionLabel="Giriş Yap"
+          onAction={() => router.push('/(auth)/login')}
+          testID="liked-courses-signin"
+        />
       ) : showSkeleton ? (
         <View style={styles.list}>
           <Skeleton height={100} radius={RADIUS.row} />

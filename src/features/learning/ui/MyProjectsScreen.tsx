@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { AppError } from '@/contracts/errors';
@@ -29,7 +30,7 @@ export function MyProjectsScreen() {
 
   const showProjectsSkeleton = useDelayedLoading(query.isLoading);
 
-  const header = <Header title="Mini Projelerim" centerTitle showBack onBack={() => router.back()} />;
+  const header = <Header title="Mini Projelerim" centerTitle showBack onBack={() => safeBack(router, '/(tabs)/my-learning')} />;
   if (!repo || !canAccessPersonalData || !accountId) {
     return (
       <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} testID="my-projects-screen">

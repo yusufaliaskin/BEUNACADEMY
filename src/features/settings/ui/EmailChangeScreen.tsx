@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import type { AuthRepository } from '@/contracts/repositories';
 import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
@@ -68,7 +69,7 @@ export function EmailChangeScreen({ authRepo }: EmailChangeScreenProps) {
   if (!session) {
     return (
       <Screen contentStyle={styles.container}>
-        <Header title="E-posta Değiştir" showBack onBack={() => router.back()} />
+        <Header title="E-posta Değiştir" showBack onBack={() => safeBack(router, '/settings')} />
         <ErrorState message="E-posta değiştirmek için oturum açın." />
       </Screen>
     );
@@ -77,7 +78,7 @@ export function EmailChangeScreen({ authRepo }: EmailChangeScreenProps) {
   return (
     <SafeKeyboardContainer>
       <Screen scroll contentStyle={styles.container} testID="email-change-screen">
-        <Header title="E-posta Değiştir" showBack onBack={() => router.back()} />
+        <Header title="E-posta Değiştir" showBack onBack={() => safeBack(router, '/settings')} />
         <Card style={styles.card}>
           <View style={[styles.currentEmailBox, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
             <Text variant="caption" tone="secondary">Mevcut e-posta</Text>

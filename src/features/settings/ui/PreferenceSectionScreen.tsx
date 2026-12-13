@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import type { ThemePreference, UserId } from '@/contracts/models';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { usePreferences, useUpdatePreferences } from '@/features/profile/hooks/useProfile';
@@ -73,7 +74,7 @@ export function PreferenceSectionScreen({
 
   return (
     <Screen scroll contentStyle={styles.container} testID={`settings-${section}-screen`}>
-      <Header title={meta.title} subtitle={meta.description} showBack onBack={() => router.back()} />
+      <Header title={meta.title} subtitle={meta.description} showBack onBack={() => safeBack(router, '/settings')} />
       {preferencesQuery.isError ? (
         <ErrorState
           message={preferencesQuery.error.safeMessage}

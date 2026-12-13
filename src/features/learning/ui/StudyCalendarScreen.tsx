@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
@@ -77,7 +78,7 @@ export function StudyCalendarScreen() {
 
   return (
     <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} contentStyle={styles.container} testID="study-calendar-screen">
-      <Header title="Öğrenim Takvimi" centerTitle showBack onBack={() => router.back()} />
+      <Header title="Öğrenim Takvimi" centerTitle showBack onBack={() => safeBack(router, '/settings')} />
       {!userId ? <ErrorState message="Takvim için oturum açın." /> : showLoading ? (
         <Card style={styles.card}><Skeleton height={280} /></Card>
       ) : error ? <ErrorState message={error} onRetry={handleRetry} /> : (

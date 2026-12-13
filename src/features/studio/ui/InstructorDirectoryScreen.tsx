@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppError } from '@/contracts/errors';
 import {
@@ -249,7 +250,7 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
         title="Eğitmenler"
         subtitle="Eğitmen yetkisi yalnızca yönetici tarafından verilir."
         showBack
-        onBack={() => router.back()}
+        onBack={() => safeBack(router, '/studio')}
       />
 
       <Card style={styles.section}>

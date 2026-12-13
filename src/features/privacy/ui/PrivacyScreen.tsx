@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { getLanguage, translateText } from '@/localization/languageStore';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { SPACING } from '@/design-system/tokens';
 import { Badge, Button, Card, Divider, ErrorState, Header, Screen, Skeleton, Switch, Text } from '@/design-system/primitives';
 import { useAuthGate } from '@/providers/AuthGateContext';
@@ -100,12 +101,12 @@ export function PrivacyScreen() {
   };
 
   if (!userId) {
-    return <Screen><Header title="Gizlilik ve Verilerim" showBack onBack={() => router.back()} /><ErrorState message="Bu ekran için oturum açın." /></Screen>;
+    return <Screen><Header title="Gizlilik ve Verilerim" showBack onBack={() => safeBack(router, '/settings')} /><ErrorState message="Bu ekran için oturum açın." /></Screen>;
   }
 
   return (
     <Screen scroll contentStyle={styles.container} testID="privacy-screen">
-      <Header title="Gizlilik ve Verilerim" showBack onBack={() => router.back()} />
+      <Header title="Gizlilik ve Verilerim" showBack onBack={() => safeBack(router, '/settings')} />
       {loading ? <Card style={styles.card}><Skeleton height={80} /></Card> : (
         <>
           <Card style={styles.card}>

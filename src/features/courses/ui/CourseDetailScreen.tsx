@@ -3,6 +3,7 @@ import { Image, Pressable, Share, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
+import { useSafeBack } from '@/design-system/navigation/useSafeBack';
 import type { LessonSummary, UserId } from '@/contracts/models';
 import type { SupabaseBookmarkRepository } from '@/features/bookmarks/data/supabaseBookmarkRepository';
 import { useBookmarks, useSetBookmark } from '@/features/bookmarks/hooks/useBookmarks';
@@ -145,6 +146,7 @@ function AuthenticatedCourseDetailScreen({
   isOffline = false,
 }: CourseDetailScreenProps) {
   const router = useRouter();
+  const goBack = useSafeBack();
   const { colors } = useTheme();
   const { isMediumOrLarger } = useWindowSizeClass();
   const { session } = useAuthGate();
@@ -301,7 +303,7 @@ function AuthenticatedCourseDetailScreen({
       <Header
         title={detail?.course.title ?? 'Kurs Detayı'}
         showBack
-        onBack={() => router.back()}
+        onBack={goBack}
         rightSlot={
           detail ? (
             <>
@@ -718,6 +720,7 @@ function PublicCourseDetailScreen({
   detailProps: CourseDetailScreenProps;
 }) {
   const router = useRouter();
+  const goBack = useSafeBack();
   const detailQuery = usePublicCourse(repo, slug);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [gateVisible, setGateVisible] = useState(false);
@@ -745,7 +748,7 @@ function PublicCourseDetailScreen({
       <Header
         title={detail?.title ?? 'Kurs Detayı'}
         showBack
-        onBack={() => router.back()}
+        onBack={goBack}
         rightSlot={detail ? (
           <CourseLikeButton
             liked={publicLikeState.liked}

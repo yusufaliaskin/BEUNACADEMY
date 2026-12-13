@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useTheme } from '@/providers/ThemeProvider';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import { Button, Card, Header, Icon, Screen, Text } from '@/design-system/primitives';
@@ -80,7 +81,7 @@ export function PermissionsScreen() {
 
   return (
     <Screen scroll contentStyle={styles.container} testID="permissions-screen">
-      <Header title="İzinler ve Cihaz" showBack onBack={() => router.back()} />
+      <Header title="İzinler ve Cihaz" showBack onBack={() => safeBack(router, '/settings')} />
       <Text variant="body" tone="secondary">
         İzinler yalnız ilgili özellik kullanıldığında istenir. Uygulamanın temel eğitim özellikleri izin verilmeden de çalışır.
       </Text>

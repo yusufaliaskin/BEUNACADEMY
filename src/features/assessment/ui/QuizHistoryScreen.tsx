@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { AppError } from '@/contracts/errors';
@@ -38,7 +39,7 @@ export function QuizHistoryScreen() {
 
   const showHistorySkeleton = useDelayedLoading(query.isLoading);
 
-  const header = <Header title="Sınav Geçmişi" centerTitle showBack onBack={() => router.back()} />;
+  const header = <Header title="Sınav Geçmişi" centerTitle showBack onBack={() => safeBack(router, '/(tabs)/my-learning')} />;
 
   const renderAttempt = (item: QuizHistoryItem) => (
     <ListRow

@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { Button, Card, Header, Screen, Text } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
 
@@ -13,7 +14,7 @@ export function LegalScreen() {
 
   return (
     <Screen scroll contentStyle={styles.container} testID="legal-screen">
-      <Header title="Koşullar & Gizlilik" showBack onBack={() => router.back()} />
+      <Header title="Koşullar & Gizlilik" showBack onBack={() => safeBack(router, '/settings')} />
 
       <Card style={styles.card}>
         <Text variant="cardTitle">Verileriniz</Text>

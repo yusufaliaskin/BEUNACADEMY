@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type {
   ClientAttemptId,
@@ -154,7 +155,7 @@ export function QuizResultScreen({
       router.replace({ pathname: '/lesson/[id]', params: { id: lessonId, courseId } });
       return;
     }
-    router.back();
+    safeBack(router, '/quiz-history');
   };
 
   const handleNextLesson = () => {
@@ -171,7 +172,7 @@ export function QuizResultScreen({
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-result-screen">
         <Screen maxWidth="quiz" testID="quiz-result-loading">
-          <Header title={quizTitle} centerTitle showBack onBack={() => router.back()} />
+          <Header title={quizTitle} centerTitle showBack onBack={() => safeBack(router, '/quiz-history')} />
           <View style={styles.stack}>
             <Skeleton height={168} radius={RADIUS.row} />
             <View style={styles.skeletonRow}>

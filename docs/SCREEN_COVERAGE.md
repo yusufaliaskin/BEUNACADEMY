@@ -214,3 +214,55 @@ were reviewed for hierarchy, alignment, states, and spacing. Captures include ex
 guards, missing legal/receipt fixture data, and loading states. A loading capture
 does not verify the final visual state. Firefox and WebKit separately exercised
 login-to-registration and the unauthenticated Home guard.
+
+## 2026-12-12 frontend defect closure (source tests only, device unchanged)
+
+| Surface | Source finding | Evidence |
+|---|---|---|
+| Legal document (`legal/[id]`, `settings/legal-document/[id]`) | Error retry called `router.back()` instead of reloading; skeleton flashed for fast loads | `__tests__/frontend/legal-document-retry.test.tsx` 2/2 |
+| Support (`settings/support`) | A failed submit replaced the loaded request list with a shared load-error card | `__tests__/frontend/support-submit-error.test.tsx` |
+| Quiz practice (`quiz/[id]/practice`) | A mid-flight retry generated a new client attempt id, creating a second practice attempt | `__tests__/frontend/quiz-practice-submit-idempotency.test.tsx` |
+| Final (`final/[courseId]`) | A submit retry generated a new client attempt id, creating a second graded attempt | `__tests__/frontend/final-assessment-ui.test.tsx` (retry id case) |
+
+## 2026-12-13 V13-A01-2 frontend defect closure (source tests only, device unchanged)
+
+| Surface | Source finding | Fix | Evidence |
+|---|---|---|---|
+| All back affordances | The repo invariant "a back control must check history before `router.back()`" existed only inside `LegalDocumentScreen`; screens reachable as a fresh entry (e-mail link, push, share link) rendered a chevron that silently did nothing | New `useSafeBack(fallback)` in `src/design-system/navigation/useSafeBack.ts`, exported from the navigation barrel | `__tests__/frontend/deep-link-back.test.tsx` 3/3 |
+| `auth/verify-email` | Dead back chevron — an e-mail-link entry always has empty history | `onBack={goBack}` | `deep-link-back.test.tsx` case 1 |
+| `learning/lesson`, `notifications/announcements`, `courses/course-detail`, `courses/course-preview` | Same dead back chevron on push/share/continue-learning deep-link entries (8 call sites, both course-detail branches) | `onBack={goBack}` | `deep-link-back.test.tsx` + `bootstrap-routing`, `f3-discovery-course` regressions |
+| `course-likes/liked`, `assessment/quiz-practice`, `assessment/final` | Auth-required and unavailable states were terminal: copy said "sign in" with no control, and quiz practice conflated "not signed in" with "network failure" | `ErrorState` gained an optional `actionLabel`/`onAction` forward action; three screens gained "Giriş Yap" / "Sınav Geçmişi" actions and the practice guard was split into two branches | `__tests__/frontend/auth-required-actions.test.tsx` 2/2, `primitives.test.tsx` 10/10 |
+
+Motion/reduced-motion pass: splash, onboarding, login, tab transitions, stack push/pop, modal,
+bottom sheet, filter sheet, course card, video player, quiz, progress, skeleton, success and error
+feedback, keyboard and theme transitions, pull-to-refresh and press feedback all route through
+`src/design-system/motion` (`useMotionConfig().reduceMotion`) or bounded one-shot animations; no
+new behaviour was missing and nothing needed a fix. Bottom-tabs `animation` is left at the
+react-navigation default `'none'`, which already satisfies reduced motion. No looping animation or
+continuous GPU work was found on any data screen.
+`src/design-system/navigation/BeunTabBar.android.tsx:14` keeps its documented `glassEnabled={false}`
+fallback pending a physical-device gate; not a source defect.
+
+## 2026-12-13 V13-A01-3 back-navigation class closure (source tests only, device unchanged)
+
+The V13-A01-2 pass fixed ten screens and stopped there. Independent QA confirmed the same shape
+survives elsewhere: a repo-wide scan found **96 raw `router.back()` sites in 57 owned files**. The
+mapping was taken from the route wrappers, not file names: 90 route files under `src/app/**` each
+re-export one `src/features/<domain>/ui/*Screen.tsx`, and `app.config.ts` declares no `linking`
+override, so every route is URL-openable on Expo Web; `src/features/notifications/domain/routeAllowlist.ts`
+additionally admits push taps to `/(tabs)/*`, `/course/[id]`, `/notifications`, `/calendar`,
+`/profile`. A cold entry on any of them had a dead back chevron.
+
+Fix landed at the primitive layer: `src/design-system/navigation/safeBack.ts` now owns the
+`canGoBack()` check, `useSafeBack` delegates to it, and `BackButton` mounts a history-aware default
+when a caller passes no handler, so an omitted `onBack` can no longer render a dead control. 92
+literal sites became `safeBack(router, <route parent>)` with per-domain fallbacks (`/settings`,
+`/studio`, `/profile`, `/quiz-history`, `/projects`, `/categories`, `/(tabs)/*`, `/(auth)/login`)
+instead of always `/`; the four hand-written guards (`LegalDocumentScreen`, three `src/app/studio`
+route files) were collapsed onto the primitive. No screen layout, style or route was changed.
+
+| Guard | Rule | Evidence |
+|---|---|---|
+| `__tests__/frontend/back-navigation-guard.test.ts` | No `router.back()` and no duplicated `canGoBack` check may exist outside the primitive; `src/features/updates/**` is the only excluded path (owned by the Android agent) | 2/2, red with 96 + 8 offending `file:line` entries before the migration |
+
+Remaining unguarded by ownership: `UpdateSettingsScreen.tsx:37,49,57` → `NEEDS-A02`.

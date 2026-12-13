@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInLeft, FadeInRight, FadeOutLeft, FadeOutRight } from 'react-native-reanimated';
 import { getLanguage, localeTag } from '@/localization/languageStore';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type {
@@ -229,8 +230,13 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="final-screen">
         <Screen maxWidth="quiz">
-          <Header title="Final Değerlendirmesi" centerTitle showBack onBack={() => router.back()} />
-          <ErrorState message="Final değerlendirmesini açmak için oturum açmanız gerekli." />
+          <Header title="Final Değerlendirmesi" centerTitle showBack onBack={() => safeBack(router, '/quiz-history')} />
+          <ErrorState
+            message="Final değerlendirmesini açmak için oturum açmanız gerekli."
+            actionLabel="Giriş Yap"
+            onAction={() => router.push('/(auth)/login')}
+            testID="final-signin-state"
+          />
         </Screen>
       </View>
     );
@@ -239,8 +245,13 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="final-screen">
         <Screen maxWidth="quiz">
-          <Header title="Final Değerlendirmesi" centerTitle showBack onBack={() => router.back()} />
-          <ErrorState message="Bu ortamda final değerlendirmesi kullanılamıyor." />
+          <Header title="Final Değerlendirmesi" centerTitle showBack onBack={() => safeBack(router, '/quiz-history')} />
+          <ErrorState
+            message="Bu ortamda final değerlendirmesi kullanılamıyor."
+            actionLabel="Sınav Geçmişi"
+            onAction={() => router.push('/quiz-history')}
+            testID="final-unavailable-state"
+          />
         </Screen>
       </View>
     );
@@ -249,7 +260,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="final-screen">
         <Screen maxWidth="quiz">
-          <Header title="Final Değerlendirmesi" centerTitle showBack onBack={() => router.back()} />
+          <Header title="Final Değerlendirmesi" centerTitle showBack onBack={() => safeBack(router, '/quiz-history')} />
           <View style={styles.stack}>
             <Skeleton height={8} radius={RADIUS.xs} />
             <Skeleton height={28} width="64%" />
@@ -265,13 +276,13 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="final-screen">
         <Screen maxWidth="quiz" testID="final-not-found">
-          <Header title="Final Değerlendirmesi" centerTitle showBack onBack={() => router.back()} />
+          <Header title="Final Değerlendirmesi" centerTitle showBack onBack={() => safeBack(router, '/quiz-history')} />
           <EmptyState
             title="Final bulunamadı"
             description="Bu kurs için yayınlanmış bir final değerlendirmesi yok."
             icon="clipboard-outline"
             actionLabel="Kursa Dön"
-            onAction={() => router.back()}
+            onAction={() => safeBack(router, '/quiz-history')}
           />
         </Screen>
       </View>
@@ -281,7 +292,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="final-screen">
         <Screen maxWidth="quiz">
-          <Header title="Final Değerlendirmesi" centerTitle showBack onBack={() => router.back()} />
+          <Header title="Final Değerlendirmesi" centerTitle showBack onBack={() => safeBack(router, '/quiz-history')} />
           <ErrorState
             message={(detailQuery.error as { safeMessage?: string }).safeMessage ?? 'Final değerlendirmesi okunamadı.'}
             onRetry={() => void detailQuery.refetch()}
@@ -306,7 +317,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
           setReceipt(null);
           return;
         }
-        router.back();
+        safeBack(router, '/quiz-history');
       }}
     />
   );
@@ -425,7 +436,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
             variant="secondary"
             size="md"
             fullWidth
-            onPress={() => router.back()}
+            onPress={() => safeBack(router, '/quiz-history')}
             testID="final-back-to-course"
           />
         </Screen>

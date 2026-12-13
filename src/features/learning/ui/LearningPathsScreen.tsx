@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { AppError } from '@/contracts/errors';
@@ -65,7 +66,7 @@ export function LearningPathsScreen() {
       subtitle="Kursları sıralı bir yolculuğa dönüştürün"
       centerTitle
       showBack
-      onBack={() => router.back()}
+      onBack={() => safeBack(router, '/(tabs)/my-learning')}
     />
   );
 

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { useProfile, useUpdateProfile } from '@/features/profile/hooks/useProfile';
 import { validatePersonName, deriveDisplayName } from '@/features/auth/domain/accountValidation';
@@ -54,7 +55,7 @@ export function CompleteProfileScreen({ repo }: CompleteProfileScreenProps) {
 
   return (
     <Screen scroll maxWidth="auth" testID="complete-profile-screen">
-      <Header title="Profilini Tamamla" subtitle="Ad ve soyad bilgisi hesabına bağlıdır." showBack onBack={() => router.back()} />
+      <Header title="Profilini Tamamla" subtitle="Ad ve soyad bilgisi hesabına bağlıdır." showBack onBack={() => safeBack(router, '/')} />
       <View style={styles.body}>
         <Text variant="body" tone="secondary">
           Öğrenme geçmişin korunur. Ad ve soyadını ayrı alanlara girerek devam edebilirsin.

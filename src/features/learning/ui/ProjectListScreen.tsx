@@ -1,6 +1,7 @@
 import React from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { AppError } from '@/contracts/errors';
@@ -44,7 +45,7 @@ export function ProjectListScreen({ courseId }: { courseId: string }) {
       subtitle="Rehberli uygulamalı çalışmalar"
       centerTitle
       showBack
-      onBack={() => router.back()}
+      onBack={() => safeBack(router, { pathname: '/course/[id]', params: { id: courseId } })}
     />
   );
 

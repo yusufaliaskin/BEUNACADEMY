@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useQuery } from '@tanstack/react-query';
 import type { AppNotification, UserId } from '@/contracts/models';
 import { SupabaseNotificationRepository } from '@/features/notifications/data/supabaseNotificationRepository';
@@ -114,7 +115,7 @@ export function NotificationsScreen({
       <Header
         title="Bildirimler"
         showBack
-        onBack={() => router.back()}
+        onBack={() => safeBack(router, '/(tabs)/home')}
         rightSlot={
           canAccessPersonalData && unreadCount > 0 ? (
             <Button

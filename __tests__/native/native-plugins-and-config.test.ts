@@ -73,7 +73,17 @@ describe('app.config tablet orientation and product identity', () => {
     });
     expect(config.name).toBe('BEUN Academy');
     expect(config.version).toBe('0.1.2');
-    expect(config.android.versionCode).toBe(8);
+    // Monotonic release floor: versionCode 8 is the last published QA artifact, and every accepted
+    // internal build advances it by exactly one, so the config may never return to a shipped number.
+    expect(Number.isInteger(config.android.versionCode)).toBe(true);
+    expect(config.android.versionCode).toBeGreaterThanOrEqual(9);
+    // app.config.ts is the only signing authority for the generated project; a hand-edited or stale
+    // prebuild that disagrees would ship a different versionCode than the source declares.
+    const generatedGradle = path.join(ROOT, 'android/app/build.gradle');
+    if (fs.existsSync(generatedGradle)) {
+      const declared = /versionCode\s+(\d+)/.exec(fs.readFileSync(generatedGradle, 'utf8'))?.[1];
+      expect(Number(declared)).toBe(config.android.versionCode);
+    }
     expect(config.ios.supportsTablet).toBe(true);
     expect(config.orientation).toBe('default');
   });
@@ -122,4 +132,53 @@ describe('Kotlin native widgets hardening contracts', () => {
     expect(nightColors).toContain('widget_surface');
     expect(dimensV31).toContain('@android:dimen/system_app_widget_background_radius');
   });
+});
+
+describe('native ABI contract is the single source of truth', () => {
+  const contractFile = path.join(ROOT, 'scripts/android/native-abi-contract.json');
+  const contract = JSON.parse(fs.readFileSync(contractFile, 'utf8')) as {
+    packaging: string;
+    abis: string[];
+    coreLibraries: string[];
+    libraryAbiOverrides: Record<string, string[]>;
+  };
+
+  it('declares a four-ABI universal artifact with no unjustified per-library overrides', () => {
+    expect(contract.packaging).toBe('universal');
+    expect([...contract.abis].sort()).toEqual(['arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64']);
+    // Every core library must be required; an override would silently waive 16 KiB/ELF checks.
+    for (const lib of ['libhermesvm.so', 'libreactnative.so', 'libc++_shared.so',
+      'libexpo-modules-core.so', 'libfbjni.so']) {
+      expect(contract.coreLibraries).toContain(lib);
+    }
+    // Overrides are only admissible with upstream evidence (see artifacts/*/native-inventory.json).
+    expect(contract.libraryAbiOverrides).toEqual({});
+  });
+
+  it('drives the gradle capacity plugin instead of a duplicated ABI list', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- the config plugin is CommonJS.
+    const plugin = require('../../plugins/with-gradle-capacity');
+    expect(plugin.CAPACITY_PROPERTIES.reactNativeArchitectures).toBe(contract.abis.join(','));
+    expect(plugin.CAPACITY_PROPERTIES['expo.android.cmakeObjectPathMax']).toBe('250');
+    expect(plugin.CAPACITY_PROPERTIES['android.cmakeVersion']).toBe('3.31.6');
+    expect(plugin.CAPACITY_PROPERTIES['org.gradle.workers.max']).toBe('2');
+  });
+
+  it('is consumed by the QA build, the canonical verifier and the native inspector', () => {
+    const build = fs.readFileSync(path.join(ROOT, 'scripts/android/build-internal-qa.ps1'), 'utf8');
+    const verify = fs.readFileSync(path.join(ROOT, 'scripts/android/verify-internal-qa.ps1'), 'utf8');
+    const compat = fs.readFileSync(path.join(ROOT, 'scripts/release/apk_native_compat.py'), 'utf8');
+    const canonical = fs.readFileSync(path.join(ROOT, 'scripts/release/verify-apk.cjs'), 'utf8');
+
+    expect(build).toContain('native-abi-contract.json');
+    expect(build).toContain('$abiContract.abis');
+    // The build must no longer hardcode an arm64-only ABI grant.
+    expect(build).not.toMatch(/-PreactNativeArchitectures=arm64-v8a/);
+    expect(verify).toContain('native-abi-contract.json');
+    expect(verify).toContain('$contractPath');
+    expect(compat).toContain('--contract');
+    expect(compat).toContain('PAGE_ALIGNMENT');
+    expect(canonical).toContain('BEUN_ABI_CONTRACT');
+  });
+
 });

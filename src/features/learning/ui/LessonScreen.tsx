@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
+import { useSafeBack } from '@/design-system/navigation/useSafeBack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CourseId, LessonDetail, LessonId, QuizId, UserId } from '@/contracts/models';
 import type { LearningRepository } from '@/contracts/repositories';
@@ -102,6 +103,7 @@ function LessonScreenContent({
   onCopyCode,
 }: LessonScreenProps) {
   const router = useRouter();
+  const goBack = useSafeBack();
   const insets = useSafeAreaInsets();
   const metrics = useWindowSizeClass();
   const { resolvedMode } = useTheme();
@@ -283,7 +285,7 @@ function LessonScreenContent({
   if (!lessonDetailOverride && !courseId && !effectiveCourseId && resolveError) {
     return (
       <Screen testID="lesson-resolve-error">
-        <Header title="Ders" showBack onBack={() => router.back()} />
+        <Header title="Ders" showBack onBack={goBack} />
         <ErrorState
           message={resolveError}
           onRetry={() => {
@@ -299,7 +301,7 @@ function LessonScreenContent({
     if (loadTimedOut) {
       return (
         <Screen testID="lesson-load-timeout">
-          <Header title="Ders" showBack onBack={() => router.back()} />
+          <Header title="Ders" showBack onBack={goBack} />
           <ErrorState
             message="Ders yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin."
             onRetry={() => {
@@ -312,7 +314,7 @@ function LessonScreenContent({
     }
     return (
       <Screen testID="lesson-loading-state">
-        <Header title="Ders Yükleniyor" showBack onBack={() => router.back()} />
+        <Header title="Ders Yükleniyor" showBack onBack={goBack} />
         <LessonReaderSkeleton />
       </Screen>
     );
@@ -321,7 +323,7 @@ function LessonScreenContent({
   if ((detailQuery.error as { code?: string } | null | undefined)?.code === 'NOT_FOUND') {
     return (
       <Screen testID="lesson-not-found-state">
-        <Header title="Ders" showBack onBack={() => router.back()} />
+        <Header title="Ders" showBack onBack={goBack} />
         <EmptyState
           title="Ders bulunamadı"
           description="Bu ders yayından kaldırılmış veya kurs erişiminiz sona ermiş olabilir."
@@ -335,7 +337,7 @@ function LessonScreenContent({
   if (!detail) {
     return (
       <Screen testID="lesson-error-state">
-        <Header title="Ders" showBack onBack={() => router.back()} />
+        <Header title="Ders" showBack onBack={goBack} />
         <ErrorState
           message={
             detailQuery.error?.safeMessage ||
@@ -393,7 +395,7 @@ function LessonScreenContent({
           title="Ders Okuyucu"
           centerTitle
           showBack
-          onBack={() => router.back()}
+          onBack={goBack}
           rightSlot={
             <Pressable
               testID="lesson-reading-settings"

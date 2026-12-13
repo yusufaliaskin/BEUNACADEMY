@@ -5,6 +5,7 @@ import type { AuthRepository } from '@/contracts/repositories';
 import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
 import { Button, Icon, Text } from '@/design-system/primitives';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
+import { useSafeBack } from '@/design-system/navigation/useSafeBack';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useLanguage } from '@/localization/languageStore';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
@@ -18,6 +19,7 @@ const RESEND_COOLDOWN_SECONDS = 60;
  */
 export function VerifyEmailScreen({ email, authRepo }: { email: string; authRepo?: AuthRepository }) {
   const router = useRouter();
+  const goBack = useSafeBack();
   const { colors } = useTheme();
   const language = useLanguage();
   const services = useOptionalAppServices();
@@ -61,7 +63,7 @@ export function VerifyEmailScreen({ email, authRepo }: { email: string; authRepo
       testID="verify-email-screen"
       title="E-postanı Doğrula"
       showBack
-      onBack={() => router.back()}
+      onBack={goBack}
     >
       <View
         style={[

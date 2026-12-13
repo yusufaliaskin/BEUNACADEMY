@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { getLanguage, localeTag } from '@/localization/languageStore';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Result } from '@/contracts/errors';
 import type { CourseDifficulty, UserRole } from '@/contracts/models';
@@ -210,7 +211,7 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
   if (!repo) {
     return (
       <Screen contentStyle={styles.container}>
-        <Header title="İçerik Stüdyosu" showBack onBack={() => router.back()} />
+        <Header title="İçerik Stüdyosu" showBack onBack={() => safeBack(router, '/studio')} />
         <ErrorState
           title="Editör kullanılamıyor"
           message="Stüdyo bağlantısı hazır değil. Sayfayı yenileyip tekrar deneyin."
@@ -222,7 +223,7 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
   if (showCourseSkeleton) {
     return (
       <Screen scroll contentStyle={styles.container} testID="studio-course-loading-skeleton">
-        <Header title="İçerik Stüdyosu" showBack onBack={() => router.back()} />
+        <Header title="İçerik Stüdyosu" showBack onBack={() => safeBack(router, '/studio')} />
         <Card style={styles.card}>
           <Skeleton height={24} width="60%" />
           <Skeleton height={52} />
@@ -242,7 +243,7 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
   if (detail.isError || !detail.data) {
     return (
       <Screen contentStyle={styles.container}>
-        <Header title="İçerik Stüdyosu" showBack onBack={() => router.back()} />
+        <Header title="İçerik Stüdyosu" showBack onBack={() => safeBack(router, '/studio')} />
         <ErrorState
           message={(detail.error as { safeMessage?: string } | null)?.safeMessage ?? 'Kurs açılamadı.'}
           onRetry={() => void detail.refetch()}
@@ -254,7 +255,7 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
   const course = detail.data.course;
   const reviewStatus = getCourseReviewStatus(course);
   if (reviewStatus === 'submitted' || reviewStatus === 'approved') {
-    return <StudioCourseReviewPreview detail={detail.data} repo={repo} accountId={accountId} onBack={() => router.back()} />;
+    return <StudioCourseReviewPreview detail={detail.data} repo={repo} accountId={accountId} onBack={() => safeBack(router, '/studio')} />;
   }
   const allLessons = detail.data.modules.flatMap((module) => module.lessons);
   const activeLesson = allLessons.find((lesson) => lesson.id === activeLessonId) ?? null;
@@ -337,7 +338,7 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
       <Screen scroll contentStyle={styles.container} testID="studio-course-editor">
       <Header title={course.title} showBack onBack={() => {
         if (hasUnsavedChanges) setLeaveConfirmVisible(true);
-        else router.back();
+        else safeBack(router, '/studio');
       }} />
 
       <View style={styles.metaStrip}>
@@ -945,7 +946,7 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
         destructive
         onConfirm={() => {
           setLeaveConfirmVisible(false);
-          router.back();
+          safeBack(router, '/studio');
         }}
         onCancel={() => setLeaveConfirmVisible(false)}
       />

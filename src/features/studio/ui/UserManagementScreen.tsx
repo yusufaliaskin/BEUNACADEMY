@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppError } from '@/contracts/errors';
 import type { UserRole } from '@/contracts/models';
@@ -132,7 +133,7 @@ export function UserManagementScreen({ repo }: UserManagementScreenProps) {
 
   return (
     <Screen scroll testID="user-management-screen">
-      <Header title="Kullanıcı Yönetimi" subtitle="Roller, hesap durumu ve öğrenme özeti" showBack onBack={() => router.back()} />
+      <Header title="Kullanıcı Yönetimi" subtitle="Roller, hesap durumu ve öğrenme özeti" showBack onBack={() => safeBack(router, '/studio')} />
 
       <Card style={styles.card}>
         <TextField

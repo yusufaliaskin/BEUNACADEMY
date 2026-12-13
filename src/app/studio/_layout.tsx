@@ -9,6 +9,7 @@ import { ErrorState, Header, Screen, Skeleton } from '@/design-system/primitives
 import { SPACING } from '@/design-system/tokens';
 import { StyleSheet } from 'react-native';
 import { canAccessStudio } from '@/features/auth/domain/permissions';
+import { safeBack } from '@/design-system/navigation/safeBack';
 
 const ADMIN_ROUTES = new Set(['users', 'instructors', 'review', 'revision-reviews', 'manage', 'support']);
 const INSTRUCTOR_ROUTES = new Set(['content', 'statistics']);
@@ -26,10 +27,7 @@ export default function StudioLayout() {
   const profile = useProfile(repo, session?.user.id ?? null);
   const section = pathname.split('/')[2] ?? '';
   const role = profile.data?.role;
-  const goBack = () => {
-    if (router.canGoBack()) router.back();
-    else router.replace(canAccessStudio(role) ? '/studio' : '/home');
-  };
+  const goBack = () => safeBack(router, canAccessStudio(role) ? '/studio' : '/home');
 
   if (profile.isLoading) {
     return (

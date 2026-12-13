@@ -114,6 +114,15 @@ REVOKE ALL ON FUNCTION public.api_quiz_receipt_by_client(text) FROM PUBLIC, anon
 GRANT EXECUTE ON FUNCTION public.api_quiz_receipt_by_client(text) TO authenticated;
 
 -- ---------------------------------------------------------------------------
--- 3) Revoke over-granted app_private schema USAGE from v14f_advisor_like_totals
+-- 3) app_private schema USAGE is intentionally retained
 -- ---------------------------------------------------------------------------
-REVOKE USAGE ON SCHEMA app_private FROM anon, authenticated;
+-- An earlier draft revoked USAGE on app_private from anon/authenticated. That
+-- breaks the two security_invoker views from v14/v14f: public.v_course_catalog
+-- calls app_private.course_enrollment_count and public.course_like_counts
+-- selects app_private.course_like_totals. Invoker-rights views check schema
+-- USAGE and function EXECUTE as the calling role.
+-- Keep USAGE; v14f already revoked EXECUTE on the trigger/maintenance routines
+-- (enforce_write_rate_limit, sync_course_like_total) from PUBLIC, and
+-- app_private.course_enrollment_count is explicitly granted to anon and
+-- authenticated. app_private is not a PostgREST-exposed schema, and the two
+-- client-visible relations are read-only aggregates under RLS.

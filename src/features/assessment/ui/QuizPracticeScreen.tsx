@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInLeft, FadeInRight, FadeOutLeft, FadeOutRight } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { PublicQuestionDto, QuizAnswerPayload } from '@/contracts/models';
@@ -103,14 +104,32 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
   }, [quizQuery.data, wrongIds]);
   const missingCount = Math.max(0, wrongIds.length - practiceQuestions.length);
 
-  const header = <Header title="Yanlışları Tekrar Çöz" centerTitle showBack onBack={() => router.back()} />;
+  const header = <Header title="Yanlışları Tekrar Çöz" centerTitle showBack onBack={() => safeBack(router, '/quiz-history')} />;
 
-  if (!repo || !canAccessPersonalData || !accountId) {
+  if (!accountId || !canAccessPersonalData) {
+    return (
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-practice-screen">
+        <Screen maxWidth="quiz" testID="quiz-practice-signin">
+          {header}
+          <ErrorState
+            message="Devam etmek için kurumsal hesabınızla oturum açın."
+            actionLabel="Giriş Yap"
+            onAction={() => router.push('/(auth)/login')}
+          />
+        </Screen>
+      </View>
+    );
+  }
+  if (!repo) {
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-practice-screen">
         <Screen maxWidth="quiz" testID="quiz-practice-unavailable">
           {header}
-          <ErrorState message="Tekrar çalışma şu anda açılamıyor. Bağlantıyı kontrol edip tekrar deneyin." />
+          <ErrorState
+            message="Tekrar çalışma açılamadı."
+            actionLabel="Sınav Geçmişi"
+            onAction={() => router.push('/quiz-history')}
+          />
         </Screen>
       </View>
     );
@@ -172,7 +191,7 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
             <Icon name="checkmark-circle-outline" size={28} tone="success" />
             <Text variant="cardTitle">Tekrar çalışılacak yanlış yok</Text>
             <Text variant="caption" tone="secondary">Bu denemede tüm soruları doğru yanıtladınız.</Text>
-            <Button label="Sonuca dön" variant="secondary" size="md" onPress={() => router.back()} />
+            <Button label="Sonuca dön" variant="secondary" size="md" onPress={() => safeBack(router, '/quiz-history')} />
           </Card>
         </Screen>
       </View>
@@ -190,7 +209,7 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
               Eski denemedeki sorular güncel sürümde bulunamadı. Güncel değerlendirmeye geçebilirsiniz.
             </Text>
             <Button label="Güncel Sınavı Aç" variant="primary" size="md" onPress={() => router.replace(`/quiz/${quizId}` as never)} />
-            <Button label="Sonuca dön" variant="ghost" size="md" onPress={() => router.back()} />
+            <Button label="Sonuca dön" variant="ghost" size="md" onPress={() => safeBack(router, '/quiz-history')} />
           </Card>
         </Screen>
       </View>
@@ -237,7 +256,7 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
               ) : null}
             </Card>
           ))}
-          <Button label="Orijinal sonuca dön" variant="secondary" size="lg" fullWidth onPress={() => router.back()} />
+          <Button label="Orijinal sonuca dön" variant="secondary" size="lg" fullWidth onPress={() => safeBack(router, '/quiz-history')} />
           <Button label="Tüm sınavı tekrar çöz" variant="primary" size="lg" fullWidth onPress={() => router.replace(`/quiz/${quizId}` as never)} />
         </Screen>
       </View>

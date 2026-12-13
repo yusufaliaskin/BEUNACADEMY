@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import type { AppError } from '@/contracts/errors';
 import type { AuthRepository } from '@/contracts/repositories';
 import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
@@ -92,7 +93,7 @@ export function ChangePasswordScreen({ authRepo }: ChangePasswordScreenProps) {
   if (!session) {
     return (
       <Screen scroll contentStyle={styles.container} testID="change-password-screen">
-        <Header title="Parola Değiştir" showBack onBack={() => router.back()} />
+        <Header title="Parola Değiştir" showBack onBack={() => safeBack(router, '/settings/security')} />
         <ErrorState message="Parola değiştirmek için oturum açmanız gerekiyor." />
       </Screen>
     );
@@ -101,7 +102,7 @@ export function ChangePasswordScreen({ authRepo }: ChangePasswordScreenProps) {
   if (saved) {
     return (
       <Screen scroll contentStyle={styles.container} testID="change-password-success">
-        <Header title="Parola Değiştir" showBack onBack={() => router.back()} />
+        <Header title="Parola Değiştir" showBack onBack={() => safeBack(router, '/settings/security')} />
         <Card style={styles.successCard}>
           <View style={[styles.successIcon, { backgroundColor: colors.successSubtle }]}>
             <Icon name="checkmark" size={28} color={colors.success} />
@@ -110,7 +111,7 @@ export function ChangePasswordScreen({ authRepo }: ChangePasswordScreenProps) {
           <Text variant="body" tone="secondary" align="center">
             Yeni parolanız kaydedildi. Güvenliğiniz için bu cihaz dışındaki oturumlar kapatıldı.
           </Text>
-          <Button label="Ayarlara Dön" fullWidth size="lg" onPress={() => router.back()} testID="change-password-done" />
+          <Button label="Ayarlara Dön" fullWidth size="lg" onPress={() => safeBack(router, '/settings/security')} testID="change-password-done" />
         </Card>
       </Screen>
     );
@@ -119,7 +120,7 @@ export function ChangePasswordScreen({ authRepo }: ChangePasswordScreenProps) {
   return (
     <SafeKeyboardContainer>
       <Screen scroll contentStyle={styles.container} testID="change-password-screen">
-        <Header title="Parola Değiştir" showBack onBack={() => router.back()} />
+        <Header title="Parola Değiştir" showBack onBack={() => safeBack(router, '/settings/security')} />
 
         <Card style={styles.card}>
           <Text variant="body" tone="secondary">

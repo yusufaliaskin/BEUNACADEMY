@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -136,7 +137,7 @@ export default function GlassLabScreen() {
         title="GlassLab (DEV)"
         subtitle="Gerçek sahne örnekleme ve refraksiyon test yüzeyi"
         showBack
-        onBack={() => router.back()}
+        onBack={() => safeBack(router, '/')}
       />
 
       <Card style={styles.section}>

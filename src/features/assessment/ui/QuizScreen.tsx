@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInLeft, FadeInRight, FadeOutLeft, FadeOutRight } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type {
@@ -212,7 +213,7 @@ export function QuizScreen({
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-screen">
         <Screen maxWidth="quiz" testID="quiz-loading-state">
-          <Header title="Sınav Yükleniyor" centerTitle showBack onBack={() => router.back()} />
+          <Header title="Sınav Yükleniyor" centerTitle showBack onBack={() => safeBack(router, '/quiz-history')} />
           <View style={styles.skeletonStack}>
             <Skeleton height={8} radius={RADIUS.xs} />
             <Skeleton height={28} width="68%" />
@@ -229,7 +230,7 @@ export function QuizScreen({
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-screen">
         <Screen maxWidth="quiz" testID="quiz-not-found-state">
-          <Header title="Sınav" centerTitle showBack onBack={() => router.back()} />
+          <Header title="Sınav" centerTitle showBack onBack={() => safeBack(router, '/quiz-history')} />
           <EmptyState
             title="Sınav bulunamadı"
             description="Bu sınav yayından kaldırılmış veya erişime kapalı olabilir."
@@ -246,7 +247,7 @@ export function QuizScreen({
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-screen">
         <Screen maxWidth="quiz" testID="quiz-error-state">
-          <Header title="Sınav" centerTitle showBack onBack={() => router.back()} />
+          <Header title="Sınav" centerTitle showBack onBack={() => safeBack(router, '/quiz-history')} />
           <ErrorState
             message={quizQuery.error?.safeMessage ?? TR_STRINGS.common.errorFallback}
             onRetry={() => void quizQuery.refetch()}
@@ -260,7 +261,7 @@ export function QuizScreen({
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-screen">
         <Screen maxWidth="quiz" testID="quiz-empty-state">
-          <Header title={quizDetail.quiz.title} centerTitle showBack onBack={() => router.back()} />
+          <Header title={quizDetail.quiz.title} centerTitle showBack onBack={() => safeBack(router, '/quiz-history')} />
           <EmptyState
             title="Bu sınavda henüz soru yok"
             description="Sınav soruları eklendiğinde buradan çözebilirsiniz."
@@ -281,7 +282,7 @@ export function QuizScreen({
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-screen">
         <Screen scroll maxWidth="quiz" safeBottomInset={insets.bottom} testID="quiz-intro">
-          <Header title={quizDetail.quiz.title} centerTitle showBack onBack={() => router.back()} />
+          <Header title={quizDetail.quiz.title} centerTitle showBack onBack={() => safeBack(router, '/quiz-history')} />
           <Card elevated style={styles.introCard}>
             <View style={styles.introBadgeRow}>
               <Badge label={`${quizDetail.questions.length} soru`} tone="accent" icon="help-circle-outline" />
@@ -416,7 +417,7 @@ export function QuizScreen({
             title="Sınav"
             subtitle={quizDetail.quiz.title.split(':')[0]?.trim() || quizDetail.quiz.title}
             showBack
-            onBack={() => router.back()}
+            onBack={() => safeBack(router, '/quiz-history')}
             rightSlot={
               <Badge
                 label={isReady ? 'Gönderime hazır' : 'Taslak kaydedildi'}

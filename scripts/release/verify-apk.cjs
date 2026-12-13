@@ -7,7 +7,7 @@ const { execFileSync, execSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { releaseSigningIsNonDebug } = require('./signing-verification.cjs');
+const { releaseSigningIsNonDebug, classifySigning } = require('./signing-verification.cjs');
 const { parseNativeAbis } = require('./apk-badging.cjs');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -51,17 +51,36 @@ const nativeCheck = (command, args) => {
   }
 };
 const production = packageName === 'dev.beun.academy';
+// The ABI contract file is the shared source of truth (build script + verifier). BEUN_EXPECTED_ABIS
+// stays supported for ad hoc single-ABI runs; production always requires every known ABI.
+const ABI_CONTRACT = (process.env.BEUN_ABI_CONTRACT ?? '').trim();
+const EXPECTED_ABIS = (process.env.BEUN_EXPECTED_ABIS ?? '').trim();
+const KNOWN_ABIS = new Set(['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64']);
+if (ABI_CONTRACT && !fs.existsSync(ABI_CONTRACT)) throw new Error(`BEUN_ABI_CONTRACT points at a missing file: ${ABI_CONTRACT}`);
+if (EXPECTED_ABIS) {
+  for (const abi of EXPECTED_ABIS.split(',').map((value) => value.trim()).filter(Boolean)) {
+    if (!KNOWN_ABIS.has(abi)) throw new Error(`BEUN_EXPECTED_ABIS contains unsupported ABI: ${abi}`);
+  }
+}
 let nativeCompatibilityNotes = '';
 let nativeElfAndAbiCompatible = false;
 try {
   nativeCompatibilityNotes = execFileSync('python', [path.join(ROOT, 'scripts/release/apk_native_compat.py'), APK,
-    ...(production ? ['--production'] : [])], { cwd: ROOT, encoding: 'utf8', stdio: 'pipe' }).trim();
+    ...(production ? ['--production'] : []),
+    ...(ABI_CONTRACT ? ['--contract', ABI_CONTRACT] : []),
+    ...(EXPECTED_ABIS ? ['--require-abis', EXPECTED_ABIS.replace(/\s+/g, '')] : [])],
+  { cwd: ROOT, encoding: 'utf8', stdio: 'pipe' }).trim();
   nativeElfAndAbiCompatible = true;
-} catch {
-  // Missing Python, unreadable APK, or incompatible libraries fail the check.
+} catch (caught) {
+  // Missing Python, unreadable APK, or incompatible libraries fail the check; keep the reason
+  // so a failure is reported honestly instead of collapsing into a bare false.
+  const detail = [caught?.stdout, caught?.stderr].filter(Boolean).join('\n').trim();
+  nativeCompatibilityNotes = detail || `native compatibility check failed (exit ${caught?.status ?? 'unknown'})`;
 }
 let debugFingerprint = null;
-if (production) {
+// Read the local debug certificate for every artifact kind, not only production packages: a QA build
+// must be labelled debug-signed rather than "unknown signer", or its debug signature goes unreported.
+if (fs.existsSync(path.join(ROOT, 'android/app/debug.keystore'))) {
   try {
     const keytool = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin', 'keytool.exe') : 'keytool';
     const debugCert = execFileSync(keytool, [
@@ -73,6 +92,13 @@ if (production) {
     // Production verification fails closed if the local debug certificate cannot be compared.
   }
 }
+
+const signingClass = classifySigning({
+  signingCertSha256,
+  debugCertSha256: debugFingerprint,
+  approvedReleaseCertSha256: process.env.BEUN_RELEASE_CERT_SHA256,
+  productionPackage: production,
+});
 
 const checks = {
   apkExists: fs.existsSync(APK),
@@ -131,6 +157,9 @@ const result = {
   supportedAbis: abis,
   debuggable,
   signingCertSha256,
+  artifactKind: signingClass.artifactKind,
+  productionSigningVerified: signingClass.productionSigningVerified,
+  signingVerdict: signingClass.label,
   internalTestPackage: packageName.endsWith('.qa'),
   nativeCompatibilityNotes,
   checks,
@@ -149,6 +178,8 @@ fs.writeFileSync(
     `- Size: ${result.sizeBytes} bytes`,
     `- SHA-256: ${hash}`,
     `- Signing cert: ${signingCertSha256}`,
+    `- Artifact kind: ${signingClass.artifactKind}`,
+    `- Signing verdict: ${signingClass.label}`,
     `- minSdk/targetSdk: ${minSdk}/${targetSdk}`,
     `- ABIs: ${abis.join(', ')}`,
     `- Checks: ${Object.entries(checks).map(([k, v]) => `${k}=${v}`).join(', ')}`,

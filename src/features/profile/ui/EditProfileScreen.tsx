@@ -4,6 +4,7 @@ import Animated from 'react-native-reanimated';
 import { getLanguage, translateText } from '@/localization/languageStore';
 import * as ImagePicker from 'expo-image-picker';
 import { useNavigation, useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import type { UserId } from '@/contracts/models';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { sanitizeProfileUpdate } from '@/features/profile/domain/profileValidation';
@@ -48,7 +49,7 @@ function GuestEditProfileView() {
   const router = useRouter();
   return (
     <Screen scroll contentStyle={styles.container} testID="edit-profile-guest-state">
-      <Header title="Profili Düzenle" showBack onBack={() => router.back()} />
+      <Header title="Profili Düzenle" showBack onBack={() => safeBack(router, '/profile')} />
       <EmptyState
         title="Giriş gerekli"
         description="Bu içeriği açmak, kursa katılmak ve ilerlemenizi kaydetmek için Beün Academy hesabınızla giriş yapın."
@@ -112,10 +113,10 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
 
   const handleBack = () => {
     if (!dirty) {
-      router.back();
+      safeBack(router, '/profile');
       return;
     }
-    confirmDiscard(() => router.back());
+    confirmDiscard(() => safeBack(router, '/profile'));
   };
 
   useEffect(() => {

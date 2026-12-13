@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { getLanguage, localeTag } from '@/localization/languageStore';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { CourseId } from '@/contracts/models';
@@ -59,7 +60,7 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
   if (!accountId) {
     return (
       <Screen maxWidth="reading" testID="course-completion-screen">
-        <Header title="Kurs Tamamlanması" centerTitle showBack onBack={() => router.back()} />
+        <Header title="Kurs Tamamlanması" centerTitle showBack onBack={() => safeBack(router, '/(tabs)/my-learning')} />
         <ErrorState message="Kurs tamamlanmasını görmek için oturum açmanız gerekli." />
       </Screen>
     );
@@ -67,7 +68,7 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
   if (!repo?.getCourseCompletion) {
     return (
       <Screen maxWidth="reading" testID="course-completion-screen">
-        <Header title="Kurs Tamamlanması" centerTitle showBack onBack={() => router.back()} />
+        <Header title="Kurs Tamamlanması" centerTitle showBack onBack={() => safeBack(router, '/(tabs)/my-learning')} />
         <ErrorState message="Bu ortamda kurs tamamlanma özeti kullanılamıyor." />
       </Screen>
     );
@@ -75,7 +76,7 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
   if (showCompletionSkeleton) {
     return (
       <Screen maxWidth="reading" testID="course-completion-screen">
-        <Header title="Kurs Tamamlanması" centerTitle showBack onBack={() => router.back()} />
+        <Header title="Kurs Tamamlanması" centerTitle showBack onBack={() => safeBack(router, '/(tabs)/my-learning')} />
         <Skeleton height={180} radius={RADIUS.card} />
         <Skeleton height={120} radius={RADIUS.card} />
       </Screen>
@@ -86,7 +87,7 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
     if (errorCode === 'NOT_FOUND') {
       return (
         <Screen maxWidth="reading" testID="course-completion-screen">
-          <Header title="Kurs Tamamlanması" centerTitle showBack onBack={() => router.back()} />
+          <Header title="Kurs Tamamlanması" centerTitle showBack onBack={() => safeBack(router, '/(tabs)/my-learning')} />
           <EmptyState
             title="Kurs bulunamadı"
             description="Bu kurs yayından kaldırılmış veya erişiminiz sona ermiş olabilir."
@@ -100,7 +101,7 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
     }
     return (
       <Screen maxWidth="reading" testID="course-completion-screen">
-        <Header title="Kurs Tamamlanması" centerTitle showBack onBack={() => router.back()} />
+        <Header title="Kurs Tamamlanması" centerTitle showBack onBack={() => safeBack(router, '/(tabs)/my-learning')} />
         <ErrorState
           message={(completionQuery.error as { safeMessage?: string } | null)?.safeMessage ?? 'Kurs tamamlanma özeti okunamadı.'}
           onRetry={() => void completionQuery.refetch()}
@@ -111,7 +112,7 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
 
   return (
     <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} testID="course-completion-screen">
-      <Header title={summary.completed ? 'Kurs Tamamlandı' : 'Kurs Tamamlanması'} centerTitle showBack onBack={() => router.back()} />
+      <Header title={summary.completed ? 'Kurs Tamamlandı' : 'Kurs Tamamlanması'} centerTitle showBack onBack={() => safeBack(router, '/(tabs)/my-learning')} />
 
       <Animated.View
         entering={reduceMotion ? undefined : FadeInDown.duration(MOTION_DURATION.success.default)}
@@ -210,7 +211,7 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
         </Card>
       ) : null}
 
-      <Button label="Kursa Dön" variant="secondary" size="md" onPress={() => router.back()} testID="completion-back" />
+      <Button label="Kursa Dön" variant="secondary" size="md" onPress={() => safeBack(router, '/(tabs)/my-learning')} testID="completion-back" />
     </Screen>
   );
 }

@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import Constants from 'expo-constants';
 import * as Application from 'expo-application';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { Badge, BrandLogo, Card, Header, Screen, Text } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
 
@@ -13,7 +14,7 @@ export function AboutScreen() {
 
   return (
     <Screen scroll contentStyle={styles.container} testID="about-screen">
-      <Header title="Uygulama Hakkında" showBack onBack={() => router.back()} />
+      <Header title="Uygulama Hakkında" showBack onBack={() => safeBack(router, '/settings')} />
 
       <Card style={styles.heroCard}>
         <BrandLogo variant="crest" size={68} />

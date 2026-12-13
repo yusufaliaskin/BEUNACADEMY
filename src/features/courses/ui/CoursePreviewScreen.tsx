@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AppError } from '@/contracts/errors';
 import type { PublicCatalogRepository } from '@/features/courses/data/publicCatalogRepository';
 import { usePublicCourse } from '@/features/courses/hooks/useCatalogBrowse';
+import { useSafeBack } from '@/design-system/navigation/useSafeBack';
 import { useCourseDetail } from '@/features/courses/hooks/useCatalog';
 import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { SharedPublicCatalogRepository } from '@/features/courses/data/sharedPublicCatalogRepository';
@@ -53,6 +54,7 @@ export interface CoursePreviewScreenProps {
  */
 export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenProps) {
   const router = useRouter();
+  const goBack = useSafeBack();
   const { colors } = useTheme();
   const { session } = useAuthGate();
   const services = useOptionalAppServices();
@@ -105,7 +107,7 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
       <Header
         title="Kurs Önizlemesi"
         showBack
-        onBack={() => router.back()}
+        onBack={goBack}
         rightSlot={course ? (
           <CourseLikeButton
             liked={likeState.liked}

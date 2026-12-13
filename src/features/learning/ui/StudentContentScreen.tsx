@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { AppError } from '@/contracts/errors';
@@ -36,7 +37,7 @@ export function StudentContentScreen({ mode }: { readonly mode: 'notes' | 'highl
 
   return (
     <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} contentStyle={styles.container} testID={`student-${mode}-screen`}>
-      <Header title={isNotes ? 'Ders Notlarım' : 'Vurgularım'} centerTitle showBack onBack={() => router.back()} />
+      <Header title={isNotes ? 'Ders Notlarım' : 'Vurgularım'} centerTitle showBack onBack={() => safeBack(router, '/profile')} />
       {!accountId ? (
         <ErrorState message={isNotes ? 'Notlarınızı görmek için oturum açın.' : 'Vurgularınızı görmek için oturum açın.'} />
       ) : showContentSkeleton ? (

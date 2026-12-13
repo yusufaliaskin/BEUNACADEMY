@@ -19,12 +19,66 @@ keys stay server-side.
 `supabase/migrations/` is the source of truth. Never delete history to "clean up"; additive
 migrations only. Hosted changes require user approval.
 
-Pending: `v16_push_devices.sql` (renamed conceptually to the push-device registry) creates
-`push_devices` plus `register_push_device` / `revoke_push_device`. It is **not applied**.
+Pending (verified read-only 2026-12-12, ledger re-probed 2026-12-13): ledger has 30 rows, latest
+`20261206132044`.
+0035 is applied in schema but has no ledger row; all 3 tables, 28 functions and all 38
+0035 policies were found on hosted, so its history repair ships as the guarded migration
+`20261213130000_reconcile_0035_role_architecture.sql` (fail-closed object guard +
+`ON CONFLICT DO NOTHING` ledger insert; rollback = delete the two ledger rows).
+`0037`–`0052`, `v16_push_devices` and the `0053`–`0060` hardening migrations are **not
+applied**. The filename defect is fixed in-repo: `20261213120000_v16_push_device_registry.sql`
+re-executes the legacy file's identical idempotent statements under a CLI-recognised timestamp
+version; the legacy `v16_push_devices.sql` stays untouched as history. The canonical rollout
+document is `supabase/ROLLOUT_MANIFEST.md` (per-migration object evidence, ledger mapping,
+per-file deploy path, batch order, atomicity plan, backup verdict); the staged approval package is
+`artifacts/verification/hosted-migration-manifest/APPROVAL_PACKAGE.md`. Deploy-path decision
+(2026-12-13 audit): pending `0037`–`0060` all stay numeric under `DIRECT_SQL+LEDGER_INSERT`
+(one transaction + explicit `schema_migrations` insert per step; never `db push` under the numeric
+name); renaming only `0060` was rejected because it would split one batch across two ledger
+semantics. Only `20261213120000` and `20261213130000` are `CLI`-admissible directly.
 
-Role migration 0035 is already present in the hosted schema. Its history record requires
-separate approval. The follow-up invitation, review and media migrations are local artifacts.
-Review the shared web publication callers before any hosted rollout.
+Corrected counts (A04 + read-only CLI): 55 public tables + 2 `app_private`, 89 public functions
+(81 SECURITY DEFINER; 47 of them `api_*`), 166 policies. Every public table has RLS enabled and
+at least one policy. Five tables (`user_settings`, `course_likes`, `course_bookmarks`,
+`announcements`, `course_revisions`) receive RLS only from the shared web-core baseline; hosted
+parity is verified.
+
+Do not replay 0001–0011 against a web-core/hosted database. 0004's dynamic RLS loop assumes its
+36 legacy tables exist; on the web-core baseline 0002 already fails (`client_attempt_id`) and
+0004 fails on 13 absent tables (`user_preferences` first). The safe order is web baseline →
+0012–0034 → v13f/v14/v14f → 0037–0054 → v16, which the fresh-install audit exercises; later
+dynamic loops (0037, v14f) are guarded by catalog checks.
+
+The named files (`v13f_*`, `v14_*`, `v14f_*`, `v16_*`) do not match the CLI's timestamp
+pattern and were applied under the shared-web timestamp versions recorded in
+`docs/web-handoff/V14F_CONTRACT.json`; they are historical copies, not ledger keys. The
+hosted-only web v13 DDL (`course_likes`, `api_set_course_like`) is not in either local repo,
+so a from-scratch install needs the web owner's baseline.
+
+`0053` revokes PUBLIC/anon EXECUTE on the 25 helpers/RPCs that were still anon-executable
+(20 SECURITY DEFINER) and scopes PUBLIC-role policies to authenticated; `0054` adds the six
+missing FK indexes for role/audit/review columns. `0049` now scopes its read policies to
+authenticated, and `0052` no longer revokes `app_private` schema USAGE (the two
+`security_invoker` catalog views depend on it).
+
+`0055` adds retry-safe support submission: nullable `support_requests.request_key`, a partial
+unique index on `(user_id, request_key)`, and
+`api_submit_support_request(p_request_key, p_category, p_subject, p_description) → jsonb`.
+Same key + same payload returns the existing row (`duplicate=true`); same key + different payload
+raises `SUPPORT_REQUEST_KEY_CONFLICT` (22023). Legacy rows and direct inserts stay valid until the
+client switches and the direct INSERT grant is retired.
+
+`0056` reconciles storage with the hosted five buckets (`course-covers`, `lesson-images`,
+`avatars`, `brand-assets`, `course-media`) and the avatar/public-read policies. Local 0005 names
+`user-avatars`/`lesson-media` are legacy aliases that do not exist hosted; no alias is created and
+no object is deleted. `0057` adds
+`release_instructor_invitation_delivery(p_invitation_id, p_delivery_id, p_actor_id) → jsonb`
+(service_role) so a failed invite send can release its claim and retry; the Edge Function must call
+it on every failure path before returning.
+
+`artifacts/verification/hosted-migration-manifest/HOSTED_LEDGER_MAP.md` maps all 30 hosted
+timestamped rows to local files by catalog objects (25 mapped, 5 web-owned v13 rows, 0
+mismatches); the CLI-skipped `v16` file is deployed only as a timestamped batch copy.
 
 Migrations 0041–0045 extend the local contract with standalone snapshots for published
 courses, ordinal changes for draft modules and lessons, restricted immutable cover writes
@@ -51,18 +105,21 @@ publication. Detached objects for a removed draft lesson may need a controlled
 cleanup path. Local migration 0048 adds delete-time reference checks to quizzes,
 quiz questions, finals, final questions and mini projects under the revision
 publication transaction. It extends the learner history guards from 0046.
-Hosted rollout 0037–0048 requires approval.
+Hosted rollout 0037–0054 and v16 require approval.
 
 ### Hosted migration preflight and recovery
 
 1. Capture the current remote ledger and compare it with the mobile and shared web
-   SQL histories. The 10 December 2026 read-only CLI check found `20261206132044` as
-   the latest recorded migration and no ledger rows for 0035 or 0037–0048. The
-   metadata-only probe found the hosted assignment and invitation tables, and did
-   not find the revision publish RPC or the 0046–0048 guard/reference objects.
-   Confirm the live definitions and privileges against the source before requesting
-   a history-only repair. Keep the nonnumeric legacy files and the shared web baseline
-   out of any blind directory-wide push. The mobile sequence has no 0036 migration.
+   SQL histories. The 12 December 2026 read-only CLI check confirmed 30 remote rows with
+   `20261206132044` as the latest and no ledger rows for 0035 or 0037–0060; the MCP probe
+   on 13 December re-confirmed 30/`20261206132044`. The object
+   diff confirmed all 0035 tables/functions/policies and the absence of the pending
+   revision, start-lesson and push-device objects. The 0035 history repair now ships as
+   migration `20261213130000_reconcile_0035_role_architecture.sql` (catalog-guarded,
+   fail-closed, `ON CONFLICT DO NOTHING`), superseding the manual `0035-ledger-repair.sql`
+   draft. Keep the nonnumeric legacy files and the
+   shared web baseline out of any blind directory-wide push. The mobile sequence has no
+   0036 migration.
    [Supabase migration list](https://supabase.com/docs/reference/cli/supabase-migration-list)
 2. Confirm a restore point, rehearse restoration in an authorized isolated environment,
    and capture Storage object recovery separately from the database. Compare row counts
@@ -72,10 +129,17 @@ Hosted rollout 0037–0048 requires approval.
 3. Rehearse approved changes in order on the shared web baseline: 0037 role/invitation,
    0038 review revisions, 0039 media integrity, 0040 atomic blocks, 0041 revision drafts,
    0042 reorder, 0043 covers, 0044 existing publication, 0045 full topology, 0046 learner
-   guards, 0047 revision Storage, and 0048 assessment/project history. Verify the target's
-   transaction isolation for PostgREST and rehearse history retention on that setting.
-   Run the SQL gates, then verify scoped RLS, grants and private Storage with learner,
-   assigned instructor, unrelated instructor and admin.
+   guards, 0047 revision Storage, 0048 assessment/project history, 0049 path reconciliation,
+   0050 start-lesson, 0051 answer-option RLS, 0052 search_path, v16 push devices
+   (`20261213120000_v16_push_device_registry.sql`, ledger-admissible repack), 0053
+   least-privilege execute, 0054 FK indexes, 0055 support idempotency, 0056 bucket parity,
+   0057 invite delivery release, 0058 claim uncertainty, 0059 catalog privileges (0052+0053
+   +0059 are one no-interleave group), 0060 security-definer hardening, 20261213130000
+   0035 ledger reconciliation. Verify the target's transaction isolation for
+   PostgREST and rehearse history retention on that setting.
+   Run the SQL gates (`scripts/db/test-course-revision-drafts.cjs`,
+   `scripts/db/test-migration-security-audit.cjs`), then verify scoped RLS, grants and
+   private Storage with learner, assigned instructor, unrelated instructor and admin.
 4. Validate older shared web publication callers, then request separate approval for
    hosted rollout, ledger repair if needed, the invitation Edge Function, SMTP configuration
    and any hosted smoke writes. Check the invitation redirect and email template before

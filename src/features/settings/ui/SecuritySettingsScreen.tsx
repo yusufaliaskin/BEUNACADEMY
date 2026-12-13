@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import type { AuthRepository } from '@/contracts/repositories';
 import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
 import { SPACING } from '@/design-system/tokens';
@@ -27,7 +28,7 @@ export function SecuritySettingsScreen({ authRepo }: { readonly authRepo?: AuthR
   if (!session) {
     return (
       <Screen contentStyle={styles.container}>
-        <Header title="Giriş ve Güvenlik" showBack onBack={() => router.back()} />
+        <Header title="Giriş ve Güvenlik" showBack onBack={() => safeBack(router, '/settings')} />
         <ErrorState message="Güvenlik ayarları için oturum açın." />
       </Screen>
     );
@@ -36,7 +37,7 @@ export function SecuritySettingsScreen({ authRepo }: { readonly authRepo?: AuthR
   return (
     <Screen scroll contentStyle={styles.container} testID="settings-security-screen">
       <Animated.View style={contentReveal.animatedStyle}>
-      <Header title="Giriş ve Güvenlik" subtitle="Hesap erişimi ve oturum güvenliği" showBack onBack={() => router.back()} />
+      <Header title="Giriş ve Güvenlik" subtitle="Hesap erişimi ve oturum güvenliği" showBack onBack={() => safeBack(router, '/settings')} />
 
       <Card style={styles.card}>
         <Text variant="cardTitle">Bağlı hesaplar</Text>

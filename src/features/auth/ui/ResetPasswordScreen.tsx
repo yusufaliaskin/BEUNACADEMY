@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import type { AuthRepository } from '@/contracts/repositories';
 import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
 import { useResetPassword, useSignOut } from '@/features/auth/hooks/useAuth';
@@ -207,7 +208,7 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false, instructor
       title={instructorInvite ? step === 'done' ? 'Davet Kabul Edildi' : 'Eğitmen Hesabını Etkinleştir'
         : step === 'done' ? 'Parola Güncellendi' : 'Parolamı Sıfırla'}
       showBack={!linkRecovery}
-      onBack={() => router.back()}
+      onBack={() => safeBack(router, '/(auth)/login')}
     >
       {step === 'done' ? (
         <>

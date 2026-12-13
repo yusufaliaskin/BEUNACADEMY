@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { AppError } from '@/contracts/errors';
@@ -177,7 +178,7 @@ function RemoteCategoryDetailScreen({
         title={category?.name ?? 'Kategori'}
         subtitle={category?.description ?? undefined}
         showBack
-        onBack={() => router.back()}
+        onBack={() => safeBack(router, '/categories')}
         rightSlot={
           <>
             <IconButton
@@ -419,7 +420,7 @@ function LocalCategoryDetailScreen({ categoryId, repo }: { categoryId: string; r
         <Header
           title={category?.name ?? 'Kategori'}
           showBack
-          onBack={() => router.back()}
+          onBack={() => safeBack(router, '/categories')}
           rightSlot={
             <>
               <IconButton

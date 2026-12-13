@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -77,7 +78,7 @@ export function LearningStatsScreen() {
 
   return (
     <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} contentStyle={styles.container} testID="learning-stats-screen">
-      <Header title="Öğrenim İstatistikleri" centerTitle showBack onBack={() => router.back()} />
+      <Header title="Öğrenim İstatistikleri" centerTitle showBack onBack={() => safeBack(router, '/settings')} />
       {!userId ? <ErrorState message="İstatistikler için oturum açın." /> : showStatsSkeleton ? (
         <StatisticsSkeleton />
       ) : error || !stats ? <ErrorState message={error ?? 'İstatistikler yüklenemedi.'} onRetry={handleRetry} /> : (

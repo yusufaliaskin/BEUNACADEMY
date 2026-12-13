@@ -34,7 +34,7 @@ const entries = [
   ['0049', '20261212090013', 'learning_paths column reconciliation', ['0035'], 'ADD COLUMN metadata-only; renames legacy learning_path_id only if present (hosted already has path_id).'],
   ['0050', '20261212090014', 'api_start_lesson idempotent tracking', ['0035'], 'RPC + lesson_progress upsert.'],
   ['0051', '20261212090015', 'final_answer_options RLS enable', ['0015'], 'RLS enable + anon revoke; no row changes.'],
-  ['0052', '20261212090016', 'quiz bridge search_path hardening', ['0014'], 'Working-copy content varies; inspect hash. Committed version revokes app_private USAGE.'],
+  ['0052', '20261212090016', 'quiz bridge search_path hardening', ['0014'], 'Working-copy content varies; inspect hash. HEAD revokes app_private USAGE; the working copy retains it because invoker views resolve schema USAGE as the calling role.'],
   ['v16', '20261212090017', 'push device registry', ['auth.users'], 'New table + 2 RPCs; no client read policy.'],
   ['0053', '20261212090018', 'least-privilege execute + PUBLIC policy scope', ['0035', '0037', '0038', '0039', '0040', '0041', '0042', '0043', '0044', '0045', '0046', '0047', '0048', '0049', '0050', '0051', '0052'], 'Privilege/policy changes only.'],
   ['0054', '20261212090019', 'FK indexes for role/audit/review columns', ['0035', '0037', '0038'], 'Six partial indexes; CREATE INDEX takes a short write lock on small tables.'],
@@ -50,7 +50,9 @@ function sha256(file) {
 }
 
 function sourceFile(key) {
-  if (key === 'v16') return path.join(srcDir, 'v16_push_devices.sql');
+  // The legacy `v16_push_devices.sql` name is invisible to the CLI ledger, so staging selects the
+  // byte-equivalent timestamped repack that `supabase migration` can actually record.
+  if (key === 'v16') return path.join(srcDir, '20261213120000_v16_push_device_registry.sql');
   return path.join(srcDir, fs.readdirSync(srcDir).find((name) => name.startsWith(key + '_')));
 }
 

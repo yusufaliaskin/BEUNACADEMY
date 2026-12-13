@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '../..');
 const migrationDir = path.join(root, 'supabase', 'migrations');
 const sharedDir = process.env.BEUN_SHARED_MIGRATIONS || path.resolve(root, '../BEUN Academy Web/supabase/migrations');
 const sharedFiles = fs.readdirSync(sharedDir).filter((name) => /^\d{12}_.*\.sql$/.test(name)).sort();
-const appFiles = fs.readdirSync(migrationDir).filter((name) => /^00(?:1[2-9]|2\d|3[0-5]|3[7-9]|4[0-9]|5[0-9])_.*\.sql$/.test(name)).sort();
+const appFiles = fs.readdirSync(migrationDir).filter((name) => /^(?:00(?:1[2-9]|2\d|3[0-5]|3[7-9]|4[0-9]|5[0-9]|6[0-9])|2026\d{10})_.*\.sql$/.test(name)).sort();
 const fixtureFile = path.join(root, 'supabase', 'tests', 'role-and-content-fixtures.sql');
 const admin = '00000000-0000-4000-8000-000000000001';
 const learner = '00000000-0000-4000-8000-000000000002';
@@ -130,7 +130,7 @@ async function main() {
     `);
     await db.query("insert into public.enrollments(profile_id,course_id) values ($1,'revision-course')", [learner]);
     await db.query("select set_config('request.jwt.claim.sub',$1,false),set_config('request.jwt.claim.role','authenticated',false)",[admin]);
-    await apply(db, appFiles.filter((name) => /^00(?:3[7-9]|4[0-9]|5[0-9])_/.test(name)), migrationDir);
+    await apply(db, appFiles.filter((name) => /^(?:00(?:3[7-9]|4[0-9]|5[0-9]|6[0-9])|2026\d{10})_/.test(name)), migrationDir);
     await db.query("select set_config('request.jwt.claim.sub','',false),set_config('request.jwt.claim.role','',false)");
     await db.exec(fs.readFileSync(path.join(root,'supabase/tests/0041_revision_drafts.sql'),'utf8'));
     await db.exec(fs.readFileSync(path.join(root,'supabase/tests/0044_publish_revision.sql'),'utf8'));
@@ -628,6 +628,24 @@ async function main() {
     )).rows[0].c;
     assert.ok(policyCount >= 1, 'final_answer_options must keep at least one policy');
     console.log('PASS 0051 final_answer_options RLS enabled with policies');
+
+    // 20261213150000: hosted-only parity backfill replayed TWICE (base chain +
+    // scenario subset re-apply) without error = idempotent; verify it lands the
+    // measured hosted objects and does NOT touch the web-named profile trigger.
+    const backfillRpc = (await db.query(
+      "select p.prosecdef, p.proconfig::text cfg from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.oid = 'public.api_set_course_like(text,boolean)'::regprocedure"
+    )).rows[0];
+    assert.equal(backfillRpc.prosecdef, true, 'api_set_course_like must stay SECURITY DEFINER');
+    assert.match(backfillRpc.cfg, /search_path=/, 'api_set_course_like must pin search_path');
+    const backfillPolicies = (await db.query(
+      "select count(*)::int c from pg_policies where schemaname='public' and policyname in ('course_likes_own_read','course_likes_own_insert','course_likes_own_delete','p_projects_write_ins','p_projects_write_upd','p_projects_write_del')"
+    )).rows[0].c;
+    assert.equal(backfillPolicies, 6, 'all six parity policies must exist after double replay');
+    const webTrigger = (await db.query(
+      "select count(*)::int c from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname='profiles' and t.tgname='trg_profiles_role_guard'"
+    )).rows[0].c;
+    assert.equal(webTrigger, 0, 'backfill must not (re)create the web-named role guard trigger');
+    console.log('PASS 20261213150000 parity backfill idempotent, lands 6 policies + pinned RPC, leaves web trigger alone');
   } finally { await db.close(); }
 }
 

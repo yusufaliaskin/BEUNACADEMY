@@ -40,11 +40,12 @@ function check(name, fn) {
 const sharedFiles = fs.readdirSync(sharedDir).filter((n) => /^\d{12}_.*\.sql$/.test(n)).sort();
 const ordered = [
   /^00(?:1[2-9]|2\d|3[0-5])_.*\.sql$/,
-  /^00(?:3[7-9]|4\d|5\d)_.*\.sql$/,
+  /^00(?:3[7-9]|4\d|5\d|6\d)_.*\.sql$/,
+  /^2026\d{10}_.*\.sql$/,
 ];
 const appFiles = fs.readdirSync(migrationDir).filter((n) => ordered.some((re) => re.test(n))).sort();
 const early = appFiles.filter((n) => /^00(?:1[2-9]|2\d|3[0-5])_/.test(n));
-const late = appFiles.filter((n) => /^00(?:3[7-9]|4\d|5\d)_/.test(n));
+const late = appFiles.filter((n) => /^00(?:3[7-9]|4\d|5\d|6\d)_/.test(n) || /^2026\d{10}_/.test(n));
 const namedOrder = [
   'v13f_course_catalog_like_count.sql',
   'v14_secure_catalog_views.sql',
@@ -155,9 +156,9 @@ async function main() {
       await db.exec(bundle);
       console.log('PASS atomic committed-source bundle applied to local fixture baseline');
     } else {
-      await apply(db, late.filter((n) => !/^005[3456789]_/.test(n)), migrationDir);
+      await apply(db, late.filter((n) => !/^00(?:5[3-9]|6\d)_/.test(n) && !/^2026\d{10}_/.test(n)), migrationDir);
       await apply(db, ['v16_push_devices.sql'], migrationDir);
-      await apply(db, late.filter((n) => /^005[3456789]_/.test(n)), migrationDir);
+      await apply(db, late.filter((n) => /^00(?:5[3-9]|6\d)_/.test(n) || /^2026\d{10}_/.test(n)), migrationDir);
     }
 
     // ------------------------------------------------------------------

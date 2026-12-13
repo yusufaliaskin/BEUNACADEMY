@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { TR_STRINGS } from '@/localization';
 import { useTheme } from '@/providers/ThemeProvider';
 import { SPACING } from '@/design-system/tokens';
@@ -59,7 +60,7 @@ export default function DevGalleryScreen() {
       <Header
         title={TR_STRINGS.shell.devGalleryTitle}
         showBack
-        onBack={() => router.back()}
+        onBack={() => safeBack(router, '/')}
       />
 
       <Card style={styles.section}>

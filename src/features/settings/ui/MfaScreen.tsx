@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { SvgXml } from 'react-native-svg';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -108,7 +109,7 @@ export function MfaScreen() {
   return (
     <SafeKeyboardContainer>
       <Screen scroll contentStyle={styles.container} testID="mfa-screen">
-        <Header title="İki Aşamalı Doğrulama" showBack onBack={() => router.back()} />
+        <Header title="İki Aşamalı Doğrulama" showBack onBack={() => safeBack(router, '/settings/security')} />
         {!session ? <ErrorState message="Oturum açmanız gerekiyor." /> : showSkeleton ? (
           <Card style={styles.card}><Skeleton height={64} /></Card>
         ) : (

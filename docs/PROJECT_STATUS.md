@@ -1,5 +1,58 @@
 # Project Status
 
+## 2026-12-13 V13 continuation checkpoint (local, single-agent execution)
+
+Continued from `5b7971b` on the free `efficient` tier only, as directed. The delegated role sessions
+were reduced to read-only research after three of them failed mid-turn with `执行失败` while credits
+were unchanged; every code change, build and gate below was run and re-measured in this thread.
+
+Closed this wave:
+
+- **Deep-link back navigation** became a governed invariant: `src/design-system/navigation/safeBack.ts`
+  is the only file in `src/**` allowed to pop history, 92 call sites across 53 screens migrated with
+  per-domain fallbacks, and `__tests__/frontend/back-navigation-guard.test.ts` now scans the whole tree
+  with no ownership exclusions. `back-navigation-runtime.test.tsx` proves eight representative screens
+  replace to their intended parent on cold entry and pop when history exists.
+- **Hosted-only parity defect found and fixed**: `public.course_likes` and `api_set_course_like` are
+  actively used by the app but exist in **no committed migration of either repository** (verified: the
+  only mobile definition is the new guarded backfill; web repo has zero references). A restore built
+  from the repository would therefore silently break course likes. Additive remedy
+  `supabase/migrations/20261213150000_hosted_only_parity_backfill.sql` needs **zero hosted writes**
+  against the current database and is asserted by the revision harness.
+- **APK signing classification is now enforced where it matters**: `classifySigning` was implemented
+  from its test contract and wired into `scripts/release/verify-apk.cjs`, so `verification.json` and
+  `report.md` carry `artifactKind`, `productionSigningVerified` and a plain-language verdict, and the
+  local debug certificate is read for QA artifacts too instead of only production ones.
+- **Rollout manifest** `supabase/ROLLOUT_MANIFEST.md` regenerated from `scripts/db/gen-rollout-manifest.cjs`:
+  73 rows × 12 fields, tally CLI 3 / DIRECT_SQL+LEDGER_INSERT 24 / NOT_APPLICABLE 46.
+  `stage-hosted-batch.cjs` now stages the CLI-admissible `20261213120000_v16_push_device_registry.sql`
+  repack and states the true 0052 working-copy position (it retains `app_private` USAGE because invoker
+  views check schema USAGE as the calling role).
+- **Update-system contract audited by source**: SHA-256, exact byte size, published cert pin,
+  same-signer-as-installed, package ID, versionCode, device and manifest minSdk, ABI compatibility,
+  stall timeout, retry limited to transport errors, cancel, and fail-closed behaviour when the native
+  inspector is unavailable are all enforced before the installer intent fires; no update path clears
+  session or learner data. Manifest-absent cert pinning is deliberate and test-locked
+  (`__tests__/native/update-release-gate.test.ts:88`), left unchanged.
+- **Fresh four-ABI internal QA APK** built and independently verified: `dev.beun.academy.qa`,
+  versionCode **9**, 0.1.2, 102,908,399 B, SHA-256 `0e73fb60…9aa9288e`, four ABIs × 26 libraries all
+  `PASS`, `debuggable=false`, per-ABI page alignment verified, embedded bundle 6,999,580 B (different
+  from the v8 artifact's 6,989,872 B, proving the bundler re-ran). Classified honestly as
+  `internal-qa-debug` — **debug-signed, not a production release**. The previous `97dac66f…f73afae4`
+  QA artifact and `artifacts/release/BEUN-Academy.apk` remain untouched.
+
+Gate evidence for this tree: `npx jest --silent --maxWorkers=2` → 129 suites / 783 tests, exit 0;
+`npx tsc --noEmit` → exit 0; `npx eslint . --max-warnings=0` → exit 0;
+`node scripts/db/test-course-revision-drafts.cjs` → exit 0 (includes the parity-backfill assertion);
+`node scripts/db/test-migration-security-audit.cjs` → `PASS — 16 checks`.
+
+Still open: physical-device validation (`adb devices -l` empty, no emulator) is **NOT_RUN_DEVICE**;
+verified live backup and isolated restore stay **BLOCKED_EXTERNAL**; hosted migration application,
+production keystore and signing, OAuth/SMTP/FCM credentials, Edge Function deployment, Site URL and
+redirect allowlist, QA account creation and publication all require explicit approval.
+
+Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 9
+
 ## 2026-12-12 working checkpoint (in progress)
 
 This checkpoint supersedes historical gate and artifact claims below where they differ. HEAD is
@@ -13,7 +66,8 @@ constraints and seven indexes; full equivalence is unverified. No hosted writes 
 
 Hosted rollout remains HELD: complete 0035 reconciliation, migration ordering/version mapping,
 verified backup and restore, fresh/upgrade/atomic rehearsal and explicit approval are required.
-Candidate order is 0037–0052, `v16_push_devices`, 0053–0059; 0052/0053/0059 need an atomic
+Candidate order is 0037–0052, `20261213120000_v16_push_device_registry` (CLI-admissible repack of the
+legacy `v16_push_devices.sql`), 0053–0059; 0052/0053/0059 need an atomic
 plan. The schema dump dry run exited 0, but the actual schema-only attempt exited 1 because Docker
 was missing. No verified backup exists; Auth config, Storage bytes and restore are unverified.
 

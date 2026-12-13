@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useLanguage } from '@/localization/languageStore';
@@ -73,7 +74,7 @@ export function StudyPlanScreen() {
 
   return (
     <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} contentStyle={styles.container} testID="study-plan-screen">
-      <Header title="Çalışma Planı" centerTitle showBack onBack={() => router.back()} />
+      <Header title="Çalışma Planı" centerTitle showBack onBack={() => safeBack(router, '/settings')} />
       {!userId ? <ErrorState message="Plan için oturum açın." /> : loadError ? (
         <ErrorState message="Çalışma planı yüklenemedi." onRetry={handleRetry} />
       ) : showLoading ? (

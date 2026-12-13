@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { AppError } from '@/contracts/errors';
@@ -50,7 +51,7 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
 
   const showPathSkeleton = useDelayedLoading(query.isLoading);
 
-  const header = <Header title="Öğrenme Yolu" centerTitle showBack onBack={() => router.back()} />;
+  const header = <Header title="Öğrenme Yolu" centerTitle showBack onBack={() => safeBack(router, '/learning-paths')} />;
 
   if (!repo) {
     return <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset}>{header}<EmptyState title="Öğrenme yolu kullanılamıyor" description="Bağlantı sağlandığında içerik burada gösterilir." icon="map-outline" /></Screen>;

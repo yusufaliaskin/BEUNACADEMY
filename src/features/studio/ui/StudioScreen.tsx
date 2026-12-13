@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppError } from '@/contracts/errors';
 import type { CourseId, UserId, UserRole } from '@/contracts/models';
@@ -129,12 +130,12 @@ export function StudioScreen({
   if (!isAuthorized) {
     return (
       <Screen contentStyle={styles.container} testID="studio-forbidden-screen">
-        <Header title={workspaceTitle} showBack onBack={() => router.back()} />
+        <Header title={workspaceTitle} showBack onBack={() => safeBack(router, '/studio')} />
         <ErrorState
           title="Erişim Reddedildi (FORBIDDEN)"
           message="Bu alan yalnızca yetkili eğitmen, moderatör ve yöneticilere açıktır."
         />
-        <Button label="Geri Dön" variant="primary" size="lg" onPress={() => router.back()} />
+        <Button label="Geri Dön" variant="primary" size="lg" onPress={() => safeBack(router, '/studio')} />
       </Screen>
     );
   }

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { AppError } from '@/contracts/errors';
@@ -67,7 +68,7 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
 
   const showProjectSkeleton = useDelayedLoading(query.isLoading);
 
-  const header = <Header title="Mini Proje" centerTitle showBack onBack={() => router.back()} />;
+  const header = <Header title="Mini Proje" centerTitle showBack onBack={() => safeBack(router, '/projects')} />;
 
   if (!repo || !canAccessPersonalData || !accountId) {
     return <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} testID="project-detail-screen">{header}<ErrorState message="Mini proje ilerlemesi için giriş yapmanız gerekiyor." /></Screen>;

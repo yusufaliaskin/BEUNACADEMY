@@ -14,6 +14,12 @@ export interface ErrorStateProps {
   message: string;
   retryLabel?: string;
   onRetry?: () => void;
+  /**
+   * Optional forward action for error states where retrying cannot help — an unbound
+   * session or an unavailable capability. Without it those states are a dead end.
+   */
+  actionLabel?: string;
+  onAction?: () => void;
   testID?: string;
 }
 
@@ -22,6 +28,8 @@ export function ErrorState({
   message,
   retryLabel = TR_STRINGS.common.retry,
   onRetry,
+  actionLabel,
+  onAction,
   testID,
 }: ErrorStateProps) {
   const { colors, resolvedMode } = useTheme();
@@ -52,6 +60,15 @@ export function ErrorState({
           {message}
         </Text>
         {onRetry ? <Button label={retryLabel} onPress={onRetry} size="md" /> : null}
+        {onAction && actionLabel ? (
+          <Button
+            label={actionLabel}
+            variant={onRetry ? 'secondary' : 'primary'}
+            size="md"
+            onPress={onAction}
+            testID={testID ? `${testID}-action` : 'error-state-action'}
+          />
+        ) : null}
       </View>
     </Animated.View>
   );

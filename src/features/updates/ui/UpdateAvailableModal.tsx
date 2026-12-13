@@ -32,6 +32,7 @@ export function UpdateAvailableModal() {
     currentVersionName,
     closeModal,
     dismissUpdate,
+    isMandatory,
     downloadUpdate,
     cancelDownload,
     installUpdate,
@@ -171,7 +172,9 @@ export function UpdateAvailableModal() {
                   loading={phase === 'INSTALLING'}
                   onPress={() => void downloadUpdate()}
                 />
-                <Button label="Daha Sonra" variant="ghost" size="md" fullWidth onPress={dismissUpdate} />
+                {!isMandatory && (
+                  <Button label="Daha Sonra" variant="ghost" size="md" fullWidth onPress={dismissUpdate} />
+                )}
               </>
             )}
           </View>

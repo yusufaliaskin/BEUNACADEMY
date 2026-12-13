@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import {
   Badge, Button, Card, Chip, EmptyState, ErrorState, Header, SafeKeyboardContainer, Screen, Skeleton, Text, TextField,
 } from '@/design-system/primitives';
@@ -131,7 +132,7 @@ export function SupportScreen() {
   return (
     <SafeKeyboardContainer>
       <Screen scroll contentStyle={styles.container} testID="support-screen">
-        <Header title="Destek Talepleri" showBack onBack={() => router.back()} />
+        <Header title="Destek Talepleri" showBack onBack={() => safeBack(router, '/settings')} />
         {!userId ? <ErrorState message="Talep oluşturmak için oturum açın." /> : (
           <>
             <Card style={styles.card}>

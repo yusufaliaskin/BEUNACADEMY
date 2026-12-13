@@ -1,5 +1,6 @@
 import React from 'react';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useQuery } from '@tanstack/react-query';
 import type { VerifiedQuizReceipt } from '@/contracts/models';
 import { QuizResultScreen } from '@/features/assessment/ui/QuizResultScreen';
@@ -37,7 +38,7 @@ export function QuizHistoryDetailScreen({ attemptId, quizId, courseId, lessonId,
   if (showReceiptSkeleton) {
     return (
       <Screen maxWidth="quiz" testID="quiz-history-detail-loading">
-        <Header title="Sınav Sonucu" centerTitle showBack onBack={() => router.back()} />
+        <Header title="Sınav Sonucu" centerTitle showBack onBack={() => safeBack(router, '/quiz-history')} />
         <Skeleton height={180} />
       </Screen>
     );
@@ -46,7 +47,7 @@ export function QuizHistoryDetailScreen({ attemptId, quizId, courseId, lessonId,
   if (query.error || !query.data) {
     return (
       <Screen maxWidth="quiz" testID="quiz-history-detail-error">
-        <Header title="Sınav Sonucu" centerTitle showBack onBack={() => router.back()} />
+        <Header title="Sınav Sonucu" centerTitle showBack onBack={() => safeBack(router, '/quiz-history')} />
         <ErrorState
           title="Sonuç bulunamadı"
           message={(query.error as { safeMessage?: string } | null)?.safeMessage ?? query.error?.message ?? 'Bu deneme kaydına ulaşılamadı.'}

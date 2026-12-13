@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import type { UserId } from '@/contracts/models';
 import type { SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
@@ -105,7 +106,7 @@ export function CategoriesScreen({
 
   return (
     <Screen scroll={false} bottomInset="none" testID="categories-screen">
-      <Header title="Kategoriler" subtitle="Tüm öğrenme alanları" showBack onBack={() => router.back()} />
+      <Header title="Kategoriler" subtitle="Tüm öğrenme alanları" showBack onBack={() => safeBack(router, '/(tabs)/explore')} />
       {showCategoriesSkeleton ? (
         <View testID="categories-loading" style={[styles.list, { paddingBottom: scrollBottomPadding }]}>
           <Skeleton height={96} radius={RADIUS.row} />

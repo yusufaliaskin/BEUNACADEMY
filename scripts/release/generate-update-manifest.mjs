@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, readdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { buildUpdateManifest, parseBadging } from './update-manifest-build.cjs';
 
 function arg(name, fallback) {
   const index = process.argv.indexOf(`--${name}`);
@@ -10,7 +11,9 @@ function arg(name, fallback) {
 
 const apkPath = arg('apk');
 if (!apkPath || !existsSync(apkPath)) {
-  console.error('Usage: node scripts/release/generate-update-manifest.mjs --apk <app-release.apk> [--notes <file>] [--out <dir>]');
+  console.error('Usage: node scripts/release/generate-update-manifest.mjs --apk <app.apk> [--notes <file>] [--out <dir>]'
+    + ' [--channel stable|internal-test] [--min-supported-version-code <n>] [--abi-contract <json>]'
+    + ' [--debug-cert <sha256>]');
   process.exit(1);
 }
 
@@ -40,16 +43,56 @@ if (!signingCertSha256) {
 }
 
 const badging = execFileSync(aapt, ['dump', 'badging', apkPath], { encoding: 'utf8' });
-const pick = (pattern) => badging.match(pattern)?.[1] ?? null;
-const packageName = pick(/package: name='([^']+)'/);
-const versionCode = Number(pick(/versionCode='(\d+)'/));
-const versionName = pick(/versionName='([^']+)'/);
-const minSdk = Number(pick(/minSdkVersion:'(\d+)'/));
-const abis = [...badging.matchAll(/native-code: '([^']+)'/g)].flatMap((match) => match[1].split(' '));
+const identity = parseBadging(badging);
+const abis = identity.abis;
 
-if (!packageName || !versionCode || !versionName || !minSdk || abis.length === 0) {
+if (!identity.packageName || !identity.versionCode || !identity.versionName || !identity.minSdk || abis.length === 0) {
   console.error('Could not read APK metadata.');
   process.exit(1);
+}
+
+/**
+ * The debug certificate is the one signingConfig.debug uses. Reading its fingerprint from the
+ * keystore the build actually signs with (never a hardcoded value) is what makes a debug-signed
+ * "stable" release impossible to publish: the installed app carries the production certificate, so
+ * such an APK is rejected by the system installer and the update silently never lands.
+ */
+function resolveDebugCert() {
+  const provided = arg('debug-cert');
+  if (provided) return provided.toLowerCase().replace(/[^a-f0-9]/g, '');
+  const gradleFile = 'android/app/build.gradle';
+  let storeFile = 'android/app/debug.keystore';
+  if (existsSync(gradleFile)) {
+    const declared = readFileSync(gradleFile, 'utf8')
+      .match(/signingConfigs\s*\{\s*debug\s*\{[\s\S]{0,400}?storeFile\s+file\(['"]([^'"]+)['"]\)/)?.[1];
+    if (declared) storeFile = path.join('android/app', declared);
+  }
+  if (!existsSync(storeFile)) return null;
+  try {
+    const listing = execFileSync('keytool', ['-list', '-v', '-keystore', storeFile, '-storepass', 'android'],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return listing.match(/SHA256:\s*([0-9a-f:]+)\s*$/im)?.[1]?.toLowerCase().replace(/[^a-f0-9]/g, '') ?? null;
+  } catch {
+    return null;
+  }
+}
+const debugCertSha256 = resolveDebugCert();
+if (!debugCertSha256) {
+  console.warn('WARNING: the debug signing certificate fingerprint could not be resolved; the debug-signer guard is inactive.');
+}
+
+const contractPath = arg('abi-contract', 'scripts/android/native-abi-contract.json');
+let contract = null;
+if (contractPath !== 'none') {
+  if (!existsSync(contractPath)) {
+    console.error(`ABI contract ${contractPath} is required to publish; pass --abi-contract none to opt out.`);
+    process.exit(1);
+  }
+  contract = JSON.parse(readFileSync(contractPath, 'utf8'));
+  if (contract.packaging !== 'universal') {
+    console.error(`ABI contract ${contractPath} declares packaging "${contract.packaging}"; a single-APK release requires universal.`);
+    process.exit(1);
+  }
 }
 
 const sha256 = await new Promise((resolve, reject) => {
@@ -63,37 +106,42 @@ const sha256 = await new Promise((resolve, reject) => {
 const notesFile = arg('notes');
 const releaseNotes = notesFile && existsSync(notesFile)
   ? readFileSync(notesFile, 'utf8').split('\n').map((line) => line.replace(/^[-*]\s*/, '').trim()).filter(Boolean).slice(0, 30)
-  : [`Sürüm ${versionName}`];
+  : [`Sürüm ${identity.versionName}`];
 
 const outDir = arg('out', 'artifacts/release');
 mkdirSync(outDir, { recursive: true });
 const expectedVersion = JSON.parse(readFileSync('package.json', 'utf8')).version;
-if (versionName !== expectedVersion) {
-  console.error(`APK versionName ${versionName} does not match package.json ${expectedVersion}.`);
+if (identity.versionName !== expectedVersion) {
+  console.error(`APK versionName ${identity.versionName} does not match package.json ${expectedVersion}.`);
   process.exit(1);
 }
-const apkFileName = 'BEUN-Academy.apk';
-copyFileSync(apkPath, path.join(outDir, apkFileName));
+const floor = arg('min-supported-version-code');
 
-const manifest = {
-  versionName,
-  versionCode,
-  packageName,
-  channel: packageName.endsWith('.qa') ? 'internal-test' : 'stable',
-  apkFileName,
-  sha256,
-  signingCertSha256,
-  sizeBytes: statSync(apkPath).size,
-  minSdk,
-  supportedAbis: abis,
-  publishedAt: new Date().toISOString(),
-  releaseNotes,
-  releaseNotesUrl: `https://github.com/yusufaliaskin/BEUNACADEMY/releases/tag/v${versionName}`,
-  apkUrl: `https://github.com/yusufaliaskin/BEUNACADEMY/releases/download/v${versionName}/${apkFileName}`,
-  internalTestPackage: packageName.endsWith('.qa'),
-};
+let manifest;
+try {
+  manifest = buildUpdateManifest({
+    badging,
+    sha256,
+    signingCertSha256,
+    sizeBytes: statSync(apkPath).size,
+    publishedAt: new Date().toISOString(),
+    releaseNotes,
+    channel: arg('channel'),
+    minimumSupportedVersionCode: floor === undefined ? undefined : Number(floor),
+  }, {
+    contract,
+    debugCertSha256,
+    warn: (message) => console.warn(`WARNING: ${message}`),
+  });
+} catch (error) {
+  console.error(`Release manifest rejected: ${error.message}`);
+  process.exit(1);
+}
 
+// The client only recognises BEUN-Academy-vX.Y.Z.apk as the update asset, so the published object
+// name must be derived from the version rather than being a fixed file name.
+copyFileSync(apkPath, path.join(outDir, manifest.apkFileName));
 writeFileSync(path.join(outDir, 'update-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-writeFileSync(path.join(outDir, 'SHA256SUMS.txt'), `${sha256} *${apkFileName}\n`);
+writeFileSync(path.join(outDir, 'SHA256SUMS.txt'), `${sha256} *${manifest.apkFileName}\n`);
 console.log(`Manifest written: ${path.join(outDir, 'update-manifest.json')}`);
-console.log(`APK ${manifest.sizeBytes} bytes, SHA-256 ${sha256}, signer ${signingCertSha256}`);
+console.log(`APK ${manifest.sizeBytes} bytes, SHA-256 ${sha256}, signer ${manifest.signingCertSha256}, ABIs ${manifest.supportedAbis.join(',')}`);

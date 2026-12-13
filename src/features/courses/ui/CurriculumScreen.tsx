@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import type { LessonSummary, UserId } from '@/contracts/models';
 import type { SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
 import type { PublicCatalogRepository } from '@/features/courses/data/publicCatalogRepository';
@@ -81,7 +82,7 @@ function RemoteCurriculumScreen({
         title="Müfredat"
         subtitle={detail?.course.title}
         showBack
-        onBack={() => router.back()}
+        onBack={() => safeBack(router, { pathname: '/course/[id]', params: { id: courseId } })}
       />
 
       <OfflineBanner visible={showOfflineBanner} testID="curriculum-offline-banner" />

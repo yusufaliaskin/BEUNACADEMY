@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import type { UserId } from '@/contracts/models';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { SPACING } from '@/design-system/tokens';
@@ -21,7 +22,7 @@ export function ConsentsScreen({ accountId }: { accountId?: UserId | null }) {
 
   return (
     <Screen scroll contentStyle={styles.container} testID="consents-screen">
-      <Header title="Onaylarım" showBack onBack={() => router.back()} />
+      <Header title="Onaylarım" showBack onBack={() => safeBack(router, '/settings')} />
       {showSkeleton ? (
         <Card style={styles.card}><Skeleton height={64} /><Skeleton height={64} /></Card>
       ) : legal.error ? (

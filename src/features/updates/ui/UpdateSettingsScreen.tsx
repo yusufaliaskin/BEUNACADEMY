@@ -2,6 +2,7 @@ import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Application from 'expo-application';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { SPACING } from '@/design-system/tokens';
 import { Badge, Button, Card, Divider, Header, Screen, Text } from '@/design-system/primitives';
 import { useOptionalAppUpdate } from '../providers/UpdateProvider';
@@ -34,7 +35,7 @@ export function UpdateSettingsScreen() {
   if (!isInAppApkUpdateSupported()) {
     return (
       <Screen contentStyle={styles.container} testID="update-settings-store-managed">
-        <Header title="Yazılım Güncelleme" showBack onBack={() => router.back()} />
+        <Header title="Yazılım Güncelleme" showBack onBack={() => safeBack(router, '/settings')} />
         <Card style={styles.card}>
           <Text variant="body" tone="secondary">
             Güncellemeler Google Play üzerinden yönetilir. Bu ekranda APK indirme veya kurulum yapılmaz.
@@ -46,7 +47,7 @@ export function UpdateSettingsScreen() {
   if (!update) {
     return (
       <Screen contentStyle={styles.container}>
-        <Header title="Yazılım Güncelleme" showBack onBack={() => router.back()} />
+        <Header title="Yazılım Güncelleme" showBack onBack={() => safeBack(router, '/settings')} />
         <Card style={styles.card}><Text variant="body" tone="secondary">Güncelleme servisi bu ortamda kullanılamıyor.</Text></Card>
       </Screen>
     );
@@ -54,7 +55,7 @@ export function UpdateSettingsScreen() {
 
   return (
     <Screen scroll contentStyle={styles.container} testID="update-settings-screen">
-      <Header title="Yazılım Güncelleme" showBack onBack={() => router.back()} />
+      <Header title="Yazılım Güncelleme" showBack onBack={() => safeBack(router, '/settings')} />
 
       <Card style={styles.card}>
         <View style={styles.row}>

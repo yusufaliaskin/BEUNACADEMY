@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import {
   ErrorState,
@@ -35,7 +36,7 @@ export function StudioManageScreen() {
   const repo = services?.studio ?? null;
   const [tab, setTab] = useState<ManageTab>('announcements');
 
-  const header = <Header title="Platform Yönetimi" showBack onBack={() => router.back()} />;
+  const header = <Header title="Platform Yönetimi" showBack onBack={() => safeBack(router, '/studio')} />;
 
   if (!repo) {
     return (

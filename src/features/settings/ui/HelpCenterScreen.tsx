@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { SPACING } from '@/design-system/tokens';
 import { Button, Card, Divider, EmptyState, Header, Icon, Screen, SearchField, Text } from '@/design-system/primitives';
 
@@ -57,7 +58,7 @@ export function HelpCenterScreen() {
 
   return (
     <Screen scroll contentStyle={styles.container} testID="help-center-screen">
-      <Header title="Yardım Merkezi" showBack onBack={() => router.back()} />
+      <Header title="Yardım Merkezi" showBack onBack={() => safeBack(router, '/settings')} />
       <SearchField
         value={query}
         onChangeText={setQuery}

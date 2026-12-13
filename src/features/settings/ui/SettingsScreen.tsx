@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import type { UserId } from '@/contracts/models';
 import type { AuthRepository } from '@/contracts/repositories';
 import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
@@ -103,7 +104,7 @@ export function SettingsScreen({
   return (
     <Screen scroll contentStyle={styles.container} testID="settings-screen">
       <Animated.View style={contentReveal.animatedStyle}>
-      <Header title="Ayarlar" subtitle="Hesap, görünüm, öğrenim ve destek" showBack onBack={() => router.back()} />
+      <Header title="Ayarlar" subtitle="Hesap, görünüm, öğrenim ve destek" showBack onBack={() => safeBack(router, '/')} />
 
       <Text variant="label" tone="secondary" style={styles.sectionLabel}>{translateText('HESAP')}</Text>
       <Card style={styles.listCard}>

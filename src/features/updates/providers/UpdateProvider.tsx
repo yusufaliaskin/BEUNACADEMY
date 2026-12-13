@@ -5,6 +5,7 @@ import { File, Paths } from 'expo-file-system';
 import type { UpdateCandidate } from '../data/githubReleaseRepository';
 import { fetchLatestStableRelease } from '../data/githubReleaseRepository';
 import { isNewerVersionCode } from '../domain/version';
+import { evaluateUpdateGate, isSigningCertificateTrusted } from '../domain/releaseManifest';
 import { openApkInstaller, startApkDownload } from '../services/apkUpdateService';
 import { inspectApkBeforeInstall, verifyApkFileBeforeInstall } from '../../../../modules/beun-apk-inspector/src';
 import { readUpdatePreferences, writeUpdatePreferences } from '../services/updateStorage';
@@ -40,6 +41,8 @@ interface UpdateContextValue {
   readonly lastCheckedAt: number | null;
   readonly modalVisible: boolean;
   readonly hasPendingUpdate: boolean;
+  /** True when the installed build is below the published minimum supported versionCode. */
+  readonly isMandatory: boolean;
   checkForUpdates: (manual?: boolean) => Promise<void>;
   dismissUpdate: () => void;
   openModal: () => void;
@@ -72,6 +75,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
   const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [deferredVersionCode, setDeferredVersionCode] = useState<number | null>(null);
+  const [isMandatory, setIsMandatory] = useState(false);
   const controllerRef = useRef<{ cancel(): Promise<void> } | null>(null);
   const busyRef = useRef(false);
 
@@ -97,6 +101,8 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
           sha256: '0'.repeat(64),
           sizeBytes: 37_600_000,
           minSdk: 24,
+          targetSdk: 36,
+          minimumSupportedVersionCode: Math.max(1, currentVersionCode - 1),
           supportedAbis: ['arm64-v8a'],
           publishedAt: new Date().toISOString(),
           releaseNotes: ['Geliştirme önizlemesi: güncelleme akışı test verisi', 'Yerel fixture — gerçek sürüm değildir'],
@@ -139,16 +145,22 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const next = result.candidate;
+      // The schema accepts internal-test manifests so QA releases stay inspectable; only the exact
+      // package on the stable channel may ever be offered for installation here.
       const compatible = next.manifest.packageName === applicationId && next.manifest.channel === 'stable';
-      if (!compatible || !isNewerVersionCode(next.manifest.versionCode, currentVersionCode)) {
+      const gate = evaluateUpdateGate(next.manifest, currentVersionCode);
+      if (!compatible || !gate.updateAvailable || !isNewerVersionCode(next.manifest.versionCode, currentVersionCode)) {
         setCandidate(null);
+        setIsMandatory(false);
         setPhase('UP_TO_DATE');
         return;
       }
       setCandidate(next);
-      const deferred = deferredVersionCode === next.manifest.versionCode;
+      setIsMandatory(gate.mandatory);
+      // A below-the-floor build must not be postponeable.
+      const deferred = !gate.mandatory && deferredVersionCode === next.manifest.versionCode;
       setPhase(deferred && !manual ? 'DEFERRED' : 'UPDATE_AVAILABLE');
-      setModalVisible(!deferred || manual);
+      setModalVisible(!deferred || manual || gate.mandatory);
     } finally {
       busyRef.current = false;
     }
@@ -164,13 +176,14 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
   }, [isSupported]);
 
   const dismissUpdate = useCallback(() => {
+    if (isMandatory) return;
     setModalVisible(false);
     if (candidate) {
       setDeferredVersionCode(candidate.manifest.versionCode);
       void writeUpdatePreferences({ deferredVersionCode: candidate.manifest.versionCode });
       setPhase('DEFERRED');
     }
-  }, [candidate]);
+  }, [candidate, isMandatory]);
 
   const downloadUpdate = useCallback(async () => {
     if (!candidate || phase === 'DOWNLOADING' || phase === 'VERIFYING') return;
@@ -247,7 +260,9 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
         minSdk: candidate.manifest.minSdk,
         abis: candidate.manifest.supportedAbis,
       });
-      const rejection = !inspection.signatureMatchesCurrent
+      const rejection = !isSigningCertificateTrusted(candidate.manifest, inspection.certificateSha256)
+        ? 'İndirilen APK yayımlanan imza sertifikasıyla uyuşmuyor. Kurulum engellendi.'
+        : !inspection.signatureMatchesCurrent
         ? 'İndirilen APK mevcut uygulamayla aynı imzaya sahip değil. Kurulum engellendi.'
         : !inspection.packageMatches
           ? 'APK paket kimliği bu uygulamayla uyuşmuyor. Kurulum engellendi.'
@@ -302,6 +317,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     lastCheckedAt,
     modalVisible,
     hasPendingUpdate,
+    isMandatory,
     checkForUpdates,
     dismissUpdate,
     openModal,
@@ -309,7 +325,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     downloadUpdate,
     cancelDownload,
     installUpdate,
-  }), [phase, candidate, error, progress, currentVersionName, currentVersionCode, lastCheckedAt, modalVisible, hasPendingUpdate, checkForUpdates, dismissUpdate, openModal, closeModal, downloadUpdate, cancelDownload, installUpdate]);
+  }), [phase, candidate, error, progress, currentVersionName, currentVersionCode, lastCheckedAt, modalVisible, hasPendingUpdate, isMandatory, checkForUpdates, dismissUpdate, openModal, closeModal, downloadUpdate, cancelDownload, installUpdate]);
 
   return <UpdateContext.Provider value={value}>{children}</UpdateContext.Provider>;
 }

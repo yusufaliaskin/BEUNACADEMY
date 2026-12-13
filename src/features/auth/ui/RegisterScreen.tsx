@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, ActivityIndicator } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { env } from '@/config/env';
 import type { AuthProviderId, AuthSession } from '@/contracts/models';
@@ -241,7 +242,7 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
       logoTestID="register-brand-logo"
       title="Hesap Oluştur"
       showBack
-      onBack={() => router.back()}
+      onBack={() => safeBack(router, '/(auth)/login')}
       footer={
         !isClosedPolicy ? (
           <View style={styles.footer}>

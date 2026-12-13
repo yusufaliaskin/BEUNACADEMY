@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import type { UserId } from '@/contracts/models';
 import type { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 import { SupabaseProfileRepository as FallbackProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
@@ -47,7 +48,7 @@ export function LanguageScreen({ profileRepo, accountId: accountIdProp }: Langua
   return (
     <Screen scroll contentStyle={styles.container} testID="language-settings-screen">
       <Animated.View style={contentReveal.animatedStyle}>
-      <Header title="Dil" showBack onBack={() => router.back()} />
+      <Header title="Dil" showBack onBack={() => safeBack(router, '/settings')} />
 
       <Text variant="caption" tone="secondary">
         Arayüz dili hesabınıza kaydedilir ve bu cihazda hatırlanır. Kurs içerikleri kendi

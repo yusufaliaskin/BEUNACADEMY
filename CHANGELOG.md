@@ -4,6 +4,25 @@
 
 Canonical product version. Tek ürün, tek repository.
 
+### V13 devamlılık dalgası (2026-12-13)
+
+- Derin bağlantıyla soğuk giriş yapan ekranlarda geri butonu sessizce çalışmıyordu. Geçmiş kontrolü
+  artık tek yerde (`src/design-system/navigation/safeBack.ts`); 53 ekranda 92 çağrı noktası kendi
+  üst ekranına düşecek şekilde taşındı ve bu kural hem statik hem 8 ekranlık çalışma testiyle bağlandı.
+- Hosted veritabanında yaşayan `course_likes` tablosu ve `api_set_course_like` fonksiyonunun hiçbir
+  commit edilmiş migration'da tanımlı olmadığı ölçüldü; repository'den kurulan bir yedek beğeni
+  özelliğini sessizce kıracağı için korumalı, idempotent parity backfill eklendi (hosted'a yazım gerekmez).
+- APK doğrulayıcı artık imza türünü raporluyor: debug sertifikalı bir yapı `internal-qa-debug` olarak
+  etiketlenir ve çıktısında "NOT a production release" yazar; production imza doğrulaması yalnız
+  onaylı sertifikada `true` olur.
+- Dört ABI'li taze internal QA APK üretildi: `dev.beun.academy.qa`, versionCode 9, 102.908.399 B,
+  dört ABI × 26 native kütüphane PASS, 16 KiB hizalama doğrulanmış, gömülü bundle taze. Eski QA
+  artifact'i ve `artifacts/release/` aynen korundu. Bu APK debug imzalılıdır, production sürüm değildir.
+- Güncelleme akışının güvenlik sözleşmesi kaynak üzerinden denetlendi: imza pin'i, kurulu uygulama ile
+  aynı signer, paket kimliği, versionCode, minSdk, ABI, SHA-256, byte boyutu, timeout, sınırlı retry ve
+  iptal kurulmadan önce uygulanıyor; doğrulayıcı yoksa kurulum engelleniyor ve hiçbir adım oturum veya
+  kullanıcı verisini silmiyor.
+
 ### Tam revizyon yayını (2026-12-09)
 
 - Yayımlanmış eğitim taslakları artık yalnız metin değil tüm müfredatı kapsıyor: yeni modül,

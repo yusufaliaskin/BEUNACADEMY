@@ -75,7 +75,7 @@ ALTER TABLE public.learning_path_courses ENABLE ROW LEVEL SECURITY;
 
 -- 6. Read policies (idempotent via DROP IF EXISTS + CREATE).
 DROP POLICY IF EXISTS p_paths_read ON public.learning_paths;
-CREATE POLICY p_paths_read ON public.learning_paths FOR SELECT USING (
+CREATE POLICY p_paths_read ON public.learning_paths FOR SELECT TO authenticated USING (
   public.is_admin() OR published = true
 );
 
@@ -84,7 +84,7 @@ CREATE POLICY p_paths_write ON public.learning_paths FOR ALL TO authenticated
   USING (public.is_admin()) WITH CHECK (public.is_admin());
 
 DROP POLICY IF EXISTS p_path_courses_read ON public.learning_path_courses;
-CREATE POLICY p_path_courses_read ON public.learning_path_courses FOR SELECT USING (
+CREATE POLICY p_path_courses_read ON public.learning_path_courses FOR SELECT TO authenticated USING (
   public.is_admin() OR EXISTS (
     SELECT 1 FROM public.learning_paths lp
     WHERE lp.id = learning_path_courses.path_id AND lp.published = true

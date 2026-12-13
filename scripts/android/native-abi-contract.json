@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "packaging": "universal",
+  "abis": ["armeabi-v7a", "arm64-v8a", "x86", "x86_64"],
+  "coreLibraries": [
+    "libhermesvm.so",
+    "libreactnative.so",
+    "libc++_shared.so",
+    "libexpo-modules-core.so",
+    "libfbjni.so"
+  ],
+  "libraryAbiOverrides": {},
+  "provenance": {
+    "purpose": "Single source of truth for the Android native ABI contract. The QA build script, the canonical verifier and scripts/release/apk_native_compat.py all read this file so the build and the check cannot drift apart.",
+    "generator": "scripts/android/native-abi-inventory.py",
+    "evidenceReport": "artifacts/v13-a02-20261213/native-inventory.json",
+    "decision": "A universal (single-APK, all-ABI) artifact is required because the update manifest carries exactly one APK URL and one SHA-256; per-ABI split APKs would need a per-ABI manifest and installer-side ABI selection that the update flow does not implement.",
+    "overridePolicy": "libraryAbiOverrides may only list a library whose UPSTREAM artifact provably ships fewer than the contract ABIs, evidenced by a prebuilt AAR path or a four-ABI local build directory recorded in the inventory report. An override never waives a core library. Empty means every lib/<abi>/*.so must appear in every contract ABI."
+  }
+}

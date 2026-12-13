@@ -19,6 +19,8 @@ export {
   FloatingCapsuleTabBar,
   type FloatingCapsuleTabBarProps,
 } from './FloatingCapsuleTabBar';
+export { safeBack, type BackCapableRouter } from './safeBack';
+export { useSafeBack } from './useSafeBack';
 export {
   FLOATING_TAB_BAR_BOTTOM_OFFSET,
   FLOATING_TAB_BAR_HEIGHT,

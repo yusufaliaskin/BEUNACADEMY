@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { safeBack } from '@/design-system/navigation/safeBack';
 import { SupabaseStudioRepository } from '@/features/studio/data/supabaseStudioRepository';
 import type { StudioAdminRepository } from '@/features/studio/data/studioAdminRepository';
 import { useReviewCourse, useReviewQueue } from '@/features/studio/hooks/useStudio';
@@ -67,7 +68,7 @@ export function ContentReviewScreen({ repo }: ContentReviewScreenProps) {
         title="İçerik İncelemesi"
         subtitle="Eğitmenlerin incelemeye gönderdiği eğitimler"
         showBack
-        onBack={() => router.back()}
+        onBack={() => safeBack(router, '/studio')}
       />
 
       <Button label="Revizyon İncelemeleri" variant="secondary"

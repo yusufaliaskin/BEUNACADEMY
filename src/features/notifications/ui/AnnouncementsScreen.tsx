@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
+import { useSafeBack } from '@/design-system/navigation/useSafeBack';
 import { listAnnouncements } from '../data/announcementsRepository';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -13,6 +14,7 @@ import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 
 export function AnnouncementsScreen() {
   const router = useRouter();
+  const goBack = useSafeBack();
   const { colors } = useTheme();
   const online = useOnlineStatus();
   const { isMediumOrLarger } = useWindowSizeClass();
@@ -45,7 +47,7 @@ export function AnnouncementsScreen() {
 
   return (
     <Screen scroll maxWidth="reading" contentStyle={styles.container} testID="announcements-screen">
-      <Header title="Duyurular" showBack onBack={() => router.back()} />
+      <Header title="Duyurular" showBack onBack={goBack} />
       {isBootstrapping ? (
         <Card style={styles.card}><Skeleton height={80} /><Skeleton height={80} /></Card>
       ) : !canAccessPersonalData || !accountId ? (

@@ -94,12 +94,23 @@ try {
     foreach ($staleDir in @($bundleDir, $legacyBundleDir, $sourcemapDir)) {
         if (Test-Path -LiteralPath $staleDir) { Remove-Item -Recurse -Force -LiteralPath $staleDir }
     }
+    # The ABI contract is the single source of truth shared with the verifier: a universal
+    # (single-APK, all-ABI) artifact, because the update manifest carries one APK URL and
+    # one SHA-256 and the update flow has no per-ABI selection.
+    $abiContractPath = Join-Path $repositoryRoot 'scripts/android/native-abi-contract.json'
+    if (!(Test-Path -LiteralPath $abiContractPath)) { throw "ABI contract is missing: $abiContractPath" }
+    $abiContract = Get-Content -LiteralPath $abiContractPath -Raw | ConvertFrom-Json
+    $abis = @($abiContract.abis)
+    if (!$abis.Count) { throw "ABI contract declares no ABIs: $abiContractPath" }
+    if ($abiContract.packaging -ne 'universal') {
+        throw "This build produces a single universal APK; contract packaging is '$($abiContract.packaging)'."
+    }
     $gradleStartedAt = Get-Date
     $gradleArgs = @(
         '-p', 'android', ':app:assembleInternal', '--console=plain',
         '--no-daemon', '--max-workers=2',
         '-I', (Join-Path $PSScriptRoot 'windows-native-paths.init.gradle'),
-        '-PreactNativeArchitectures=arm64-v8a',
+        "-PreactNativeArchitectures=$($abis -join ',')",
         '-Pexpo.android.cmakeObjectPathMax=250',
         '-Pandroid.cmakeVersion=3.31.6',
         '-Pandroid.enableShrinkResourcesInReleaseBuilds=true'
@@ -121,10 +132,17 @@ try {
     }
 
     $apkPath = Join-Path $repositoryRoot 'android/app/build/outputs/apk/internal/app-internal.apk'
-    & node (Join-Path $repositoryRoot 'scripts/release/verify-apk.cjs') $apkPath
-    if ($LASTEXITCODE -ne 0) { throw "Canonical APK verification failed (exit $LASTEXITCODE)." }
-    if ($OutputDirectory -and $OutputDirectory -ne 'artifacts/release') {
-        & (Join-Path $PSScriptRoot 'verify-internal-qa.ps1') -OutputDirectory $OutputDirectory
+    $env:BEUN_ABI_CONTRACT = $abiContractPath
+    try {
+        & node (Join-Path $repositoryRoot 'scripts/release/verify-apk.cjs') $apkPath
+        if ($LASTEXITCODE -ne 0) { throw "Canonical APK verification failed (exit $LASTEXITCODE)." }
+        if ($OutputDirectory -and $OutputDirectory -ne 'artifacts/release') {
+            & (Join-Path $PSScriptRoot 'verify-internal-qa.ps1') -OutputDirectory $OutputDirectory `
+                -AbiContract $abiContractPath
+            if ($LASTEXITCODE -ne 0) { throw "Internal QA verification failed (exit $LASTEXITCODE)." }
+        }
+    } finally {
+        $env:BEUN_ABI_CONTRACT = $null
     }
 } finally {
     Pop-Location
