@@ -310,6 +310,42 @@ async function main() {
     if (hostedOnlyTables.length) gaps.push('tables:' + hostedOnlyTables.join(','));
     if (hostedOnlyRoutineNames.length) gaps.push('routines:' + hostedOnlyRoutineNames.join(','));
 
+    // Named regression gates for the objects the from-scratch replay used to lose (V13/P01): the public
+    // `course_like_counts` invoker view and the private like ledger behind it. The generic hosted-only
+    // tests above are table-scoped, so a lost view or an app_private object needs its own assertion.
+    const gates = {};
+    const likeView = (await db.query(`select c.relkind as kind,
+        coalesce('security_invoker=true' = any(c.reloptions), false) as invoker,
+        coalesce((select bool_or(a.grantee = 'anon'::regrole and a.privilege_type = 'SELECT')
+          from aclexplode(c.relacl) a), false) as anon_select
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relname = 'course_like_counts'`)).rows[0];
+    gates.courseLikeCountsView = Boolean(likeView && likeView.kind === 'v' && likeView.invoker && likeView.anon_select);
+    if (!gates.courseLikeCountsView) gaps.push('gate:public.course_like_counts is not an invoker view readable by anon');
+    gates.appPrivateLikeLedger = appPrivate.tables.includes('course_like_totals')
+      && appPrivate.routines.includes('sync_course_like_total');
+    if (!gates.appPrivateLikeLedger) gaps.push('gate:app_private like ledger missing from replay');
+    // app_private is not PostgREST-exposed, but v14f_advisor_like_totals.sql grants SELECT on
+    // course_like_totals to anon/authenticated because the view above is SECURITY INVOKER (RLS enabled,
+    // `for select using (true)`, published-course aggregates only). That is the single sanctioned client
+    // reach; every other object in this schema must stay owner-only.
+    const appPrivateGrants = (await db.query(`select c.relname as n, a.grantee::regrole::text as grantee,
+        string_agg(distinct a.privilege_type, ',' order by a.privilege_type) as privs
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      cross join lateral aclexplode(c.relacl) a
+      where n.nspname = 'app_private' and a.grantee::regrole::text in ('anon', 'authenticated')
+      group by 1, 2 order by 1, 2`)).rows;
+    gates.appPrivateSelectOnly = appPrivateGrants.every((r) => r.privs === 'SELECT');
+    gates.appPrivateReach = appPrivateGrants.every((r) => r.n === 'course_like_totals');
+    if (!gates.appPrivateSelectOnly) {
+      gaps.push('gate:app_private client DML grants (' + appPrivateGrants.filter((r) => r.privs !== 'SELECT')
+        .map((r) => r.n + '/' + r.grantee + ':' + r.privs).join(',') + ')');
+    }
+    if (!gates.appPrivateReach) {
+      gaps.push('gate:app_private client reach beyond course_like_totals ('
+        + [...new Set(appPrivateGrants.filter((r) => r.n !== 'course_like_totals').map((r) => r.n))].join(',') + ')');
+    }
+
     const report = {
       kind: 'restore-parity-report',
       generatedAt: new Date().toISOString(),
@@ -333,6 +369,7 @@ async function main() {
       // pre-batch state (2 tables / 3 routines measured 2026-12-13) while a full replay is post-batch.
       appPrivate: { local: appPrivate, hostedMeasured: { tables: 2, routines: 3 } },
       userDataAtRisk,
+      gapRegressionGates: gates,
       verdict: {
         restoresHostedSurface: gaps.length === 0 ? 'PASS' : 'FAIL',
         gaps,
@@ -343,6 +380,20 @@ async function main() {
       },
     };
     fs.mkdirSync(evidenceDir, { recursive: true });
+    if (process.env.BEUN_GRANT_DUMP) {
+      // V14.1 item 02: the +392 table_grants delta is only explainable row by row. Dump the replay's
+      // grant inventory so it can be compared against the read-only hosted capture grantee by grantee.
+      const byGrantee = (await db.query(`select grantee, privilege_type, count(*)::int as n
+        from information_schema.role_table_grants where table_schema = 'public'
+        group by 1, 2 order by 1, 2`)).rows;
+      const rows = (await db.query(`select table_name, grantee, string_agg(privilege_type, ',' order by privilege_type) as privs
+        from information_schema.role_table_grants where table_schema = 'public'
+        group by 1, 2 order by 1, 2`)).rows;
+      fs.writeFileSync(path.join(evidenceDir, 'grant-delta-local.json'), JSON.stringify({
+        generatedAt: new Date().toISOString(), sourceCommit: COMMIT, byGrantee, rows,
+      }, null, 2) + '\n');
+      console.log('grant delta dump: ' + rows.length + ' grantee/table rows -> grant-delta-local.json');
+    }
     fs.writeFileSync(path.join(evidenceDir, 'restore-parity-report.json'), JSON.stringify(report, null, 2) + '\n');
     fs.writeFileSync(path.join(evidenceDir, 'local-restore-fingerprint.json'), JSON.stringify({ categories: local, tableScoped: localScoped, tables: data }, null, 2) + '\n');
 

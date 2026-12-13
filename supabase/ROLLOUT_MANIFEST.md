@@ -128,7 +128,7 @@ Tally: CLI 3 | DIRECT_SQL+LEDGER_INSERT 24 | NOT_APPLICABLE 46 (total 73).
 - `active_courses` was a QA misreport: it does NOT exist hosted (to_regclass null; live public views are exactly `course_like_counts` + `v_course_catalog`) and appears in no repo migration — excluded from the backfill.
 - Trigger divergence kept OUT of the backfill: hosted runs `trg_profiles_role_guard BEFORE UPDATE OF role -> prevent_profile_role_escalation()` (measured live); pending **0037:51-55 does embed `DROP TRIGGER IF EXISTS` for both legacy names** and then creates `trg_profiles_guard_role BEFORE INSERT OR UPDATE -> guard_profile_role()` in the same file. This is the one hosted-visible destructive step in the batch; it widens coverage rather than removing it, is safe for signup because `handle_new_user` is postgres-owned SECURITY DEFINER, and needs a post-apply QA smoke check on `role`/`account_status` writes.
 - Isolated restore parity is now executed, not asserted: `node scripts/db/test-restore-parity.cjs` replays 65 committed files into a fresh PGlite and diffs hosted ⊆ replay using `scripts/db/restore-parity-fingerprint.sql` -> `verdict: PASS`, exit 0. Zero hosted-only tables and routines remain; views and sequences digests are byte-identical; local-only tables are exactly `lesson_video_versions`, `push_devices`, `user_levels`, `user_preferences`.
-- Index and sequence parity are measured from the live catalog (158 hosted indexes, 1 sequence; `hosted-schema-fingerprint.json`). What remains unproven locally is real-Postgres replay semantics for role/permission plumbing (PGlite gap), and the 392-row `table_grants` shortfall is the intended least-privilege narrowing from `0053`/`0059`, which is why the live ACL must be captured alongside the batch.
+- Index and sequence parity are measured from the live catalog (158 hosted indexes, 1 sequence; `hosted-schema-fingerprint.json`). The PGlite gap is closed: `node scripts/db/replay-to-real-pg.cjs` applies the same 65-file chain on a disposable real PostgreSQL 17.12 cluster and reproduces the identical inventory (59 tables, 134 routines, 188 policies, 592 table grants, 222 routine grants, 67 triggers, 57 RLS-enabled), then verifies a physical `pg_dump -Fc` -> `pg_restore` round trip. That is rehearsal evidence on repository-derived schema only — NOT a hosted data backup. The +392 `table_grants` delta is fully decomposed (V14.1, see `artifacts/backup-20261213/GRANT_DELTA.md`): 417 hosted rows are `TRIGGER`/`TRUNCATE`/`REFERENCES` materialized by Supabase's provisioned `ALTER DEFAULT PRIVILEGES` for `anon`/`authenticated`/`service_role`, 28 replay rows are `postgres`-grantee rows for the 4 tables hosted does not have yet, and 3 rows are this batch's own least-privilege narrowing. None of it is a privilege gap. The live ACL must still be captured alongside the batch.
 - Data is outside restore fidelity: 1,218 rows over 39 tables, the `auth` tables (4 users, 149 refresh tokens, email provider only) and 13 Storage objects (5,874,486 B) exist in no migration. `hosted-guard-state.json` additionally proves the `0049` rename block is a hosted no-op (hosted already has `path_id`, `PRIMARY KEY (path_id, course_id)`, `learning_path_courses_path_id_fkey`), so those 5 rows are not rewritten by the batch.
 
 ## Docker-free hosted backup assessment (2026-12-13, real commands)
@@ -149,6 +149,30 @@ Consequence: a restore point BEFORE any hosted apply is achievable today as a sc
 - `node scripts/db/test-role-and-content.cjs` — 6 PASS, exit 0.
 - `node scripts/db/test-migration-security-audit.cjs` — fresh-install replay (web baseline -> 0012-0035 -> v13 stub -> v13f/v14/v14f -> 0037-0060 + v16 repack/reconcile), 16 checks PASS, exit 0.
 - `npx jest __tests__/services/supabase-contract-usage.test.ts __tests__/services/assessment-rpc-privacy.test.ts __tests__/services/quiz-detail-rpc.test.ts __tests__/studio/curriculum-reorder-contract.test.ts --maxWorkers=2` — 4 suites / 14 tests PASS, exit 0.
+
+## Local gate results (V14.1, 2026-12-14, real commands)
+
+- `node scripts/db/replay-to-real-pg.cjs` — `REAL-PG REHEARSAL: PASS`: initdb + loopback-only server on
+  the pinned portable PostgreSQL 17.12, 65-file chain applied in the parity order, then `pg_dump
+  --format=custom` -> `pg_restore` into a second database. Inventory identical before/restore
+  (59/134/188/592/222/67/57) and the sorted `--schema-only` line sets match with 0 source-only and
+  0 restored-only lines (per-run `\restrict` guard tokens excluded). Cluster stopped and deleted.
+  Real-Postgres semantics for roles, grants, RLS and definer plumbing are therefore proven locally;
+  **no hosted row was read into it and no hosted write occurred**.
+- `BEUN_GRANT_DUMP=1 node scripts/db/test-restore-parity.cjs` — `verdict: PASS`, exit 0, plus the new
+  `gapRegressionGates`: `courseLikeCountsView`, `appPrivateLikeLedger`, `appPrivateSelectOnly`,
+  `appPrivateReach` all `true` (all four gate on real catalog state, and a failed gate appends to
+  `verdict.gaps`, which flips the verdict to FAIL and exits 1 — verification scope was widened, not
+  narrowed).
+- Live read-only hosted probes (Supabase MCP): `pg_default_acl` (Supabase-provisioned default privileges
+  for `anon`/`authenticated`/`service_role`/`postgres` in `public`), `information_schema.role_table_grants`
+  grouped by grantee/privilege (984 rows) and the `app_private` ACLs. Decomposition and per-table
+  reasoning: `artifacts/backup-20261213/GRANT_DELTA.md`.
+- `python scripts/db/preflight-hosted-connection.py` — `BLOCKED: Windows generic credential
+  BEUN Academy:database-backup is absent`. P01 stays BLOCKED_EXTERNAL: the toolchain is proven, the
+  hosted password is the only missing input.
+- `scripts/db/verify-migration-safety.cjs` header corrected: it no longer claims that no local Postgres
+  exists on this machine, and points at the two replay scripts instead.
 
 ## P02 exact live change list (27 steps; NOTHING executed)
 
@@ -174,11 +198,24 @@ Per hosted step the shape is `BEGIN; <file body>; INSERT INTO supabase_migration
 
 ## Needs-approval queue (nothing executed)
 
-1. **Before any hosted write**: store the session-pooler password as the Windows generic credential
-   `BEUN Academy:database-backup` (username `postgres.uyallpcykygkdcezpgym`), then
-   `python scripts/db/preflight-hosted-connection.py` must print
-   `PASS ... read-only session`, and a real `pg_dump --format=custom --schema=public` plus a Storage
-   object inventory must be captured into `artifacts/`. `supabase db dump` and Docker are not needed.
+1. **Before any hosted write** — one-time credential setup, then a real dump. Nothing else is missing:
+   the pinned portable client is verified working (`psql`/`pg_dump` 17.12, and
+   `node scripts/db/replay-to-real-pg.cjs` proves initdb + `pg_dump -Fc` + `pg_restore` on this machine).
+   1. Control plane project settings -> Connect -> Session pooler (NOT the transaction pooler, which
+      cannot serve `pg_dump`): host `aws-1-eu-west-1.pooler.supabase.com`, port `5432`,
+      database `postgres`, username `postgres.uyallpcykygkdcezpgym`, plus the session-pooler database
+      password set in Dashboard -> Settings -> Data API.
+   2. Store that password as a **generic credential** in Windows Credential Manager named
+      `BEUN Academy:database-backup`, user `postgres.uyallpcykygkdcezpgym`, using the GUI or
+      `cmdkey /generic:"BEUN Academy:database-backup" /user:"postgres.uyallpcykygkdcezpgym" /pass:<password>`
+      (prefix the command with a space so it stays out of shell history). Never paste the password into
+      chat, a file, a committed env or any printed output; the scripts read it from the credential store
+      only and print no value.
+   3. `python scripts/db/preflight-hosted-connection.py` must then print the read-only PASS line, and a
+      real `pg_dump --format=custom --schema=public` plus a Storage object inventory must be captured
+      into `artifacts/`. `supabase db dump` and Docker are not needed.
+   4. The same dump is then restored into the disposable local cluster by the rehearsal script and
+      compared, which is what "verified restore" means before any step of P02 runs.
 2. Production write approval for the 27 steps above in this exact order, one transaction each, ledger
    insert inside the same transaction, stopping on the first mismatch, and never adding a ledger row
    for a step whose schema effect was not verified read-only afterwards.

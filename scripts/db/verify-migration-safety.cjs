@@ -1,11 +1,13 @@
 /* Static safety review for the unapplied role-architecture migration.
- * No local Postgres is available on this machine; this linter proves the
- * mechanical guarantees that can be checked without a database:
+ * This linter proves only the mechanical guarantees that need no database:
  *   - single transaction, balanced dollar quotes and parentheses
  *   - no destructive statements
  *   - every new table enables RLS
  *   - policies only call helpers defined here or in prior migrations
- * It is NOT a substitute for a dry run on an isolated Postgres.
+ * It is NOT a substitute for a dry run on an isolated Postgres. For that, use
+ * scripts/db/test-restore-parity.cjs (PGlite replay plus hosted parity gates) and
+ * scripts/db/replay-to-real-pg.cjs (portable PostgreSQL 17.12 cluster, physical
+ * pg_dump/pg_restore round trip) — both run on this machine without Docker or WSL2.
  */
 const fs = require('node:fs');
 const path = require('node:path');
