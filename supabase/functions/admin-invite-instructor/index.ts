@@ -2,6 +2,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import {
   CLAIM_ERROR_STATUS,
+  classifyReleaseRpcResult,
+  classifySendError,
   parseInvitationIdRequest,
 } from './validation.ts';
 import { deliverInvitation } from './delivery.ts';
@@ -116,8 +118,8 @@ async function handleRequest(request: Request): Promise<Response> {
   if ('response' in initial) return initial.response;
   const claim = initial.claim;
 
-  // A provider call can send mail even when its response or the later link is lost.
-  // Retain the claim on every uncertain result for manual reconciliation.
+  // A provider call can send mail even when its response or the later link is lost, so only a
+  // definitive 4xx rejection releases the claim; every other failure keeps it for reconciliation.
   const outcome = await deliverInvitation(
     async () => {
       const { data, error } = await admin.auth.admin.inviteUserByEmail(claim.email, {
@@ -129,7 +131,10 @@ async function handleRequest(request: Request): Promise<Response> {
           instructor_invitation_id: invitationId,
         },
       });
-      return { userId: error ? null : data?.user?.id ?? null };
+      return {
+        userId: error ? null : data?.user?.id ?? null,
+        rejection: classifySendError(error),
+      };
     },
     async (userId) => {
       const { data, error } = await admin.rpc('finish_instructor_invitation_delivery', {
@@ -140,10 +145,18 @@ async function handleRequest(request: Request): Promise<Response> {
       });
       return !error && data === true;
     },
+    async () => {
+      const { data, error } = await admin.rpc('release_instructor_invitation_delivery', {
+        p_invitation_id: invitationId,
+        p_delivery_id: claim.deliveryId,
+        p_actor_id: actorId,
+      });
+      return classifyReleaseRpcResult(error, data) === 'released';
+    },
   );
-  return outcome === 'invited'
-    ? json({ status: 'invited' }, 200)
-    : json({ error: outcome }, 409);
+  if (outcome === 'invited') return json({ status: 'invited' }, 200);
+  if (outcome === 'invite_released') return json({ error: 'invite_rejected' }, 409);
+  return json({ error: 'invite_delivery_unconfirmed' }, 409);
 }
 
 Deno.serve(async (request) => {

@@ -138,7 +138,7 @@ const manifest = {
     rpc: 'public.release_instructor_invitation_delivery(p_invitation_id uuid, p_delivery_id uuid, p_actor_id uuid) -> jsonb',
     errors: { NOT_AUTHORIZED: '42501', INVALID_DELIVERY_RELEASE: '22023' },
     result: "{released, invitationId, deliveryId, reason: released|claim_mismatch|not_pending|not_found}",
-    caller: 'A03 admin-invite-instructor Edge Function (service_role) must call it on inviteError / linkError / linked!==true before returning.',
+    caller: 'A03 admin-invite-instructor Edge Function (service_role) calls it ONLY when the provider answers a definitive 4xx (no mail was sent). Transport errors, 5xx, a lost response and a failed link keep the claim for operator reconciliation, so the function returns invite_delivery_unconfirmed in those cases.',
   },
   hazard: 'Never run a bare `supabase db push` from the repository root: local 0001-0057 carry 4-digit versions that do not match the hosted timestamp ledger, so a naive push would attempt every local file.',
   migrations: [],

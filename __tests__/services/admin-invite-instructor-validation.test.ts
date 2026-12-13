@@ -1,6 +1,8 @@
 import {
   CLAIM_ERROR_STATUS,
   classifyReleaseResult,
+  classifyReleaseRpcResult,
+  classifySendError,
   isReleaseRpcMissing,
   parseInvitationIdRequest,
 } from '../../supabase/functions/admin-invite-instructor/validation';
@@ -65,6 +67,26 @@ describe('admin-invite-instructor request validation', () => {
     expect(isReleaseRpcMissing({ code: '42501' })).toBe(false);
     expect(isReleaseRpcMissing(null)).toBe(false);
     expect(isReleaseRpcMissing(undefined)).toBe(false);
+  });
+
+  it('routes a transport error to unavailable and a missing rpc to its own reason', () => {
+    expect(classifyReleaseRpcResult({ code: 'PGRST202' }, null)).toBe('rpc_missing');
+    expect(classifyReleaseRpcResult({ code: '42501' }, { reason: 'released' })).toBe('unavailable');
+    expect(classifyReleaseRpcResult(null, { released: true, reason: 'released' })).toBe('released');
+    expect(classifyReleaseRpcResult(null, null)).toBe('unavailable');
+  });
+
+  it('treats only a 4xx provider answer as proof that no mail was sent', () => {
+    expect(classifySendError(null)).toBeNull();
+    expect(classifySendError(undefined)).toBeNull();
+    expect(classifySendError({ name: 'AuthApiError', status: 422 })).toBe('definitive');
+    expect(classifySendError({ name: 'AuthApiError', status: 400 })).toBe('definitive');
+    expect(classifySendError({ name: 'AuthApiError', status: 500 })).toBe('uncertain');
+    expect(classifySendError({ name: 'AuthRetryableFetchError', status: 0 })).toBe('uncertain');
+    expect(classifySendError({ name: 'AuthUnknownError' })).toBe('uncertain');
+    expect(classifySendError({ code: 'FETCH_ERROR' })).toBe('uncertain');
+    expect(classifySendError({ message: 'network down' })).toBe('uncertain');
+    expect(classifySendError('invite failed')).toBe('uncertain');
   });
 
 });

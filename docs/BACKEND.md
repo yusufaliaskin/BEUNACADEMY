@@ -73,8 +73,11 @@ client switches and the direct INSERT grant is retired.
 `user-avatars`/`lesson-media` are legacy aliases that do not exist hosted; no alias is created and
 no object is deleted. `0057` adds
 `release_instructor_invitation_delivery(p_invitation_id, p_delivery_id, p_actor_id) → jsonb`
-(service_role) so a failed invite send can release its claim and retry; the Edge Function must call
-it on every failure path before returning.
+(service_role) so a *definitively* rejected invite send can release its claim and retry. The Edge Function
+calls it only when the provider answers a 4xx (`supabase/functions/admin-invite-instructor/delivery.ts`
+`deliverInvitation` → `invite_released`/`invite_release_failed`); a transport error, a 5xx, a lost response
+or a failed link keeps the claim and returns `invite_delivery_unconfirmed`, because `0058` treats that
+outcome as unknown delivery and a blind retry could send a second mail.
 
 `artifacts/verification/hosted-migration-manifest/HOSTED_LEDGER_MAP.md` maps all 30 hosted
 timestamped rows to local files by catalog objects (25 mapped, 5 web-owned v13 rows, 0

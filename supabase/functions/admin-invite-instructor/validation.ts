@@ -37,6 +37,7 @@ export type ReleaseReason =
   | 'claim_mismatch'
   | 'not_pending'
   | 'not_found'
+  | 'rpc_missing'
   | 'unavailable';
 
 const RELEASE_REASONS: ReadonlySet<string> = new Set([
@@ -57,4 +58,23 @@ export function classifyReleaseResult(data: unknown): ReleaseReason {
 /** PostgREST reports an unknown RPC as PGRST202 before the release migration is deployed. */
 export function isReleaseRpcMissing(error: unknown): boolean {
   return (error as { code?: unknown } | null)?.code === 'PGRST202';
+}
+
+/** RPC transport errors and payload reasons share one classification. */
+export function classifyReleaseRpcResult(error: unknown, data: unknown): ReleaseReason {
+  if (isReleaseRpcMissing(error)) return 'rpc_missing';
+  if (error) return 'unavailable';
+  return classifyReleaseResult(data);
+}
+
+/**
+ * Only a 4xx AuthApiError proves the provider refused before sending. Transport failures,
+ * missing statuses and 5xx answers all leave delivery unknown, so the claim must stay held.
+ */
+export function classifySendError(error: unknown): 'definitive' | 'uncertain' | null {
+  if (!error) return null;
+  const raw = error as { name?: unknown; code?: unknown; status?: unknown };
+  if (raw.name === 'AuthRetryableFetchError' || raw.name === 'AuthUnknownError') return 'uncertain';
+  if (raw.code === 'FETCH_ERROR' || typeof raw.status !== 'number') return 'uncertain';
+  return raw.status >= 400 && raw.status <= 499 ? 'definitive' : 'uncertain';
 }

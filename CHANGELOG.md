@@ -6,6 +6,20 @@ Canonical product version. Tek ürün, tek repository.
 
 ### V13 devamlılık dalgası (2026-12-13)
 
+- Edge Function davet sözleşmesi kaynağından düzeltildi: `admin-invite-instructor` bugüne kadar hiçbir
+  durumda `release_instructor_invitation_delivery` RPC'sini çağırmıyordu; `validation.ts` içindeki
+  sınıflandırıcılar ölü koddu ve provider kesin olarak reddetse bile claim 0058 yüzünden sonsuza dek
+  kilitli kalıyordu (davet yeniden denenenemez, operatör müdahalesi gerekirdi). Artık yalnız provider
+  **4xx** ile reddederse claim serbest bırakılıyor (`invite_released`), transport hatası / 5xx / kaybolan
+  yanıt / kırık link durumunda claim korunuyor (`invite_delivery_unconfirmed`). Sunucu tarafı sözleşme
+  değişmedi; üç yeni sonuç dalı ve `classifySendError` / `classifyReleaseRpcResult` 14 testle bağlandı,
+  `tsc --noEmit` ve ESLint temiz.
+- Hosted migration paketi 22 adımdan **27** adıma çıkarıldı: `stage-hosted-batch.cjs` ve
+  `prepare-atomic-preview.cjs` artık `0060`, `20261213130000` ve `20261213150000` dosyalarını da
+  kapsıyor; staging dosyaları yalnız `--emit-batch` ile yenileniyor, eski 22'lik dizin
+  `batch-SUPERSEDED-22steps/` olarak karantinaya alındı. `20261213130000` korumalı migration'ı
+  yüzeydeki ham INSERT'in yerini aldı (çalıştırılırsa nesne eksikse RAISE ile geri alıyor).
+
 - Derin bağlantıyla soğuk giriş yapan ekranlarda geri butonu sessizce çalışmıyordu. Geçmiş kontrolü
   artık tek yerde (`src/design-system/navigation/safeBack.ts`); 53 ekranda 92 çağrı noktası kendi
   üst ekranına düşecek şekilde taşındı ve bu kural hem statik hem 8 ekranlık çalışma testiyle bağlandı.
