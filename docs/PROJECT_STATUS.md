@@ -1,5 +1,33 @@
 # Project Status
 
+## 2026-12-14 V14.1 continuation checkpoint (local, single-agent execution)
+
+Continued from `5b7971b` on the free `efficient` tier only. Commits `bd6a483`, `9cb534c`, `d1c5232`; all
+earlier checkpoints preserved. No hosted write, no device, no paid service.
+
+- **Invite delivery (P04) closed against the provider contract.** GoTrue runs invite creation and the
+  mail send inside one transaction, so a 429 proves nothing was sent while 408 and transport failures do
+  not. `classifySendError` now returns `definitive`/`deferred`/`uncertain`; throttled sends release the
+  claim and answer retryable 429, uncertain sends keep it so no duplicate invitation can exist. Proven by
+  8 + 9 unit tests and the new `scripts/db/test-invite-delivery-lifecycle.cjs` PGlite harness (7 PASS
+  sections over the real 0037/0053/0057/0058 functions).
+- **Icon font weight (P03) measured and gated.** The barrel `@expo/vector-icons` requires all fifteen sets,
+  so 19 `.ttf` files reached the graph; `Icon.tsx` now deep-imports Ionicons. Measured: 19→1 fonts,
+  −430,000 B of minified JS, 3,687,116 B of font bytes dropped, 54 fewer modules. A static guard test keeps
+  the barrel and any second family out.
+- **Backup readiness (P01) proven as far as it can be without the credential.** `scripts/db/replay-to-real-pg.cjs`
+  builds a disposable real PostgreSQL 17.12 cluster from the pinned portable binaries, applies the same
+  65-file chain the PGlite harness replays with an identical inventory, then verifies a physical
+  `pg_dump -Fc` → `pg_restore` round trip. Hosted rows are still not backed up: P01 stays
+  **BLOCKED_EXTERNAL** on the missing `BEUN Academy:database-backup` credential.
+- **Grant audit (P02) resolved, not hidden.** The +392 hosted `table_grants` rows are Supabase-provisioned
+  `ALTER DEFAULT PRIVILEGES` (TRIGGER/TRUNCATE/REFERENCES), replay-only tables, and this batch's own
+  narrowing; every narrowing was checked against mobile and web call sites, and `course_like_counts`
+  plus the `app_private` like ledger now have named regression gates in the parity harness. Full
+  decomposition: `artifacts/backup-20261213/GRANT_DELTA.md`.
+- Still open: device tests (**NOT_RUN_DEVICE** — `adb devices` empty on a one-shot check, no polling),
+  the instructor QA account, Edge Function deploy, and the rebuild evidence for the APK size saving.
+
 ## 2026-12-13 V13 continuation checkpoint (local, single-agent execution)
 
 Continued from `5b7971b` on the free `efficient` tier only, as directed. The delegated role sessions
