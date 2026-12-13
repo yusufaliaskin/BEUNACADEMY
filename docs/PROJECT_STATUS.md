@@ -47,10 +47,17 @@ secret printed. Prior checkpoints untouched.
 - **Signing readiness is documented without values**: `.env.example` now lists the
   `BEUN_RELEASE_*` names in comments only, and `plugins/with-release-signing.js` still fails the build
   closed while any of them is unset. A real production-signed APK needs an operator-owned keystore.
+- **Dependency findings assessed, no safe compatible update exists.** `npm audit --omit=dev` reports
+  23 moderate and zero high/critical, all rooted in old nested `minimatch` copies reached through the
+  Jest test toolchain and `@expo/fingerprint`; `expo` is on `58.1.1` against the `~58.1.0` range and the
+  only remediation npm offers is `audit fix --force`, which would swap in `expo@52.0.49` — a breaking
+  downgrade. No vulnerable package is imported by app runtime code, so the findings stay accepted with
+  that evidence rather than being hidden by an override or an audit flag.
 - Still open and external: **P01** row-level hosted backup (needs the
   `BEUN Academy:database-backup` Windows credential), the 28-step hosted migration approval, Edge
   Function deploy plus SMTP/Google/Apple/FCM secrets, the instructor QA account, three-role hosted QA,
-  and device tests — **NOT_RUN_DEVICE** (one-shot `adb devices` probe, no polling).
+  and device tests — **NOT_RUN_DEVICE** (the SDK `platform-tools/adb.exe devices` probe returned an
+  empty list on a one-shot check; no polling).
 
 ## 2026-12-14 V14.1 continuation checkpoint (local, single-agent execution)
 
