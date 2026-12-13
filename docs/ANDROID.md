@@ -109,6 +109,52 @@ on this machine with `--max-workers=2` and no cache eviction. Expected APK size 
 per-ABI stripped library bytes; upper bound prices the 11 locally built libraries at their arm64
 size for three more ABIs). Source: `artifacts/v13-a02-20261213/measurements/native-abi-matrix.json`.
 
+## APK size analysis (P07, 2026-12-14, read-only over the preserved artifacts)
+
+Measured with `unzip -l` on `artifacts/v13qa-20261213/android-qa/BEUN-Academy-QA.apk`
+(102,908,399 B on disk; 109,104,903 B uncompressed across 1,313 entries). No build was run and no
+artifact was modified.
+
+| Payload (uncompressed) | Bytes | Share |
+|---|---|---|
+| Native libraries, 4 ABIs | 85,657,440 | 78.5 % |
+| `classes.dex` | 8,677,796 | 8.0 % |
+| `assets/index.android.bundle` | 6,999,580 | 6.4 % |
+| `res/*.ttf` (20 icon fonts) | 4,080,156 | 3.7 % |
+| Rest of `res/` | 2,005,895 | 1.8 % |
+| Other (`org/apache`, misc.) | 1,644,013 | 1.5 % |
+| `META-INF` | 33,084 | 0.03 % |
+
+Per ABI: `x86` 23,823,752 · `x86_64` 23,466,440 · `arm64-v8a` 22,782,344 · `armeabi-v7a` 15,584,904.
+Largest single libraries are `libreactnative.so` (7,536,760 / 7,257,672 / 7,048,592 / 4,980,904) and
+`libhermesvm.so` (3,270,440 / 2,832,176 / 2,705,536 / 1,883,936).
+
+The 39.4 MB → 102.9 MB step is **architecture breadth, not a regression**: the preserved
+`artifacts/release/BEUN-Academy.apk` (39,401,812 B) carries `arm64-v8a` only, and its Java/JS payloads are
+the same size (`classes.dex` 8,676,284, bundle 6,989,872). This also lands 1.1 % under the documented
+~104 MB ceiling and above the 83.4 MB measured floor.
+
+Levers, in value order:
+
+1. **Per-ABI artifact set instead of one universal APK** → arm64 delivery is ~39.4 MB as already measured.
+   The update runtime validates device ABI, `minSdk`, package id, `versionCode`, SHA-256 and byte size
+   before firing the installer, so a per-ABI manifest fits the existing contract. Needs approval because
+   it changes the distribution shape and requires four compiled, separately verified artifacts — the
+   four-architecture proof stays real either way, nothing is silently dropped.
+2. **Stop bundling unused icon fonts** → the app imports exactly one family, `Ionicons`
+   (`src/design-system/primitives/Icon.tsx:3`), yet 20 vector-icon fonts ship; `res/CU.ttf` matches
+   `node_modules/@expo/vector-icons/.../Fonts/Ionicons.ttf` at 389,724 B, so ~3,690,432 B is dead weight
+   per universal build. No feature depends on the other 19.
+3. **Resource shrinking is currently off** → `android/app/build.gradle:116` defaults
+   `android.enableShrinkResourcesInReleaseBuilds` to `false` and the property is unset in
+   `android/gradle.properties`, while `android.enableMinifyInReleaseBuilds=true` (line 33) means R8 is
+   already active. Turning shrinking on is *not* free in React Native (resources reached only through
+   reflection or runtime names get stripped), so it needs a build plus a real launch verification, not a
+   flag flip.
+
+Already satisfied, so not levers: Hermes (`android/gradle.properties:49`), PNG crunching default on,
+16 KiB alignment and the 26-libraries-per-ABI contract check.
+
 ## Update manifest publication contract
 
 `scripts/release/update-manifest-build.cjs` (pure, covered by
