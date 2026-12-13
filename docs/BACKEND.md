@@ -126,6 +126,7 @@ Hosted rollout 0037–0054 and v16 require approval.
    and schema fingerprints for courses, enrollment, progress, attempts, and Storage
    lifecycle metadata. Keep credentials and backups outside the repo.
    [Supabase backup and restore](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)
+   Executed read-only on 2026-12-13 — see **Backup and restore verification** below.
 3. Rehearse approved changes in order on the shared web baseline: 0037 role/invitation,
    0038 review revisions, 0039 media integrity, 0040 atomic blocks, 0041 revision drafts,
    0042 reorder, 0043 covers, 0044 existing publication, 0045 full topology, 0046 learner
@@ -150,6 +151,55 @@ Hosted rollout 0037–0054 and v16 require approval.
    regression, stop roll-forward, preserve rows and logs, and rehearse a reviewed forward fix
    or an approved recovery from the restore point. Treat database and Storage recovery as
    separate operations and reconcile writes made since backup before any restore.
+
+## Backup and restore verification
+
+Performed 2026-12-13 under the user's P01 approval (read-only live backup, Auth/Storage scope
+inventory, isolated restore test). Everything hosted was measured with MCP `execute_sql` as role
+`postgres` using `SELECT` only; no hosted write, no secret value appears in any artifact.
+
+Evidence lives in `artifacts/backup-20261213/`: `hosted-data-baseline.json`,
+`hosted-auth-storage-inventory.json`, `hosted-table-data.json` (55 tables, rows + order-independent
+row hash), `hosted-schema-fingerprint.json` (11 object categories plus hosted-table-scoped and
+hosted-untouched digests), `hosted-routine-signatures.json` (89 `proname#args`, self-validating
+against the routines digest), `local-restore-fingerprint.json` and `restore-parity-report.json`.
+The shared signature SQL is `scripts/db/restore-parity-fingerprint.sql` so hosted and replay use the
+identical formula, and the harness is `scripts/db/test-restore-parity.cjs` (65 files replayed into an
+isolated PGlite from empty).
+
+Verdict — **structure is restorable from the repository, data is not**:
+
+- `restoresHostedSurface: PASS`. Zero hosted-only tables and zero hosted-only routines; the views
+  and sequences digests match exactly. The replay is a strict superset whose extra objects are the
+  intended pending `0037`–`0060` batch (`lesson_video_versions`, `push_devices`, `user_levels`,
+  `user_preferences`).
+- Reaching that verdict required a code fix: `public.course_like_counts` existed hosted but in no
+  committed migration of either repository, which made the chain abort at
+  `v14_secure_catalog_views.sql`. It is now guard-created by block 4 of
+  `supabase/migrations/20261213150000_hosted_only_parity_backfill.sql`, where the already-recorded
+  hosted-only `course_likes` table, `api_set_course_like` RPC and six policies are backfilled. On
+  current hosted state the whole file is a verified no-op.
+- One intentional shape change touches hosted rows:
+  `0049_learning_paths_schema_reconciliation.sql:63` renames
+  `learning_path_courses.learning_path_id` to `path_id`, and `:59`/`:61` drop the old primary key
+  and foreign key. `learning_path_courses` holds 5 hosted rows, so this statement needs row-level
+  verification before live apply; it is reported separately from reproduction gaps.
+- `dataParity: FAIL_BY_DESIGN`. 39 hosted tables hold 1,218 live rows (progress, attempts,
+  receipts, likes, content) that migrations cannot regenerate, `auth` holds 4 users / 4 identities /
+  149 refresh tokens and only the `email` provider has ever signed in, and Storage holds 13 objects
+  / 5,874,486 bytes across 5 buckets. A repository-built restore reproduces none of them.
+- `table_grants` replay is 392 rows below hosted. That is the intended effect of the least-privilege
+  batch (`0053`/`0059`) narrowing live grants, not a restore defect — but it confirms the live ACL
+  must be captured in the migration text it depends on, which is part of the P02 change list.
+
+**Physical dump remains BLOCKED_EXTERNAL**, so the row data above has no verified backup yet:
+this machine has no `pg_dump`/`psql` binary or PostgreSQL client, no Docker, no
+`SUPABASE_ACCESS_TOKEN` (or `~/.supabase/access-token`), and no
+`BEUN Academy:database-backup` entry in Windows Credential Manager. To obtain one, either install a
+PostgreSQL 17 client and run `pg_dump` against the hosted connection string held in the OS, or
+supply a Supabase access token so `supabase db dump` can run. Do not paste secrets into chat or the
+repository. Until a dump exists and is verified, production migrations stay unapproved: the isolated
+rehearsal proves the schema chain can be rebuilt, not that live rows can be recovered.
 
 ## Instructor invitation
 

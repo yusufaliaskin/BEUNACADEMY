@@ -22,6 +22,20 @@ Canonical product version. Tek ürün, tek repository.
   aynı signer, paket kimliği, versionCode, minSdk, ABI, SHA-256, byte boyutu, timeout, sınırlı retry ve
   iptal kurulmadan önce uygulanıyor; doğrulayıcı yoksa kurulum engelleniyor ve hiçbir adım oturum veya
   kullanıcı verisini silmiyor.
+- Onaylı salt-okunur yedek doğrulaması tamamlandı: hosted kataloğun 11 kategorilik parmak izi, 55
+  tablonun satır sayısı + sıradan bağımsız hash'i ve 89 fonksiyon imzası `artifacts/backup-20261213/`
+  altına alındı; `scripts/db/test-restore-parity.cjs` bu imzaları boş bir izole PGlite üzerinde 65
+  commit edilmiş dosyayı yeniden çalıştırarak üretilen şemayla karşılaştırıyor ve **PASS** veriyor
+  (hosted'a özel tablo/fonksiyon yok; views ve sequences digest'leri birebir). Bu koşu sırasında
+  `public.course_like_counts`'ın da hosted-only olduğu ölçüldü — zincir `v14_secure_catalog_views.sql`
+  adımında kırıyordu — bu yüzden parity backfill'e korumalı view bloğu eklendi.
+- Yedek kapsamı dürüstçe sınırlandı: yapı geri yüklenebilir, veri değil. 39 tabloda 1.218 canlı satır,
+  4 auth kullanıcısı (149 refresh token, yalnız e-posta sağlayıcısı) ve 5 bucket'ta 13 Storage nesnesi
+  (5.874.486 B) migration kapsamı dışında. `pg_dump` bu makinede hâlâ imkânsız (PostgreSQL istemcisi,
+  Docker, `SUPABASE_ACCESS_TOKEN` ve `BEUN Academy:database-backup` Windows Credential Manager kaydı
+  yok), bu yüzden satır düzeyi yedek **BLOCKED_EXTERNAL** ve production migration onayını bekletiyor.
+  `0049:63` ayrıca `learning_path_courses.learning_path_id` sütununu (5 canlı satır) yeniden
+  adlandırdığı için canlıya alınmadan önce satır bazında doğrulanması gerekiyor.
 
 ### Tam revizyon yayını (2026-12-09)
 

@@ -16,7 +16,9 @@ Closed this wave:
 - **Hosted-only parity defect found and fixed**: `public.course_likes` and `api_set_course_like` are
   actively used by the app but exist in **no committed migration of either repository** (verified: the
   only mobile definition is the new guarded backfill; web repo has zero references). A restore built
-  from the repository would therefore silently break course likes. Additive remedy
+  from the repository would therefore silently break course likes. The isolated replay proved the gap
+  is wider than first recorded — `public.course_like_counts` is hosted-only too, and without it the
+  committed chain aborts at `v14_secure_catalog_views.sql`. Additive remedy
   `supabase/migrations/20261213150000_hosted_only_parity_backfill.sql` needs **zero hosted writes**
   against the current database and is asserted by the revision harness.
 - **APK signing classification is now enforced where it matters**: `classifySigning` was implemented
@@ -44,12 +46,33 @@ Closed this wave:
 Gate evidence for this tree: `npx jest --silent --maxWorkers=2` → 129 suites / 783 tests, exit 0;
 `npx tsc --noEmit` → exit 0; `npx eslint . --max-warnings=0` → exit 0;
 `node scripts/db/test-course-revision-drafts.cjs` → exit 0 (includes the parity-backfill assertion);
-`node scripts/db/test-migration-security-audit.cjs` → `PASS — 16 checks`.
+`node scripts/db/test-migration-security-audit.cjs` → `PASS — 16 checks`;
+`node scripts/db/test-restore-parity.cjs` → `verdict: PASS`, exit 0.
+
+**P01 backup and restore verification** (user-approved, read-only, 2026-12-13) closed the
+`BLOCKED_EXTERNAL` restore claim for **schema** only. Seven artifacts in `artifacts/backup-20261213/`
+capture the hosted baseline; `scripts/db/test-restore-parity.cjs` replays 65 committed files into an
+isolated PGlite from empty and diffs them against the measured live catalog with one shared
+fingerprint formula (`scripts/db/restore-parity-fingerprint.sql`). Result: zero hosted-only tables and
+zero hosted-only routines, identical views and sequences digests, local-only tables exactly the
+pending batch, and the parity backfill (now including the hosted-only `course_like_counts` view)
+proven a no-op on live state. Data is **not** restorable from the repository: 1,218 live rows across
+39 tables, 4 auth users with 149 refresh tokens and email-only identities, and 13 Storage objects
+(5,874,486 B) exist outside migration scope. `pg_dump` is still impossible on this machine (no
+PostgreSQL client, no Docker, no `SUPABASE_ACCESS_TOKEN`, no
+`BEUN Academy:database-backup` credential), so the row-level backup remains **BLOCKED_EXTERNAL** and
+gates production migration. One hosted shape change needs row-level proof before apply:
+`0049_learning_paths_schema_reconciliation.sql:63` renames `learning_path_courses.learning_path_id`
+(5 live rows). Full write-up: `docs/BACKEND.md` → Backup and restore verification.
 
 Still open: physical-device validation (`adb devices -l` empty, no emulator) is **NOT_RUN_DEVICE**;
-verified live backup and isolated restore stay **BLOCKED_EXTERNAL**; hosted migration application,
-production keystore and signing, OAuth/SMTP/FCM credentials, Edge Function deployment, Site URL and
-redirect allowlist, QA account creation and publication all require explicit approval.
+the isolated restore rehearsal now **PASSES for schema** (`scripts/db/test-restore-parity.cjs`,
+65 files replayed from empty; see `docs/BACKEND.md` → Backup and restore verification) but the
+**physical row dump stays BLOCKED_EXTERNAL** — 1,218 live rows, 4 auth users / 149 refresh tokens and
+13 Storage objects have no verified backup, so hosted migration application still requires a real dump
+plus explicit approval. Production keystore and signing, OAuth/SMTP/FCM credentials, Edge Function
+deployment, Site URL and redirect allowlist, QA account creation and publication all require explicit
+approval.
 
 Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 9
 

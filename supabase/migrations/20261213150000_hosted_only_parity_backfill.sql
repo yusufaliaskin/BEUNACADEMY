@@ -38,7 +38,8 @@
 -- Rollback (hosted; approval-gated, drop only what this file created — on today's
 -- hosted state it created nothing): delete the ledger row for version
 -- '20261213150000'; any future non-hosted replay rollback would drop the RPC, the
--- six policies and (if this file created it) the course_likes table — see
+-- six policies and (if this file created them) the course_likes table and the course_like_counts
+-- view — see
 -- HOSTED_LEDGER_MAP notes; no destructive statement is embedded.
 
 begin;
@@ -151,7 +152,25 @@ begin
   end loop;
 end $$;
 
--- 4) ledger row (skips on replay envs without the Supabase ledger table)
+-- 4) hosted-only view: v14_secure_catalog_views comments on and grants public.course_like_counts, but
+--    no committed file in either repository creates it (it came from the unhosted ledger entry
+--    20261205173919_v13_course_like_counts_published), so a repository replay aborts without it. The
+--    v13-era shape is restored here; v14f_advisor_like_totals then replaces it with the
+--    app_private.course_like_totals-backed definition, converging on the measured live view.
+do $$
+begin
+  if to_regclass('public.course_likes') is not null
+     and to_regclass('public.course_like_counts') is null then
+    create view public.course_like_counts as
+      select course_likes.course_id, count(*)::bigint as like_count
+      from public.course_likes
+      group by course_likes.course_id;
+    grant select on public.course_like_counts to anon, authenticated;
+    raise notice 'parity backfill: created public.course_like_counts (hosted-only view)';
+  end if;
+end $$;
+
+-- 5) ledger row (skips on replay envs without the Supabase ledger table)
 do $$
 begin
   if to_regclass('supabase_migrations.schema_migrations') is null then
