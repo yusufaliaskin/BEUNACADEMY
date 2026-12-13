@@ -28,6 +28,21 @@ describe('instructor invitation delivery', () => {
       .toBe('invite_release_failed');
   });
 
+  it('releases a throttled claim as deferred so the same invitation can be retried', async () => {
+    const send = jest.fn().mockResolvedValue({ userId: null, rejection: 'deferred' });
+    const link = jest.fn();
+    const release = jest.fn().mockResolvedValue(true);
+    expect(await deliverInvitation(send, link, release)).toBe('invite_deferred');
+    expect(link).not.toHaveBeenCalled();
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports invite_release_failed when a deferred claim cannot be released', async () => {
+    const send = jest.fn().mockResolvedValue({ userId: null, rejection: 'deferred' });
+    expect(await deliverInvitation(send, jest.fn(), jest.fn().mockResolvedValue(false)))
+      .toBe('invite_release_failed');
+  });
+
   const uncertainCases: readonly [string, () => Promise<SendResult>, (userId: string) => Promise<boolean>][] = [
     ['send throws', () => Promise.reject(new Error('timeout')), async () => true],
     ['send reports an unknown outcome', async () => ({ userId: null, rejection: 'uncertain' as const }), async () => true],

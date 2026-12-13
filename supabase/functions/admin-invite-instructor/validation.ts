@@ -68,13 +68,22 @@ export function classifyReleaseRpcResult(error: unknown, data: unknown): Release
 }
 
 /**
- * Only a 4xx AuthApiError proves the provider refused before sending. Transport failures,
- * missing statuses and 5xx answers all leave delivery unknown, so the claim must stay held.
+ * Provider verdicts for a failed send, grounded in the GoTrue invite contract
+ * (internal/api/invite.go, internal/api/mail.go): user creation, the audit entry and
+ * sendInvite share one database transaction, so a handler-level 4xx — invalid address,
+ * missing admin scope, duplicate confirmed address (422, not 409) — rolls back and provably
+ * sent nothing. 429 is GoTrue's pre-send rate limiter (or an edge throttle), so it also
+ * proves no send, but the same request may be delivered after the window, hence its own
+ * class. 408 and any 5xx can follow a committed send, so the outcome stays unknown.
  */
-export function classifySendError(error: unknown): 'definitive' | 'uncertain' | null {
+export type SendRejection = 'definitive' | 'deferred' | 'uncertain';
+
+export function classifySendError(error: unknown): SendRejection | null {
   if (!error) return null;
   const raw = error as { name?: unknown; code?: unknown; status?: unknown };
   if (raw.name === 'AuthRetryableFetchError' || raw.name === 'AuthUnknownError') return 'uncertain';
   if (raw.code === 'FETCH_ERROR' || typeof raw.status !== 'number') return 'uncertain';
+  if (raw.status === 408) return 'uncertain';
+  if (raw.status === 429) return 'deferred';
   return raw.status >= 400 && raw.status <= 499 ? 'definitive' : 'uncertain';
 }

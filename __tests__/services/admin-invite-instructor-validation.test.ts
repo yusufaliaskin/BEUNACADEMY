@@ -76,17 +76,30 @@ describe('admin-invite-instructor request validation', () => {
     expect(classifyReleaseRpcResult(null, null)).toBe('unavailable');
   });
 
-  it('treats only a 4xx provider answer as proof that no mail was sent', () => {
+  it('treats provider refusals that provably precede creation as definitive', () => {
     expect(classifySendError(null)).toBeNull();
     expect(classifySendError(undefined)).toBeNull();
     expect(classifySendError({ name: 'AuthApiError', status: 422 })).toBe('definitive');
     expect(classifySendError({ name: 'AuthApiError', status: 400 })).toBe('definitive');
+    expect(classifySendError({ name: 'AuthApiError', status: 401 })).toBe('definitive');
+    expect(classifySendError({ name: 'AuthApiError', status: 403 })).toBe('definitive');
+    expect(classifySendError({ name: 'AuthApiError', status: 404 })).toBe('definitive');
+    expect(classifySendError({ name: 'AuthApiError', status: 413 })).toBe('definitive');
+    expect(classifySendError({ name: 'AuthApiError', status: 429 })).not.toBe('definitive');
+    expect(classifySendError({ name: 'AuthApiError', status: 408 })).not.toBe('definitive');
     expect(classifySendError({ name: 'AuthApiError', status: 500 })).toBe('uncertain');
     expect(classifySendError({ name: 'AuthRetryableFetchError', status: 0 })).toBe('uncertain');
     expect(classifySendError({ name: 'AuthUnknownError' })).toBe('uncertain');
     expect(classifySendError({ code: 'FETCH_ERROR' })).toBe('uncertain');
     expect(classifySendError({ message: 'network down' })).toBe('uncertain');
     expect(classifySendError('invite failed')).toBe('uncertain');
+  });
+
+  it('separates a lost request (408) from a rate limit the provider rolled back (429)', () => {
+    expect(classifySendError({ name: 'AuthApiError', status: 408 })).toBe('uncertain');
+    expect(classifySendError({ name: 'AuthApiError', status: 429 })).toBe('deferred');
+    expect(classifySendError({ name: 'AuthApiError', status: 503 })).toBe('uncertain');
+    expect(classifySendError({ name: 'AuthRetryableFetchError', status: 429 })).toBe('uncertain');
   });
 
 });

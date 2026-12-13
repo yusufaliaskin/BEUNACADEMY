@@ -119,7 +119,9 @@ async function handleRequest(request: Request): Promise<Response> {
   const claim = initial.claim;
 
   // A provider call can send mail even when its response or the later link is lost, so only a
-  // definitive 4xx rejection releases the claim; every other failure keeps it for reconciliation.
+  // provable pre-send refusal releases the claim; every other failure keeps it for reconciliation.
+  // GoTrue throttles (429) inside the rolled-back invite transaction, so that send is provably
+  // absent and reported as retryable rather than as a rejected address.
   const outcome = await deliverInvitation(
     async () => {
       const { data, error } = await admin.auth.admin.inviteUserByEmail(claim.email, {
@@ -156,6 +158,7 @@ async function handleRequest(request: Request): Promise<Response> {
   );
   if (outcome === 'invited') return json({ status: 'invited' }, 200);
   if (outcome === 'invite_released') return json({ error: 'invite_rejected' }, 409);
+  if (outcome === 'invite_deferred') return json({ error: 'invite_rate_limited' }, 429);
   return json({ error: 'invite_delivery_unconfirmed' }, 409);
 }
 
