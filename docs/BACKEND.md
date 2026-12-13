@@ -155,6 +155,33 @@ Hosted rollout 0037–0054 and v16 require approval.
    or an approved recovery from the restore point. Treat database and Storage recovery as
    separate operations and reconcile writes made since backup before any restore.
 
+## Required external access (consolidated, measured 2026-12-14)
+
+One list, as requested. No secret value is asked for in chat, in a terminal, or in Git; each item names
+where the credential belongs. Status is measured, not assumed: Windows Credential Manager was listed
+read-only, environment presence was probed by name only, and the hosted `auth` schema was queried with
+`SELECT` over MCP.
+
+| # | Missing access | Measured status | Where it goes | What it unblocks |
+|---|---|---|---|---|
+| 1 | Session-pooler database password | Windows generic credential `BEUN Academy:database-backup` **absent** (CredRead 1168); only `Supabase CLI:supabase` and an MCP OAuth entry exist | Windows Credential Manager, username `postgres.uyallpcykygkdcezpgym`, UTF-16 blob | Physical `pg_dump` row-level backup (P01 data half) and `supabase db push`; `python scripts/db/preflight-hosted-connection.py` must then print the read-only PASS line |
+| 2 | Supabase Management API token | `SUPABASE_ACCESS_TOKEN` **ABSENT** | user shell/secret store, never this repo | Reading and setting Auth config (Site URL, redirect allowlist, mail templates, provider toggles), deploying the Edge Function and its secrets, Storage inventory outside SQL |
+| 3 | Auth configuration | Cannot be read from SQL: `auth.instances` = **0 rows**, `auth.oauth_clients` = 0, `auth.custom_oauth_providers` = 0, `auth.sso_providers` = 0, `auth.mfa_factors` = 0; live identities are **email only** (4 users, 149 refresh tokens, 1 one-time token) | Dashboard → Authentication, or item 2 | Cold-start deep-link sign-in, password recovery, e-mail verification, the invitation `redirectTo` |
+| 4 | Redirect allowlist + Site URL | unmeasurable without 2/3; the app emits per-channel schemes from `app.config.ts:103` — `beunacademy` (production), `beunacademy-dev`, `beunacademy-qa` | Dashboard → Authentication → URL Configuration | Native sign-in return for all three channels; hosted allowlist is mandatory, an unlisted scheme silently strands the session |
+| 5 | Google OAuth client | no custom client rows (`auth.oauth_clients` = 0, `auth.custom_oauth_providers` = 0), but built-in provider toggles live in Auth settings and are only readable through item 2; no `GOOGLE_CLIENT_ID` anywhere in the environment | Dashboard → Sign In / Methods | Social sign-in: the screens resolve providers dynamically today and therefore render email only |
+| 6 | Apple (Sign in with Apple) service | same limitation as item 5; no credential present | Dashboard → Sign In / Methods | iOS/App Store requirement; the Android build is not blocked by it |
+| 7 | SMTP sender | absent (no config readable, no credential) | Dashboard → SMTP | `admin-invite-instructor` delivery, invite/reset/confirm mail. Without it `inviteUserByEmail` fails and, after the P04 fix, only a definitive 4xx releases the claim |
+| 8 | Edge Function + its secrets | deployment state is **not verifiable** without item 2 (no Management API access); `supabase/functions/admin-invite-instructor` is written and gated locally but docs record it as pending deploy approval. Needs `SUPABASE_SERVICE_ROLE_KEY`, `APP_WEB_ORIGINS`, `APP_AUTH_REDIRECT_URL` (`SUPABASE_URL`/`SUPABASE_ANON_KEY` are injected) | Dashboard → Edge Functions → Secrets, after the migration batch is approved | Admin e-mail instructor invitations (P04) |
+| 9 | Push credential (Expo/FCM v1) | `EXPO_ACCESS_TOKEN` **ABSENT**; there is no `eas.json` and no `owner`/`projectId` in `app.config.ts` (only `slug: 'beun-academy'`, `app.config.ts:99`) | Expo account credentials + an FCM service account key | The `push_devices` registry ships in the batch, but no channel can send until this and the allowlist exist |
+| 10 | Production signing keystore | no `.jks`/`.keystore` at the repo root or in `android/keystores`; `BEUN_RELEASE_STORE_FILE`, `BEUN_RELEASE_STORE_PASSWORD`, `BEUN_RELEASE_KEY_ALIAS`, `BEUN_RELEASE_KEY_PASSWORD`, `BEUN_RELEASE_CERT_SHA256` all unset | user-controlled location + environment for the build shell only | P06/P09 real production APK. `plugins/with-release-signing.js` keeps `signingConfig null` without them, so the guard fails closed and QA stays debug-signed |
+| 11 | Cloudflare distribution token | `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ZONE_ID` **ABSENT** | user secret store | Publishing the ~102.9 MB APK artifact and the update manifest (P09); Free-plan file-size and delivery limits must be confirmed before choosing the route |
+| 12 | Third QA account | `C:\Users\yusuf\.beun-qa\accounts.env` **does not exist** (directory absent); the repo-local gitignored `.env.qa.local` carries only `BEUN_QA_STUDENT_EMAIL/PASSWORD` and `BEUN_QA_ADMIN_EMAIL/PASSWORD` — **no `BEUN_QA_INSTRUCTOR_*` pair anywhere** | a local file outside Git, values never echoed | P05 instructor-role flows (draft, upload, submit for review) and the negative "unrelated instructor is denied" case |
+| 13 | Physical Android device (adb) | toolchain is present at `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe` (not on `PATH`); `adb devices -l` → **0 devices attached** | USB debugging or `adb connect` on the user's machine | P08 real-device QA; without it the result stays `NOT_RUN_DEVICE` and no emulator or web run may be presented as device proof |
+
+Items 1, 2, 7, 8, 10 and 11 are the hard gates: P01 data backup, the P02 hosted apply, the P04 function
+deployment and the P06/P09 production artifact cannot be executed without them. Everything else in this
+wave (source, migrations, tests, tooling, static contracts) continued independently while they are open.
+
 ## Backup and restore verification
 
 Performed 2026-12-13 under the user's P01 approval (read-only live backup, Auth/Storage scope

@@ -50,8 +50,10 @@ Gate evidence for this tree: `npx jest --silent --maxWorkers=2` → 129 suites /
 `node scripts/db/test-restore-parity.cjs` → `verdict: PASS`, exit 0.
 
 **P01 backup and restore verification** (user-approved, read-only, 2026-12-13) closed the
-`BLOCKED_EXTERNAL` restore claim for **schema** only. Seven artifacts in `artifacts/backup-20261213/`
-capture the hosted baseline; `scripts/db/test-restore-parity.cjs` replays 65 committed files into an
+`BLOCKED_EXTERNAL` restore claim for **schema** only. Eight artifacts in `artifacts/backup-20261213/`
+capture the hosted baseline, including `hosted-guard-state.json` (read-only presence of all 27 objects the
+pending batch drops or renames, which is what makes destructive steps reportable as hosted no-ops);
+`scripts/db/test-restore-parity.cjs` replays 65 committed files into an
 isolated PGlite from empty and diffs them against the measured live catalog with one shared
 fingerprint formula (`scripts/db/restore-parity-fingerprint.sql`). Result: zero hosted-only tables and
 zero hosted-only routines, identical views and sequences digests, local-only tables exactly the
@@ -79,7 +81,15 @@ the isolated restore rehearsal now **PASSES for schema** (`scripts/db/test-resto
 13 Storage objects have no verified backup, so hosted migration application still requires a real dump
 plus explicit approval. Production keystore and signing, OAuth/SMTP/FCM credentials, Edge Function
 deployment, Site URL and redirect allowlist, QA account creation and publication all require explicit
-approval.
+approval. All thirteen required external accesses are consolidated with their measured status in
+`docs/BACKEND.md` → Required external access; items 1, 2, 7, 8, 10 and 11 are the hard gates, and no
+secret value is requested in chat anywhere.
+
+**P04 invitation Edge Function** was audited against source and one real defect was fixed: the function
+never called `release_instructor_invitation_delivery`, so a definitively rejected send stayed locked under
+`0058`. It now releases the claim only on a provider 4xx and keeps it for every unknown outcome
+(`supabase/functions/admin-invite-instructor/delivery.ts`), gated by 14 tests with a clean `tsc --noEmit`
+and ESLint run. Deploying it still needs items 2, 7 and 8.
 
 Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 9
 
