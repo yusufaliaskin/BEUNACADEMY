@@ -192,14 +192,23 @@ Verdict — **structure is restorable from the repository, data is not**:
   batch (`0053`/`0059`) narrowing live grants, not a restore defect — but it confirms the live ACL
   must be captured in the migration text it depends on, which is part of the P02 change list.
 
-**Physical dump remains BLOCKED_EXTERNAL**, so the row data above has no verified backup yet:
-this machine has no `pg_dump`/`psql` binary or PostgreSQL client, no Docker, no
-`SUPABASE_ACCESS_TOKEN` (or `~/.supabase/access-token`), and no
-`BEUN Academy:database-backup` entry in Windows Credential Manager. To obtain one, either install a
-PostgreSQL 17 client and run `pg_dump` against the hosted connection string held in the OS, or
-supply a Supabase access token so `supabase db dump` can run. Do not paste secrets into chat or the
-repository. Until a dump exists and is verified, production migrations stay unapproved: the isolated
-rehearsal proves the schema chain can be rebuilt, not that live rows can be recovered.
+**Physical dump remains BLOCKED_EXTERNAL**, so the row data above has no verified backup yet. The
+client side is already solved: `artifacts/tools/postgresql-17.12-portable/verified-17.12-4/pgsql/bin/`
+holds pinned, working `pg_dump`/`psql` 17.12 binaries, and `supabase/.temp/pooler-url` gives the
+validated session-pooler endpoint (`postgres.uyallpcykygkdcezpgym@aws-1-eu-west-1.pooler.supabase.com:5432`,
+password deliberately absent from the file). **The single missing input is the database password.**
+`python scripts/db/preflight-hosted-connection.py` exits with `BLOCKED: Windows generic credential
+BEUN Academy:database-backup is absent` (CredRead error 1168), and no `.env*` file in the repository
+carries a database URL with a password. Required user action: store the linked project's session-pooler
+password as the Windows **generic** credential `BEUN Academy:database-backup` with username
+`postgres.uyallpcykygkdcezpgym` (UTF-16, as the preflight reads it), optionally pointing
+`BEUN_DB_CA_CERT` at the project CA. Then the preflight must print `PASS linked session pooler,
+hostname-verified TLS, PostgreSQL 17+, read-only session`, after which
+`pg_dump --format=custom --schema=public --file=artifacts/backup-<date>/hosted-public.dump` (plus a
+separate schema-only capture) is a read-only dump into the gitignored `artifacts/` tree. Do not paste
+secrets into chat or the repository. Until that dump exists and is verified, production migrations
+stay unapproved: the isolated rehearsal proves the schema chain can be rebuilt, not that live rows can
+be recovered.
 
 ## Instructor invitation
 

@@ -58,10 +58,14 @@ zero hosted-only routines, identical views and sequences digests, local-only tab
 pending batch, and the parity backfill (now including the hosted-only `course_like_counts` view)
 proven a no-op on live state. Data is **not** restorable from the repository: 1,218 live rows across
 39 tables, 4 auth users with 149 refresh tokens and email-only identities, and 13 Storage objects
-(5,874,486 B) exist outside migration scope. `pg_dump` is still impossible on this machine (no
-PostgreSQL client, no Docker, no `SUPABASE_ACCESS_TOKEN`, no
-`BEUN Academy:database-backup` credential), so the row-level backup remains **BLOCKED_EXTERNAL** and
-gates production migration. One hosted shape change needs row-level proof before apply:
+(5,874,486 B) exist outside migration scope. `pg_dump`/`psql` 17.12 binaries are already present and
+hash-pinned under `artifacts/tools/postgresql-17.12-portable/`, and `supabase/.temp/pooler-url`
+provides the validated session-pooler endpoint, so the **only** missing input for a physical dump is
+the database password — it must be stored as the Windows generic credential
+`BEUN Academy:database-backup` (username `postgres.uyallpcykygkdcezpgym`), which
+`scripts/db/preflight-hosted-connection.py` reports absent (error 1168). Until a dump is verified, the
+row-level backup remains **BLOCKED_EXTERNAL** and gates production migration. One hosted shape change
+needs row-level proof before apply:
 `0049_learning_paths_schema_reconciliation.sql:63` renames `learning_path_courses.learning_path_id`
 (5 live rows). Full write-up: `docs/BACKEND.md` → Backup and restore verification.
 

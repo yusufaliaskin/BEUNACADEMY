@@ -31,9 +31,13 @@ Canonical product version. Tek ürün, tek repository.
   adımında kırıyordu — bu yüzden parity backfill'e korumalı view bloğu eklendi.
 - Yedek kapsamı dürüstçe sınırlandı: yapı geri yüklenebilir, veri değil. 39 tabloda 1.218 canlı satır,
   4 auth kullanıcısı (149 refresh token, yalnız e-posta sağlayıcısı) ve 5 bucket'ta 13 Storage nesnesi
-  (5.874.486 B) migration kapsamı dışında. `pg_dump` bu makinede hâlâ imkânsız (PostgreSQL istemcisi,
-  Docker, `SUPABASE_ACCESS_TOKEN` ve `BEUN Academy:database-backup` Windows Credential Manager kaydı
-  yok), bu yüzden satır düzeyi yedek **BLOCKED_EXTERNAL** ve production migration onayını bekletiyor.
+  (5.874.486 B) migration kapsamı dışında. `pg_dump`/`psql` 17.12 çalıştırılabilirleri zaten
+  `artifacts/tools/postgresql-17.12-portable/` altında hash ile sabitlenmiş durumda ve
+  `supabase/.temp/pooler-url` doğrulanmış session-pooler ucunu veriyor; fiziksel döküm için eksik olan
+  tek şey veritabanı parolası. `scripts/db/preflight-hosted-connection.py` Windows genel kimliği
+  `BEUN Academy:database-backup` kaydı bulunmadığını bildiriyor (CredRead 1168), repodaki hiçbir
+  `.env*` dosyasında da parola taşıyan bir veritabanı URL'i yok. Parola kullanıcı tarafından işetiminde
+  tutulmadan satır düzeyi yedek **BLOCKED_EXTERNAL** kalır ve production migration onayını bekletir.
   `0049:63` ayrıca `learning_path_courses.learning_path_id` sütununu (5 canlı satır) yeniden
   adlandırdığı için canlıya alınmadan önce satır bazında doğrulanması gerekiyor.
 
