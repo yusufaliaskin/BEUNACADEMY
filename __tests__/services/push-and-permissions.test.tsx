@@ -317,6 +317,27 @@ describe('push registration lifecycle and token management', () => {
 
     expect(received).toEqual(['/course/abc', '/notifications']);
   });
+
+  it('routes a startup notification once if the listener sees it before the last response loads', async () => {
+    const received: (string | null)[] = [];
+    let listener: ((response: unknown) => void) | undefined;
+    let finishLast!: (response: unknown) => void;
+    mockAddNotificationResponseReceivedListener.mockImplementation((cb) => {
+      listener = cb;
+      return { remove: jest.fn() };
+    });
+    mockGetLastNotificationResponseAsync.mockImplementationOnce(() => new Promise((resolve) => { finishLast = resolve; }));
+    const notification = { actionIdentifier: 'default', notification: { request: { identifier: 'same-notification', content: { data: { href: '/notifications' } } } } };
+    const pending = configurePushNotifications(({ href }) => received.push(href));
+    await waitFor(() => expect(finishLast).toBeDefined());
+    listener?.(notification);
+    finishLast(notification);
+    const dispose = await pending;
+    expect(received).toEqual(['/notifications']);
+    listener?.(notification);
+    expect(received).toEqual(['/notifications', '/notifications']);
+    dispose();
+  });
 });
 
 describe('PushNotificationBridge deep-link allowlist and AppState resume sync', () => {

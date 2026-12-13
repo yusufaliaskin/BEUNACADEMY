@@ -5,6 +5,7 @@ const ENV = {
   storePassword: 'BEUN_RELEASE_STORE_PASSWORD',
   keyAlias: 'BEUN_RELEASE_KEY_ALIAS',
   keyPassword: 'BEUN_RELEASE_KEY_PASSWORD',
+  certificate: 'BEUN_RELEASE_CERT_SHA256',
 };
 
 const GUARD = `
@@ -40,10 +41,20 @@ gradle.taskGraph.whenReady { graph ->
             task.name.toLowerCase().contains("release") &&
             (task.name.startsWith("assemble") || task.name.startsWith("bundle") || task.name.startsWith("package"))
     }
-    if (releaseRequested && !System.getenv("${ENV.storeFile}")) {
-        throw new GradleException(
-            "Release signing is not configured. Set ${ENV.storeFile}, ${ENV.storePassword}, ${ENV.keyAlias} and ${ENV.keyPassword}. Debug keystore fallback is disabled."
-        )
+    if (releaseRequested) {
+        def names = ["${ENV.storeFile}", "${ENV.storePassword}", "${ENV.keyAlias}", "${ENV.keyPassword}", "${ENV.certificate}"]
+        if (names.any { !System.getenv(it)?.trim() }) {
+            throw new GradleException("Release signing is incomplete. Keystore, passwords, alias and approved certificate fingerprint are required.")
+        }
+        if (!(System.getenv("${ENV.certificate}").replace(":", "") ==~ /(?i)[0-9a-f]{64}/)) {
+            throw new GradleException("Release certificate SHA-256 fingerprint is invalid.")
+        }
+        def releaseStore = file(System.getenv("${ENV.storeFile}")).canonicalFile
+        def debugStore = android.signingConfigs.debug.storeFile?.canonicalFile
+        if (!releaseStore.isFile() || (debugStore != null && releaseStore == debugStore) ||
+            System.getenv("${ENV.keyAlias}").equalsIgnoreCase("androiddebugkey")) {
+            throw new GradleException("Release signing requires an existing non-debug keystore.")
+        }
     }
 }
 `;

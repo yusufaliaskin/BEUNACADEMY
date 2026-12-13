@@ -257,16 +257,26 @@ export async function configurePushNotifications(
         shouldSetBadge: false,
       }),
     });
-    const emit = (response: { notification?: { request?: { content?: { data?: unknown } } } } | null) => {
+    type Response = { actionIdentifier?: string; notification?: { request?: { identifier?: string; content?: { data?: unknown } } } };
+    const duringStartup = new Set<string>();
+    let loadingLastResponse = true;
+    const responseKey = (response: Response | null) => {
+      const id = response?.notification?.request?.identifier;
+      return typeof id === 'string' && id ? JSON.stringify([id, response?.actionIdentifier ?? '']) : null;
+    };
+    const emit = (response: Response | null) => {
+      const key = responseKey(response);
+      if (loadingLastResponse && key && duringStartup.size < 64) duringStartup.add(key);
       const data = response?.notification?.request?.content?.data;
       onOpen({ href: extractRouteFromPayload(data) });
     };
     subscription = Notifications.addNotificationResponseReceivedListener(emit);
     const last = await Notifications.getLastNotificationResponseAsync();
-    if (last) {
-      emit(last);
-      await Notifications.clearLastNotificationResponseAsync?.();
-    }
+    const lastKey = responseKey(last);
+    if (last && (!lastKey || !duringStartup.has(lastKey))) emit(last);
+    loadingLastResponse = false;
+    duringStartup.clear();
+    if (last) await Notifications.clearLastNotificationResponseAsync?.();
     return () => subscription?.remove();
   } catch {
     subscription?.remove();

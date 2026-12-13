@@ -27,6 +27,64 @@ Production signing, hosted deployment, push and publication remain blocked or re
 
 Product: BEÜN Academy · Version: 0.1.2 · VersionCode: 8
 
+## 2026-12-13 Android and backend follow-up (local)
+
+- The unchanged QA APK matches SHA-256 `97dac66f5e949361b6fd4846a904acc8ed043d675de641c4cc91d101f73afae4`.
+  Its 26 arm64 native libraries pass static 16 KiB ELF alignment and ZIP alignment checks; this is
+  not physical-device validation. Package `.qa`, version 0.1.2/code 8, minSdk 24, targetSdk 36,
+  compileSdk 37 and debug signing were inspected. No ADB device was attached.
+- Source now requests React Native's four default ABIs for general builds; the existing QA helper
+  explicitly requests arm64 only. Production verification checks 16 KiB, the four ABI directories,
+  per-ABI core libraries and a pinned certificate distinct from this workspace's debug certificate.
+  That comparison alone does not classify every possible debug certificate. Architecture-specific optional
+  libraries are reported for review, not automatically treated as failures. Cached React Android
+  AAR covers four ABIs; other native modules and a production multi-ABI build remain unverified.
+- Local update-check timeout now remains active when a caller supplies an abort signal. Notification
+  startup avoids duplicate routing when a listener and initial response report the same tap. Mocked
+  focused Jest passed 28/28; these source changes are absent from the preserved QA APK.
+- Update downloads use a native streaming SHA-256 and size check, repeated immediately before the
+  Android installer opens. The inspector checks actual ZIP ABIs against release metadata and the
+  device, and requires identical active signer sets. Signer rotation is fail-closed pending a
+  verified lineage implementation. Java fixture tests passed 13 cases; targeted offline Android
+  Kotlin and Java Gradle compilation exited 0 in 56.1 seconds. No APK or device test was run.
+- A04 reported full Jest 123 suites / 722 tests exit 0; after explicit Jest-global imports in two
+  verifier tests, those tests passed again (2/2), full lint exited 0, and focused regression passed
+  10 suites / 63 tests. Guest Chromium reduced-motion onboarding progressed through pages 1–3;
+  `artifacts/qa-a04-20261213-regression/onboarding-browser.log` records that check. Authenticated
+  role flows and physical-device acceptance remain unverified.
+- An isolated native PostgreSQL 17 fixture rehearsal applied the 24-migration candidate and
+  demonstrated rollback on an injected failure. Dummy backup/restore also passed locally; neither
+  result is a backup of hosted data or authorization to deploy.
+- Production signing and all real hosted migration, configuration, Edge deployment, push delivery
+  and publication still require the project's explicit scoped approval. Provider credentials,
+  protected backup, independent restore and real device acceptance remain open.
+
+## 2026-12-12 backend readiness update
+
+- Read-only Management API: no listed database backups and PITR disabled. Database token access
+  state unavailable and own member-rule query returned 406; existing CLI access does not prove
+  native database connectivity. A protected backup, Storage object coverage and isolated restore
+  verification remain open. No hosted changes were made.
+- Auth config reports email enabled, registration allowed, email confirmation required, Google
+  and Apple disabled. Site URL is not loopback; the production callback is listed, while the QA
+  callback was not found literally (wildcard coverage remains unverified). SMTP fields exist but
+  actual delivery and credential validity are unverified. No hosted Edge Functions or custom Edge
+  secrets were listed. Storage file limit is 50 MiB.
+- Read-only Security Advisor returned 82 warnings: 20 anonymous and 61 authenticated executable
+  security-definer notices, plus leaked-password protection. These are not automatic exploit
+  findings. 0053 locally targets the 20 anonymous notices and one authenticated helper; remaining
+  authenticated grants need contract-by-contract review. Hosted fixes are not deployed.
+- `npm audit --json`: 25 moderate nodes; `npm audit --omit=dev --json`: 23 moderate nodes,
+  including build/test tooling present in the production dependency tree. Root paths include
+  `react-native-svg` → `css-select` → `css-what`, Expo fingerprint → minimatch and Jest → glob.
+  Patched root versions require major transitive changes; no override was applied without
+  compatibility proof. No dependency or lockfile was changed.
+- A cancelled TUS upload's late success callback could remove the object used by a successful
+  retry. The local callback now ignores settled uploads and does not delete the shared object;
+  focused mocked media/lifecycle tests passed 18/18 and scoped ESLint exited 0. A successful late
+  upload can leave an orphan needing separately authorized reconciliation. The delivered QA APK
+  predates this source change; it has not been rebuilt.
+
 ## 2026-12-12 QA candidate evidence
 
 - Source commit `61bbfe9e1a725e25581641e4ae9fa50fe1c3aa17`; tracked Android/app inputs match

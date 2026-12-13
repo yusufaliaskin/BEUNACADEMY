@@ -1004,6 +1004,8 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   'Talep gönderilemedi. Lütfen tekrar deneyin.': 'The support request could not be sent. Please try again.',
   'Talep oluşturulamadı. Lütfen tekrar deneyin.': 'The support request could not be created. Please try again.',
   'Talep anahtarı geçersiz. Lütfen formu yeniden gönderin.': 'The request key is invalid. Please submit the form again.',
+  'Daha önce yüklenen talepleriniz gösterilmeye devam ediyor.': 'Your previously loaded requests are still shown.',
+  'Çevrimdışısınız; daha önce yüklenen destek talepleri gösteriliyor.': 'You are offline; previously loaded support requests are shown.',
   'Oturumunuz sona erdi. Lütfen yeniden giriş yapın.': 'Your session ended. Please sign in again.',
   'Hesabınız etkin değil. Destek talebi oluşturmak için yöneticiyle iletişime geçin.': 'Your account is not active. Contact an administrator to create a support request.',
   'Geçersiz destek kategorisi seçildi.': 'An invalid support category was selected.',

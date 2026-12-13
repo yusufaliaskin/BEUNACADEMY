@@ -37,6 +37,7 @@ modules/*/android/.cxx/
 
 # Testing & Coverage
 coverage/
+__pycache__/
 
 # QA evidence outputs (reusable scripts and summaries stay tracked)
 artifacts/**/*.log

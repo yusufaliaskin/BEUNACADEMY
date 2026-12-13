@@ -184,50 +184,66 @@ export function SupportScreen() {
               />
             </Card>
             <Text variant="sectionTitle">Taleplerim</Text>
-            {!online ? (
+            {!online && requests.length === 0 ? (
               <ErrorState
                 message="İnternet bağlantısı yok. Destek talepleriniz bağlantı kurulduğunda yüklenecek."
                 onRetry={() => void load()}
                 testID="support-offline-state"
               />
-            ) : showSkeleton ? <Card style={styles.card}><Skeleton height={64} /></Card> : error ? (
+            ) : showSkeleton && requests.length === 0 ? <Card style={styles.card}><Skeleton height={64} /></Card> : error && requests.length === 0 ? (
               <Card style={styles.card}>
                 <Text variant="body" tone="danger">{error}</Text>
                 <Text variant="caption" tone="secondary">Bağlantı kurulduğunda talepleriniz yeniden yüklenebilir.</Text>
                 <Button label="Tekrar Dene" variant="secondary" onPress={() => void load()} testID="support-retry" />
               </Card>
-            ) : requests.length === 0 ? (
-              <EmptyState
-                title="Henüz destek talebiniz yok"
-                description="Yukarıdaki formdan teknik sorun, içerik veya hesap talebi oluşturabilirsiniz."
-                icon="chatbubble-ellipses-outline"
-              />
-            ) : requests.map((item) => (
-              <Card key={item.id} style={styles.card}>
-                <View style={styles.row}>
-                  <Text variant="label" style={styles.flex1}>{item.subject}</Text>
-                  <Badge
-                    label={STATUS_LABELS[item.status] ?? item.status}
-                    tone={statusBadgeTone(item.status)}
-                  />
-                </View>
-                <Text variant="caption" tone="secondary">
-                  Talep No: {item.id.slice(0, 8).toUpperCase()} · {CATEGORIES.find((c) => c.value === item.category)?.label ?? item.category} · {item.createdAt.slice(0, 10)}
-                </Text>
-                <Text variant="body" tone="secondary">{item.description}</Text>
-                {item.adminResponse ? (
-                  <View
-                    style={[
-                      styles.response,
-                      { backgroundColor: colors.brand.soft, borderColor: colors.border.subtle },
-                    ]}
-                  >
-                    <Text variant="caption" tone="accent">Destek yanıtı</Text>
-                    <Text variant="body">{item.adminResponse}</Text>
-                  </View>
+            ) : (
+              <>
+                {!online ? (
+                  <Text variant="caption" tone="secondary" accessibilityRole="status">
+                    Çevrimdışısınız; daha önce yüklenen destek talepleri gösteriliyor.
+                  </Text>
                 ) : null}
-              </Card>
-            ))}
+                {error ? (
+                  <Card style={styles.card}>
+                    <Text variant="body" tone="danger" accessibilityRole="alert">{error}</Text>
+                    <Text variant="caption" tone="secondary">Daha önce yüklenen talepleriniz gösterilmeye devam ediyor.</Text>
+                    <Button label="Tekrar Dene" variant="secondary" onPress={() => void load()} testID="support-retry" />
+                  </Card>
+                ) : null}
+                {requests.length === 0 ? (
+                  <EmptyState
+                    title="Henüz destek talebiniz yok"
+                    description="Yukarıdaki formdan teknik sorun, içerik veya hesap talebi oluşturabilirsiniz."
+                    icon="chatbubble-ellipses-outline"
+                  />
+                ) : requests.map((item) => (
+                  <Card key={item.id} style={styles.card}>
+                    <View style={styles.row}>
+                      <Text variant="label" style={styles.flex1}>{item.subject}</Text>
+                      <Badge
+                        label={STATUS_LABELS[item.status] ?? item.status}
+                        tone={statusBadgeTone(item.status)}
+                      />
+                    </View>
+                    <Text variant="caption" tone="secondary">
+                      Talep No: {item.id.slice(0, 8).toUpperCase()} · {CATEGORIES.find((c) => c.value === item.category)?.label ?? item.category} · {item.createdAt.slice(0, 10)}
+                    </Text>
+                    <Text variant="body" tone="secondary">{item.description}</Text>
+                    {item.adminResponse ? (
+                      <View
+                        style={[
+                          styles.response,
+                          { backgroundColor: colors.brand.soft, borderColor: colors.border.subtle },
+                        ]}
+                      >
+                        <Text variant="caption" tone="accent">Destek yanıtı</Text>
+                        <Text variant="body">{item.adminResponse}</Text>
+                      </View>
+                    ) : null}
+                  </Card>
+                ))}
+              </>
+            )}
           </>
         )}
       </Screen>

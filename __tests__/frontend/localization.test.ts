@@ -45,6 +45,10 @@ describe('localization', () => {
     expect(translateText('Parolanızı girin', 'en')).toBe('Enter your password');
     expect(translateText('1 kurs', 'en')).toBe('1 course');
     expect(translateText('Başlangıç · 5 sa 20 dk', 'en')).toBe('Beginner · 5 hr 20 min');
+    expect(translateText('Daha önce yüklenen talepleriniz gösterilmeye devam ediyor.', 'en'))
+      .toBe('Your previously loaded requests are still shown.');
+    expect(translateText('Çevrimdışısınız; daha önce yüklenen destek talepleri gösteriliyor.', 'en'))
+      .toBe('You are offline; previously loaded support requests are shown.');
   });
 
   it('never alters unknown content such as course titles or user text', () => {

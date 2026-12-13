@@ -101,6 +101,21 @@ async function main() {
     await db.exec(`CREATE TRIGGER trg_profiles_guard_role BEFORE INSERT OR UPDATE ON public.profiles
       FOR EACH ROW EXECUTE FUNCTION public.guard_profile_role();`);
     await apply(db, early, migrationDir);
+    // Optional metadata-only baseline for comparison with hosted 0035 effects.
+    if (process.env.BEUN_0035_CATALOG) {
+      const queries = {
+        policies: `select schemaname, tablename, policyname, permissive, roles, cmd, qual, with_check from pg_policies where schemaname in ('public','storage') order by 1,2,3`,
+        columns: `select table_name,column_name,data_type,is_nullable,column_default from information_schema.columns where table_schema='public' and table_name in ('profiles','courses','course_assignments','audit_events','instructor_invitations') order by 1,2`,
+        constraints: `select conrelid::regclass::text as relation,conname,pg_get_constraintdef(oid) as definition,convalidated from pg_constraint where conrelid in ('public.profiles'::regclass,'public.courses'::regclass,'public.course_assignments'::regclass,'public.audit_events'::regclass,'public.instructor_invitations'::regclass) order by 1,2`,
+        triggers: `select tgname,pg_get_triggerdef(oid) as definition,tgenabled from pg_trigger where not tgisinternal and tgrelid='public.courses'::regclass order by 1`,
+        routines: `select p.proname,pg_get_function_arguments(p.oid) as args,pg_get_function_result(p.oid) as result,p.prosecdef,p.provolatile,pg_get_userbyid(p.proowner) as owner,has_function_privilege('anon',p.oid,'execute') as anon,has_function_privilege('authenticated',p.oid,'execute') as authenticated from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' order by 1,2`,
+      };
+      const baseline = {};
+      for (const [name, query] of Object.entries(queries)) baseline[name] = (await db.query(query)).rows;
+      fs.writeFileSync(process.env.BEUN_0035_CATALOG, JSON.stringify(baseline,null,2), {flag:'wx'});
+      console.log('0035 metadata baseline generated; fixtures only');
+      return;
+    }
     for (const [prefix, table] of [['0001', 'user_preferences'], ['0002', 'user_levels']]) {
       const file = fs.readdirSync(migrationDir).find((n) => n.startsWith(prefix + '_'));
       const sql = fs.readFileSync(path.join(migrationDir, file), 'utf8');
@@ -125,9 +140,25 @@ async function main() {
       GRANT SELECT ON public.course_like_counts TO anon, authenticated;
     `);
     await apply(db, namedOrder, migrationDir);
-    await apply(db, late.filter((n) => !/^005[3456789]_/.test(n)), migrationDir);
-    await apply(db, ['v16_push_devices.sql'], migrationDir);
-    await apply(db, late.filter((n) => /^005[3456789]_/.test(n)), migrationDir);
+    if (process.env.BEUN_ATOMIC_REHEARSAL) {
+      const bundle = fs.readFileSync(process.env.BEUN_ATOMIC_REHEARSAL, 'utf8');
+      if (!bundle.startsWith('-- HELD LOCAL REHEARSAL ONLY.')) throw new Error('invalid rehearsal bundle');
+      const pre = (await db.query(`select count(*)::int as n from public.courses`)).rows[0].n;
+      const failure = bundle.replace(/\nCOMMIT;\s*$/, '\nSELECT 1 / 0;\nCOMMIT;\n');
+      if (failure === bundle) throw new Error('rehearsal requires final transaction commit');
+      let failed = false;
+      try { await db.exec(failure); } catch { failed = true; await db.exec('ROLLBACK;'); }
+      assert.equal(failed, true, 'fault must abort transaction');
+      assert.equal((await db.query(`select to_regprocedure('public.api_start_lesson(text)') as f`)).rows[0].f, null);
+      assert.equal((await db.query(`select count(*)::int as n from public.courses`)).rows[0].n, pre);
+      console.log('PASS atomic injected fault rolled back DDL and preserved fixture course rows');
+      await db.exec(bundle);
+      console.log('PASS atomic committed-source bundle applied to local fixture baseline');
+    } else {
+      await apply(db, late.filter((n) => !/^005[3456789]_/.test(n)), migrationDir);
+      await apply(db, ['v16_push_devices.sql'], migrationDir);
+      await apply(db, late.filter((n) => /^005[3456789]_/.test(n)), migrationDir);
+    }
 
     // ------------------------------------------------------------------
     // Facts

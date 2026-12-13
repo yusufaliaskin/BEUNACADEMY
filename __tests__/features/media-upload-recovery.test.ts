@@ -263,6 +263,23 @@ describe('course video upload with TUS', () => {
     if (result && !result.ok) expect(result.error.causeCode).toBe('ABORT_ERR');
   });
 
+  it('does not delete a successful retry when a cancelled upload reports late success', async () => {
+    const first = uploadCourseVideo({ courseId: 'c', lessonId: 'l', video }, () => {});
+    await flushPromises();
+    const oldOptions = currentOptions()!;
+    first.cancel();
+    expect((await first.promise).ok).toBe(false);
+
+    const second = uploadCourseVideo({ courseId: 'c', lessonId: 'l', video }, () => {});
+    await flushPromises();
+    expect(currentOptions()!.metadata.objectName).toBe(oldOptions.metadata.objectName);
+    triggerTusSuccess();
+    expect((await second.promise).ok).toBe(true);
+
+    oldOptions.onSuccess();
+    expect(storage.__storage.remove).not.toHaveBeenCalled();
+  });
+
   it('resumes from a previous upload when findPreviousUploads returns results', async () => {
     mockFindPreviousUploads.mockResolvedValue([{ uploadUrl: 'https://previous-upload-url' }]);
 

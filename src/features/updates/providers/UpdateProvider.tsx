@@ -6,7 +6,7 @@ import type { UpdateCandidate } from '../data/githubReleaseRepository';
 import { fetchLatestStableRelease } from '../data/githubReleaseRepository';
 import { isNewerVersionCode } from '../domain/version';
 import { openApkInstaller, startApkDownload } from '../services/apkUpdateService';
-import { inspectApkBeforeInstall } from '../../../../modules/beun-apk-inspector/src';
+import { inspectApkBeforeInstall, verifyApkFileBeforeInstall } from '../../../../modules/beun-apk-inspector/src';
 import { readUpdatePreferences, writeUpdatePreferences } from '../services/updateStorage';
 import { isInAppApkUpdateSupported, UPDATE_PREVIEW_ALLOWED } from '@/config/distribution';
 
@@ -265,12 +265,17 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
         setPhase('ERROR');
         return;
       }
+      if (!(await verifyApkFileBeforeInstall(file.uri, candidate.manifest.sha256, candidate.manifest.sizeBytes))) {
+        setPhase('ERROR');
+        setError('APK bütünlüğü doğrulanamadı. Kurulum engellendi.');
+        return;
+      }
       setPhase('INSTALLING');
       await openApkInstaller(file.uri);
       setPhase('READY_TO_INSTALL');
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : '';
-      if (message === 'APK_INSPECTOR_UNAVAILABLE') {
+      if (message === 'APK_INSPECTOR_UNAVAILABLE' || message === 'APK_INTEGRITY_UNAVAILABLE') {
         setPhase('ERROR');
         setError('APK güvenlik doğrulaması bu ortamda kullanılamıyor; kurulum engellendi.');
         return;

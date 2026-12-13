@@ -36,7 +36,10 @@ export async function fetchLatestStableRelease(signal?: AbortSignal): Promise<Re
   }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12_000);
-  const abortSignal = signal ?? controller.signal;
+  const abortFromCaller = () => controller.abort();
+  if (signal?.aborted) abortFromCaller();
+  else signal?.addEventListener('abort', abortFromCaller, { once: true });
+  const abortSignal = controller.signal;
   try {
     const response = await fetch(LATEST_RELEASE_URL, {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'BEUN-Academy-App' },
@@ -94,5 +97,6 @@ export async function fetchLatestStableRelease(signal?: AbortSignal): Promise<Re
     };
   } finally {
     clearTimeout(timeout);
+    signal?.removeEventListener('abort', abortFromCaller);
   }
 }

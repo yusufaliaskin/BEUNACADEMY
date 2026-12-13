@@ -15,6 +15,7 @@ export interface ApkInspection {
 }
 
 interface InspectorNativeModule {
+  verifyFile?(apkPath: string, expectedSha256: string, expectedSize: number): Promise<boolean>;
   inspect(
     apkPath: string,
     expectedPackage: string | null,
@@ -22,6 +23,15 @@ interface InspectorNativeModule {
     manifestMinSdk: number,
     manifestAbis: string[],
   ): Promise<ApkInspection>;
+}
+
+export async function verifyApkFileBeforeInstall(apkPath: string, sha256: string, size: number): Promise<boolean> {
+  if (!nativeModule?.verifyFile) throw new Error('APK_INTEGRITY_UNAVAILABLE');
+  try {
+    return await nativeModule.verifyFile(apkPath, sha256, size);
+  } catch {
+    throw new Error('APK_INTEGRITY_UNAVAILABLE');
+  }
 }
 
 const nativeModule = requireOptionalNativeModule<InspectorNativeModule>('BeunApkInspector');

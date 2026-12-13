@@ -29,6 +29,28 @@ npm test
 Use `npm start` for Expo/Metro development. Do not commit `.env.local`, keystores or service-role
 keys. The Supabase publishable key is the only credential allowed in the client bundle.
 
+## Local access and recovery
+
+Hosted backup preparation uses the existing project connection and an authorized database login;
+`BEUN Academy:database-backup` is the designated Windows Credential Manager target if one is
+available. An isolated restore target must be separate and identified before any restore; its
+designated credential target is `BEUN Academy:restore-test`. These names do not imply credentials
+exist. Database backups, Auth configuration and Storage object bytes have distinct coverage;
+verify each and rehearse restoration to an isolated target before a hosted change. Keep actual
+credentials and backup contents out of the repository, build artifacts and logs.
+
+Authenticated QA, when authorized accounts are available, recognizes the process variables
+`BEUN_QA_STUDENT_EMAIL`, `BEUN_QA_STUDENT_PASSWORD`, `BEUN_QA_INSTRUCTOR_EMAIL`,
+`BEUN_QA_INSTRUCTOR_PASSWORD`, `BEUN_QA_ADMIN_EMAIL` and `BEUN_QA_ADMIN_PASSWORD`.
+`BEUN_QA_VERIFIED_ROLES` explicitly selects independently verified isolated roles. Use isolated
+accounts, never real users' records, and do not place their values in tracked files.
+
+Production release verification additionally requires the approved public certificate fingerprint
+in `BEUN_RELEASE_CERT_SHA256`, alongside the existing `BEUN_RELEASE_STORE_FILE`,
+`BEUN_RELEASE_STORE_PASSWORD`, `BEUN_RELEASE_KEY_ALIAS` and `BEUN_RELEASE_KEY_PASSWORD` inputs.
+Matching this fingerprint and differing from the workspace debug certificate do not independently
+establish the institutional identity or exclude every other debug certificate.
+
 ## Conventions
 
 - TypeScript strict; no `any` leaks into contracts.

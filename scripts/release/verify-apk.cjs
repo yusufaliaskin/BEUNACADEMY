@@ -3,10 +3,12 @@
  * Fail-closed Android APK verification for BEÜN Academy.
  * Usage: node scripts/release/verify-apk.cjs [path-to.apk]
  */
-const { execSync } = require('node:child_process');
+const { execFileSync, execSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { releaseSigningIsNonDebug } = require('./signing-verification.cjs');
+const { parseNativeAbis } = require('./apk-badging.cjs');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const APK = process.argv[2] ?? path.join(ROOT, 'android', 'app', 'build', 'outputs', 'apk', 'internal', 'app-internal.apk');
@@ -17,7 +19,8 @@ const buildToolsDir = path.join(SDK, 'build-tools');
 const latest = fs.readdirSync(buildToolsDir).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).pop();
 const AAPT2 = path.join(buildToolsDir, latest, 'aapt2.exe');
 const APKSIGNER = path.join(buildToolsDir, latest, 'apksigner.bat');
-for (const tool of [APK, AAPT2, APKSIGNER]) {
+const ZIPALIGN = path.join(buildToolsDir, latest, 'zipalign.exe');
+for (const tool of [APK, AAPT2, APKSIGNER, ZIPALIGN]) {
   if (!fs.existsSync(tool)) throw new Error(`Missing: ${tool}`);
 }
 
@@ -36,9 +39,40 @@ const versionCode = Number(pick(/versionCode='(\d+)'/));
 const versionName = pick(/versionName='([^']*)'/);
 const minSdk = Number(pick(/minSdkVersion:'(\d+)'/));
 const targetSdk = Number(pick(/targetSdkVersion:'(\d+)'/));
-const abis = [...badging.matchAll(/native-code: '([^']+)'/g)].flatMap((m) => m[1].split(' '));
+const abis = parseNativeAbis(badging);
 const signingCertSha256 = /SHA-256 digest: ([0-9a-f]{64})/i.exec(certs)?.[1]?.toLowerCase() ?? null;
 const debuggable = /application-debuggable/.test(badging);
+const nativeCheck = (command, args) => {
+  try {
+    execFileSync(command, args, { cwd: ROOT, stdio: 'pipe' });
+    return true;
+  } catch {
+    return false;
+  }
+};
+const production = packageName === 'dev.beun.academy';
+let nativeCompatibilityNotes = '';
+let nativeElfAndAbiCompatible = false;
+try {
+  nativeCompatibilityNotes = execFileSync('python', [path.join(ROOT, 'scripts/release/apk_native_compat.py'), APK,
+    ...(production ? ['--production'] : [])], { cwd: ROOT, encoding: 'utf8', stdio: 'pipe' }).trim();
+  nativeElfAndAbiCompatible = true;
+} catch {
+  // Missing Python, unreadable APK, or incompatible libraries fail the check.
+}
+let debugFingerprint = null;
+if (production) {
+  try {
+    const keytool = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin', 'keytool.exe') : 'keytool';
+    const debugCert = execFileSync(keytool, [
+      '-J-Duser.language=en', '-list', '-v', '-keystore', path.join(ROOT, 'android/app/debug.keystore'),
+      '-storepass', 'android', '-alias', 'androiddebugkey',
+    ], { cwd: ROOT, encoding: 'utf8', stdio: 'pipe' });
+    debugFingerprint = /SHA256:\s*([a-f0-9:]+)/i.exec(debugCert)?.[1]?.replace(/:/g, '').toLowerCase() ?? null;
+  } catch {
+    // Production verification fails closed if the local debug certificate cannot be compared.
+  }
+}
 
 const checks = {
   apkExists: fs.existsSync(APK),
@@ -58,6 +92,9 @@ const checks = {
   noCameraPermission: !manifestXml.includes('android.permission.CAMERA'),
   noBroadStorage: !manifestXml.includes('READ_EXTERNAL_STORAGE'),
   signed: Boolean(signingCertSha256),
+  releaseSigningNotDebug: releaseSigningIsNonDebug(production, signingCertSha256, debugFingerprint, process.env.BEUN_RELEASE_CERT_SHA256),
+  zipAligned16KiB: nativeCheck(ZIPALIGN, ['-c', '-P', '16', '4', APK]),
+  nativeElfAndAbiCompatible,
 };
 const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
 if (failed.length) {
@@ -95,6 +132,7 @@ const result = {
   debuggable,
   signingCertSha256,
   internalTestPackage: packageName.endsWith('.qa'),
+  nativeCompatibilityNotes,
   checks,
   tools: { buildTools: latest },
 };

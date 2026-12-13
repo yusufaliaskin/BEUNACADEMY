@@ -35,16 +35,17 @@ class BeunApkInspectorModule : Module() {
       @Suppress("DEPRECATION")
       val currentInfo = pm.getPackageInfo(context.packageName, flags)
       val currentCerts = certificateDigests(currentInfo)
-      val signatureMatches = archiveCerts.isNotEmpty() && currentCerts.any { archiveCerts.contains(it) }
+      // Exact active signer sets: key-rotation lineage needs explicit platform validation.
+      val signatureMatches = ApkFileIntegrity.signersMatch(archiveCerts, currentCerts)
 
       val apkAbis = mutableSetOf<String>()
       try {
         ZipFile(file).use { zip ->
           zip.entries().asSequence().forEach { entry ->
             val name = entry.name
-            if (name.startsWith("lib/")) {
+            if (name.startsWith("lib/") && name.endsWith(".so") && !entry.isDirectory) {
               val parts = name.split('/')
-              if (parts.size >= 3) apkAbis.add(parts[1])
+              if (parts.size == 3 && parts[1].isNotBlank() && parts[2].isNotBlank()) apkAbis.add(parts[1])
             }
           }
         }
@@ -56,7 +57,7 @@ class BeunApkInspectorModule : Module() {
       val versionMatches = expectedVersionCode <= 0 || versionCode == expectedVersionCode.toLong()
       val minSdkCompatible = Build.VERSION.SDK_INT >= manifestMinSdk
       val deviceAbis = Build.SUPPORTED_ABIS.toList()
-      val abiCompatible = manifestAbis.isEmpty() || manifestAbis.any { deviceAbis.contains(it) }
+      val abiCompatible = ApkAbiCompatibility.matches(apkAbis, manifestAbis, deviceAbis)
 
       mapOf(
         "packageName" to archiveInfo.packageName,
@@ -71,6 +72,14 @@ class BeunApkInspectorModule : Module() {
         "minSdkCompatible" to minSdkCompatible,
         "abiCompatible" to abiCompatible,
       )
+    }
+
+    AsyncFunction("verifyFile") { apkPath: String, expectedSha256: String, expectedSize: Double ->
+      if (!expectedSize.isFinite() || expectedSize <= 0 || expectedSize > 9007199254740991.0 || expectedSize % 1.0 != 0.0) {
+        false
+      } else {
+        ApkFileIntegrity.verify(apkPath.removePrefix("file://"), expectedSha256, expectedSize.toLong())
+      }
     }
   }
 

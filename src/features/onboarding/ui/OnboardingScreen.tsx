@@ -19,6 +19,7 @@ import { markOnboardingCompleted } from '@/features/onboarding/onboardingStorage
 import { OnboardingIllustration, type OnboardingMotif } from '@/features/onboarding/ui/OnboardingIllustration';
 import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
+import { translateText, useLanguage } from '@/localization/languageStore';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useMotionConfig } from '@/design-system/motion/useMotionConfig';
 import { getMinTouchTarget, SPACING } from '@/design-system/tokens';
@@ -111,6 +112,8 @@ function AnimatedDot({
   active,
   color,
   inactiveColor,
+  reduceMotion,
+  testID,
 }: {
   readonly index: number;
   readonly width: number;
@@ -118,6 +121,8 @@ function AnimatedDot({
   readonly active: boolean;
   readonly color: string;
   readonly inactiveColor: string;
+  readonly reduceMotion: boolean;
+  readonly testID: string;
 }) {
   const animatedStyle = useAnimatedStyle(() => {
     const input = [(index - 1) * width, index * width, (index + 1) * width];
@@ -125,7 +130,12 @@ function AnimatedDot({
   });
   return (
     <Animated.View
-      style={[styles.dot, animatedStyle, { backgroundColor: active ? color : inactiveColor }]}
+      testID={testID}
+      style={[
+        styles.dot,
+        reduceMotion ? { width: active ? 24 : 8 } : animatedStyle,
+        { backgroundColor: active ? color : inactiveColor },
+      ]}
     />
   );
 }
@@ -137,6 +147,7 @@ export interface OnboardingScreenProps {
 export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
   const router = useRouter();
   const { colors } = useTheme();
+  const language = useLanguage();
   const { width, gutter, authFormMaxWidth, fontScale } = useWindowSizeClass();
   const listRef = useRef<React.ComponentRef<typeof Animated.ScrollView>>(null);
   const [stepIndex, setStepIndex] = useState(0);
@@ -172,7 +183,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
   const goToStep = (nextIndex: number) => {
     const bounded = Math.max(0, Math.min(ONBOARDING_STEPS.length - 1, nextIndex));
     setStepIndex(bounded);
-    listRef.current?.scrollTo({ x: bounded * cardWidth, y: 0, animated: true });
+    listRef.current?.scrollTo({ x: bounded * cardWidth, y: 0, animated: !reduceMotion });
   };
 
   const handleNext = () => {
@@ -194,7 +205,13 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
     <Screen scroll maxWidth="auth" contentStyle={styles.container} testID="onboarding-screen">
       <View style={styles.topRow}>
         <BrandLogo size={48} />
-        <Button label="Geç" variant="ghost" size="md" onPress={() => finishOnboarding('/(auth)/login')} />
+        <Button
+          label="Geç"
+          accessibilityLabel={translateText('Geç', language)}
+          variant="ghost"
+          size="md"
+          onPress={() => finishOnboarding('/(auth)/login')}
+        />
       </View>
 
       <View style={styles.pagerWrap}>
@@ -226,14 +243,16 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
 
       <View
         style={styles.dotsRow}
-        accessibilityLabel={`Adım ${stepIndex + 1} / ${ONBOARDING_STEPS.length}`}
+        accessibilityLabel={translateText(`Adım ${stepIndex + 1} / ${ONBOARDING_STEPS.length}`, language)}
       >
         {ONBOARDING_STEPS.map((step, idx) => (
           <Pressable
             key={step.title}
             onPress={() => goToStep(idx)}
             accessibilityRole="button"
-            accessibilityLabel={`${idx + 1}. adım: ${step.shortLabel}`}
+            accessibilityLabel={language === 'en'
+              ? `Step ${idx + 1}: ${translateText(step.title, language)}`
+              : `${idx + 1}. adım: ${step.shortLabel}`}
             accessibilityState={{ selected: idx === stepIndex }}
             style={styles.dotButton}
           >
@@ -244,6 +263,8 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
               active={idx === stepIndex}
               color={colors.accent.primary}
               inactiveColor={colors.border.strong}
+              reduceMotion={reduceMotion}
+              testID={`onboarding-dot-${idx}`}
             />
           </Pressable>
         ))}
@@ -253,6 +274,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
         <Button
           testID="onboarding-next"
           label={isLastStep ? 'Giriş Yap' : TR_STRINGS.common.continue}
+          accessibilityLabel={translateText(isLastStep ? 'Giriş Yap' : TR_STRINGS.common.continue, language)}
           variant="primary"
           size="lg"
           fullWidth

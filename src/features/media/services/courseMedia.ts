@@ -472,12 +472,8 @@ export function uploadCourseVideo(
             reportProgress(bytesUploaded, bytesTotal);
           },
           onSuccess: () => {
+            if (settled) return;
             if (signal.aborted) {
-              try {
-                void client.data.storage.from(COURSE_MEDIA_BUCKET).remove([path]);
-              } catch {
-                // Best effort cleanup
-              }
               finish(cancelledUpload());
               return;
             }

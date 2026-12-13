@@ -1,18 +1,14 @@
 import { Platform } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
-import * as Crypto from 'expo-crypto';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { getContentUriAsync } from 'expo-file-system/legacy';
 import type { UpdateCandidate } from '../data/githubReleaseRepository';
 import { isInAppApkUpdateSupported } from '@/config/distribution';
+import { verifyApkFileBeforeInstall } from '../../../../modules/beun-apk-inspector/src';
 
 export interface DownloadController {
   readonly promise: Promise<{ fileUri: string }>;
   cancel(): Promise<void>;
-}
-
-function toHex(buffer: ArrayBuffer): string {
-  return Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 export function startApkDownload(
@@ -33,13 +29,7 @@ export function startApkDownload(
     if (!downloaded) {
       throw new Error('DOWNLOAD_CANCELLED');
     }
-    const bytes = new Uint8Array(await downloaded.arrayBuffer());
-    if (bytes.byteLength !== candidate.manifest.sizeBytes) {
-      downloaded.delete();
-      throw new Error('SIZE_MISMATCH');
-    }
-    const digest = await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, bytes);
-    if (toHex(digest).toLowerCase() !== candidate.manifest.sha256.toLowerCase()) {
+    if (!(await verifyApkFileBeforeInstall(downloaded.uri, candidate.manifest.sha256, candidate.manifest.sizeBytes))) {
       downloaded.delete();
       throw new Error('CHECKSUM_MISMATCH');
     }

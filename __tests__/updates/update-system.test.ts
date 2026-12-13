@@ -62,6 +62,23 @@ describe('github release check', () => {
   const originalFetch = global.fetch;
   afterEach(() => {
     global.fetch = originalFetch;
+    jest.useRealTimers();
+  });
+
+  it('keeps the request timeout when the caller also supplies a cancellation signal', async () => {
+    jest.useFakeTimers();
+    const external = new AbortController();
+    let requestSignal: AbortSignal | undefined;
+    global.fetch = jest.fn((_url, options) => new Promise((_resolve, reject) => {
+      requestSignal = options?.signal as AbortSignal;
+      requestSignal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+    })) as typeof fetch;
+    const request = fetchLatestStableRelease(external.signal);
+    jest.advanceTimersByTime(12_000);
+    const abortedByTimeout = requestSignal?.aborted;
+    external.abort();
+    await request;
+    expect(abortedByTimeout).toBe(true);
   });
 
   function mockFetchSequence(release: unknown, manifest: unknown) {
