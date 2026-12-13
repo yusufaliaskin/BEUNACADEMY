@@ -77,6 +77,7 @@ Columns: applied-hosted = object evidence vs 2026-12-12 capture (not filename). 
 | 0058_invitation_delivery_uncertainty.sql | 1 | no | — | 0037,0057 | yes (guarded: DO/EXECUTE bodies) | none | no | DIRECT_SQL+LEDGER_INSERT | BATCH step (pending; order per stage-hosted-batch.cjs) |
 | 0059_catalog_policy_privileges.sql | 0 | n/a (no new objects) | — | 0049,0052,0053 | n/a | none | no | DIRECT_SQL+LEDGER_INSERT | BATCH step (pending; order per stage-hosted-batch.cjs) |
 | 0060_security_definer_contract_hardening.sql | 0 | n/a (no new objects) | — | 0035,0053 | n/a | none | yes | DIRECT_SQL+LEDGER_INSERT | BATCH after 0056-0059 (privileges only) |
+| 0061_invite_delivery_reconciliation.sql | 1 | no | — | 0037,0057,0058 | yes | none | yes | DIRECT_SQL+LEDGER_INSERT | BATCH after 0060 (admin reconciliation RPC + its authenticated grant) |
 | 20261213120000_v16_push_device_registry.sql | 5 | no | — | 0037 (replaces legacy v16 slot; content-independent) | yes | none | no | CLI | BATCH step after 0059/0060 (v16 slot) |
 | 20261213130000_reconcile_0035_role_architecture.sql | 0 | n/a (no new objects) | — | 0035 objects only | n/a | none | yes | CLI | BATCH final step (ledger convergence) |
 | 20261213150000_hosted_only_parity_backfill.sql | 10 | PARTIAL 9/10 | — | web baseline + 0035 is_admin; hosted no-op | yes (guarded: DO/EXECUTE bodies) | none (body-only: drops:0 deletes:1) | yes | CLI | BATCH after 20261213130000 (hosted no-op; faithful-restore recipe; see header for trigger approval item) |
@@ -97,12 +98,12 @@ Columns: applied-hosted = object evidence vs 2026-12-12 capture (not filename). 
 Tally: CLI 3 | DIRECT_SQL+LEDGER_INSERT 24 | NOT_APPLICABLE 46 (total 73).
 
 - **CLI** — timestamp-named local file, ledger-recorded by the CLI itself. Shape: `supabase migration list --remote` (read-check parity) then, after approval, `supabase db push`; the CLI inserts the `schema_migrations` row. Today only `20261213120000`, `20261213130000` and `20261213150000` qualify directly; the staged APPROVAL_PACKAGE copies (20261212090001-25) are the CLI-admissible twins of the numeric pending files.
-- **DIRECT_SQL+LEDGER_INSERT** — numeric-named pending file (0037–0060): CLI 3.6.0 cannot sequence it, so the batch applies its content in one transaction and records the ledger explicitly. Shape (approval-gated, per step): `BEGIN; <file content>; INSERT INTO supabase_migrations.schema_migrations (version,name) VALUES ('<staged timestamp 202612120900NN>','<stem>') ON CONFLICT (version) DO NOTHING; COMMIT;` via MCP `execute_sql` or linked psql; never via `db push` under the numeric name.
+- **DIRECT_SQL+LEDGER_INSERT** — numeric-named pending file (0037–0061): CLI 3.6.0 cannot sequence it, so the batch applies its content in one transaction and records the ledger explicitly. Shape (approval-gated, per step): `BEGIN; <file content>; INSERT INTO supabase_migrations.schema_migrations (version,name) VALUES ('<staged timestamp 202612120900NN>','<stem>') ON CONFLICT (version) DO NOTHING; COMMIT;` via MCP `execute_sql` or linked psql; never via `db push` under the numeric name.
 - **NOT_APPLICABLE** — nothing to deploy: already applied hosted (ledger-mapped or verified present), replay-forbidden 0001–0011, local-only 0012/0013, superseded legacy `v16_push_devices.sql`, and 0035 whose repair runs through 20261213130000 instead of re-applying DDL.
 
 ## Atomicity plan (0052 / 0053 / 0059 + revision publications)
 
-- 0052 (quiz-bridge definitions, working copy now RETAINS app_private USAGE — the two security_invoker catalog views depend on it) and 0059 (restores invoker privileges, scopes path policies) interlock: applying the old committed 0052 variant without 0053/0059 in the same transaction window risks a broken catalog view or a PUBLIC-readable policy gap. Staged-batch order (APPROVAL_PACKAGE.md): 0037→0052 → v16 slot (staged copy of the repack) → 0053 → 0054 → 0055 → 0056 → 0057 → 0058 → 0059 → 0060 → 20261213130000 → 20261213150000, each inside its own BEGIN/COMMIT, with 0052+0053+0059 treated as one no-interleave group.
+- 0052 (quiz-bridge definitions, working copy now RETAINS app_private USAGE — the two security_invoker catalog views depend on it) and 0059 (restores invoker privileges, scopes path policies) interlock: applying the old committed 0052 variant without 0053/0059 in the same transaction window risks a broken catalog view or a PUBLIC-readable policy gap. Staged-batch order (APPROVAL_PACKAGE.md): 0037→0052 → v16 slot (staged copy of the repack) → 0053 → 0054 → 0055 → 0056 → 0057 → 0058 → 0059 → 0060 → 20261213130000 → 20261213150000 → 0061 (staged 20261214090001), each inside its own BEGIN/COMMIT, with 0052+0053+0059 treated as one no-interleave group.
 - A direct `supabase db push` of this repo instead sorts numeric files before the `20261213*` trio, so the v16 repack would land after 0060. Operationally harmless — no pending migration, policy or deployed function references `push_devices`/`register_push_device`/`revoke_push_device` (the consuming Edge Function is undeployed) — but then `0053` would have already run and the two push RPCs would keep their default PUBLIC EXECUTE, which is why the batch stages v16 at `20261212090017` instead of relying on repo sort order.
 - 0044/0045/0046 publication RPC replacements already run inside single transactions; the batch runner must not parallelise steps.
 - Every pending numeric file is staged into the approval batch as a timestamped copy (20261212090001-20261212090025 + the `20261213*` trio) per `APPROVAL_PACKAGE.md`; hashes in `checksums.txt` bind content.
@@ -174,11 +175,33 @@ Consequence: a restore point BEFORE any hosted apply is achievable today as a sc
 - `scripts/db/verify-migration-safety.cjs` header corrected: it no longer claims that no local Postgres
   exists on this machine, and points at the two replay scripts instead.
 
-## P02 exact live change list (27 steps; NOTHING executed)
+## Local gate results (V14.2, 2026-12-14, real commands)
+
+- `node scripts/db/test-invite-delivery-lifecycle.cjs` — 11 sections PASS, exit 0. Four new sections
+  cover `0061`: an unsent uncertain claim reconciles to retryable, an in-flight claim is refused
+  (`reconcile_too_soon`), a landed claim reconciles to the real `auth_user_id` and can never be
+  re-sent, and a pre-existing account reconciles to promotion without stealing an identity. Written
+  before the migration and observed failing with `function ... does not exist`.
+- `node scripts/db/replay-to-real-pg.cjs` — `REAL-PG REHEARSAL: PASS` with 0061 in the chain: 66 files
+  applied, inventory `59/135/188/592/224/67/57` identical before and after `pg_dump -Fc` ->
+  `pg_restore`, 0 source-only and 0 restored-only schema lines. The deltas against the V14.1 run are
+  exactly the new function (+1 routine) and its grants (+2 routine grants). Cluster stopped and deleted.
+- `node scripts/db/test-restore-parity.cjs` — `verdict: PASS`, exit 0; hosted-only tables and routines
+  still `none`, so the replay remains a superset of hosted state.
+- `node scripts/db/test-course-revision-drafts.cjs` — 19/19 PASS, exit 0.
+- `node scripts/db/test-migration-security-audit.cjs` — `PASS - 16 checks`, exit 0.
+- `npx jest __tests__/services/instructor-admin-invite-error-mapping.test.ts
+  __tests__/services/admin-invite-instructor-validation.test.ts
+  __tests__/services/admin-invite-delivery.test.ts --runInBand` — 3 suites / 24 tests PASS, exit 0.
+- `npx tsc --noEmit` — exit 0, no output. `npx eslint` over every changed TS/TSX/CJS file with
+  `--max-warnings=0` — exit 0. `npx jest` for `translation-coverage` plus the two invite suites —
+  3 suites / 16 tests PASS, exit 0, so the three new Turkish `safeMessage` literals are gated.
+
+## P02 exact live change list (28 steps; NOTHING executed)
 
 `node scripts/db/stage-hosted-batch.cjs` and `node scripts/db/prepare-atomic-preview.cjs <tmpdir>` both
 derive this list from tracked SQL and print SHA-256 per file. The rehearsal bundle is
-`BEGIN; SET LOCAL lock_timeout='5s'; <27 bodies> COMMIT;` with no ledger writes — local only.
+`BEGIN; SET LOCAL lock_timeout='5s'; <28 bodies> COMMIT;` with no ledger writes — local only.
 Per hosted step the shape is `BEGIN; <file body>; INSERT INTO supabase_migrations.schema_migrations
 (version,name) VALUES ('<version>','<stem>') ON CONFLICT (version) DO NOTHING; COMMIT;`.
 
@@ -195,6 +218,7 @@ Per hosted step the shape is `BEGIN; <file body>; INSERT INTO supabase_migration
 | 25 | 20261212090025 | 0060_security_definer_contract_hardening.sql | DIRECT_SQL+LEDGER_INSERT | privileges only; revokes the one orphan EXECUTE |
 | 26 | 20261213130000 | reconcile 0035 role architecture | CLI | fail-closed guard then 0035 ledger row; no DDL |
 | 27 | 20261213150000 | hosted-only parity backfill | CLI | measured no-op live; makes a from-scratch rebuild faithful |
+| 28 | 20261214090001 | 0061_invite_delivery_reconciliation.sql | DIRECT_SQL+LEDGER_INSERT | one admin RPC + its `authenticated` EXECUTE grant; reads `auth.users` evidence, rewrites no rows; rollback is one REVOKE |
 
 ## Needs-approval queue (nothing executed)
 
@@ -216,7 +240,7 @@ Per hosted step the shape is `BEGIN; <file body>; INSERT INTO supabase_migration
       into `artifacts/`. `supabase db dump` and Docker are not needed.
    4. The same dump is then restored into the disposable local cluster by the rehearsal script and
       compared, which is what "verified restore" means before any step of P02 runs.
-2. Production write approval for the 27 steps above in this exact order, one transaction each, ledger
+2. Production write approval for the 28 steps above in this exact order, one transaction each, ledger
    insert inside the same transaction, stopping on the first mismatch, and never adding a ledger row
    for a step whose schema effect was not verified read-only afterwards.
 3. `supabase migration list --remote` re-check, `get_advisors` delta, and

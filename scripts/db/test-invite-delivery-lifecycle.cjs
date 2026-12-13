@@ -1,6 +1,7 @@
-// Replay harness for the instructor invitation delivery claim lifecycle (0037 + 0053 + 0057 + 0058).
+// Replay harness for the instructor invitation delivery claim lifecycle (0037 + 0053 + 0057 + 0058 + 0061).
 // Proves the database half of the Edge Function retry contract: a claim blocks a second send,
-// a mismatched release cannot steal it, and a released claim becomes retryable again.
+// a mismatched release cannot steal it, a released claim becomes retryable again, and a claim left
+// by an uncertain provider outcome is reconciled from authoritative auth.users evidence.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -165,6 +166,87 @@ async function main() {
       tx.query('select public.release_instructor_invitation_delivery($1,$2,$3)', [null, first.deliveryId, admin]), 'service_role'),
     (error) => error.code === '22023', 'a null invitation id is rejected as INVALID_DELIVERY_RELEASE');
     console.log('PASS release input validation');
+
+    const reconcile = (id, actor = admin) => withRole(db, actor, async (tx) =>
+      one(tx, 'select public.admin_reconcile_instructor_invitation_delivery($1) as out', [id]));
+    const ageClaim = (id) => db.query(
+      "update public.instructor_invitations set delivery_requested_at = now() - interval '10 minutes' where id = $1", [id]);
+    // The hourly ceiling is a global audit window, already proven by the last section. Aging those
+    // rows keeps the reconcile cases inside the window they were written for instead of throttling.
+    const resetDeliveryWindow = () => db.query(
+      "update public.audit_events set created_at = created_at - interval '2 hours' where action = 'instructor.invitation_delivery_requested'",
+      [],
+    );
+    await resetDeliveryWindow();
+
+    const lost = await create('LOST-SEND@example.test');
+    const lostClaim = (await begin(lost)).claim;
+    assert.ok(typeof lostClaim.deliveryId === 'string', 'setup claim must succeed: ' + JSON.stringify(lostClaim));
+    await ageClaim(lost);
+    assert.equal((await reconcile(lost)).out.outcome, 'not_delivered',
+      'a stale claim with no provider row is provably unsent because GoTrue commits invite and send together');
+    row = await state(lost);
+    assert.equal(row.delivery_id, null, 'reconcile must clear the stuck claim');
+    assert.equal(row.delivery_requested_at, null, 'reconcile must clear the delivery lease marker');
+    assert.equal(row.auth_user_id, null, 'reconcile must not invent an identity');
+    assert.equal((await reconcile(lost)).out.outcome, 'nothing_to_reconcile', 'reconcile must be idempotent');
+    const lostRetry = (await begin(lost)).claim;
+    assert.ok(typeof lostRetry.deliveryId === 'string', 'a reconciled unsent claim must be retryable: ' + JSON.stringify(lostRetry));
+    assert.equal((await release(lost, lostRetry.deliveryId)).out.reason, 'released');
+    console.log('PASS an unsent uncertain outcome reconciles to a retryable invitation');
+
+    const inflight = await create('IN-FLIGHT@example.test');
+    const inflightClaim = (await begin(inflight)).claim;
+    assert.ok(typeof inflightClaim.deliveryId === 'string', 'setup claim must succeed: ' + JSON.stringify(inflightClaim));
+    assert.equal((await reconcile(inflight)).out.outcome, 'reconcile_too_soon',
+      'a send still inside the provider horizon must never be judged absent');
+    assert.equal((await state(inflight)).delivery_id, inflightClaim.deliveryId, 'the horizon must not alter the claim');
+    console.log('PASS reconcile refuses to judge an in-flight send');
+
+    const landed = await create('LANDED@example.test');
+    const landedClaim = (await begin(landed)).claim;
+    await ageClaim(landed);
+    const landedUser = '22222222-2222-4222-8222-222222222222';
+    await db.query('insert into auth.users(id,email,invited_at) values ($1,$2,now())', [landedUser, 'landed@example.test']);
+    assert.equal((await reconcile(landed)).out.outcome, 'delivered',
+      'an invite-created provider row is authoritative evidence the lost response actually sent');
+    row = await state(landed);
+    assert.equal(row.auth_user_id, landedUser, 'reconcile must link the identity the provider created');
+    assert.equal(row.delivery_id, null, 'reconcile must clear the claim it resolves');
+    assert.equal(row.status, 'pending', 'reconcile must not advance the invitation lifecycle');
+    assert.equal((await begin(landed)).claim.error, 'invitation_already_delivered', 'a reconciled delivery cannot be re-sent');
+    assert.equal((await release(landed, landedClaim.deliveryId)).out.reason, 'claim_mismatch',
+      'a late release cannot reopen a reconciled delivery');
+    assert.equal((await reconcile(landed)).out.outcome, 'nothing_to_reconcile');
+    console.log('PASS a delivered uncertain outcome reconciles to the real identity without a duplicate send');
+
+    const clash = await create('PRE-EXISTING@example.test');
+    await resetDeliveryWindow();
+    const clashClaim = (await begin(clash)).claim;
+    assert.ok(typeof clashClaim.deliveryId === 'string', 'setup claim must succeed: ' + JSON.stringify(clashClaim));
+    await ageClaim(clash);
+    await db.query(
+      "insert into auth.users(id,email,email_confirmed_at,encrypted_password) values ($1,$2,now(),'fixture')",
+      ['33333333-3333-4333-8333-333333333333', 'pre-existing@example.test'],
+    );
+    assert.equal((await reconcile(clash)).out.outcome, 'existing_account',
+      'a confirmed account that was not invite-created must be reported for promotion, not linked');
+    row = await state(clash);
+    assert.equal(row.auth_user_id, null, 'an existing account must never be attached to the invitation');
+    assert.equal(row.delivery_id, null, 'the stuck claim must still be cleared');
+    assert.equal((await begin(clash)).claim.error, 'existing_account_use_promotion',
+      'the promotion guard must keep rejecting a send to an existing account after reconciliation');
+    console.log('PASS a pre-existing account reconciles to promotion without stealing an identity');
+
+    assert.equal((await reconcile(foreign)).out.outcome, 'not_found', 'an unknown invitation reconciles to not_found');
+    await assert.rejects(() => reconcile(inflight, outsider), (error) => error.code === '42501',
+      'reconcile must not be callable by a non-admin');
+    const reconciledAudits = await one(db,
+      "select string_agg(distinct detail->>'outcome', ',' order by detail->>'outcome') as outcomes"
+      + " from public.audit_events where action = 'instructor.invitation_delivery_reconciled'", []);
+    assert.equal(reconciledAudits.outcomes, 'delivered,existing_account,not_delivered',
+      'every state-changing reconcile outcome is audited and the inert ones are not');
+    console.log('PASS reconcile is admin-only, audited and safe on unknown ids');
 
     // Runs last: it deliberately exhausts the global hourly delivery ceiling.
     let throttled = null;

@@ -87,3 +87,18 @@ export function classifySendError(error: unknown): SendRejection | null {
   if (raw.status === 429) return 'deferred';
   return raw.status >= 400 && raw.status <= 499 ? 'definitive' : 'uncertain';
 }
+
+/**
+ * 0061 reads the provider's own row, so its outcome is the only evidence that can lift a claim left
+ * by an uncertain send. Anything other than a proven absence must keep the claim locked.
+ */
+export type ReconcileAction = 'retry_claim' | 'report_delivered' | 'keep_locked';
+
+export function planAfterReconciliation(data: unknown): ReconcileAction {
+  const outcome = typeof data === 'object' && data !== null
+    ? (data as { outcome?: unknown }).outcome
+    : undefined;
+  if (outcome === 'not_delivered' || outcome === 'existing_account') return 'retry_claim';
+  if (outcome === 'delivered') return 'report_delivered';
+  return 'keep_locked';
+}

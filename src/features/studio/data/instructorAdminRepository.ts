@@ -90,8 +90,21 @@ function toInvitation(row: Record<string, unknown>): InstructorInvitationEntry {
   };
 }
 
-export class InstructorAdminRepository {
-  constructor(private readonly clientOverride?: SupabaseClient<Database>) {}
+async function readFunctionErrorToken(error: unknown): Promise<string | null> {
+  const context = (error as { context?: unknown } | null)?.context;
+  if (typeof context !== 'object' || context === null) return null;
+  const json = (context as { json?: unknown }).json;
+  if (typeof json !== 'function') return null;
+  try {
+    const body = await (json as () => Promise<unknown>)();
+    const token = (body as { error?: unknown } | null)?.error;
+    return typeof token === 'string' ? token : null;
+  } catch {
+    return null;
+  }
+}
+
+export class InstructorAdminRepository {  constructor(private readonly clientOverride?: SupabaseClient<Database>) {}
 
   private resolveClient(): Result<SupabaseClient<Database>> {
     if (this.clientOverride) return ok(this.clientOverride);
@@ -217,7 +230,22 @@ export class InstructorAdminRepository {
     const { error } = await (client.data as LooseClient).functions.invoke('admin-invite-instructor', {
       body: { invitationId },
     });
-    if (error) return err(mapSupabaseError(error));
+    if (error) {
+      const token = await readFunctionErrorToken(error);
+      if (token === 'invitation_already_delivered') {
+        return err(new AppError({ code: 'CONFLICT', messageKey: 'studio.invitationAlreadyDelivered',
+          retryable: false, safeMessage: 'Bu davet daha önce teslim edilmiş; eğitmen hesabı oluşturulmuş.' }));
+      }
+      if (token === 'invite_delivery_unconfirmed') {
+        return err(new AppError({ code: 'CONFLICT', messageKey: 'studio.invitationDeliveryUnconfirmed',
+          retryable: false, safeMessage: 'Davet teslimatı hâlâ doğrulanamadı; yeniden gönderim kilitli.' }));
+      }
+      if (token === 'invite_rate_limited') {
+        return err(new AppError({ code: 'RATE_LIMIT', messageKey: 'studio.invitationRateLimited',
+          retryable: true, safeMessage: 'Davet gönderimi için bekleme sınırı doldu, birazdan tekrar deneyin.' }));
+      }
+      return err(mapSupabaseError(error));
+    }
     return ok(undefined);
   }
 

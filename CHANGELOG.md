@@ -4,6 +4,47 @@
 
 Canonical product version. Tek ürün, tek repository.
 
+### V14.2 final implementasyon dalgası (2026-12-14)
+
+- Font düzeltmesinden sonra dört ABI'li internal QA APK'sı yeniden derlendi ve **ölçüldü**:
+  `100.732.883 B` — önceki `102.908.399 B` artifact'e göre `−2.175.516 B` (`−2,11 %`). SHA-256
+  `a0998f96…9de965b1`, paket `dev.beun.academy.qa`, versionName 0.1.2 / versionCode 9, minSdk 24,
+  targetSdk 36, kaynak commit `9cb534c`. 4/4 ABI × 26 native kütüphane PASS, ABI başına 26/26 ELF
+  16 KiB page-aligned, `res/CU.ttf` baytları Ionicons ile birebir, `res/RV.ttf` Roboto Medium
+  (3.316 B), gömülü JS bundle `6.999.580 → 6.655.040`. İmza sertifikası `fac61745…1033b9c`
+  (Android Debug) ve manifest'te `android:debuggable` yok (AAPT2 ile doğrulandı) — bu artifact
+  **yalnız iç QA'dır, production sürüm değildir**. Eski QA ve `artifacts/release/` artifact'leri
+  silinmedi.
+- Kaynak küçültme (`shrinkResources`) **uygulanmadı** ve gerekçesi ölçüldü: üst sınır 2,86 MB
+  (`%2,84`), oysa APK'nın 85,66 MB'ı sözleşme gereği taşınan native yük; kazanç cihaz testi olmadan
+  doğrulanamıyor, risk ise AAPT2 kısa adlandırması nedeniyle resource-id kırılması. Direktif
+  "ölçülebilir fayda sağlamayan optimizasyonu uygulama" kuralı gereği bırakıldı.
+- Belirsiz davet teslimatının kalıcı kilidi yetkili yolla çözüldü: `0061` yönetici-only
+  `admin_reconcile_instructor_invitation_delivery(uuid)` RPC'sini ekledi — `auth.users` kanıtına
+  bakarak claim'i temizliyor (`not_delivered`), teslim olmuşsa `auth_user_id` bağlayıp
+  `delivered` diyor, önceden var olan hesapta kimlik bağlamadan `existing_account` dönüyor;
+  90 saniyelik lease içinde `reconcile_too_soon`. Edge Function artık kilitli yanıtta önce bu
+  RPC'yi çağırıp tek kez yeniden claim deniyor (`planAfterReconciliation`).
+- İstemci hata eşlemesi düzeltildi: supabase-js Edge Function gövdesini yalnız
+  `error.context` üzerinden verdiği için `instructorAdminRepository.resendInvitation` artık
+  `readFunctionErrorToken` ile token okuyor; `invitation_already_delivered` ve
+  `invite_delivery_unconfirmed` non-retryable CONFLICT, `invite_rate_limited` retryable RATE_LIMIT
+  olarak Türkçe mesajla gösteriliyor, token yoksa genel mapper'a düşüyor.
+- Hosted GoTrue sürümü kaynak üzerinden sabitlendi: `auth.schema_migrations.max(version)` =
+  `20261116120000` → release `v2.198.0`; `internal/api/invite.go` aynı tag'de davet oluşturma +
+  göndermenin tek transaction içinde olduğunu ve e-posta varsa `422 EmailExists` döndüğünü doğruladı,
+  yani 429/408/transport sınıflandırması canlı sürümle uyumlu.
+- Rollout manifesti **28** adıma çıkarıldı (`0061` staging sürümü `20261214090001`); yeni
+  migration zincire eklendikten sonra kapılar yeniden koştu: PGlite parity **PASS**, gerçek
+  PostgreSQL 17.12 rehearsal **PASS** (66 dosya; envanter `59/135/188/592/224/67/57`; döküm-geri
+  yükleme şeması birebir; küme silindi), draft gate 19/19, güvenlik denetimi 16 kontrol.
+  Hosted'a hiçbir yazım yapılmadı; `P01` satır düzeyi yedek hâlâ
+  `BEUN Academy:database-backup` kimliğine bağlı.
+- Physical signing sözleşmesi değer yazmadan belgelendi: `.env.example` altına yorumlu
+  `BEUN_RELEASE_*` bloğu eklendi; `plugins/with-release-signing.js` değişkenlerden biri eksikken
+  Gradle'ı fail-closed durdurmaya devam ediyor (guard devre dışı bırakılmadı).
+- Fiziksel cihaz: tek yoklamada `adb devices` boş → **NOT_RUN_DEVICE** korundu, polling yapılmadı.
+
 ### V13 devamlılık dalgası (2026-12-13)
 
 - Edge Function davet sözleşmesi kaynağından düzeltildi: `admin-invite-instructor` bugüne kadar hiçbir

@@ -1,5 +1,57 @@
 # Project Status
 
+## 2026-12-14 V14.2 final implementation checkpoint (local, single-agent execution)
+
+Head was `d04fc09`; efficient tier only; no hosted write, no device, no paid service, no
+secret printed. Prior checkpoints untouched.
+
+- **APK rebuild evidence closed (the item V14.1 left open).** The four-ABI internal QA artifact is
+  `artifacts/v14-1-font-20261214/android-qa/BEUN-Academy-QA.apk`: **100,732,883 B**, i.e.
+  **−2,175,516 B (−2.11 %)** against the preserved `102,908,399 B` baseline, and the delta reconciles
+  to zero residual (`res/fonts` −1,826,972 · bundle −344,540 · `resources.arsc` −2,292 · zip overhead
+  −1,712). SHA-256 `a0998f96…9de965b1`, `dev.beun.academy.qa`, 0.1.2 / versionCode 9, 4/4 ABIs × 26
+  libraries, 26/26 ELF 16 KiB page-aligned, `res/CU.ttf` byte-identical to `Ionicons.ttf`, bundle
+  6,999,580 → 6,655,040 B. Signing certificate is **Android Debug** and `aapt2 dump xmltree` shows no
+  `android:debuggable`, so the artifact is internal QA and **not** a production release. Old APKs and
+  `artifacts/release/` remain on disk.
+- **Resource shrinking evaluated and rejected on measurement.** The reachable ceiling is 2.86 MB
+  (2.84 %) against 85.66 MB of contract-required native payload, and the failure mode (AAPT2 short-name
+  resource rewriting) cannot be verified without a device, so `shrinkResources` was not enabled. The
+  19→1 font fix and its guard test are kept; R8 is already active.
+- **Uncertain invitation deliveries no longer lock forever.** The new additive migration
+  `0061_invite_delivery_reconciliation.sql` adds the admin-only
+  `admin_reconcile_instructor_invitation_delivery(uuid)` RPC, which decides from `auth.users` evidence —
+  the same fact GoTrue's single-transaction invite path makes authoritative. `admin-invite-instructor`
+  now reconciles before it gives up (`planAfterReconciliation`) and retries the claim exactly once; the
+  admin client surfaces the real token through `readFunctionErrorToken`, because supabase-js exposes the
+  Edge Function body only on `error.context`. Proven test-first: the PGlite lifecycle harness grew to 11
+  PASS sections (lost send, in-flight, landed, pre-existing account, outsider 42501, audit exactly once
+  per state-changing outcome), plus 2 new validation tests and a 5-test repository mapping suite.
+- **Hosted GoTrue behaviour was checked against the deployed version, not assumed.**
+  `auth.schema_migrations.max(version)` = `20261116120000`, which maps to release `v2.198.0`; the invite
+  handler at that tag confirms the transactional create+send and the `422` duplicate-e-mail path, so the
+  definitive/deferred/uncertain split holds on the live instance.
+- **Rollout grew to 28 steps and every local gate was re-run with 0061 in the chain**: real-PostgreSQL
+  rehearsal **PASS** (66 files, inventory `59/135/188/592/224/67/57`, dump→restore schema identical,
+  cluster deleted), PGlite parity **PASS**, revision drafts 19/19, migration security audit 16 checks,
+  `tsc --noEmit` clean, ESLint `--max-warnings=0` clean, 16 tests across the translation-coverage and
+  invite suites. No hosted migration has been applied and none will be before a real backup exists.
+- **Distribution architecture verified read-only.** GitHub Releases allows 1,000 assets per release and
+  **2 GiB per file with no total-size or bandwidth limit** (GitHub docs, fetched 2026-12-14), so the
+  0.094 GiB QA APK fits with ~20× headroom. `yusufaliaskin/BEUNACADEMY` is already public with zero
+  releases; the updater already pins downloads to `github.com/**/releases/download/**`
+  (`src/features/updates/domain/releaseManifest.ts:68-74`) behind SHA-256 + certificate + versionCode
+  checks, so no rewrite is needed. A live unauthenticated-download proof needs an actual published
+  release, which is a user-approval action. Cloudflare Free stays the promo/download surface and the
+  separate BEUN Academy web project was not touched.
+- **Signing readiness is documented without values**: `.env.example` now lists the
+  `BEUN_RELEASE_*` names in comments only, and `plugins/with-release-signing.js` still fails the build
+  closed while any of them is unset. A real production-signed APK needs an operator-owned keystore.
+- Still open and external: **P01** row-level hosted backup (needs the
+  `BEUN Academy:database-backup` Windows credential), the 28-step hosted migration approval, Edge
+  Function deploy plus SMTP/Google/Apple/FCM secrets, the instructor QA account, three-role hosted QA,
+  and device tests — **NOT_RUN_DEVICE** (one-shot `adb devices` probe, no polling).
+
 ## 2026-12-14 V14.1 continuation checkpoint (local, single-agent execution)
 
 Continued from `5b7971b` on the free `efficient` tier only. Commits `bd6a483`, `9cb534c`, `d1c5232`; all

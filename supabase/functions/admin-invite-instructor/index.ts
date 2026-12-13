@@ -5,6 +5,7 @@ import {
   classifyReleaseRpcResult,
   classifySendError,
   parseInvitationIdRequest,
+  planAfterReconciliation,
 } from './validation.ts';
 import { deliverInvitation } from './delivery.ts';
 
@@ -16,6 +17,11 @@ interface DeliveryClaim {
   readonly firstName: string | null;
   readonly lastName: string | null;
 }
+
+type ClaimAttempt =
+  | { readonly kind: 'claimed'; readonly claim: DeliveryClaim }
+  | { readonly kind: 'locked' }
+  | { readonly kind: 'response'; readonly response: Response };
 
 function result(body: unknown, status: number, headers: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
@@ -91,20 +97,23 @@ async function handleRequest(request: Request): Promise<Response> {
   const admin = createClient(url, serviceKey, { auth: authOptions });
 
   // The database checks the current admin role, then atomically claims this delivery and rate limit.
-  async function claimDelivery(): Promise<{ claim: DeliveryClaim } | { response: Response }> {
+  async function claimDelivery(): Promise<ClaimAttempt> {
     const { data: claim, error: claimError } = await userClient.rpc(
       'admin_begin_instructor_invitation_delivery',
       { p_invitation_id: invitationId },
     );
-    if (claimError?.code === '42501') return { response: json({ error: 'forbidden' }, 403) };
-    if (claimError || !claim) return { response: json({ error: 'invitation_unavailable' }, 503) };
-    if (CLAIM_ERROR_STATUS.has(claim.error)) {
-      return { response: json({ error: claim.error }, CLAIM_ERROR_STATUS.get(claim.error)!) };
+    if (claimError?.code === '42501') return { kind: 'response', response: json({ error: 'forbidden' }, 403) };
+    if (claimError || !claim) return { kind: 'response', response: json({ error: 'invitation_unavailable' }, 503) };
+    if (typeof claim.error === 'string') {
+      if (claim.error === 'invite_delivery_unconfirmed') return { kind: 'locked' };
+      const status = CLAIM_ERROR_STATUS.get(claim.error);
+      if (status) return { kind: 'response', response: json({ error: claim.error }, status) };
     }
     if (typeof claim.deliveryId !== 'string' || typeof claim.email !== 'string') {
-      return { response: json({ error: 'invitation_unavailable' }, 503) };
+      return { kind: 'response', response: json({ error: 'invitation_unavailable' }, 503) };
     }
     return {
+      kind: 'claimed',
       claim: {
         deliveryId: claim.deliveryId,
         email: claim.email,
@@ -114,52 +123,66 @@ async function handleRequest(request: Request): Promise<Response> {
     };
   }
 
-  const initial = await claimDelivery();
-  if ('response' in initial) return initial.response;
-  const claim = initial.claim;
-
   // A provider call can send mail even when its response or the later link is lost, so only a
   // provable pre-send refusal releases the claim; every other failure keeps it for reconciliation.
   // GoTrue throttles (429) inside the rolled-back invite transaction, so that send is provably
   // absent and reported as retryable rather than as a rejected address.
-  const outcome = await deliverInvitation(
-    async () => {
-      const { data, error } = await admin.auth.admin.inviteUserByEmail(claim.email, {
-        redirectTo,
-        data: {
-          first_name: claim.firstName,
-          last_name: claim.lastName,
-          display_name: [claim.firstName, claim.lastName].join(' '),
-          instructor_invitation_id: invitationId,
-        },
-      });
-      return {
-        userId: error ? null : data?.user?.id ?? null,
-        rejection: classifySendError(error),
-      };
-    },
-    async (userId) => {
-      const { data, error } = await admin.rpc('finish_instructor_invitation_delivery', {
-        p_invitation_id: invitationId,
-        p_delivery_id: claim.deliveryId,
-        p_auth_user_id: userId,
-        p_actor_id: actorId,
-      });
-      return !error && data === true;
-    },
-    async () => {
-      const { data, error } = await admin.rpc('release_instructor_invitation_delivery', {
-        p_invitation_id: invitationId,
-        p_delivery_id: claim.deliveryId,
-        p_actor_id: actorId,
-      });
-      return classifyReleaseRpcResult(error, data) === 'released';
-    },
-  );
-  if (outcome === 'invited') return json({ status: 'invited' }, 200);
-  if (outcome === 'invite_released') return json({ error: 'invite_rejected' }, 409);
-  if (outcome === 'invite_deferred') return json({ error: 'invite_rate_limited' }, 429);
-  return json({ error: 'invite_delivery_unconfirmed' }, 409);
+  async function deliver(claim: DeliveryClaim): Promise<Response> {
+    const outcome = await deliverInvitation(
+      async () => {
+        const { data, error } = await admin.auth.admin.inviteUserByEmail(claim.email, {
+          redirectTo,
+          data: {
+            first_name: claim.firstName,
+            last_name: claim.lastName,
+            display_name: [claim.firstName, claim.lastName].join(' '),
+            instructor_invitation_id: invitationId,
+          },
+        });
+        return {
+          userId: error ? null : data?.user?.id ?? null,
+          rejection: classifySendError(error),
+        };
+      },
+      async (userId) => {
+        const { data, error } = await admin.rpc('finish_instructor_invitation_delivery', {
+          p_invitation_id: invitationId,
+          p_delivery_id: claim.deliveryId,
+          p_auth_user_id: userId,
+          p_actor_id: actorId,
+        });
+        return !error && data === true;
+      },
+      async () => {
+        const { data, error } = await admin.rpc('release_instructor_invitation_delivery', {
+          p_invitation_id: invitationId,
+          p_delivery_id: claim.deliveryId,
+          p_actor_id: actorId,
+        });
+        return classifyReleaseRpcResult(error, data) === 'released';
+      },
+    );
+    if (outcome === 'invited') return json({ status: 'invited' }, 200);
+    if (outcome === 'invite_released') return json({ error: 'invite_rejected' }, 409);
+    if (outcome === 'invite_deferred') return json({ error: 'invite_rate_limited' }, 429);
+    return json({ error: 'invite_delivery_unconfirmed' }, 409);
+  }
+
+  let attempt = await claimDelivery();
+  if (attempt.kind === 'locked') {
+    // 0061 reads the provider's own row, so it is the only authoritative way to lift a claim that an
+    // earlier uncertain send left behind. Unproven evidence keeps the invitation locked.
+    const { data: reconciled } = await userClient.rpc('admin_reconcile_instructor_invitation_delivery', {
+      p_invitation_id: invitationId,
+    });
+    const action = planAfterReconciliation(reconciled);
+    if (action === 'report_delivered') return json({ error: 'invitation_already_delivered' }, 409);
+    if (action === 'keep_locked') return json({ error: 'invite_delivery_unconfirmed' }, 409);
+    attempt = await claimDelivery();
+  }
+  if (attempt.kind === 'response') return attempt.response;
+  if (attempt.kind !== 'claimed') return json({ error: 'invite_delivery_unconfirmed' }, 409);
+  return deliver(attempt.claim);
 }
 
 Deno.serve(async (request) => {

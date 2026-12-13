@@ -46,6 +46,7 @@ const entries = [
   ['0060', '20261212090025', 'security-definer contract hardening (privileges only)', ['0035', '0053'], 'No DDL. Revokes the single orphan EXECUTE (admin_assign_course_owner); rollback is one GRANT.'],
   ['20261213130000', '20261213130000', '0035 ledger reconciliation (guarded, no DDL re-run)', ['0035 objects only'], 'Fail-closed catalog guard then ON CONFLICT DO NOTHING ledger insert; already CLI-admissible by filename.'],
   ['20261213150000', '20261213150000', 'hosted-only parity backfill (restore fidelity)', ['web baseline', '0035 is_admin'], 'Measured no-op on current hosted state; recreates course_likes, its 3 own policies, api_set_course_like, the 3 p_projects_write policies and course_like_counts only where absent. The 0037 trigger rename is deliberately NOT included here.'],
+  ['0061', '20261214090001', 'authoritative reconciliation of locked invitation delivery claims', ['0037', '0057', '0058'], 'One SECURITY DEFINER RPC + its EXECUTE grant; reads auth.users evidence, no data rewrite, rollback is one REVOKE.'],
 ];
 
 function sha256(file) {

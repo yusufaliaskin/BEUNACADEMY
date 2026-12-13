@@ -155,6 +155,40 @@ Levers, in value order:
 Already satisfied, so not levers: Hermes (`android/gradle.properties:49`), PNG crunching default on,
 16 KiB alignment and the 26-libraries-per-ABI contract check.
 
+## Four-ABI rebuild after the font fix (V14.2, 2026-12-14, measured)
+
+`artifacts/v14-1-font-20261214/android-qa/BEUN-Academy-QA.apk`, built with the same
+`build-internal-qa.ps1` command; `BUILD SUCCESSFUL in 8m 58s`, `build-exit=0`. The preserved baseline
+in `artifacts/v13qa-20261213/` (102,908,399 B) was not modified — both artifacts exist side by side.
+
+| Fact | Measured value | Evidence |
+|---|---|---|
+| Size | 100,732,883 B, **−2,175,516 B (−2.11 %)** vs baseline | file stat |
+| Delta attribution | `res/fonts` −1,826,972 · bundle −344,540 · `resources.arsc` −2,292 · zip overhead −1,712 | `unzip -v` per-entry sums; adds up exactly |
+| SHA-256 | `a0998f96b2944230059a19f6e1b8eb4a928a7b7918c3c5b8bf63e0049de965b1` | `SHA256SUMS.txt` |
+| Package / version | `dev.beun.academy.qa` · 0.1.2 · versionCode 9 | `aapt2 dump xmltree` + `APK-QA.json` |
+| Signing | certificate `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c` = **Android Debug**, V2 verified | `APK-QA.json` |
+| Build kind | `assembleInternal`, and the manifest carries **no `android:debuggable` attribute** → not debuggable. Internal QA only; explicitly **not** a production release | `aapt2 dump xmltree` |
+| ABI breadth | 4/4 PASS, 26 libraries per ABI, 0 missing / 0 unexpected | `ABI-VERDICT.json` |
+| 16 KB pages | 26/26 ELF libraries page-aligned in all four ABIs, 0 errors, 0 warnings | `native-abi-report.json` |
+| Icon fonts | 19 → 1 `@expo/vector-icons` font: `res/CU.ttf` is byte-identical to `Ionicons.ttf` (389,724 B, SHA-256 match); the other 18 sets are gone | extracted from the APK |
+| Remaining font | `res/RV.ttf` = **Roboto Medium** (3,316 B) from its `name` table — not an icon set, unchanged from the baseline | extracted from the APK |
+| JS bundle | `assets/index.android.bundle` 6,999,580 → 6,655,040 B (stored, uncompressed in the zip) | `unzip -v` |
+| Provenance | compiled from the tree at `9cb534c`; the later commits `d1c5232`/`d04fc09` touched only `scripts/db`, `supabase/ROLLOUT_MANIFEST.md` and `docs/`, so all shipped code equals HEAD | `git show --name-only` |
+| Provenance caveat | the V14.2 invitation error-mapping edit in `src/features/studio/data/instructorAdminRepository.ts` postdates this APK and is **not** inside it; it is unverified on-device until the next rebuild | `git diff --name-only` vs artifact mtime |
+
+### Resource shrinking decision (not applied, with the measured reason)
+
+After the font fix the categories `shrinkResources` could touch are `res/images` (1,539,515 B
+compressed, 364 entries), `res/xml` (194,106 B, 579 entries) and part of `resources.arsc` (1,278,120 B)
+— an upper bound of 2.86 MB (2.84 % of the artifact), realistically far less. 85,657,440 B is per-ABI
+native library payload that the four-ABI contract requires keeping, and `app.config.ts:169` feeds the
+notification icon to the config plugin from `res/`. `shrinkResources` needs a full rebuild plus launch
+verification, and this session has no device attached (`NOT_RUN_DEVICE`), so the residual risk of
+stripping a resource referenced by name cannot be closed. R8 is already active for this variant, so
+that optimization was not re-applied. Decision: **leave it off**; revisit only with a connected device
+and an explicit size target.
+
 ## Update manifest publication contract
 
 `scripts/release/update-manifest-build.cjs` (pure, covered by

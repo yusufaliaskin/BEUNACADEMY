@@ -5,6 +5,7 @@ import {
   classifySendError,
   isReleaseRpcMissing,
   parseInvitationIdRequest,
+  planAfterReconciliation,
 } from '../../supabase/functions/admin-invite-instructor/validation';
 
 const VALID = '123e4567-e89b-42d3-a456-426614174000';
@@ -102,4 +103,22 @@ describe('admin-invite-instructor request validation', () => {
     expect(classifySendError({ name: 'AuthRetryableFetchError', status: 429 })).toBe('uncertain');
   });
 
+});
+
+describe('admin-invite-instructor uncertain-outcome reconciliation', () => {
+  it('retries the claim only when reconciliation proved the send did not land', () => {
+    expect(planAfterReconciliation({ outcome: 'not_delivered' })).toBe('retry_claim');
+    expect(planAfterReconciliation({ outcome: 'existing_account' })).toBe('retry_claim');
+    expect(planAfterReconciliation({ outcome: 'delivered' })).toBe('report_delivered');
+  });
+
+  it('keeps the claim locked for every unproven or inert reconcile result', () => {
+    expect(planAfterReconciliation({ outcome: 'reconcile_too_soon' })).toBe('keep_locked');
+    expect(planAfterReconciliation({ outcome: 'nothing_to_reconcile' })).toBe('keep_locked');
+    expect(planAfterReconciliation({ outcome: 'not_found' })).toBe('keep_locked');
+    expect(planAfterReconciliation(null)).toBe('keep_locked');
+    expect(planAfterReconciliation(undefined)).toBe('keep_locked');
+    expect(planAfterReconciliation({})).toBe('keep_locked');
+    expect(planAfterReconciliation('delivered')).toBe('keep_locked');
+  });
 });
