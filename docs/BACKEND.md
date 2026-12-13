@@ -162,7 +162,8 @@ Evidence lives in `artifacts/backup-20261213/`: `hosted-data-baseline.json`,
 `hosted-auth-storage-inventory.json`, `hosted-table-data.json` (55 tables, rows + order-independent
 row hash), `hosted-schema-fingerprint.json` (11 object categories plus hosted-table-scoped and
 hosted-untouched digests), `hosted-routine-signatures.json` (89 `proname#args`, self-validating
-against the routines digest), `local-restore-fingerprint.json` and `restore-parity-report.json`.
+against the routines digest), `hosted-guard-state.json` (live presence of all 27 objects the batch
+removes or renames), `local-restore-fingerprint.json` and `restore-parity-report.json`.
 The shared signature SQL is `scripts/db/restore-parity-fingerprint.sql` so hosted and replay use the
 identical formula, and the harness is `scripts/db/test-restore-parity.cjs` (65 files replayed into an
 isolated PGlite from empty).
@@ -179,11 +180,21 @@ Verdict — **structure is restorable from the repository, data is not**:
   `supabase/migrations/20261213150000_hosted_only_parity_backfill.sql`, where the already-recorded
   hosted-only `course_likes` table, `api_set_course_like` RPC and six policies are backfilled. On
   current hosted state the whole file is a verified no-op.
-- One intentional shape change touches hosted rows:
-  `0049_learning_paths_schema_reconciliation.sql:63` renames
-  `learning_path_courses.learning_path_id` to `path_id`, and `:59`/`:61` drop the old primary key
-  and foreign key. `learning_path_courses` holds 5 hosted rows, so this statement needs row-level
-  verification before live apply; it is reported separately from reproduction gaps.
+- The harness reports shape changes separately from reproduction gaps, and `hosted-guard-state.json`
+  measures which of them can actually fire live. The only replay-side rename —
+  `0049_learning_paths_schema_reconciliation.sql:63`, `learning_path_courses.learning_path_id` to
+  `path_id`, with `:59`/`:61` dropping the old primary and foreign keys — is a **measured hosted no-op**:
+  it sits inside an `IF EXISTS(column_name='learning_path_id')` guard and hosted already exposes
+  `path_id` with `PRIMARY KEY (path_id, course_id)` plus
+  `learning_path_courses_path_id_fkey`, so the 5 live rows already match the target shape. The same is
+  true of `0039:128`, guarded by `to_regclass('public.lesson_video_versions')`.
+- The one genuinely hosted-visible destructive step is the `0037:51-55` profile-guard consolidation:
+  live runs `trg_profiles_role_guard BEFORE UPDATE OF role -> prevent_profile_role_escalation()`, and the
+  batch replaces it with `trg_profiles_guard_role BEFORE INSERT OR UPDATE -> guard_profile_role()`. Run
+  in one transaction it never leaves `profiles` unguarded, and `handle_new_user` is postgres-owned
+  SECURITY DEFINER, so the file's `REVOKE INSERT, DELETE ON profiles` cannot break signup. It widens
+  enforcement rather than removing it, and needs a post-apply QA smoke check on role and
+  `account_status` writes.
 - `dataParity: FAIL_BY_DESIGN`. 39 hosted tables hold 1,218 live rows (progress, attempts,
   receipts, likes, content) that migrations cannot regenerate, `auth` holds 4 users / 4 identities /
   149 refresh tokens and only the `email` provider has ever signed in, and Storage holds 13 objects

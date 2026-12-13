@@ -8,7 +8,7 @@ const crypto = require('node:crypto');
 const cp = require('node:child_process');
 
 const root = path.resolve(__dirname, '../..');
-const keys = ['0037','0038','0039','0040','0041','0042','0043','0044','0045','0046','0047','0048','0049','0050','0051','0052','v16','0053','0054','0055','0056','0057','0058','0059'];
+const keys = ['0037','0038','0039','0040','0041','0042','0043','0044','0045','0046','0047','0048','0049','0050','0051','0052','v16','0053','0054','0055','0056','0057','0058','0059','0060','20261213130000','20261213150000'];
 const hash = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const git = (...args) => cp.execFileSync('git', args, {cwd:root, maxBuffer: 16 * 1024 * 1024});
 const commit = git('rev-parse', 'HEAD').toString().trim();
@@ -58,7 +58,7 @@ for (const key of keys) {
 const bundle='-- HELD LOCAL REHEARSAL ONLY. NOT A DEPLOYMENT OR LEDGER REPAIR.\nBEGIN;\nSET LOCAL lock_timeout = \'5s\';\n'+sqlParts.join('')+'\nCOMMIT;\n';
 const preview={status:'HELD',commit,source_count:records.length,sources:records,bundle_sha256:hash(bundle),
   critical:'Single transaction preview contains no migration ledger writes. CLI history reconciliation and atomic recording are unresolved. Never run on hosted.',
-  holds:['0035 full equivalence and ledger reconciliation incomplete','Protected backup and restore unverified','Hosted upgrade rehearsal and current drift preflight incomplete','CLI transaction and ledger integration unproven','Explicit user approval required']};
+  holds:['0035 full equivalence and ledger reconciliation incomplete','Physical row-level backup still blocked on the missing BEUN Academy:database-backup credential (schema restore parity itself is verified PASS by scripts/db/test-restore-parity.cjs)','Hosted upgrade rehearsal and current drift preflight incomplete','CLI transaction and ledger integration unproven','Explicit user approval required']};
 const arg=process.argv[2]; if(!arg) {console.log(JSON.stringify(preview,null,2));process.exit(0);}
 const target=path.resolve(arg); const tmp=path.resolve(os.tmpdir());
 if(!target.startsWith(tmp+path.sep)) throw new Error('output must be a new directory inside the OS temporary directory');

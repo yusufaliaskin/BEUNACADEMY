@@ -1,6 +1,6 @@
 # BEÜN Academy — Supabase rollout manifest
 
-Generated: 2026-12-13T12:19:56.342Z by `scripts/db/gen-rollout-manifest.cjs` (re-runnable, read-only).
+Generated: 2026-12-13T20:46:55.374Z by `scripts/db/gen-rollout-manifest.cjs` (re-runnable, read-only).
 Evidence: `artifacts/verification/hosted-migration-manifest/hosted-2026-12-12/` catalog captures (55 tables, 89 routines, 156+ policies, RLS on every table) + `hosted-2026-12-13/` definer/capture set + `hosted-ledger-map.json`.
 Hosted project: `uyallpcykygkdcezpgym` (production). NOTHING in this manifest has been applied; every hosted step needs explicit user approval.
 
@@ -79,7 +79,7 @@ Columns: applied-hosted = object evidence vs 2026-12-12 capture (not filename). 
 | 0060_security_definer_contract_hardening.sql | 0 | n/a (no new objects) | — | 0035,0053 | n/a | none | yes | DIRECT_SQL+LEDGER_INSERT | BATCH after 0056-0059 (privileges only) |
 | 20261213120000_v16_push_device_registry.sql | 5 | no | — | 0037 (replaces legacy v16 slot; content-independent) | yes | none | no | CLI | BATCH step after 0059/0060 (v16 slot) |
 | 20261213130000_reconcile_0035_role_architecture.sql | 0 | n/a (no new objects) | — | 0035 objects only | n/a | none | yes | CLI | BATCH final step (ledger convergence) |
-| 20261213150000_hosted_only_parity_backfill.sql | 9 | PARTIAL 8/9 | — | web baseline + 0035 is_admin; hosted no-op | yes (guarded: DO/EXECUTE bodies) | none (body-only: drops:0 deletes:1) | yes | CLI | BATCH after 20261213130000 (hosted no-op; faithful-restore recipe; see header for trigger approval item) |
+| 20261213150000_hosted_only_parity_backfill.sql | 10 | PARTIAL 9/10 | — | web baseline + 0035 is_admin; hosted no-op | yes (guarded: DO/EXECUTE bodies) | none (body-only: drops:0 deletes:1) | yes | CLI | BATCH after 20261213130000 (hosted no-op; faithful-restore recipe; see header for trigger approval item) |
 | v13f_course_catalog_like_count.sql | 1 | yes | 20261205234901 | — | yes | none | no | NOT_APPLICABLE | already applied hosted |
 | v14_rate_limits.sql | 9 | PARTIAL 8/9 | 20261206112254 | — | yes (guarded: DO/EXECUTE bodies) | none (body-only: drops:0 deletes:2) | no | NOT_APPLICABLE | already applied hosted |
 | v14_secure_catalog_views.sql | 1 | yes | 20261206101657 | — | yes | none | no | NOT_APPLICABLE | already applied hosted |
@@ -96,16 +96,16 @@ Columns: applied-hosted = object evidence vs 2026-12-12 capture (not filename). 
 
 Tally: CLI 3 | DIRECT_SQL+LEDGER_INSERT 24 | NOT_APPLICABLE 46 (total 73).
 
-- **CLI** — timestamp-named local file, ledger-recorded by the CLI itself. Shape: `supabase migration list --remote` (read-check parity) then, after approval, `supabase db push`; the CLI inserts the `schema_migrations` row. Today only `20261213120000` and `20261213130000` qualify directly; the staged APPROVAL_PACKAGE copies (20261212090001-24) are the CLI-admissible twins of the numeric pending files.
+- **CLI** — timestamp-named local file, ledger-recorded by the CLI itself. Shape: `supabase migration list --remote` (read-check parity) then, after approval, `supabase db push`; the CLI inserts the `schema_migrations` row. Today only `20261213120000`, `20261213130000` and `20261213150000` qualify directly; the staged APPROVAL_PACKAGE copies (20261212090001-25) are the CLI-admissible twins of the numeric pending files.
 - **DIRECT_SQL+LEDGER_INSERT** — numeric-named pending file (0037–0060): CLI 3.6.0 cannot sequence it, so the batch applies its content in one transaction and records the ledger explicitly. Shape (approval-gated, per step): `BEGIN; <file content>; INSERT INTO supabase_migrations.schema_migrations (version,name) VALUES ('<staged timestamp 202612120900NN>','<stem>') ON CONFLICT (version) DO NOTHING; COMMIT;` via MCP `execute_sql` or linked psql; never via `db push` under the numeric name.
 - **NOT_APPLICABLE** — nothing to deploy: already applied hosted (ledger-mapped or verified present), replay-forbidden 0001–0011, local-only 0012/0013, superseded legacy `v16_push_devices.sql`, and 0035 whose repair runs through 20261213130000 instead of re-applying DDL.
 
 ## Atomicity plan (0052 / 0053 / 0059 + revision publications)
 
-- 0052 (quiz-bridge definitions, working copy now RETAINS app_private USAGE — the two security_invoker catalog views depend on it) and 0059 (restores invoker privileges, scopes path policies) interlock: applying the old committed 0052 variant without 0053/0059 in the same transaction window risks a broken catalog view or a PUBLIC-readable policy gap. Staged-batch order (APPROVAL_PACKAGE.md): 0037→0052 → v16 slot (staged copy of the repack) → 0053 → 0054 → 0055 → 0056 → 0057 → 0058 → 0059 → 0060 → 20261213130000, each inside its own BEGIN/COMMIT, with 0052+0053+0059 treated as one no-interleave group.
-- A direct `supabase db push` of this repo instead sorts numeric files before the `20261213*` pair, so the v16 repack would land after 0060. Verified harmless: no pending migration, policy or deployed function references `push_devices`/`register_push_device`/`revoke_push_device` (the consuming Edge Function is undeployed).
+- 0052 (quiz-bridge definitions, working copy now RETAINS app_private USAGE — the two security_invoker catalog views depend on it) and 0059 (restores invoker privileges, scopes path policies) interlock: applying the old committed 0052 variant without 0053/0059 in the same transaction window risks a broken catalog view or a PUBLIC-readable policy gap. Staged-batch order (APPROVAL_PACKAGE.md): 0037→0052 → v16 slot (staged copy of the repack) → 0053 → 0054 → 0055 → 0056 → 0057 → 0058 → 0059 → 0060 → 20261213130000 → 20261213150000, each inside its own BEGIN/COMMIT, with 0052+0053+0059 treated as one no-interleave group.
+- A direct `supabase db push` of this repo instead sorts numeric files before the `20261213*` trio, so the v16 repack would land after 0060. Operationally harmless — no pending migration, policy or deployed function references `push_devices`/`register_push_device`/`revoke_push_device` (the consuming Edge Function is undeployed) — but then `0053` would have already run and the two push RPCs would keep their default PUBLIC EXECUTE, which is why the batch stages v16 at `20261212090017` instead of relying on repo sort order.
 - 0044/0045/0046 publication RPC replacements already run inside single transactions; the batch runner must not parallelise steps.
-- Every pending numeric file is staged into the approval batch as a timestamped copy (20261212090001-20261212090024 + new 20261213* files) per `APPROVAL_PACKAGE.md`; hashes in `checksums.txt` bind content.
+- Every pending numeric file is staged into the approval batch as a timestamped copy (20261212090001-20261212090025 + the `20261213*` trio) per `APPROVAL_PACKAGE.md`; hashes in `checksums.txt` bind content.
 
 ## Security-definer hardening verdict (0060)
 
@@ -123,11 +123,13 @@ Tally: CLI 3 | DIRECT_SQL+LEDGER_INSERT 24 | NOT_APPLICABLE 46 (total 73).
 
 ## Restore fidelity
 
-- Measured finding (A04 replay + live re-probe, 2026-12-13): the committed migration chain alone could NOT reproduce hosted state — the `course_likes` table family (table, 3 `course_likes_own_*` policies), `api_set_course_like(text,boolean)` and 3 `p_projects_write_ins/_upd/_del` policies existed ONLY hosted, in no committed migration of either repo (zero grep hits; live-only web v13 DDL per `docs/BACKEND.md`).
-- Closed by `20261213150000_hosted_only_parity_backfill.sql`: every object backfilled verbatim from live catalog output, all creations name/table-guarded, verified a no-op on current hosted and idempotent under double replay in the harness (revision test now 19 PASS, including a dedicated assertion block).
+- Measured finding (A04 replay + live re-probe, 2026-12-13): the committed migration chain alone could NOT reproduce hosted state — the `course_likes` table family (table, 3 `course_likes_own_*` policies), `api_set_course_like(text,boolean)`, the `course_like_counts` view and 3 `p_projects_write_ins/_upd/_del` policies existed ONLY hosted, in no committed migration of either repo (zero grep hits; live-only web v13 DDL per `docs/BACKEND.md`).
+- Closed by `20261213150000_hosted_only_parity_backfill.sql`: all 10 objects backfilled verbatim from live catalog output, every creation name/table-guarded, verified a no-op on current hosted and idempotent under double replay in the harness (revision test now 19 PASS, including a dedicated assertion block). Without the `course_like_counts` block the chain aborts at `v14_secure_catalog_views.sql`, so the backfill is a hard prerequisite of any from-scratch rebuild, not cosmetic.
 - `active_courses` was a QA misreport: it does NOT exist hosted (to_regclass null; live public views are exactly `course_like_counts` + `v_course_catalog`) and appears in no repo migration — excluded from the backfill.
-- Trigger divergence kept OUT of the backfill: hosted runs `trg_profiles_role_guard` (web core); pending 0037:51-53 intentionally drops it and installs `trg_profiles_guard_role` — that hosted-visible rename is a separate explicit-approval item, no DROP TRIGGER is embedded anywhere in the batch files.
-- Still unverified for free: full index/sequence parity (no complete hosted index capture exists; FK+advisor captures only), and real-Postgres replay semantics (PGlite lacks production role/permission plumbing); both need the pooler credential or approved hosted probes.
+- Trigger divergence kept OUT of the backfill: hosted runs `trg_profiles_role_guard BEFORE UPDATE OF role -> prevent_profile_role_escalation()` (measured live); pending **0037:51-55 does embed `DROP TRIGGER IF EXISTS` for both legacy names** and then creates `trg_profiles_guard_role BEFORE INSERT OR UPDATE -> guard_profile_role()` in the same file. This is the one hosted-visible destructive step in the batch; it widens coverage rather than removing it, is safe for signup because `handle_new_user` is postgres-owned SECURITY DEFINER, and needs a post-apply QA smoke check on `role`/`account_status` writes.
+- Isolated restore parity is now executed, not asserted: `node scripts/db/test-restore-parity.cjs` replays 65 committed files into a fresh PGlite and diffs hosted ⊆ replay using `scripts/db/restore-parity-fingerprint.sql` -> `verdict: PASS`, exit 0. Zero hosted-only tables and routines remain; views and sequences digests are byte-identical; local-only tables are exactly `lesson_video_versions`, `push_devices`, `user_levels`, `user_preferences`.
+- Index and sequence parity are measured from the live catalog (158 hosted indexes, 1 sequence; `hosted-schema-fingerprint.json`). What remains unproven locally is real-Postgres replay semantics for role/permission plumbing (PGlite gap), and the 392-row `table_grants` shortfall is the intended least-privilege narrowing from `0053`/`0059`, which is why the live ACL must be captured alongside the batch.
+- Data is outside restore fidelity: 1,218 rows over 39 tables, the `auth` tables (4 users, 149 refresh tokens, email provider only) and 13 Storage objects (5,874,486 B) exist in no migration. `hosted-guard-state.json` additionally proves the `0049` rename block is a hosted no-op (hosted already has `path_id`, `PRIMARY KEY (path_id, course_id)`, `learning_path_courses_path_id_fkey`), so those 5 rows are not rewritten by the batch.
 
 ## Docker-free hosted backup assessment (2026-12-13, real commands)
 
@@ -142,15 +144,46 @@ Consequence: a restore point BEFORE any hosted apply is achievable today as a sc
 
 ## Local gate results (2026-12-13)
 
-- `node scripts/db/test-course-revision-drafts.cjs` — 18/18 PASS, exit 0, selection widened to 0037-0060 + `20261213*` (0001-0011 stay excluded; 0007 columns such as `lesson_assets.updated_at` are absent by design).
+- `node scripts/db/test-course-revision-drafts.cjs` — 19/19 PASS, exit 0 (re-run 2026-12-13 after the parity-backfill edit), selection widened to 0037-0060 + `20261213*` (0001-0011 stay excluded; 0007 columns such as `lesson_assets.updated_at` are absent by design).
+- `node scripts/db/test-restore-parity.cjs` — `verdict: PASS`, exit 0 (65 files replayed into an isolated PGlite; hosted ⊆ replay).
 - `node scripts/db/test-role-and-content.cjs` — 6 PASS, exit 0.
 - `node scripts/db/test-migration-security-audit.cjs` — fresh-install replay (web baseline -> 0012-0035 -> v13 stub -> v13f/v14/v14f -> 0037-0060 + v16 repack/reconcile), 16 checks PASS, exit 0.
 - `npx jest __tests__/services/supabase-contract-usage.test.ts __tests__/services/assessment-rpc-privacy.test.ts __tests__/services/quiz-detail-rpc.test.ts __tests__/studio/curriculum-reorder-contract.test.ts --maxWorkers=2` — 4 suites / 14 tests PASS, exit 0.
 
+## P02 exact live change list (27 steps; NOTHING executed)
+
+`node scripts/db/stage-hosted-batch.cjs` and `node scripts/db/prepare-atomic-preview.cjs <tmpdir>` both
+derive this list from tracked SQL and print SHA-256 per file. The rehearsal bundle is
+`BEGIN; SET LOCAL lock_timeout='5s'; <27 bodies> COMMIT;` with no ledger writes — local only.
+Per hosted step the shape is `BEGIN; <file body>; INSERT INTO supabase_migrations.schema_migrations
+(version,name) VALUES ('<version>','<stem>') ON CONFLICT (version) DO NOTHING; COMMIT;`.
+
+| # | version | file | path | effect on hosted |
+|---|---|---|---|---|
+| 1 | 20261212090001 | 0037_role_and_invitation_integrity.sql | DIRECT_SQL+LEDGER_INSERT | new columns/RPCs/policies; **drops and replaces the profiles role guard** |
+| 2-12 | 20261212090002-090012 | 0038-0048 | DIRECT_SQL+LEDGER_INSERT | revision, media, block, reorder, cover, guard functions and triggers |
+| 13 | 20261212090013 | 0049_learning_paths_schema_reconciliation.sql | DIRECT_SQL+LEDGER_INSERT | guarded rename block skips (hosted already `path_id`); adds 4 overlapping admin/published-gated policies, hosted already has 12 |
+| 14-16 | 20261212090014-090016 | 0050, 0051, 0052 | DIRECT_SQL+LEDGER_INSERT | start-lesson RPC, `final_answer_options` RLS enable, quiz-bridge `search_path` |
+| 17 | 20261212090017 | `20261213120000_v16_push_device_registry.sql` staged under this version | CLI | `push_devices` + 2 RPCs; renumbered so it lands **before** `0053`, otherwise the push RPCs keep default PUBLIC EXECUTE |
+| 18 | 20261212090018 | 0053_least_privilege_execute.sql | DIRECT_SQL+LEDGER_INSERT | EXECUTE/policy narrowing (part of the -392 grant delta) |
+| 19-23 | 20261212090019-090023 | 0054-0058 | DIRECT_SQL+LEDGER_INSERT | FK indexes, support idempotency, bucket parity, invite release/uncertainty |
+| 24 | 20261212090024 | 0059_catalog_policy_privileges.sql | DIRECT_SQL+LEDGER_INSERT | restores invoker privileges; no-interleave group with 0052+0053 |
+| 25 | 20261212090025 | 0060_security_definer_contract_hardening.sql | DIRECT_SQL+LEDGER_INSERT | privileges only; revokes the one orphan EXECUTE |
+| 26 | 20261213130000 | reconcile 0035 role architecture | CLI | fail-closed guard then 0035 ledger row; no DDL |
+| 27 | 20261213150000 | hosted-only parity backfill | CLI | measured no-op live; makes a from-scratch rebuild faithful |
+
 ## Needs-approval queue (nothing executed)
 
-1. Hosted batch apply of `APPROVAL_PACKAGE.md` + the three new files (`20261213120000`, `20261213130000`, `0060`) in the documented order, after a pre-apply MCP schema dump as restore point.
-2. `supabase migration list --remote` re-check + `get_advisors` delta after apply.
-3. Pooler credential setup (user) to unlock real `pg_dump`; or Dashboard PITR confirmation.
+1. **Before any hosted write**: store the session-pooler password as the Windows generic credential
+   `BEUN Academy:database-backup` (username `postgres.uyallpcykygkdcezpgym`), then
+   `python scripts/db/preflight-hosted-connection.py` must print
+   `PASS ... read-only session`, and a real `pg_dump --format=custom --schema=public` plus a Storage
+   object inventory must be captured into `artifacts/`. `supabase db dump` and Docker are not needed.
+2. Production write approval for the 27 steps above in this exact order, one transaction each, ledger
+   insert inside the same transaction, stopping on the first mismatch, and never adding a ledger row
+   for a step whose schema effect was not verified read-only afterwards.
+3. `supabase migration list --remote` re-check, `get_advisors` delta, and
+   `artifacts/verification/hosted-migration-manifest/post-deploy-verification.sql` (now also checks the
+   single consolidated profiles guard, the parity objects and the 13-table row baseline) after apply.
 4. Invitation Edge Function + SMTP; push credential rotation review (separate waves).
 

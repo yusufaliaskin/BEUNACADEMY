@@ -64,10 +64,13 @@ provides the validated session-pooler endpoint, so the **only** missing input fo
 the database password — it must be stored as the Windows generic credential
 `BEUN Academy:database-backup` (username `postgres.uyallpcykygkdcezpgym`), which
 `scripts/db/preflight-hosted-connection.py` reports absent (error 1168). Until a dump is verified, the
-row-level backup remains **BLOCKED_EXTERNAL** and gates production migration. One hosted shape change
-needs row-level proof before apply:
-`0049_learning_paths_schema_reconciliation.sql:63` renames `learning_path_courses.learning_path_id`
-(5 live rows). Full write-up: `docs/BACKEND.md` → Backup and restore verification.
+row-level backup remains **BLOCKED_EXTERNAL** and gates production migration. The one replay-side shape
+change (`0049:63` rename of `learning_path_courses.learning_path_id`) is a **measured hosted no-op** —
+it is column-guarded and hosted already has `path_id` with the target primary and foreign keys, so the
+5 live rows are unaffected; the only hosted-visible destructive step is `0037:51-55` consolidating the
+profiles role guard into `trg_profiles_guard_role BEFORE INSERT OR UPDATE`, which tightens enforcement
+and needs a post-apply QA smoke check. Full write-up: `docs/BACKEND.md` → Backup and restore
+verification.
 
 Still open: physical-device validation (`adb devices -l` empty, no emulator) is **NOT_RUN_DEVICE**;
 the isolated restore rehearsal now **PASSES for schema** (`scripts/db/test-restore-parity.cjs`,

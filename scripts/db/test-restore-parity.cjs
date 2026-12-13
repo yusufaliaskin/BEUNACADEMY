@@ -153,6 +153,17 @@ async function main() {
     throw new Error('hosted fingerprint artifact is missing categories, hostedTableScoped or hostedUntouched');
   }
   const hostedData = JSON.parse(fs.readFileSync(path.join(evidenceDir, 'hosted-table-data.json'), 'utf8')).tables;
+  // Measured hosted existence for every object the pending batch removes or renames. A statement whose
+  // target is absent hosted cannot fire against the live database, so this capture is what separates a
+  // replay-path shape change from a real hosted change.
+  const guardPath = path.join(evidenceDir, 'hosted-guard-state.json');
+  const guardState = fs.existsSync(guardPath)
+    ? JSON.parse(fs.readFileSync(guardPath, 'utf8')).objects : [];
+  const guardPresent = new Map(guardState.map((g) => [g.object.toLowerCase(), g.hostedPresent]));
+  const guardFor = (schema, name) => {
+    const key = (schema + '#' + name).toLowerCase();
+    return guardPresent.has(key) ? guardPresent.get(key) : null;
+  };
 
   const sharedFiles = fs.readdirSync(sharedDir).filter((n) => /^\d{12}_.*\.sql$/.test(n)).sort();
   const all = fs.readdirSync(migrationDir).filter((n) => /\.sql$/.test(n));
@@ -279,17 +290,22 @@ async function main() {
     const lossy = destructive.filter((d) => /\b(drop\s+table|drop\s+column|rename\s+to|rename\s+column)\b/i.test(d.statement));
     const hostedTableSet = new Set(hostedTables);
     // Resolve the owning relation: `ALTER TABLE public.x ... RENAME COLUMN y TO z` names y first, so
-    // reading the identifier after the verb would test a column against the table list. These are not
-    // restore failures - they are intentional shape changes - but each one rewrites live rows and so is a
-    // mandatory P02 rollback and data-verification item.
+    // reading the identifier after the verb would test a column against the table list. These are shape
+    // changes seen in the REPLAY; `appliesToHosted` then asks the live catalog whether the target object
+    // is even present, because a guarded statement over an absent column cannot rewrite hosted rows.
     const hostedShapeChanges = lossy.map((d) => {
       const dropTable = /drop\s+table\s+(?:if\s+exists\s+)?(?:public\.)?([a-z_][a-z0-9_]*)/i.exec(d.statement);
-      if (dropTable) return { ...d, relation: dropTable[1], relationIsHosted: hostedTableSet.has(dropTable[1]) };
+      if (dropTable) {
+        const relation = dropTable[1];
+        return { ...d, relation, relationIsHosted: hostedTableSet.has(relation), column: null,
+          appliesToHosted: guardFor('public', relation) };
+      }
       const altered = /alter\s+table\s+(?:if\s+exists\s+)?(?:public\.)?([a-z_][a-z0-9_]*)/i.exec(d.statement);
       const column = /(?:drop\s+column|rename\s+column)\s+([a-z_][a-z0-9_]*)/i.exec(d.statement);
-      return altered
-        ? { ...d, relation: altered[1], relationIsHosted: hostedTableSet.has(altered[1]), column: column ? column[1] : null }
-        : { ...d, relation: null, relationIsHosted: false, column: column ? column[1] : null };
+      if (!altered) return { ...d, relation: null, relationIsHosted: false, column: column ? column[1] : null, appliesToHosted: null };
+      const relation = altered[1];
+      return { ...d, relation, relationIsHosted: hostedTableSet.has(relation), column: column ? column[1] : null,
+        appliesToHosted: column && altered ? guardFor('public.' + relation, column[1]) : guardFor('public', relation) };
     });
     if (hostedOnlyTables.length) gaps.push('tables:' + hostedOnlyTables.join(','));
     if (hostedOnlyRoutineNames.length) gaps.push('routines:' + hostedOnlyRoutineNames.join(','));
@@ -305,6 +321,7 @@ async function main() {
       hostedUntouched: { hosted: untouchedBaseline, replay: localUntouched, tableCount: hostedUntouched.tables.length },
       pendingDestructiveStatements: destructive,
       hostedShapeChanges: hostedShapeChanges.filter((d) => d.relationIsHosted || d.relation === null),
+      hostedGuardEvidence: guardState.length ? 'artifacts/backup-20261213/hosted-guard-state.json (' + guardState.length + ' measured objects)' : 'absent (appliesToHosted reported as unmeasured)',
       routines: {
         hostedCount: hostedRoutines.length,
         replayCount: localRoutineRows.length,
@@ -349,10 +366,11 @@ async function main() {
     console.log('pending destructive statements:', destructive.length);
     for (const d of destructive.slice(0, 12)) console.log('  - ' + d.file + ':' + d.line + ' ' + d.statement);
     const shapeChanges = report.hostedShapeChanges.filter((d) => /\b(drop\s+table|drop\s+column|rename\s+column|rename\s+to)\b/i.test(d.statement));
-    console.log('hosted shape changes needing row-level verification before live apply:', shapeChanges.length);
+    console.log('hosted shape changes (measured against the live catalog):', shapeChanges.length);
     for (const d of shapeChanges) {
-      console.log('  ! ' + d.file + ':' + d.line + ' relation=' + (d.relation || '?') + ' column=' + (d.column || '-')
-        + ' hosted=' + (d.relationIsHosted ? 'YES' : 'no'));
+      const fires = d.appliesToHosted === null ? 'unmeasured' : d.appliesToHosted ? 'FIRES ON HOSTED' : 'hosted no-op';
+      console.log('  - ' + d.file + ':' + d.line + ' relation=' + (d.relation || '?') + ' column=' + (d.column || '-')
+        + ' -> ' + fires);
     }
     console.log('verdict:', report.verdict.restoresHostedSurface, gaps.length ? 'gaps=' + gaps.join(' ; ') : '');
     if (gaps.length) process.exitCode = 1;

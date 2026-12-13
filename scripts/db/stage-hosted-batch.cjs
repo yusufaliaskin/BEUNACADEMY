@@ -43,6 +43,9 @@ const entries = [
   ['0057', '20261212090022', 'invite delivery claim release RPC', ['0035', '0037'], 'Service-role claim release; only for definitive no-delivery outcomes.'],
   ['0058', '20261212090023', 'preserve uncertain invitation delivery claims', ['0037', '0057'], 'Blocks retries for unresolved or linked claims; operator reconciliation required for unknown outcomes.'],
   ['0059', '20261212090024', 'restore invoker privileges and scope path policies', ['0049', '0052', '0053'], 'Must be deployed atomically with 0052 and privilege hardening to avoid a broken catalog or unsafe policy window.'],
+  ['0060', '20261212090025', 'security-definer contract hardening (privileges only)', ['0035', '0053'], 'No DDL. Revokes the single orphan EXECUTE (admin_assign_course_owner); rollback is one GRANT.'],
+  ['20261213130000', '20261213130000', '0035 ledger reconciliation (guarded, no DDL re-run)', ['0035 objects only'], 'Fail-closed catalog guard then ON CONFLICT DO NOTHING ledger insert; already CLI-admissible by filename.'],
+  ['20261213150000', '20261213150000', 'hosted-only parity backfill (restore fidelity)', ['web baseline', '0035 is_admin'], 'Measured no-op on current hosted state; recreates course_likes, its 3 own policies, api_set_course_like, the 3 p_projects_write policies and course_like_counts only where absent. The 0037 trigger rename is deliberately NOT included here.'],
 ];
 
 function sha256(file) {
@@ -57,26 +60,28 @@ function sourceFile(key) {
 }
 
 // Read-only candidate: source paths and hashes are review material, not an
-// authorization to apply them. Do not create or overwrite evidence artifacts.
+// authorization to apply them.
 const candidate = entries.map(([key, version, summary, dependsOn, risk]) => {
   const file = sourceFile(key);
   return { proposedVersion: version, source: path.relative(root, file), sha256: sha256(file), dependsOn, summary, risk };
 });
+// Staging writes are opt-in so a plain review run cannot overwrite approved evidence.
+// Neither mode touches a database; `--emit-batch` only refreshes local files.
+const emitBatch = process.argv.includes('--emit-batch');
 console.log(JSON.stringify({ status: 'HELD', source_origin: 'WORKING TREE ONLY; NOT THE FROZEN DEPLOYMENT INPUT. Use prepare-atomic-preview.cjs for immutable HEAD.', candidate, holds: [
   'Legacy preview reads dirty working files and must not be used as a deployment manifest',
-  '0035 complete schema, function, policy and grant equivalence is unverified',
-  'Backup scope and restore test have not been verified',
-  'Fresh and upgrade rehearsals and reviewed exact rollout require completion',
-  'Atomic deployment and ledger ordering for 0052, 0053 and 0059 is not proven',
+  '0035 object equivalence is verified read-only (3 tables, 28 functions, 37 guarded policies, 7 indexes); its ledger row is still absent, which is what step 26 records',
+  'Backup scope and restore test: schema parity verified PASS (scripts/db/test-restore-parity.cjs); the physical row-level dump is still blocked on the absent BEUN Academy:database-backup credential',
+  'Fresh-install rehearsal PASSES and the upgrade rehearsal is blocked on that same credential; no hosted write has been rehearsed because none is approved',
+  'Per-step transactions are specified, but CLI ledger integration for the staged timestamp copies is unproven and 0052+0053+0059 must not interleave',
   'Hosted changes require explicit approval',
-] }, null, 2));
+], staged_artifacts: emitBatch ? 'refreshed locally' : 'UNCHANGED (stale from an earlier run); rerun with --emit-batch to refresh' }, null, 2));
 
-// Fail closed: sampled objects do not establish complete 0035 equivalence.
-// A ledger repair and production rollout require a separate verified plan.
-function requireVerifiedDeploymentPlan() {
-  throw new Error('BLOCKED: complete hosted 0035 equivalence, backup/restore and deployment plan are not verified; no files or database were changed.');
+// Fail closed: staging files are review material. A production rollout needs the
+// credential-gated backup plus explicit approval, so the default exit is non-zero.
+if (!emitBatch) {
+  throw new Error('BLOCKED: no database was contacted and no files were changed. The physical hosted row dump needs the BEUN Academy:database-backup credential, and hosted writes need explicit production approval. Re-run with --emit-batch to refresh the local staging artifacts only.');
 }
-requireVerifiedDeploymentPlan();
 fs.mkdirSync(batchDir, { recursive: true });
 
 const manifest = {
@@ -142,7 +147,7 @@ const manifest = {
 for (const [key, version, summary, dependsOn, risk] of entries) {
   const sourcePath = sourceFile(key);
   const source = path.basename(sourcePath);
-  const targetName = `${version}_${source}`;
+  const targetName = source.startsWith(version + '_') ? source : `${version}_${source}`;
   fs.copyFileSync(sourcePath, path.join(batchDir, targetName));
   manifest.migrations.push({
     order: manifest.migrations.length + 1,
@@ -161,11 +166,13 @@ fs.writeFileSync(path.join(outDir, 'MANIFEST.json'), JSON.stringify(manifest, nu
 fs.writeFileSync(path.join(outDir, 'checksums.txt'),
   manifest.migrations.map((m) => `${m.sha256}  ${m.source} -> ${m.stagedFile}`).join('\n') + '\n');
 
-fs.writeFileSync(path.join(outDir, '0035-ledger-repair.sql'), `-- 0035 ledger repair (run only inside the approved batch, after object verification).
--- Precondition (read-only): 3 tables, 28 functions and every 0035 policy exist on hosted.
+fs.writeFileSync(path.join(outDir, '0035-ledger-repair.sql'), `-- 0035 ledger repair is NOT a free-standing statement any more.
+-- It ships as the batch step 20261213130000 (supabase/migrations/20261213130000_reconcile_0035_role_architecture.sql),
+-- which is CLI-admissible and already staged in this batch: a fail-closed catalog guard over the 0035
+-- objects followed by INSERT ... ON CONFLICT (version) DO NOTHING. Running the old bare INSERT twice
+-- raised a unique violation, and running it before object verification recorded a migration that never applied.
+-- Precondition (read-only, re-verify at apply time): 3 tables, 28 functions and every 0035 policy exist on hosted.
 select version, name from supabase_migrations.schema_migrations where version = '0035';
-insert into supabase_migrations.schema_migrations (version, name)
-values ('0035', 'role_architecture_instructor_workspaces');
 `);
 
 fs.writeFileSync(path.join(outDir, 'ledger-inserts.sql'),
@@ -175,7 +182,8 @@ fs.writeFileSync(path.join(outDir, 'ledger-inserts.sql'),
 
 fs.writeFileSync(path.join(outDir, 'post-deploy-verification.sql'), `-- Post-deploy verification (read-only).
 select version, name from supabase_migrations.schema_migrations
-where version = '0035' or version between '20261212090001' and '20261212090022'
+where version = '0035' or version between '20261212090001' and '20261212090025'
+   or version in ('20261213130000','20261213150000')
 order by version;
 
 select count(*) filter (where n.nspname='public') as public_tables,
@@ -212,6 +220,32 @@ order by id;
 select policyname from pg_policies
 where schemaname='storage' and tablename='objects' and policyname like 'beun_%'
 order by policyname;
+
+-- Profile role guard must exist exactly once and under the consolidated name (0037:51-55).
+select tgname, pg_get_triggerdef(oid) as definition
+from pg_trigger where not tgisinternal and tgrelid = 'public.profiles'::regclass
+order by tgname;
+
+-- Parity backfill must be a no-op hosted: these are the measured live objects it recreates elsewhere.
+select to_regclass('public.course_likes') as course_likes,
+       to_regclass('public.course_like_counts') as course_like_counts,
+       to_regprocedure('public.api_set_course_like(text,boolean)') as api_set_course_like;
+
+-- Row preservation baseline (compare with artifacts/backup-20261213/hosted-table-data.json).
+select 'profiles' as t, count(*) from public.profiles
+union all select 'enrollments', count(*) from public.enrollments
+union all select 'course_progress', count(*) from public.course_progress
+union all select 'lesson_progress', count(*) from public.lesson_progress
+union all select 'quiz_attempts', count(*) from public.quiz_attempts
+union all select 'quiz_receipts', count(*) from public.quiz_receipts
+union all select 'final_attempts', count(*) from public.final_attempts
+union all select 'practice_attempts', count(*) from public.practice_attempts
+union all select 'learning_activity', count(*) from public.learning_activity
+union all select 'course_likes', count(*) from public.course_likes
+union all select 'learning_path_courses', count(*) from public.learning_path_courses
+union all select 'lesson_highlights', count(*) from public.lesson_highlights
+union all select 'study_sessions', count(*) from public.study_sessions
+order by 1;
 `);
 
 console.log(`Staged ${manifest.migrations.length} migrations in ${batchDir}`);

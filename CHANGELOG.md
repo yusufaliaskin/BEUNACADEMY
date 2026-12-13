@@ -38,8 +38,11 @@ Canonical product version. Tek ürün, tek repository.
   `BEUN Academy:database-backup` kaydı bulunmadığını bildiriyor (CredRead 1168), repodaki hiçbir
   `.env*` dosyasında da parola taşıyan bir veritabanı URL'i yok. Parola kullanıcı tarafından işetiminde
   tutulmadan satır düzeyi yedek **BLOCKED_EXTERNAL** kalır ve production migration onayını bekletir.
-  `0049:63` ayrıca `learning_path_courses.learning_path_id` sütununu (5 canlı satır) yeniden
-  adlandırdığı için canlıya alınmadan önce satır bazında doğrulanması gerekiyor.
+  `0049:63` replays `learning_path_courses.learning_path_id` sütununu yeniden adlandırır, ancak bu
+  adım sütun-varlık koruması içindedir ve canlı veritabanı zaten `path_id` + hedef PK/FK ile
+  ölçüldüğü için hosted üzerinde hiçbir satıra dokunmaz. Canlıda gerçekten görünen tek yıkıcı adım
+  `0037:51-55`: profil rol koruyucusu `trg_profiles_guard_role BEFORE INSERT OR UPDATE` olarak
+  birleştirilir (kapsam daralmaz, genişler) ve uygulaması sonrası QA smoke testi ister.
 
 ### Tam revizyon yayını (2026-12-09)
 
