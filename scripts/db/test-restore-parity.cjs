@@ -15,7 +15,7 @@
  *
  * Exit code 0 means the replay is a faithful superset: every hosted table, every hosted routine name and
  * every hosted-scoped column/constraint/index/trigger/policy digest is reproduced from repository files.
- * Equality is not the target, because the replay also carries the pending 0037-0060 batch that hosted has
+ * Equality is not the target, because the replay also carries the pending 0037-0061 batch that hosted has
  * not applied. Grant categories are reported but not gated: hosted carries platform roles a repository
  * replay cannot reproduce.
  */
@@ -283,7 +283,7 @@ async function main() {
     }
 
     // Parity means the replay is a superset that still contains every hosted object, not that the two
-    // are equal: the replay legitimately carries the pending 0037-0060 batch hosted has not applied.
+    // are equal: the replay legitimately carries the pending 0037-0061 batch hosted has not applied.
     const gaps = [];
     // Exact loss test instead of digest equality: a hosted column, table or routine can only disappear
     // from the replay if the pending batch drops or renames it, so the batch's own DDL is the evidence.

@@ -2,7 +2,10 @@
 /*
  * Fresh-install rehearsal for the pending hosted batch.
  * Chain: shared web baseline -> mobile 0012-0035 -> hosted v13 stub ->
- * v13f/v14/v14f (recorded hosted order) -> 0037-0053 -> v16.
+ * v13f/v14/v14f (recorded hosted order) -> 0037-0061 -> v16 + the two
+ * timestamped ledger/parity files (regex at `late` selects 00(37-69)+2026*).
+ * Set BEUN_SKIP_0061=1 to rehearse the chain WITHOUT 0061 and prove the
+ * dedicated 0061 reconciliation check actually guards that migration.
  * Asserts schema/RLS/privilege invariants and writes a JSON evidence report.
  *
  * Hosted-only web v13 DDL (course_likes, course_like_counts) is not present in
@@ -19,6 +22,8 @@ const root = path.resolve(__dirname, '../..');
 const migrationDir = path.join(root, 'supabase', 'migrations');
 // Optional read-only directory containing the committed 0049/0052 files.
 const historicalDir = process.env.BEUN_HISTORICAL_MIGRATIONS;
+// Rehearsal-only: omit 0061 from the applied chain so the 0061 check demonstrates it guards that migration.
+const skip0061 = process.env.BEUN_SKIP_0061 === '1';
 const sharedDir = process.env.BEUN_SHARED_MIGRATIONS || path.resolve(root, '../BEUN Academy Web/supabase/migrations');
 const outDir = path.join(root, 'artifacts', 'verification', 'hosted-migration-manifest');
 const reportFile = process.env.BEUN_AUDIT_REPORT || path.join(outDir, 'fresh-install-audit.json');
@@ -158,7 +163,7 @@ async function main() {
     } else {
       await apply(db, late.filter((n) => !/^00(?:5[3-9]|6\d)_/.test(n) && !/^2026\d{10}_/.test(n)), migrationDir);
       await apply(db, ['v16_push_devices.sql'], migrationDir);
-      await apply(db, late.filter((n) => /^00(?:5[3-9]|6\d)_/.test(n) || /^2026\d{10}_/.test(n)), migrationDir);
+      await apply(db, late.filter((n) => (/^00(?:5[3-9]|6\d)_/.test(n) || /^2026\d{10}_/.test(n)) && !(skip0061 && /^0061_/.test(n))), migrationDir);
     }
 
     // ------------------------------------------------------------------
@@ -346,6 +351,43 @@ async function main() {
       assert.equal((await asRole(db, 'service_role', (tx) => tx.query(
         'select public.finish_instructor_invitation_delivery($1,$2,$3,$4) as ok', [invite.id,claim,invited,admin]))).rows[0].ok, true);
       assert.equal((await begin()).rows[0].dto.error, 'invitation_already_delivered');
+    });
+
+    await check('0061 admin reconcile resolves locked delivery claims from auth.users evidence', async () => {
+      const rpc = 'public.admin_reconcile_instructor_invitation_delivery(uuid)';
+      assert.ok((await db.query(`select to_regprocedure('${rpc}') as f`)).rows[0].f, '0061 RPC must exist in the chain');
+      const priv = (await db.query(`select has_function_privilege('anon', '${rpc}'::regprocedure, 'EXECUTE') as a,
+          has_function_privilege('authenticated', '${rpc}'::regprocedure, 'EXECUTE') as u`)).rows[0];
+      assert.deepEqual(priv, { a: false, u: true }, '0061 grant shape (anon revoked, authenticated kept)');
+      const admin = '00000000-0000-4000-8000-000000000022';
+      await db.query("insert into auth.users(id,email,email_confirmed_at) values ($1,'recon-admin@example.test',now())", [admin]);
+      await db.query("update public.profiles set role='admin' where id=$1", [admin]);
+      const newClaim = async (email) => (await db.query(
+        `insert into public.instructor_invitations (email, first_name, last_name, invited_by, delivery_id, delivery_requested_at)
+         values ($1,'Re','Con',$2,gen_random_uuid(),now() - interval '1 day') returning id, delivery_id`, [email, admin])).rows[0];
+      const reconcile = (id, actor) => asRole(db, 'authenticated',
+        (tx) => tx.query('select public.admin_reconcile_instructor_invitation_delivery($1) as dto', [id]), actor);
+      // Landed send: an invited auth.users row links the real id and can never be re-sent.
+      const invB = await newClaim('recon-landed@example.test');
+      const invited = '00000000-0000-4000-8000-000000000023';
+      await db.query("insert into auth.users(id,email,invited_at) values ($1,'recon-landed@example.test',now())", [invited]);
+      assert.equal((await reconcile(invB.id, admin)).rows[0].dto.outcome, 'delivered');
+      assert.equal((await reconcile(invB.id, admin)).rows[0].dto.outcome, 'nothing_to_reconcile', 'claim cleared once reconciled');
+      // Lost send: no auth.users row -> reopen for retry without touching any other data.
+      const invA = await newClaim('recon-lost@example.test');
+      assert.equal((await reconcile(invA.id, admin)).rows[0].dto.outcome, 'not_delivered');
+      const cleared = (await db.query('select delivery_id, delivery_requested_at, auth_user_id from public.instructor_invitations where id=$1', [invA.id])).rows[0];
+      assert.deepEqual(cleared, { delivery_id: null, delivery_requested_at: null, auth_user_id: null }, 'not_delivered clears the claim');
+      // In-flight claim must not be reconciled on unproven evidence.
+      const invC = (await db.query(
+        `insert into public.instructor_invitations (email, first_name, last_name, invited_by, delivery_id, delivery_requested_at)
+         values ('recon-inflight@example.test','I','F',$1,gen_random_uuid(),now()) returning id`, [admin])).rows[0];
+      assert.equal((await reconcile(invC.id, admin)).rows[0].dto.outcome, 'reconcile_too_soon');
+      // Non-admin callers are refused.
+      const outsider = '00000000-0000-4000-8000-000000000024';
+      await db.query("insert into auth.users(id,email,email_confirmed_at) values ($1,'recon-outsider@example.test',now())", [outsider]);
+      await db.query("update public.profiles set role='user' where id=$1", [outsider]);
+      await assert.rejects(reconcile(invA.id, outsider), (error) => error.code === '42501', 'non-admin must be refused');
     });
 
     await check('support submission is idempotent on a stable request key', async () => {
