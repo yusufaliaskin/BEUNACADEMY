@@ -212,9 +212,21 @@ t('audit report path: default scratch, tracked needs explicit opt-in, env overri
 t('V19-80: generated shape names the UNWRAPPED body; every step is exactly one BEGIN;/COMMIT; with the ledger insert inside', () => {
   const doc = gen.renderManifest({ generatedAt: '2026-01-01T00:00:00.000Z' });
   const genSection = doc.split(/^## W1 hand-appended entries/m)[0];
-  assert.match(genSection, /BEGIN; <unwrapped body>; INSERT INTO supabase_migrations\.schema_migrations/, 'shape text must instruct the unwrapped body');
+  assert.match(genSection, /BEGIN; SET LOCAL lock_timeout='5s'; <unwrapped body>; INSERT INTO supabase_migrations\.schema_migrations/, 'shape text must instruct the unwrapped body WITH the V19-84 lock timeout');
   assert.ok(!genSection.includes('<file content>') && !genSection.includes('<file body>'), 'verbatim-content shape wording must not survive in the GENERATED section (protected prose is checked against committed text separately)');
-  assert.match(genSection, /This matters for the derived wrapped-pending set \(/, 'wrapped-step enumeration must be generated, not hand-written');
+  assert.match(genSection, /The shape matters for the derived wrapped-batch set \(/, 'wrapped-step enumeration must be generated, not hand-written');
+  // V19-84 override (08 row 135): 23 of 29 STAGED steps carry inner control —
+  // 16 uppercase + 7 lowercase incl. the two timestamped twins; a DIRECT-class
+  // filter finds only 21. Membership is asserted against the real batch.
+  const stageMod = stage;
+  const derivedWrapped = stageMod.allEntries()
+    .filter(([key]) => gen.isTransactional(require('node:fs').readFileSync(stageMod.sourceFile(key), 'utf8')))
+    .map(([key]) => key);
+  assert.equal(derivedWrapped.length, 23, 'wrapped-batch set must be 23, got ' + derivedWrapped.join(','));
+  for (const k of ['0053', '0055', '0056', '0057', '0060', '20261213130000', '20261213150000', '0061', '0062', '0037']) {
+    assert.ok(derivedWrapped.includes(k), 'wrapped set must include ' + k);
+  }
+  assert.ok(doc.includes(derivedWrapped.join(', ')), 'published manifest list must equal the derived set verbatim');
   // V19-80 also requires the committed PROTECTED prose to carry the same rule.
   const committed = fs.readFileSync(path.join(root, 'supabase', 'ROLLOUT_MANIFEST.md'), 'utf8');
   assert.ok(!committed.includes('<file content>') && !committed.includes('BEGIN; <file body>'), 'committed protected sections must not instruct verbatim paste (V19-80)');
@@ -229,7 +241,8 @@ t('V19-80: generated shape names the UNWRAPPED body; every step is exactly one B
     const b = (step.match(/^\s*begin\s*;/gim) || []).length;
     const c = (step.match(/^\s*commit\s*;/gim) || []).length;
     assert.equal(b, 1, key + ': step must carry exactly one BEGIN; (inner ones stripped by unwrap)');
-    assert.equal(c, 1, key + ': step must carry exactly one COMMIT; (last statement, after the ledger insert)');
+    assert.equal(c, 1, key + ': step must carry exactly one COMMIT; (last statement, after the ledger insert; a second top-level COMMIT anywhere = the V19-80 wedge)');
+    assert.match(step, /BEGIN;\nSET LOCAL lock_timeout='5s';\n/, key + ': step bytes must open the transaction with the V19-84 lock timeout, matching the published shape');
     assert.match(step, /ON CONFLICT \(version\) DO NOTHING;\nCOMMIT;\n?$/, key + ': ledger insert must sit inside the single transaction');
   }
 });

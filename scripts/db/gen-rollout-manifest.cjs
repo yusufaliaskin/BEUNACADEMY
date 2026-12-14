@@ -286,14 +286,17 @@ function renderManifest(opts = {}) {
   L.push(`Explicit FAIL steps: ${failRows.length}${failRows.length ? ' — ' + failRows.map((r) => r.f.split('_')[0]).join(', ') : ''}. Unclassified review fallthrough rows: ${reviewRows.length}${reviewRows.length ? ' — ' + reviewRows.map((r) => r.f).join(', ') : ''}.`);
   L.push('');
   L.push('- **CLI** — timestamp-named local file, ledger-recorded by the CLI itself. Shape: `supabase migration list --remote` (read-check parity) then, after approval, `supabase db push`; the CLI inserts the `schema_migrations` row. Today only `20261213120000` and `20261213130000` qualify directly; the staged APPROVAL_PACKAGE copies (20261212090001-24) are the CLI-admissible twins of the numeric pending files.');
-  // V19-80 (A04 24 §4): the procedure text must name the UNWRAPPED body, because
-  // for wrapped pending files the verbatim content contains an inner COMMIT;
-  // that would end the per-step runner transaction before the ledger insert.
-  // The wrapped-step list is DERIVED here — it may never be hand-enumerated.
-  const wrappedPending = rows
-    .filter((r) => r.deploy === 'DIRECT_SQL+LEDGER_INSERT' && isTransactional(fs.readFileSync(path.join(migDir, r.f), 'utf8')))
-    .map((r) => r.f.split('_')[0]);
-  L.push(`- **DIRECT_SQL+LEDGER_INSERT** — numeric-named pending file (0037-0062, generic 0037-0099 classifier): CLI 3.6.0 cannot sequence it, so the batch applies its content in one transaction and records the ledger explicitly. Shape (approval-gated, per step): \`BEGIN; <unwrapped body>; INSERT INTO supabase_migrations.schema_migrations (version,name) VALUES ('<staged version>','<stem>') ON CONFLICT (version) DO NOTHING; COMMIT;\` — \`<unwrapped body>\` means the file's statements with its own transaction control removed by \`unwrap()\` (\`scripts/db/prepare-atomic-preview.cjs:60-68\`, case-insensitive; it throws on any file whose controls are not exactly a first \`BEGIN;\` / last \`COMMIT;\` pair). NEVER paste verbatim file content into the wrapper: an inner \`COMMIT;\` ends the runner transaction before the ledger insert, leaving body-applied/ledger-missing drift on retry or session loss (V19-80). \`node scripts/db/stage-hosted-batch.cjs --emit-batch\` writes every step ready-to-run as \`steps/<version>_<name>.sql\` through this same rule. This matters for the derived wrapped-pending set (${wrappedPending.length ? wrappedPending.join(', ') : 'none'}); unwrapped-pending files are already control-free by policy and are pasted as-is. Via MCP \`execute_sql\` or linked psql; never via \`db push\` under the numeric name.`);
+  // V19-80 (A04 24 §4; V19-84 override 08 row 135): the procedure text must name
+  // the UNWRAPPED body, because 23 of the 29 STAGED BATCH steps carry their own
+  // transaction control (16 uppercase-wrapped + 7 lowercase-wrapped, including
+  // the two wrapped timestamped twins — a DIRECT-class filter alone finds only
+  // 21). The wrapped-step list is DERIVED from the real batch membership here —
+  // it may never be hand-enumerated nor miss CLI-class staged entries.
+  const stageMod = require('./stage-hosted-batch.cjs'); // lazy: stage requires gen (cycle-safe)
+  const wrappedPending = stageMod.allEntries()
+    .filter(([key]) => isTransactional(fs.readFileSync(stageMod.sourceFile(key), 'utf8')))
+    .map(([key]) => key);
+  L.push(`- **DIRECT_SQL+LEDGER_INSERT** — numeric-named pending file (0037-0062, generic 0037-0099 classifier): CLI 3.6.0 cannot sequence it, so the batch applies its content in one transaction and records the ledger explicitly. Shape (approval-gated, per step): \`BEGIN; SET LOCAL lock_timeout='5s'; <unwrapped body>; INSERT INTO supabase_migrations.schema_migrations (version,name) VALUES ('<staged version>','<stem>') ON CONFLICT (version) DO NOTHING; COMMIT;\` — \`<unwrapped body>\` means the file's statements with its own transaction control removed by \`unwrap()\` (\`scripts/db/prepare-atomic-preview.cjs:60-68\`, case-insensitive; it throws on any file whose controls are not exactly a first \`BEGIN;\` / last \`COMMIT;\` pair). NEVER paste verbatim file content into the wrapper: an inner \`COMMIT;\` ends the runner transaction before the ledger insert, leaving body-applied/ledger-missing drift on retry or session loss (V19-80). \`SET LOCAL lock_timeout='5s'\` is part of the shape (V19-84): this chain's non-CONCURRENTLY \`CREATE INDEX\`/\`ADD COLUMN\` statements on \`profiles/lessons/lesson_blocks/quizzes/mini_projects/support_requests\` take ACCESS EXCLUSIVE until the step commits, so without it a step queues indefinitely behind live reads; with it the lock attempt fails fast (55P03) and the ENTIRE step rolls back — body and ledger row together. \`node scripts/db/stage-hosted-batch.cjs --emit-batch\` writes every step ready-to-run as \`steps/<version>_<name>.sql\` through this same rule. The shape matters for the derived wrapped-batch set (${wrappedPending.length ? wrappedPending.join(', ') : 'none'} — ${wrappedPending.length} of 29); the remaining 6 steps (0049, 0050, 0051, 0052, v16, 0054) are already control-free and are pasted as-is. Via MCP \`execute_sql\` or linked psql; never via \`db push\` under the numeric name.`);
   L.push('- **NOT_APPLICABLE** — nothing to deploy: already applied hosted (ledger-mapped or verified present), replay-forbidden 0001-0011, local-only 0012/0013, superseded legacy `v16_push_devices.sql`, and 0035 whose repair runs through 20261213130000 instead of re-applying DDL.');
   L.push('');
   L.push('## Atomicity plan (0052 / 0053 / 0059 + revision publications)');
@@ -405,6 +408,12 @@ function checkDrift(a, b) {
   return compareTexts(fs.readFileSync(a, 'utf8'), fs.readFileSync(b, 'utf8'), path.basename(a), path.basename(b));
 }
 
+// Exports MUST precede the require.main block: stage-hosted-batch.cjs requires
+// this module, and renderManifest now lazily requires stage back (V19-84 batch
+// membership). If main ran before module.exports existed, stage would capture a
+// partially-initialised gen (deriveStageKey undefined) on the direct CLI path.
+module.exports = { analyze, deployPath, modeFor, collectRows, renderManifest, writeManifest, checkDrift, compareTexts, loudStatus, isTransactional, PENDING_NUMERIC_RE, DEPS, MODES, UNPROVEN, deriveStageKey, STAGE_NOTES, PROTECTED_MANUAL, extractProtected };
+
 if (require.main === module) {
   const argv = process.argv.slice(2);
   if (argv[0] === '--check') {
@@ -431,5 +440,3 @@ if (require.main === module) {
     process.exit(loudStatus(doc) || 0);
   }
 }
-
-module.exports = { analyze, deployPath, modeFor, collectRows, renderManifest, writeManifest, checkDrift, compareTexts, loudStatus, isTransactional, PENDING_NUMERIC_RE, DEPS, MODES, UNPROVEN, deriveStageKey, STAGE_NOTES, PROTECTED_MANUAL, extractProtected };

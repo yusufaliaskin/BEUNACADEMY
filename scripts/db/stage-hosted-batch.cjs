@@ -34,7 +34,7 @@ function stepSql(sourcePath, source, version) {
   const text = fs.readFileSync(sourcePath, 'utf8');
   const body = pre.unwrap(text, source); // throws on any non-(single BEGIN/COMMIT-pair) structure
   const stem = source.replace(/\.sql$/, '');
-  return `-- Step ${version} (${source}) — ready-to-run, approval-gated. Body UNWRAPPED via prepare-atomic-preview.cjs unwrap(); the file's own BEGIN;/COMMIT; were removed so the ledger insert stays inside THIS transaction.\nBEGIN;\n${body}\nINSERT INTO supabase_migrations.schema_migrations (version, name) VALUES ('${version}', '${stem}') ON CONFLICT (version) DO NOTHING;\nCOMMIT;\n`;
+  return `-- Step ${version} (${source}) — ready-to-run, approval-gated. Body UNWRAPPED via prepare-atomic-preview.cjs unwrap(); the file's own BEGIN;/COMMIT; were removed so the ledger insert stays inside THIS transaction. SET LOCAL lock_timeout (V19-84): ACCESS-EXCLUSIVE DDL in this step fails fast (55P03) instead of queueing behind live reads; the whole step rolls back together, ledger row included.\nBEGIN;\nSET LOCAL lock_timeout='5s';\n${body}\nINSERT INTO supabase_migrations.schema_migrations (version, name) VALUES ('${version}', '${stem}') ON CONFLICT (version) DO NOTHING;\nCOMMIT;\n`;
 }
 const outIdx = process.argv.indexOf('--out');
 const outDir = outIdx > 0 ? path.resolve(root, process.argv[outIdx + 1])
