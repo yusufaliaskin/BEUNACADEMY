@@ -24,6 +24,13 @@ const EXPECTED_RPCS = [
   'api_practice_submit',
   'api_project_progress',
   'admin_cancel_instructor_invitation',
+  // Reviewed 2026-12-14 (V19.1 W2). Declared by supabase/migrations/0061_invite_delivery_reconciliation.sql
+  // and independently attested by A04 (16 §2, re-confirmed 18 §3): BEGIN;/COMMIT;-wrapped, GRANT EXECUTE TO
+  // authenticated, REVOKE from anon AND public, SET search_path = '', owner-privilege grantor, returns JSONB,
+  // no raw-email echo, applied nowhere hosted yet. The client reaches it ONLY from
+  // instructorAdminRepository.reconcileInvitationDelivery (the single reconcile path); it does not widen any
+  // table surface (reconcile reads no table directly). Added deliberately, not by weakening this guard.
+  'admin_reconcile_instructor_invitation_delivery',
   'admin_create_instructor_invitation',
   'admin_list_instructors',
   'admin_list_users',
