@@ -69,4 +69,6 @@ Revert commit of these three docs (`git revert <sha>`), or delete the `> [ANNOTA
 - **New residual (hosted-only drift):** no migration in `supabase/migrations/**` creates `public.course_revisions` — 0016 already FK-indexes it, so it predates the chain (same class as the 20261213150000 backfill). VMS's 0047 flag was misclassified (FK clause `REFERENCES t(col)` parsed as a call — fixed); the drift fact stands and belongs to whoever owns schema parity, not to this gate.
 - W1.8 gates, digest status (`d5c9cb4b…c34a` UNCHANGED at `b411c39`, 29/HELD) and per-file VMS exit codes: `.argon/w1/w18.done`.
 
+- W1.8c supersedes the LIVE digest in every W1 row above: `d5c9cb4b…c34a` was correct through `b411c39` (pre-guard); from `3a8c32b` the LIVE anchor is `da34ab50…3970ed` (V19-84 guards changed staged bytes by design; rows quoting the old value at the old commits remain accurate history).
+
 *End of 25_W1_7_DOC_SUPERSESSION.md — A03, 2026-12-14.*

@@ -48,4 +48,6 @@ The §3 argument "(0061/0062 are precisely why the apply procedure must run bodi
 - V19-59 (client-order decision), backup credential, apply, web-repo probe, V19-62 remain open per 18 §6 — unchanged by this wave.
 - `--write-tracked` exists so the tracked audit evidence CAN still be refreshed deliberately when A00 schedules it (frozen-artifact refresh is a separate approval decision, not a diagnostic side effect).
 
+- **W1.8c (V19-84) digest move — intended, not silent:** commit `3a8c32b` added idempotency guards to the twelve staged files that carried re-run hazards (0037-0040, 0042-0048, 0055; A04 row 135 listed 8, the twice-apply rehearsal proved 0042-0045 carry the same bare-CREATE-FUNCTION class). LIVE anchor is now `bundle_sha256 = da34ab50…3970ed` / 29 sources / HELD (`.argon/w1/w18d-preview.txt`); `d5c9cb4b…c34a` becomes the PRE-GUARD historical value. Acceptance evidence: `node scripts/db/test-twice-apply.cjs` → exit 0, both passes, identical catalog+ledger snapshots; audit 21/exit 0; test-gen 15/exit 0; VMS sweep unchanged (24 green; 0049-0052+v16 remain conservative-lint red, rehearsal shows them re-run-safe in practice).
+
 *End of 22_W1_6_REPAIR.md — A03, 2026-12-14.*
