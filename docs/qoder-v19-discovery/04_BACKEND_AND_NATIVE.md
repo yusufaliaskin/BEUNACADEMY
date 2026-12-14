@@ -450,3 +450,201 @@ there is no `model` field in my environment (`env | grep -i model` returned only
 `QODER_MCP_CLIENT_CAPABILITIES` and the CPU `PROCESSOR_IDENTIFIER`), and the Agent/Bash tool surfaces
 give me no self-metadata. So: **`efficient` is known only from this brief, not verified from inside
 the session — I cannot confirm or deny it.** I am not inventing a name for it.
+
+## §5 V19.1 W1.8d — separately approval-gated hosted-side deltas (2026-12-14, A02, read-only)
+
+Purpose: enumerate the hosted-side changes this wave needs that are gated on a *separate* approval from
+the 29-step SQL batch, so the orchestrator can state precisely what the user is approving. Binding:
+dispatched **efficient** per brief; runtime-verified **NO** (no session API exposes the effective model).
+Mode: read-only — zero hosted connection, zero network, no `scripts/db/**` execution, no writes outside
+this `04` / `14`, no git, no nested agents. Project ref masked as `<ref>` throughout. Every row is a
+`file:line` or an on-disk artifact citation; inference is labelled.
+
+### Item 1 — Edge Functions
+
+**Exactly one function exists** in the tree: `supabase/functions/admin-invite-instructor/` (3 files:
+`index.ts` 199 L, `delivery.ts` 52 L, `validation.ts` 104 L). `find supabase/functions -maxdepth 1 -type d`
+returned no others; `EDGE_FUNCTIONS.md:11` "No other function exists under `supabase/functions/`". No
+`supabase/config.toml` → platform default `verify_jwt = true` applies (`EDGE_FUNCTIONS.md:54`).
+
+| function | trigger | auth posture | secrets read (L) | deploy-idempotent? | live-vs-pending | blocking |
+|---|---|---|---|---|---|---|
+| `admin-invite-instructor` | **HTTP**, not a DB trigger. `Deno.serve(handler)` `index.ts:188`; only POST/OPTIONS, else 405 `:45-47` | Bearer **user JWT** verified via `userClient.auth.getUser(token)` `index.ts:62-71`; missing/invalid → 401. Admin enforced **server-side** by `admin_begin_instructor_invitation_delivery` (42501→403) `:100-107`. **Privilege split:** `begin` (`:101-104`) and `reconcile` (`:175`) run on `userClient` — the admin's own Bearer JWT, which is exactly why the DB's role check can yield 42501→403 at `:105`; `finish` (`:148`) and `release` (`:157`) run on `admin`, the service-role client built at **`:97`**. So the two paths that must bypass RLS use the service role, and the two that must prove *who* acted use the caller's token. No `config.toml` ⇒ `verify_jwt=true` also applies (`EDGE_FUNCTIONS.md:54`) | **5 env names read / 4 hard-gated at 503 / 3 operator-set.** Gate `:53` is literally `if (!url || !anonKey || !serviceKey || !redirectTo)` — only `SUPABASE_URL :49`, `SUPABASE_ANON_KEY :50`, `SUPABASE_SERVICE_ROLE_KEY :51`, `APP_AUTH_REDIRECT_URL :52`. `APP_WEB_ORIGINS` (`:35`) is **NOT** in the gate: read with `?? ''`, so unset yields `allowedOrigins=['']`; the `if (origin)` guard at `:42` skips it for native callers (no `Origin` header), while every browser caller hits **403 `origin_forbidden` at `:43` with no configuration error surfaced anywhere** — the one hosted-config mistake this function cannot report about itself | **Yes by slug** — `functions deploy admin-invite-instructor` (`EDGE_FUNCTIONS.md:50`); rollback = redeploy prior version, **disable ≠ rollback** (`EDGE_FUNCTIONS.md:96-97`) | **PENDING / not-deployed.** `EDGE_FUNCTIONS.md:56` (2026-12-12, worker self-report): "`supabase functions list` → zero functions deployed". `BACKEND.md:174` re-records deploy state as **not verifiable** without a Management-API token; `ARCHITECTURE.md:63`, `PROJECT_STATUS.md:390` "prepared but **not deployed**". **UNVERIFIED as of today** — the only same-day live evidence (Turn 2, this session) is the **SQL side** (delivery columns + reconcile RPC absent), orthogonal to whether the function slug is deployed. | **Yes** — sole instructor-email delivery path. `resendInvitation` invokes it (`instructorAdminRepository.ts:337`, **native** `functions.invoke` → carries no `Origin`, so the `APP_WEB_ORIGINS` gate asymmetry does NOT hit the shipped mobile caller; it would hit a browser/QA-web probe, which lives outside this repo); `admin_create_instructor_invitation` only stores a row, does **not** send. |
+
+Feature-dependency on the function: instructor invitation **delivery** only. The function is inert until the
+batch is applied because it calls `admin_begin_instructor_invitation_delivery` (`:101-102`),
+`finish_instructor_invitation_delivery` (`:148`), `release_instructor_invitation_delivery` (`:157`) and
+`admin_reconcile_instructor_invitation_delivery` (`:175`) — note **only** begin/reconcile carry the `admin_`
+prefix — which arrive with steps 0037/0057/0061. `EDGE_FUNCTIONS.md:57-60`: "migration `0057` … must be
+applied before deploy".
+
+### Item 2 — Secrets (names only)
+
+| secret name | scope | evidence | live status | documented? | blocking |
+|---|---|---|---|---|---|
+| `APP_WEB_ORIGINS` | hosted **Edge Function secret** (set via `supabase secrets set`) | `index.ts:35` (read with `?? ''`, **not** in the `:53` gate); `EDGE_FUNCTIONS.md:42,49`; `BACKEND.md:174` | UNVERIFIED (no Management-API access, `BACKEND.md:168`) | **yes** | **silent-fail, NOT 503-gated** — unset gives `allowedOrigins=['']`; native caller (no `Origin`) is fine (`:42` guard) but every **browser** caller → 403 `origin_forbidden` `:43` with no error anywhere. The one self-unreportable hosted mistake |
+| `APP_AUTH_REDIRECT_URL` | hosted Edge Function secret | `index.ts:52`; `EDGE_FUNCTIONS.md:43,49`; `BACKEND.md:174` | UNVERIFIED | **yes** | **yes** (empty → 503 `index.ts:53`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | hosted Edge Function secret | `index.ts:51`; `EDGE_FUNCTIONS.md:44`; `BACKEND.md:174` | UNVERIFIED | **yes** | **yes** (empty → 503 `index.ts:53`); operator-set (not auto-injected) |
+| `SUPABASE_URL` | platform-injected | `index.ts:49`; `EDGE_FUNCTIONS.md:44` | auto | yes | **yes** as a gate value (`index.ts:53`), but verify-only |
+| `SUPABASE_ANON_KEY` | platform-injected | `index.ts:50`; `EDGE_FUNCTIONS.md:44` | auto | yes | **yes** as a gate value, verify-only |
+| `EXPO_PUBLIC_*` (`APP_ENV`,`SUPABASE_URL`,`…_PUBLISHABLE_KEY`,`…_ANON_KEY`,`AUTH_POLICY`,`DISTRIBUTION_CHANNEL`) | **client build-time**, not hosted | `.env.example:4-10`; `src/config/env.ts:140-144`; `app.config.ts:11-25,70,77-86` | n/a (baked into APK) | yes | not a hosted delta |
+| `BEUN_RELEASE_*` (STORE_FILE/STORE_PASSWORD/KEY_ALIAS/KEY_PASSWORD/CERT_SHA256) | **CI/build shell**, never committed | `.env.example:14-18`; `plugins/with-release-signing.js` fails closed | operator-owned | yes | signing gate, not a hosted delta |
+| `BEUN_QA_STUDENT_*`, `BEUN_QA_ADMIN_*` | local gitignored test creds | `.env.qa.local` (keys by name only) | local | yes | not hosted; **no `BEUN_QA_INSTRUCTOR_*` pair exists anywhere** (`BACKEND.md:178`) |
+| `SUPABASE_ACCESS_TOKEN` | user shell — needed to *perform* these deltas | `BACKEND.md:168` "ABSENT"; memory `865c819f` | **absent (confirmed)** | yes | blocks deploy / every `secrets set` / dashboard action |
+
+Cross-check result: **code-referenced-but-undocumented = NONE** (all five function secrets appear in
+`EDGE_FUNCTIONS.md:40-44`). **documented-but-unused = NONE**. One **doc parity gap**: `BACKEND.md:174`
+lists only `SUPABASE_SERVICE_ROLE_KEY, APP_WEB_ORIGINS, APP_AUTH_REDIRECT_URL` and calls URL/ANON
+"injected" — but `index.ts:53` treats `SUPABASE_URL` and `SUPABASE_ANON_KEY` as *required* too (a missing
+one still 503s). Not stale/leaked; a wording gap to close in the approval ask.
+
+**Secret count correction (resolves both the "4 secrets" and a "5 all-gated" mis-framing):** the code reads
+**5** env names but hard-gates only **4** at 503 — `index.ts:53` is `if (!url || !anonKey || !serviceKey ||
+!redirectTo)`. Use the phrasing **"5 read / 4 hard-gated at 503 / 3 operator-set"**, not "4" and not "all five
+503-gate". Operator-set (3): `APP_WEB_ORIGINS`, `APP_AUTH_REDIRECT_URL`, `SUPABASE_SERVICE_ROLE_KEY`;
+verify-injected (2): `SUPABASE_URL`, `SUPABASE_ANON_KEY`. The fifth name, `APP_WEB_ORIGINS`, is read at
+`:35` with `?? ''` and is **absent from the 503 gate** — unset it yields `allowedOrigins=['']`, so a native
+caller (no `Origin`) still works while **every browser caller gets 403 `origin_forbidden` at `:43` with no
+configuration error anywhere** (deciding lines `:35`, `:42-43`). That asymmetry is the one hosted-config
+mistake this function cannot self-report; the shipped mobile caller `instructorAdminRepository.ts:337` is
+native and unaffected, so the failure only surfaces via a browser/QA-web probe (out of this repo).
+`EDGE_FUNCTIONS.md:44` also mis-groups `SUPABASE_SERVICE_ROLE_KEY` under "platform-injected"; per
+`BACKEND.md:174` and Supabase's runtime contract the service-role key is **not** auto-injected and must be set.
+This is a **live hazard**, not a wording nit: an operator who trusts `EDGE_FUNCTIONS.md:44` sets only two
+secrets (`APP_WEB_ORIGINS`, `APP_AUTH_REDIRECT_URL`) instead of three, and the function then 503s
+`server_not_configured` at `index.ts:53-55` — a failure the deploy package explicitly says should be impossible
+because it treats the key as injected. **Set all three.**
+
+### Item 3 — `APP_WEB_ORIGINS` and other hosted Auth/dashboard settings
+
+| setting | where read/needed | value needed | what breaks if wrong | live-vs-pending | same decision? |
+|---|---|---|---|---|---|
+| `APP_WEB_ORIGINS` | `index.ts:35-43` (CORS allowlist; `:39` allow-origin) | comma-separated approved web origins | web/browser invite call from an unlisted `Origin` → 403 `origin_forbidden` `:42`. **Mobile native path unaffected** (no `Origin` header) | UNVERIFIED | no — independent of the redirect URL |
+| `APP_AUTH_REDIRECT_URL` | `index.ts:52` → `redirectTo` in `inviteUserByEmail` `:135` | auth callback URL GoTrue accepts | empty → 503 `:53`; if not on the hosted **redirect allowlist**, GoTrue rejects the `redirectTo` → invite send fails | UNVERIFIED (`BACKEND.md:169`) | **YES — decide with the Auth redirect allowlist and the channel deep-link scheme** |
+| Hosted Auth **Site URL + redirect allowlist** | not readable from SQL — `auth.instances = 0 rows` (`BACKEND.md:169`) | must include the invite `redirectTo` value | "Cold-start deep-link sign-in, password recovery, e-mail verification, the invitation `redirectTo`" all depend on it (`BACKEND.md:169`) | UNVERIFIED (Dashboard-only) | same decision |
+
+**Per-channel deep-link scheme — CONFIRMED from source** (`src/services/auth/pkce.ts:8-12`): `AUTH_SCHEME`
+= `beunacademy-qa` (internal) / `beunacademy` (production) / `beunacademy-dev` (dev);
+`ALLOWED_AUTH_CALLBACK_URL = <scheme>://auth/callback` `:12`. So `APP_AUTH_REDIRECT_URL` (and the hosted
+allowlist entry) is **channel-specific** — QA needs the `beunacademy-qa` callback, production the
+`beunacademy` callback; one global value cannot serve both. Corroborated: memory `68128e50`,
+`AUTH_ANDROID_CONFIG.md:22-25`.
+
+### Item 4 — SMTP / mail sender
+
+| fact | evidence | classification |
+|---|---|---|
+| Invite calls `admin.auth.admin.inviteUserByEmail(email,{redirectTo,…})` | `index.ts:133-141` | VERIFIED (repo) |
+| SMTP sender **absent** — "no config readable, no credential" | `BACKEND.md:173` | worker-self-report (prior read-only probe) |
+| **Blocking, not a nicety**: "Without it `inviteUserByEmail` fails and, after the P04 fix, only a definitive 4xx releases the claim" | `BACKEND.md:173` | documented assertion |
+| **GoTrue invite transaction is tied to the mail send** (user creation + audit + sendInvite share one transaction) | `validation.ts:70-77`; `index.ts:126-129`; memory `a57b2dec` "Supabase Auth invite endpoint ties its transaction to the mail send" | **documented-assertion** — an in-repo code comment + recalled fact; the upstream GoTrue `internal/api/invite.go` / `internal/api/mail.go` behaviour it cites was **NOT fetched/verified against source** this session |
+| Failure-mode state machine: only `definitive`/`deferred` attempt a claim release; 408/5xx/transport keep it locked | `delivery.ts:28-35`; `validation.ts:81-89` | VERIFIED (repo) |
+| `finish_instructor_invitation_delivery` runs ONLY on the success branch | `index.ts:147-155`; `delivery.ts:36-40` | VERIFIED (repo) |
+| Docs record mail as an unmet external dependency | `SECURITY.md:68`, `PROJECT_STATUS.md:169`, `BACKEND.md:259` | documented |
+
+**Resolution of the load-bearing sub-question — "does a failed mail send roll back the row the invite RPC
+wrote, and does `finish_instructor_invitation_delivery` record the failure either way?" CONFIRMED, and it is NOT best-effort-with-row-surviving:**
+
+- **Two distinct rows, two distinct transactions.** (a) The **claim** on `instructor_invitations`
+  (`delivery_id`, `delivery_requested_at`), written by `admin_begin_instructor_invitation_delivery`, is a
+  SEPARATE committed SQL write from the send. A failed mail send does **NOT** roll it back — it stays
+  claimed. `delivery.ts:28-35` releases it (via `release_instructor_invitation_delivery` `index.ts:156-163`)
+  **only** when the provider verdict is `definitive` (4xx) or `deferred` (429); an `uncertain` verdict
+  (408/5xx/transport, `validation.ts:81-89`) leaves the claim **locked** for a later reconcile.
+- (b) The **`auth.users`** row that `inviteUserByEmail` creates *is* rolled back — but by **GoTrue's own**
+  transaction, not by this function. `validation.ts:70-77` is the deciding line: "user creation, the audit
+  entry and sendInvite share one database transaction, so a handler-level 4xx … rolls back and provably
+  sent nothing." So a `definitive` 4xx leaves **no** auth user; a `deferred` 429 provably sent nothing yet
+  may deliver later; `uncertain` means the user may or may not exist and the DB cannot assume either way.
+- **`finish_instructor_invitation_delivery` does NOT record a failure.** It is invoked ONLY inside
+  the `link` success callback (`index.ts:147-155`), which `deliverInvitation` reaches only after a userId
+  was returned (`delivery.ts:36-40`). On send failure the finish path never runs — the outcome is instead
+  `invite_released` (definitive→409) / `invite_deferred` (429) / `invite_delivery_unconfirmed` (locked→409)
+  (`index.ts:165-168`). So a delivery failure is recorded by **release** (or left as a locked claim for
+  reconcile), **not** by finish. **Why this needs 0061:** the two writes that could record the outcome —
+  `finish_instructor_invitation_delivery` and `release_instructor_invitation_delivery` — run on the
+  **service-role** `admin` client (`:97`, bypassing RLS because GoTrue delivery is a provider act, not the
+  admin's own row), whereas the authoritative lift of an *uncertain* locked claim runs on `userClient` via
+  `admin_reconcile_instructor_invitation_delivery` (`:175`), the one path that must prove the caller's admin
+  role. That split is why `admin_reconcile_...` is granted only to `authenticated` and re-checks the role in
+  the DB (`0061`; `instructorAdminRepository.ts:267-303`).
+
+**Approval framing this decides:** an unverified/absent SMTP sender is a **BLOCKING dependency** for the
+invitation feature — CONFIRMED. Because `finish` is success-only (`index.ts:147-155`) and the send is the
+sole path to `invited` (`index.ts:165`), without SMTP the invitation can never reach `invited`; every
+attempt returns 409/429 and either releases or locks the claim. This is fail-closed, not best-effort: the
+claim row survives locked (a correctness hazard to surface to the operator, not a silent success).
+
+**Do not over-apply the documented-assertion label.** The **blocking** verdict above rests entirely on
+**repo-verifiable control flow** — `finish_instructor_invitation_delivery` runs only in the success callback
+(`index.ts:147-155`) and the send is the sole path to `invited` (`index.ts:165`). The upstream GoTrue
+invite-transaction coupling (labelled documented-assertion, `validation.ts:70-77` / `index.ts:126-129`) is
+NOT what makes SMTP blocking; it underpins a *different* question — **retry cleanliness**: whether a failed
+send leaves a stray `auth.users` row that turns the next attempt into a duplicate-address case. The
+claimed one-transaction rollback is what makes `deferred` (429) provably-no-send; if that upstream claim is
+wrong, the impact is a possibly-dirty retry (an `existing_account`→`uncertain` reconcile path), not a
+weakening of "the invite cannot succeed without a working sender." State both facts to the operator; they
+are independent.
+
+### Item 5 — Ordering (these four + the 29-step batch)
+
+Dependencies established from source:
+
+- **Batch must precede the function being useful** — CONFIRMED. The begin/finish/release/reconcile RPCs are
+  defined only by batch steps 0037/0057/0061 (`index.ts:101,148,157,175`; `EDGE_FUNCTIONS.md:57-60`);
+  the Turn-2 live probe confirmed those columns/RPC are absent on hosted today → without the batch the
+  function 503s at `index.ts:106`.
+- **Secrets before the function is usable** — CONFIRMED; the 4 gate vars (`url`/`anonKey`/`serviceKey`/
+  `redirectTo`) 503 `server_not_configured` if empty (`index.ts:53-55`), and `APP_WEB_ORIGINS` fails
+  **silently** to browser 403 instead (Item 1/2). **Independent of the batch** (parallelisable), must precede
+  the first real send; `EDGE_FUNCTIONS.md:49-50` sets secrets then deploys.
+- **SMTP + redirect-allowlist before any invite succeeds** — CONFIRMED; independent setup, blocks the
+  *outcome* (`BACKEND.md:173,259`). The allowlist entry must match `APP_AUTH_REDIRECT_URL`, channel-specific (Item 3).
+- **Function deploy** can precede the batch (deploy ≠ send) but until 0057 is live it degrades to
+  "release RPC unavailable" (`EDGE_FUNCTIONS.md:60`; `validation.ts:58-61`) → deploy is best **after** the batch.
+
+Ordered rollout the approval ask should reflect:
+
+1. **Apply the 29-step SQL batch** (through 0062) — independent prerequisite.
+2. **Set the 3 operator secrets** (`APP_WEB_ORIGINS`, `APP_AUTH_REDIRECT_URL`, `SUPABASE_SERVICE_ROLE_KEY`),
+   **verify the 2 injected** (`SUPABASE_URL`, `SUPABASE_ANON_KEY`) — parallel with 1, before first send;
+   `APP_AUTH_REDIRECT_URL` chosen per target channel.
+3. **Configure hosted SMTP + Auth redirect allowlist** (Site URL / allowlist includes that `redirectTo`) —
+   parallel with 1–2, blocks real delivery; needs the Management-API token (`BACKEND.md:168,173`).
+4. **Deploy `admin-invite-instructor`** — after 1 (avoid the pre-0057 degraded window), with 2 complete.
+5. **First real invite** — requires ALL of 1–4 correct.
+
+Steps 2–4 are additionally gated by **`SUPABASE_ACCESS_TOKEN` being absent** (confirmed: `BACKEND.md:168`;
+memory `865c819f`). Read-only `supabase db query --remote` works via link files without it, but
+`functions deploy` and each `secrets set` are Management-API **writes** that need it. So the function deploy
+and every secret-set step are **BLOCKED_EXTERNAL on a credential not yet requested from the user**.
+
+**NOT ESTABLISHED:** exact current hosted values of `APP_WEB_ORIGINS`/`APP_AUTH_REDIRECT_URL`/SMTP, and
+whether the `admin-invite-instructor` slug is *presently* deployed — none observable without the
+Management-API token (`BACKEND.md:168,174`) or a Dashboard read, out of scope for a zero-hosted pass.
+
+### CONFIRMED vs UNVERIFIED vs NOT_RUN (summary)
+
+- **CONFIRMED (repo `file:line`):** single HTTP edge function + 5 env names read / 4 hard-gated at 503 /
+  3 operator-set; `APP_WEB_ORIGINS` silent-403 asymmetry (`index.ts:35,42-43`); JWT+RPC server-side authz;
+  service-role vs caller-token privilege split (`:97,101-104,175` vs `:148,157`); deploy-by-slug idempotency;
+  `finish_instructor_invitation_delivery` runs only on success (`index.ts:147-155`); failed send keeps the DB
+  claim locked unless 4xx/429 (`delivery.ts:28-35`); per-channel scheme→redirect coupling (`pkce.ts:8-12`);
+  function depends on batch RPCs.
+- **DOCUMENTED-ASSERTION (in-repo comment + recalled memory, NOT verified against upstream source):** the
+  GoTrue invite transaction is tied to the mail send — `validation.ts:70-77` and `index.ts:126-129` both
+  *cite* `internal/api/invite.go`/`mail.go` behaviour that was not fetched this session; treat as asserted
+  contract, revisit against GoTrue source before relying on the 429-is-rollback claim.
+- **CONFIRMED (prior read-only, worker-self-report on disk):** hosted function list was zero as of 2026-12-12
+  (`EDGE_FUNCTIONS.md:56`); SMTP absent (`BACKEND.md:173`); `SUPABASE_ACCESS_TOKEN` absent (`BACKEND.md:168`).
+- **UNVERIFIED:** live deploy state *today*; live values of all hosted secrets/auth/SMTP settings; ability to
+  set them without the Management-API token.
+- **NOT_RUN (constrained):** any hosted connection, `supabase functions list`/`secrets list`, `scripts/db/**`,
+  dependency install, Jest/Gradle, git commit.
+
+Sources (all in-repo): `supabase/functions/admin-invite-instructor/{index,delivery,validation}.ts`,
+`src/services/auth/pkce.ts`, `app.config.ts`, `src/config/env.ts`, `.env.example`, `.env.qa.local`,
+`docs/{BACKEND,SECURITY,ARCHITECTURE,PROJECT_STATUS}.md`,
+`artifacts/verification/backend/{EDGE_FUNCTIONS.md,AUTH_ANDROID_CONFIG.md}`.
+
+*End of §5 — A02, 2026-12-14.*
