@@ -14,6 +14,14 @@
  * ALTERs platform DEFAULT PRIVILEGES; the allowlist check is the guard.
  * Set BEUN_SKIP_0061=1 to rehearse the chain WITHOUT 0061 and prove the
  * dedicated 0061 reconciliation check actually guards that migration.
+ * Set BEUN_FORCE_0062_RED=1 to fail the four 0062 checks immediately, before
+ * any replay runs and without editing this script (V19-54 red toggle; the
+ * report goes to .argon/w1/ unless BEUN_AUDIT_REPORT overrides it).
+ * V19.1 W1.3: 'enrollments' dropped from the allowlist (V19-55: absent from
+ * the measured authenticated-writable set of the last green run) and a new
+ * STATIC re-grant check detects any later migration restoring authenticated/
+ * PUBLIC DML on the eight 0062 tables — the compensating control for the
+ * unprovable ALTER DEFAULT PRIVILEGES escape hatch (accepted risk, unchanged).
  * Asserts schema/RLS/privilege invariants and writes a JSON evidence report.
  *
  * Hosted-only web v13 DDL (course_likes, course_like_counts) is not present in
@@ -32,6 +40,29 @@ const migrationDir = path.join(root, 'supabase', 'migrations');
 const historicalDir = process.env.BEUN_HISTORICAL_MIGRATIONS;
 // Rehearsal-only: omit 0061 from the applied chain so the 0061 check demonstrates it guards that migration.
 const skip0061 = process.env.BEUN_SKIP_0061 === '1';
+// Self-test toggle (V19-54): force the 0062 checks red without touching this file.
+const force0062Red = process.env.BEUN_FORCE_0062_RED === '1';
+
+// The eight tables migration 0062 restricts. A later GRANT of DML (or ALL) on
+// any of them to authenticated (or PUBLIC, which authenticated inherits) is
+// the silent re-grant failure mode the standing rule must catch.
+const REVOKED_0062_TABLES = ['answer_options', 'contact_messages', 'final_answers', 'practice_answers',
+  'practice_attempts', 'final_attempts', 'mini_project_progress', 'notifications'];
+function regrantFindings(files, readSql) {
+  const names = files || fs.readdirSync(migrationDir)
+    .filter((n) => /^00(?:6[1-9]|[7-9]\d)_.*\.sql$|^2026\d{10}_.*\.sql$/.test(n)).sort();
+  const read = readSql || ((f) => fs.readFileSync(path.join(migrationDir, f), 'utf8'));
+  const out = [];
+  for (const n of names) {
+    if (/^0062_/.test(n)) continue; // the revoker itself cannot re-grant within its scope
+    const sql = read(n).replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, ' ');
+    for (const t of REVOKED_0062_TABLES) {
+      const re = new RegExp('grant\\s+(?:all|select|insert|update|delete)[^;]*\\bon\\s+(?:public\\.)?' + t + '\\b[^;]*\\bto\\b[^;]*\\b(authenticated|public)\\b', 'i');
+      if (re.test(sql)) out.push(n + ': authenticated/PUBLIC DML re-granted on ' + t);
+    }
+  }
+  return out;
+}
 const sharedDir = process.env.BEUN_SHARED_MIGRATIONS || path.resolve(root, '../BEUN Academy Web/supabase/migrations');
 const outDir = path.join(root, 'artifacts', 'verification', 'hosted-migration-manifest');
 const reportFile = process.env.BEUN_AUDIT_REPORT || path.join(outDir, 'fresh-install-audit.json');
@@ -95,6 +126,26 @@ async function asRole(db, role, callback, accountId) {
 }
 
 async function main() {
+  if (force0062Red) {
+    // Red toggle (V19-54): prove the 0062 guard set can be forced red by a
+    // third party without editing this script — no replay, no database.
+    const names = ['0062 full DML revoke and SELECT-only conversion hold on grants',
+      'revoked writes are refused at runtime and select-only paths still read',
+      '0062 standing rule: authenticated writes stay within the caller-backed allowlist',
+      '0062 re-grant scan: no later migration restores authenticated/PUBLIC DML on the eight revoked tables'];
+    for (const name of names) {
+      results.push({ name, pass: false, error: 'forced red by BEUN_FORCE_0062_RED=1 (guard self-test; not a real replay)' });
+      console.error('FAIL', name, '- forced red by BEUN_FORCE_0062_RED=1');
+    }
+    report.checks = results;
+    report.status = 'FAIL';
+    report.facts.forceRedToggle = true;
+    const rf = process.env.BEUN_AUDIT_REPORT || path.join(root, '.argon', 'w1', 'forced-red-audit.json');
+    fs.mkdirSync(path.dirname(rf), { recursive: true });
+    fs.writeFileSync(rf, JSON.stringify(report, null, 2));
+    console.error('FAIL — ' + results.length + ' checks (forced)');
+    process.exit(1);
+  }
   const db = new PGlite();
   try {
     await db.exec(fs.readFileSync(path.join(root, 'supabase', 'tests', 'role-and-content-fixtures.sql'), 'utf8'));
@@ -576,7 +627,7 @@ async function main() {
         'profiles', 'user_settings', 'user_legal_acceptances', 'user_privacy_preferences',
         'privacy_requests', 'support_requests', 'course_bookmarks', 'lesson_bookmarks',
         'lesson_highlights', 'study_plans', 'learning_notes', 'notification_reads',
-        'search_history', 'content_reports', 'enrollments',
+        'search_history', 'content_reports',
         // studio direct DML deferred until SECURITY DEFINER RPC equivalents exist (0062 header)
         'courses', 'course_modules', 'lessons', 'categories', 'mini_projects', 'learning_paths',
         'learning_path_courses', 'course_finals', 'final_questions', 'final_answer_options',
@@ -598,6 +649,12 @@ async function main() {
       assert.deepEqual(violators, [], 'authenticated-writable tables outside allowlist: ' + violators.join(','));
     });
 
+    await check('0062 re-grant scan: no later migration restores authenticated/PUBLIC DML on the eight revoked tables', async () => {
+      const findings = regrantFindings();
+      report.facts.regrantFindings = findings;
+      assert.deepEqual(findings, [], 'silent re-grant detected: ' + findings.join(' ; '));
+    });
+
     report.checks = results;
     report.status = results.every((r) => r.pass) ? 'PASS' : 'FAIL';
     fs.mkdirSync(path.dirname(reportFile), { recursive: true });
@@ -608,7 +665,7 @@ async function main() {
   }
 }
 
-main().catch((error) => {
+if (require.main === module) main().catch((error) => {
   report.checks = results;
   report.status = 'FAIL';
   fs.mkdirSync(path.dirname(reportFile), { recursive: true });
@@ -616,3 +673,5 @@ main().catch((error) => {
   console.error(error);
   process.exit(1);
 });
+
+module.exports = { regrantFindings, REVOKED_0062_TABLES };

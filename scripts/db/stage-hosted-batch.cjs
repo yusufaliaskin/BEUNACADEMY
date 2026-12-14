@@ -5,16 +5,24 @@
  * emits MANIFEST.json + checksums.txt + the 0035 ledger repair and the
  * post-deploy verification queries.
  *
- * Usage: node scripts/db/stage-hosted-batch.cjs
+ * Usage: node scripts/db/stage-hosted-batch.cjs [--emit-batch] [--out <dir>]
+ * W1.3 (A03): tail numeric steps (0061, 0062, future 0063+) are DERIVED from
+ * gen-rollout-manifest.cjs (deriveStageKey/STAGE_NOTES/DEPS) — this file no
+ * longer hand-lists them, so a new numeric migration cannot silently miss the
+ * batch the way 0062 did (V19-58). --out redirects every write (dry-review
+ * runs must not touch artifacts/** without --emit-batch).
  */
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const gen = require('./gen-rollout-manifest.cjs');
 
 const root = path.resolve(__dirname, '../..');
 const srcDir = path.join(root, 'supabase', 'migrations');
-const outDir = path.join(root, 'artifacts', 'verification', 'hosted-migration-manifest');
+const outIdx = process.argv.indexOf('--out');
+const outDir = outIdx > 0 ? path.resolve(root, process.argv[outIdx + 1])
+  : path.join(root, 'artifacts', 'verification', 'hosted-migration-manifest');
 const batchRoot = path.join(outDir, 'batch-preview-' + new Date().toISOString().replace(/[:.]/g, '-'));
 const batchDir = path.join(batchRoot, 'migrations');
 
@@ -46,8 +54,24 @@ const entries = [
   ['0060', '20261212090025', 'security-definer contract hardening (privileges only)', ['0035', '0053'], 'No DDL. Revokes the single orphan EXECUTE (admin_assign_course_owner); rollback is one GRANT.'],
   ['20261213130000', '20261213130000', '0035 ledger reconciliation (guarded, no DDL re-run)', ['0035 objects only'], 'Fail-closed catalog guard then ON CONFLICT DO NOTHING ledger insert; already CLI-admissible by filename.'],
   ['20261213150000', '20261213150000', 'hosted-only parity backfill (restore fidelity)', ['web baseline', '0035 is_admin'], 'Measured no-op on current hosted state; recreates course_likes, its 3 own policies, api_set_course_like, the 3 p_projects_write policies and course_like_counts only where absent. The 0037 trigger rename is deliberately NOT included here.'],
-  ['0061', '20261214090001', 'authoritative reconciliation of locked invitation delivery claims', ['0037', '0057', '0058'], 'One SECURITY DEFINER RPC + its EXECUTE grant; reads auth.users evidence, no data rewrite, rollback is one REVOKE.'],
+  // 0061+ tail steps intentionally NOT listed here — see tailEntries().
 ];
+
+// Tail numeric migrations (0061, 0062, future 0063+): staged keys, notes and
+// dependencies are derived from the generator's single source of truth.
+function tailEntries() {
+  const numerics = [...new Set(fs.readdirSync(srcDir)
+    .filter((f) => /^00(?:6[1-9]|[7-9]\d)_/.test(f)).map((f) => f.split('_')[0]))].sort();
+  return numerics.map((k) => {
+    const version = gen.deriveStageKey(k);
+    if (!version) throw new Error('no staged-key derivation for tail migration ' + k);
+    if (!gen.DEPS[k]) throw new Error('missing generator DEPS entry for tail migration ' + k);
+    const [summary, risk] = gen.STAGE_NOTES[k] || [];
+    if (!summary) throw new Error('missing generator STAGE_NOTES entry for tail migration ' + k);
+    return [k, version, summary, String(gen.DEPS[k]).split(',').filter(Boolean), risk];
+  });
+}
+function allEntries() { return entries.concat(tailEntries()); }
 
 function sha256(file) {
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -60,9 +84,11 @@ function sourceFile(key) {
   return path.join(srcDir, fs.readdirSync(srcDir).find((name) => name.startsWith(key + '_')));
 }
 
+function run() {
 // Read-only candidate: source paths and hashes are review material, not an
 // authorization to apply them.
-const candidate = entries.map(([key, version, summary, dependsOn, risk]) => {
+const all = allEntries();
+const candidate = all.map(([key, version, summary, dependsOn, risk]) => {
   const file = sourceFile(key);
   return { proposedVersion: version, source: path.relative(root, file), sha256: sha256(file), dependsOn, summary, risk };
 });
@@ -81,7 +107,7 @@ console.log(JSON.stringify({ status: 'HELD', source_origin: 'WORKING TREE ONLY; 
 // Fail closed: staging files are review material. A production rollout needs the
 // credential-gated backup plus explicit approval, so the default exit is non-zero.
 if (!emitBatch) {
-  throw new Error('BLOCKED: no database was contacted and no files were changed. The physical hosted row dump needs the BEUN Academy:database-backup credential, and hosted writes need explicit production approval. Re-run with --emit-batch to refresh the local staging artifacts only.');
+  throw new Error('BLOCKED: no database was contacted and no files were changed. The physical hosted row dump needs the BEUN Academy:database-backup credential, and hosted writes need explicit production approval. Re-run with --emit-batch (optionally --out <dir>) to refresh staging artifacts only.');
 }
 fs.mkdirSync(batchDir, { recursive: true });
 
@@ -145,7 +171,7 @@ const manifest = {
   migrations: [],
 };
 
-for (const [key, version, summary, dependsOn, risk] of entries) {
+for (const [key, version, summary, dependsOn, risk] of all) {
   const sourcePath = sourceFile(key);
   const source = path.basename(sourcePath);
   const targetName = source.startsWith(version + '_') ? source : `${version}_${source}`;
@@ -250,3 +276,8 @@ order by 1;
 `);
 
 console.log(`Staged ${manifest.migrations.length} migrations in ${batchDir}`);
+}
+
+if (require.main === module) run();
+
+module.exports = { baseEntries: entries, tailEntries, allEntries, sourceFile, run, deriveStageKey: gen.deriveStageKey };

@@ -17,6 +17,8 @@ fs.mkdirSync(outDir, { recursive: true });
 
 const gen = require('./gen-rollout-manifest.cjs');
 const pre = require('./prepare-atomic-preview.cjs');
+const stage = require('./stage-hosted-batch.cjs');
+const audit = require('./test-migration-security-audit.cjs');
 
 const results = [];
 function t(name, fn) {
@@ -110,6 +112,48 @@ t('--check against a doctored baseline exits nonzero and names the differing sec
   catch (e) { drift = e.status; driftOut = (e.stdout || '') + (e.stderr || ''); }
   assert.equal(drift, 1, 'drift exit code must be 1, got ' + drift);
   assert.match(driftOut, /Restore fidelity/, 'drift output must name the differing region');
+});
+
+// ---- R8: regeneration preserves protected hand-appended sections verbatim ----
+t('protected manual sections: kept byte-verbatim when present, loud throw when missing', () => {
+  const sentinel = 'SENTINEL-KEEP-ME-§6';
+  const committed = ['# t', '## W1 hand-appended entries (2026-12-14, A03 — additive; regeneration deferred to the generator-repair step)',
+    sentinel, '', '## P02 exact live change list (28 steps; NOTHING executed)', 'P02-BLOCK-KEEP', '',
+    '## Local gate results (V14.1, 2026-12-14, real commands)', 'V141-KEEP', '## Local gate results (V14.2, 2026-12-14, real commands)', 'V142-KEEP'].join('\n');
+  const doc = gen.renderManifest({ generatedAt: '2026-01-01T00:00:00.000Z', committedText: committed });
+  for (const s of [sentinel, 'P02-BLOCK-KEEP', 'V141-KEEP', 'V142-KEEP']) assert.ok(doc.includes(s), 'protected content lost: ' + s);
+  assert.ok(gen.PROTECTED_MANUAL.length >= 4, 'PROTECTED_MANUAL must list the four committed manual sections');
+  let threw = null;
+  try { gen.renderManifest({ generatedAt: '2026-01-01T00:00:00.000Z', committedText: '# empty baseline, no manual sections' }); }
+  catch (e) { threw = e.message; }
+  assert.ok(threw && /protected section missing/i.test(threw), 'losing a protected section must throw, got: ' + threw);
+  assert.match(String(threw), /W1 hand-appended/, 'throw must name the missing sections');
+});
+
+// ---- R9: staged batch tail derives from the generator source of truth ----
+t('stage entries: 29 steps, 0061/0062 derived with correct keys, order and DEPS', () => {
+  const e = stage.allEntries();
+  const byKey = new Map(e.map((x) => [x[0], x]));
+  assert.equal(e.length, 29, 'batch must be 29 steps, got ' + e.length);
+  assert.equal(byKey.get('0061')[1], '20261214090001');
+  assert.equal(byKey.get('0062')[1], '20261214090002');
+  assert.ok(gen.DEPS['0062'].includes(String(byKey.get('0062')[3])), 'deps come from generator DEPS');
+  assert.equal(byKey.get('0062')[3].join(','), gen.DEPS['0062'].replace(/-.*/, ''));
+  assert.ok(e.findIndex((x) => x[0] === '0061') < e.findIndex((x) => x[0] === '0062'), '0062 after 0061');
+  assert.ok(e.findIndex((x) => x[0] === '20261213150000') < e.findIndex((x) => x[0] === '0061'), 'tail after reconcile pair');
+  assert.equal(stage.deriveStageKey('0063'), '20261214090003', 'future tail numerics derive');
+});
+
+// ---- R10: re-grant detection catches the silent ALTER-DEFAULT-PRIVILEGES substitute ----
+t('re-grant scan: clean repo green, synthetic re-grant red', () => {
+  const findings = audit.regrantFindings();
+  assert.deepEqual(findings, [], 'current chain must be clean, got: ' + findings.join(' ; '));
+  const fake = { '0063_re_grant.sql': 'GRANT INSERT, UPDATE ON public.notifications TO authenticated;' };
+  const f2 = audit.regrantFindings(Object.keys(fake), (f) => fake[f]);
+  assert.equal(f2.length, 1, 'synthetic re-grant must be caught');
+  assert.match(f2[0], /notifications/, 'finding must name the table');
+  const f3 = audit.regrantFindings(['0062_least_privilege_direct_dml.sql'], () => 'GRANT SELECT ON public.notifications TO anon;');
+  assert.deepEqual(f3, [], '0062 itself and non-authenticated/anon grants are not re-grants');
 });
 
 const failed = results.filter(([ok]) => !ok).length;

@@ -156,6 +156,46 @@ const UNPROVEN = {
   '0054': 'FAIL-UNPROVEN: 6 bare CREATE INDEX not classifiable vs hosted (12/13 index captures empty, 15/20 lack the names, names exist only in staged batch copies). If applied out-of-band the batch aborts on duplicate index. Needs approval-gated live pg_indexes read (probe P5) before batch run.',
 };
 
+// ---- staged-batch single source of truth (W1.3) ----
+// Tail numeric migrations (>=0061) get deterministic CLI-visible ledger keys
+// 202612140900NN where NN = number-60, and one-line stage notes. stage-hosted-
+// batch.cjs DERIVES its tail entries from these instead of a hand-maintained
+// literal, so 0062 (and any future 0063+) can no longer silently drop out.
+function deriveStageKey(ver) {
+  const n = Number(ver);
+  if (!Number.isInteger(n) || n < 61 || n > 99) return null;
+  return '202612140900' + String(n - 60).padStart(2, '0');
+}
+const STAGE_NOTES = {
+  '0061': ['authoritative reconciliation of locked invitation delivery claims', 'One SECURITY DEFINER RPC + its EXECUTE grant; reads auth.users evidence, no data rewrite, rollback is one REVOKE.'],
+  '0062': ['least-privilege direct-DML revoke (additive hardening)', 'REVOKE-only; contact_messages guarded by to_regclass; final_answer_options deliberately untouched; rollback = documented GRANT block.'],
+};
+// Hand-appended narrative sections the approval package depends on. The
+// generator copies each VERBATIM from the committed manifest (structural
+// manual sections cannot live in a scripts/db sidecar this turn because
+// supabase/** is frozen; verbatim passthrough keeps git review trivial:
+// content in == content out, byte-for-byte). Missing section = hard throw.
+const PROTECTED_MANUAL = [
+  '## Local gate results (V14.1, 2026-12-14, real commands)',
+  '## Local gate results (V14.2, 2026-12-14, real commands)',
+  '## P02 exact live change list (28 steps; NOTHING executed)',
+  '## W1 hand-appended entries (2026-12-14, A03',
+];
+function extractProtected(text) {
+  const lines = text.split(/\r?\n/);
+  const blocks = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^## /.test(lines[i])) continue;
+    if (PROTECTED_MANUAL.some((p) => lines[i].startsWith(p))) {
+      let j = i + 1;
+      while (j < lines.length && !/^## /.test(lines[j])) j++;
+      blocks.push(lines.slice(i, j).join('\n'));
+      i = j - 1;
+    }
+  }
+  return blocks;
+}
+
 const MODES = {
   '0035_role_architecture_instructor_workspaces.sql': 'ledger repair via 20261213130000 (no DDL re-run)',
   'v16_push_devices.sql': 'legacy — superseded in batch by 20261213120000; never push by this name',
@@ -163,7 +203,7 @@ const MODES = {
   '20261213130000_reconcile_0035_role_architecture.sql': 'BATCH final numeric-pending step (ledger convergence); 0061/0062 stage after it (keys 20261214090001/2)',
   '20261213150000_hosted_only_parity_backfill.sql': 'BATCH after 20261213130000 (hosted no-op; faithful-restore recipe; see header for trigger approval item)',
   '0060_security_definer_contract_hardening.sql': 'BATCH after 0056-0059 (privileges only)',
-  '0061_invite_delivery_reconciliation.sql': 'BATCH after 20261213130000/150000 (staged key 20261214090001; invite-delivery reconcile RPC + authenticated EXECUTE; deps 0037,0057,0058)',
+  '0061_invite_delivery_reconciliation.sql': 'BATCH after 20261213130000/150000 (staged key 20261214090001; invite-delivery reconcile RPC + authenticated EXECUTE; deps 0037,0057,0058). A04 audit hardened in-place (0061 applied nowhere): F2 status<>pending->not_pending (mirrors 0057), F1 NULL-or-in-flight delivery_requested_at->reconcile_too_soon, F4 email match filtered is_sso_user=false ORDER BY created_at DESC,id LIMIT 1, F3 delivered only when delivery_requested_at<=invited_at; F5 lower(email) seq-scan documented as accepted inherited cost (no index on Supabase-managed auth.users)',
   '0062_least_privilege_direct_dml.sql': 'BATCH after 0061, last (staged key 20261214090002; additive least-privilege REVOKE only; contact_messages to_regclass-guarded; final_answer_options deliberately untouched)',
 };
 
@@ -298,6 +338,20 @@ function renderManifest(opts = {}) {
   L.push('3. Pooler credential setup (user) to unlock real `pg_dump`; or Dashboard PITR confirmation.');
   L.push('4. Invitation Edge Function + SMTP; push credential rotation review (separate waves).');
   L.push('');
+  // ---- protected hand-appended sections: verbatim passthrough or loud abort ----
+  let committedText = opts.committedText;
+  if (committedText === undefined) {
+    const committedPath = path.join(root, 'supabase', 'ROLLOUT_MANIFEST.md');
+    committedText = fs.existsSync(committedPath) ? fs.readFileSync(committedPath, 'utf8') : '';
+  }
+  const protectedBlocks = extractProtected(committedText);
+  const missing = PROTECTED_MANUAL.filter((p) => !protectedBlocks.some((b) => b.startsWith(p)));
+  if (missing.length) {
+    throw new Error('protected section missing (refusing to regenerate and silently drop approval-package narrative): '
+      + missing.join(' | ') + ' — restore them in supabase/ROLLOUT_MANIFEST.md or update PROTECTED_MANUAL deliberately.');
+  }
+  for (const b of protectedBlocks) { L.push(b); L.push(''); }
+  for (const b of protectedBlocks) if (!L.join('\n').includes(b)) throw new Error('protected block lost during render: ' + b.split('\n')[0]);
   return L.join('\n') + '\n';
 }
 
@@ -365,4 +419,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { analyze, deployPath, modeFor, collectRows, renderManifest, writeManifest, checkDrift, compareTexts, loudStatus, PENDING_NUMERIC_RE, DEPS, MODES, UNPROVEN };
+module.exports = { analyze, deployPath, modeFor, collectRows, renderManifest, writeManifest, checkDrift, compareTexts, loudStatus, PENDING_NUMERIC_RE, DEPS, MODES, UNPROVEN, deriveStageKey, STAGE_NOTES, PROTECTED_MANUAL, extractProtected };
