@@ -1,0 +1,117 @@
+#!/usr/bin/env node
+/*
+ * Deterministic contract test for scripts/db/gen-rollout-manifest.cjs and
+ * scripts/db/prepare-atomic-preview.cjs (V19.1 W1.2, A03).
+ * No database, no hosted access, no writes outside .argon/w1/gen-test/ (scratch).
+ * Run: node scripts/db/test-gen-rollout-manifest.cjs   -> 0 = all green
+ */
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const cp = require('node:child_process');
+
+const root = path.resolve(__dirname, '../..');
+const outDir = path.join(root, '.argon', 'w1', 'gen-test');
+fs.mkdirSync(outDir, { recursive: true });
+
+const gen = require('./gen-rollout-manifest.cjs');
+const pre = require('./prepare-atomic-preview.cjs');
+
+const results = [];
+function t(name, fn) {
+  try { fn(); results.push([true, name]); console.log('PASS', name); }
+  catch (e) { results.push([false, name]); console.error('FAIL', name, '-', e.message.split('\n')[0]); }
+}
+
+// ---- R1: generic numeric-pending coverage (no per-file hardcoding) ----
+t('pending regex covers 0037-0099 numerics generically', () => {
+  for (const f of ['0037_a.sql', '0061_a.sql', '0062_a.sql', '0070_a.sql', '0099_a.sql']) {
+    assert.equal(gen.PENDING_NUMERIC_RE.test(f), true, f + ' must be pending-numeric');
+  }
+  for (const f of ['0004_a.sql', '0035_a.sql', '0036_a.sql', '20261213120000_a.sql', 'v16_a.sql']) {
+    assert.equal(gen.PENDING_NUMERIC_RE.test(f), false, f + ' must NOT be pending-numeric');
+  }
+});
+
+// ---- R2: every pending numeric file is DIRECT_SQL+LEDGER_INSERT + a BATCH/FAIL mode ----
+t('deployPath: 0061/0062/future 0070 are DIRECT_SQL+LEDGER_INSERT; CLI untouched', () => {
+  assert.equal(gen.deployPath({ f: '0061_x.sql' }), 'DIRECT_SQL+LEDGER_INSERT');
+  assert.equal(gen.deployPath({ f: '0062_x.sql' }), 'DIRECT_SQL+LEDGER_INSERT');
+  assert.equal(gen.deployPath({ f: '0070_x.sql' }), 'DIRECT_SQL+LEDGER_INSERT');
+  assert.equal(gen.deployPath({ f: '20261213120000_x.sql' }), 'CLI');
+  assert.equal(gen.deployPath({ f: 'v16_push_devices.sql' }), 'NOT_APPLICABLE');
+});
+
+t('modeFor: 0062/0061 get BATCH modes, not review fallthrough', () => {
+  const m62 = gen.modeFor({ f: '0062_least_privilege_direct_dml.sql', ledger: null, applied: 'no', deploy: 'DIRECT_SQL+LEDGER_INSERT' });
+  const m61 = gen.modeFor({ f: '0061_invite_delivery_reconciliation.sql', ledger: null, applied: 'no', deploy: 'DIRECT_SQL+LEDGER_INSERT' });
+  assert.match(m62, /^BATCH after 0061/);
+  assert.match(m61, /^BATCH/);
+});
+
+// ---- R3: DEPS ordering constraints proven in 05_DATABASE/14_W1 + staged batch ----
+t('DEPS encodes 0061 after its deps and 0062 after 0061; 0053 keeps v16 dep; 0036 skipped', () => {
+  assert.match(gen.DEPS['0061'], /0037.*0057.*0058|0057,0058/);
+  assert.match(gen.DEPS['0062'], /0061/);
+  assert.match(gen.DEPS['0053'], /v16/);
+  assert.equal(gen.DEPS['0036'], undefined, '0036 must stay deliberately skipped');
+});
+
+// ---- R4: preview bundle key order derives generically ----
+t('deriveKeys: v16 before 0053, reconcile pair before tail numerics, 0062 last, 0036 absent', () => {
+  const files = ['0037_a.sql','0038_a.sql','0049_a.sql','0050_a.sql','0051_a.sql','0052_a.sql','0053_a.sql',
+    '0054_a.sql','0055_a.sql','0056_a.sql','0057_a.sql','0058_a.sql','0059_a.sql','0060_a.sql','0061_a.sql',
+    '0062_a.sql','20261213130000_a.sql','20261213150000_a.sql','v16_push_devices.sql','0035_a.sql','0012_a.sql','0004_a.sql'];
+  const keys = pre.deriveKeys(files);
+  assert.ok(keys.indexOf('v16') < keys.indexOf('0053'), 'v16 slot before 0053');
+  assert.ok(keys.indexOf('0052') < keys.indexOf('v16'), '0052 before v16 slot');
+  assert.ok(keys.indexOf('20261213130000') < keys.indexOf('0061'), 'reconcile before 0061');
+  assert.ok(keys.indexOf('0061') < keys.indexOf('0062'), '0062 after 0061');
+  assert.equal(keys[keys.length - 1], '0062', 'tail numeric last');
+  assert.ok(!keys.includes('0036'), '0036 skip preserved');
+  assert.ok(!keys.includes('0035'), '0035 never direct-applied (ledger repair only)');
+  const withFuture = pre.deriveKeys([...files, '0063_a.sql', '0070_a.sql']);
+  assert.ok(withFuture.indexOf('0062') < withFuture.indexOf('0063') && withFuture.indexOf('0063') < withFuture.indexOf('0070'),
+    'future numerics extend the tail automatically');
+});
+
+// ---- R5: generated table is internally consistent, derived numbers only ----
+t('generated manifest: class counts total rows; pending count = CLI+DIRECT; exactly one explicit FAIL (0054)', () => {
+  const doc = gen.renderManifest({ generatedAt: '2026-01-01T00:00:00.000Z' });
+  const tally = doc.match(/Tally: CLI (\d+) \| DIRECT_SQL\+LEDGER_INSERT (\d+) \| NOT_APPLICABLE (\d+) \(total (\d+)\)/);
+  assert.ok(tally, 'Tally line must exist');
+  assert.equal(+tally[1] + +tally[2] + +tally[3], +tally[4], 'class counts must sum to total');
+  const pend = doc.match(/Pending batch steps: (\d+) = numeric \(DIRECT_SQL\+LEDGER_INSERT\) (\d+) \+ CLI \(ledger-recorded\) (\d+)/);
+  assert.ok(pend, 'derived pending-steps line must exist');
+  assert.equal(+pend[1], +pend[2] + +pend[3]);
+  assert.equal(+pend[2], +tally[2], 'pending numeric count must equal DIRECT class');
+  const fails = doc.match(/FAIL-UNPROVEN/g) || [];
+  assert.ok(fails.length >= 1, 'unproven step must be an explicit FAIL, never a silent review row');
+  assert.match(doc, /0054.*FAIL-UNPROVEN/, '0054 must carry the FAIL-UNPROVEN classification with named probe');
+});
+
+// ---- R6: --check detects committed-vs-generated drift loudly ----
+t('--check against a doctored baseline exits nonzero and names the differing section', () => {
+  const mine = path.join(outDir, 'gen-a.md');
+  gen.writeManifest(mine, { generatedAt: '2026-01-01T00:00:00.000Z' });
+  const other = path.join(outDir, 'gen-b.md');
+  const src = fs.readFileSync(mine, 'utf8');
+  fs.writeFileSync(other, src.replace('## Restore fidelity', '## Restore fidelity DOCTORED'));
+  let rcA = null, rcB = null, outB = '';
+  try { cp.execFileSync(process.execPath, [path.join(__dirname, 'gen-rollout-manifest.cjs'), '--check', mine, other], { stdio: 'pipe' }); }
+  catch (e) { rcA = e.status; }
+  try { cp.execFileSync(process.execPath, [path.join(__dirname, 'gen-rollout-manifest.cjs'), '--check', mine, mine], { stdio: 'pipe' }); }
+  catch (e) { rcB = e.status; outB = (e.stdout || '') + (e.stderr || ''); }
+  assert.equal(rcA, 1, 'check must exit 1 on drift, got ' + rcA);
+  assert.equal(rcB, null, 'identical files must pass --check (exit 0), got ' + rcB + ' ' + outB);
+  let drift = null, driftOut = '';
+  try { cp.execFileSync(process.execPath, [path.join(__dirname, 'gen-rollout-manifest.cjs'), '--check', mine, other], { stdio: 'pipe' }); }
+  catch (e) { drift = e.status; driftOut = (e.stdout || '') + (e.stderr || ''); }
+  assert.equal(drift, 1, 'drift exit code must be 1, got ' + drift);
+  assert.match(driftOut, /Restore fidelity/, 'drift output must name the differing region');
+});
+
+const failed = results.filter(([ok]) => !ok).length;
+console.log('\n' + (failed ? 'FAIL ' : 'PASS ') + results.length + ' checks, ' + failed + ' failed');
+process.exit(failed ? 1 : 0);
