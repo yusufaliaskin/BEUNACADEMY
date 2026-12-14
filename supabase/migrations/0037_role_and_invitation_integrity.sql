@@ -110,6 +110,7 @@ AS $$
   );
 $$;
 
+DROP POLICY IF EXISTS courses_assigned_instructor_update ON public.courses;
 CREATE POLICY courses_assigned_instructor_update ON public.courses
   FOR UPDATE TO authenticated
   USING (public.is_course_instructor(id, auth.uid()))
@@ -153,6 +154,10 @@ BEGIN
     )
   LOOP
     EXECUTE format(
+      'DROP POLICY IF EXISTS active_account_required ON public.%I',
+      v_table
+    );
+    EXECUTE format(
       'CREATE POLICY active_account_required ON public.%I AS RESTRICTIVE FOR ALL TO authenticated USING ((SELECT public.has_active_account())) WITH CHECK ((SELECT public.has_active_account()))',
       v_table
     );
@@ -160,6 +165,7 @@ BEGIN
 END;
 $$;
 
+DROP POLICY IF EXISTS active_account_profile_update ON public.profiles;
 CREATE POLICY active_account_profile_update ON public.profiles AS RESTRICTIVE
   FOR UPDATE TO authenticated
   USING ((SELECT public.has_active_account()))
@@ -167,7 +173,7 @@ CREATE POLICY active_account_profile_update ON public.profiles AS RESTRICTIVE
 
 -- A suspended principal may still have a signed access token. Apply the
 -- same live authority check to writes issued through older definer RPCs.
-CREATE FUNCTION public.guard_active_account_write()
+CREATE OR REPLACE FUNCTION public.guard_active_account_write()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog
@@ -193,6 +199,10 @@ BEGIN
   LOOP
     IF to_regclass('public.' || v_table) IS NOT NULL THEN
       EXECUTE format(
+        'DROP TRIGGER IF EXISTS trg_active_account_write ON public.%I',
+        v_table
+      );
+      EXECUTE format(
         'CREATE TRIGGER trg_active_account_write BEFORE INSERT OR UPDATE OR DELETE ON public.%I FOR EACH STATEMENT EXECUTE FUNCTION public.guard_active_account_write()',
         v_table
       );
@@ -202,19 +212,19 @@ END;
 $$;
 
 ALTER TABLE public.instructor_invitations
-  ADD COLUMN auth_user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
-  ADD COLUMN delivery_id uuid,
-  ADD COLUMN delivery_requested_at timestamptz,
-  ADD COLUMN last_sent_at timestamptz,
-  ADD COLUMN delivery_attempts integer NOT NULL DEFAULT 0 CHECK (delivery_attempts >= 0);
+  ADD COLUMN IF NOT EXISTS auth_user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS delivery_id uuid,
+  ADD COLUMN IF NOT EXISTS delivery_requested_at timestamptz,
+  ADD COLUMN IF NOT EXISTS last_sent_at timestamptz,
+  ADD COLUMN IF NOT EXISTS delivery_attempts integer NOT NULL DEFAULT 0 CHECK (delivery_attempts >= 0);
 
-CREATE UNIQUE INDEX ux_instructor_invitations_pending_auth_user
+CREATE UNIQUE INDEX IF NOT EXISTS ux_instructor_invitations_pending_auth_user
   ON public.instructor_invitations (auth_user_id)
   WHERE status = 'pending' AND auth_user_id IS NOT NULL;
 
 REVOKE INSERT, UPDATE, DELETE ON public.instructor_invitations FROM PUBLIC, anon, authenticated;
 
-CREATE FUNCTION public.admin_create_instructor_invitation(
+CREATE OR REPLACE FUNCTION public.admin_create_instructor_invitation(
   p_email text, p_first_name text, p_last_name text,
   p_title text DEFAULT NULL, p_expertise text DEFAULT NULL, p_bio text DEFAULT NULL
 )
@@ -261,7 +271,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.admin_cancel_instructor_invitation(p_invitation_id uuid)
+CREATE OR REPLACE FUNCTION public.admin_cancel_instructor_invitation(p_invitation_id uuid)
 RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog
@@ -282,7 +292,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.admin_begin_instructor_invitation_delivery(p_invitation_id uuid)
+CREATE OR REPLACE FUNCTION public.admin_begin_instructor_invitation_delivery(p_invitation_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog
@@ -323,7 +333,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.finish_instructor_invitation_delivery(
+CREATE OR REPLACE FUNCTION public.finish_instructor_invitation_delivery(
   p_invitation_id uuid, p_delivery_id uuid, p_auth_user_id uuid, p_actor_id uuid
 )
 RETURNS boolean
@@ -347,7 +357,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.accept_instructor_invitation()
+CREATE OR REPLACE FUNCTION public.accept_instructor_invitation()
 RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog

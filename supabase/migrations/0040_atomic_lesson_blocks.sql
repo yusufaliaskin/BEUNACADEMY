@@ -2,7 +2,7 @@ BEGIN;
 
 -- Older direct material mutations share the lesson block revision with the editor.
 -- The definer RPC increments the revision once for its entire transaction.
-CREATE FUNCTION public.bump_direct_lesson_blocks_version()
+CREATE OR REPLACE FUNCTION public.bump_direct_lesson_blocks_version()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog
@@ -14,6 +14,7 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS trg_direct_lesson_blocks_version ON public.lesson_blocks;
 CREATE TRIGGER trg_direct_lesson_blocks_version
   AFTER INSERT OR UPDATE OR DELETE ON public.lesson_blocks
   FOR EACH ROW WHEN (current_user = 'authenticated')
@@ -21,7 +22,7 @@ CREATE TRIGGER trg_direct_lesson_blocks_version
 
 REVOKE ALL ON FUNCTION public.bump_direct_lesson_blocks_version() FROM PUBLIC, anon, authenticated;
 
-CREATE FUNCTION public.api_save_lesson_blocks(
+CREATE OR REPLACE FUNCTION public.api_save_lesson_blocks(
   p_lesson_id text,
   p_blocks jsonb,
   p_expected_version integer DEFAULT NULL,
@@ -121,7 +122,7 @@ GRANT EXECUTE ON FUNCTION public.api_save_lesson_blocks(text, jsonb, integer, te
 
 -- Legacy material operations still write a single block via RLS. Invalidate any
 -- older full-editor baseline when those changes commit, within the same transaction.
-CREATE FUNCTION public.bump_lesson_blocks_version()
+CREATE OR REPLACE FUNCTION public.bump_lesson_blocks_version()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog
@@ -135,6 +136,7 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS trg_lesson_blocks_version ON public.lesson_blocks;
 CREATE TRIGGER trg_lesson_blocks_version
 AFTER INSERT OR UPDATE OR DELETE ON public.lesson_blocks
 FOR EACH ROW EXECUTE FUNCTION public.bump_lesson_blocks_version();

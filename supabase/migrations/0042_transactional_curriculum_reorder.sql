@@ -3,7 +3,7 @@ BEGIN;
 -- Reordering is a draft-only, all-or-nothing operation. The parent course row
 -- serializes every curriculum write and the temporary range avoids collisions
 -- with UNIQUE(parent_id, position) while arbitrary permutations are applied.
-CREATE FUNCTION public.api_reorder_course_modules(p_course_id text, p_module_ids jsonb)
+CREATE OR REPLACE FUNCTION public.api_reorder_course_modules(p_course_id text, p_module_ids jsonb)
 RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog
@@ -53,7 +53,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.api_reorder_module_lessons(p_module_id text, p_lesson_ids jsonb)
+CREATE OR REPLACE FUNCTION public.api_reorder_module_lessons(p_module_id text, p_lesson_ids jsonb)
 RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog

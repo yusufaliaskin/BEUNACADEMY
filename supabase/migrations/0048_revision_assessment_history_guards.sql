@@ -38,14 +38,19 @@ BEGIN
   RETURN OLD;
 END $$;
 
+DROP TRIGGER IF EXISTS trg_revision_quiz_references ON public.quizzes;
 CREATE TRIGGER trg_revision_quiz_references BEFORE DELETE ON public.quizzes
   FOR EACH ROW EXECUTE FUNCTION public.guard_revision_learner_references();
+DROP TRIGGER IF EXISTS trg_revision_question_references ON public.questions;
 CREATE TRIGGER trg_revision_question_references BEFORE DELETE ON public.questions
   FOR EACH ROW EXECUTE FUNCTION public.guard_revision_learner_references();
+DROP TRIGGER IF EXISTS trg_revision_final_references ON public.course_finals;
 CREATE TRIGGER trg_revision_final_references BEFORE DELETE ON public.course_finals
   FOR EACH ROW EXECUTE FUNCTION public.guard_revision_learner_references();
+DROP TRIGGER IF EXISTS trg_revision_final_question_references ON public.final_questions;
 CREATE TRIGGER trg_revision_final_question_references BEFORE DELETE ON public.final_questions
   FOR EACH ROW EXECUTE FUNCTION public.guard_revision_learner_references();
+DROP TRIGGER IF EXISTS trg_revision_project_references ON public.mini_projects;
 CREATE TRIGGER trg_revision_project_references BEFORE DELETE ON public.mini_projects
   FOR EACH ROW EXECUTE FUNCTION public.guard_revision_learner_references();
 

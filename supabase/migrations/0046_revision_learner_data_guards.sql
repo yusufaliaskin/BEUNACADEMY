@@ -75,7 +75,7 @@ END $$;
 -- Preserve rows linked by foreign key when revision publication removes content.
 -- Curriculum children are intentionally removed by the publisher; their own
 -- dependent rows are checked on asset deletion. All other references are data.
-CREATE FUNCTION public.guard_revision_learner_references()
+CREATE OR REPLACE FUNCTION public.guard_revision_learner_references()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE v_fk record; v_exists boolean;
 BEGIN
@@ -104,8 +104,10 @@ BEGIN
   RETURN OLD;
 END $$;
 REVOKE ALL ON FUNCTION public.guard_revision_learner_references() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_revision_lesson_references ON public.lessons;
 CREATE TRIGGER trg_revision_lesson_references BEFORE DELETE ON public.lessons
   FOR EACH ROW EXECUTE FUNCTION public.guard_revision_learner_references();
+DROP TRIGGER IF EXISTS trg_revision_asset_references ON public.lesson_assets;
 CREATE TRIGGER trg_revision_asset_references BEFORE DELETE ON public.lesson_assets
   FOR EACH ROW EXECUTE FUNCTION public.guard_revision_learner_references();
 

@@ -123,7 +123,7 @@ END $$;
 -- ---------------------------------------------------------------------------
 -- 4. Canonical quiz/final content fingerprints (attempt version bumping)
 -- ---------------------------------------------------------------------------
-CREATE FUNCTION public.course_revision_live_quiz_content(p_quiz_id text)
+CREATE OR REPLACE FUNCTION public.course_revision_live_quiz_content(p_quiz_id text)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
   SELECT jsonb_build_object(
     'questions', coalesce((SELECT jsonb_agg(jsonb_build_object(
@@ -137,7 +137,7 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog 
       WHERE q.quiz_id=p_quiz_id),'[]'::jsonb))
 $$;
 
-CREATE FUNCTION public.course_revision_snapshot_quiz_content(p_snap jsonb, p_quiz_id text)
+CREATE OR REPLACE FUNCTION public.course_revision_snapshot_quiz_content(p_snap jsonb, p_quiz_id text)
 RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
   SELECT jsonb_build_object(
     'questions', coalesce((SELECT jsonb_agg(jsonb_build_object(
@@ -152,7 +152,7 @@ RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
                                   WHERE q->>'quiz_id'=p_quiz_id)),'[]'::jsonb))
 $$;
 
-CREATE FUNCTION public.course_revision_live_final_content(p_final_id text)
+CREATE OR REPLACE FUNCTION public.course_revision_live_final_content(p_final_id text)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
   SELECT jsonb_build_object(
     'questions', coalesce((SELECT jsonb_agg(jsonb_build_object(
@@ -166,7 +166,7 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog 
       WHERE q.final_id=p_final_id),'[]'::jsonb))
 $$;
 
-CREATE FUNCTION public.course_revision_snapshot_final_content(p_snap jsonb, p_final_id text)
+CREATE OR REPLACE FUNCTION public.course_revision_snapshot_final_content(p_snap jsonb, p_final_id text)
 RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
   SELECT jsonb_build_object(
     'questions', coalesce((SELECT jsonb_agg(jsonb_build_object(

@@ -1,7 +1,7 @@
 BEGIN;
 
 -- Both names occur in existing blocks. A private object must have one identity.
-CREATE FUNCTION app_private.course_media_uri(p_payload jsonb)
+CREATE OR REPLACE FUNCTION app_private.course_media_uri(p_payload jsonb)
 RETURNS text LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $$
 DECLARE v_url text := nullif(p_payload->>'url',''); v_uri text := nullif(p_payload->>'uri','');
 BEGIN
@@ -58,7 +58,7 @@ RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalo
       OR b->'payload_json'->>'uri'='storage://course-media/' || p_path));
 $$;
 
-CREATE INDEX idx_lesson_blocks_course_media_uri ON public.lesson_blocks ((payload_json->>'uri'))
+CREATE INDEX IF NOT EXISTS idx_lesson_blocks_course_media_uri ON public.lesson_blocks ((payload_json->>'uri'))
   WHERE (payload_json->>'uri') LIKE 'storage://course-media/%';
 
 CREATE OR REPLACE FUNCTION public.guard_course_media_reference()
@@ -81,14 +81,14 @@ END $$;
 REVOKE ALL ON FUNCTION app_private.course_media_uri(jsonb) FROM PUBLIC, anon, authenticated;
 
 -- Foreign keys serialize snapshot attachment against concurrent object deletion.
-CREATE TABLE app_private.revision_media_refs (
+CREATE TABLE IF NOT EXISTS app_private.revision_media_refs (
   revision_id uuid NOT NULL REFERENCES public.course_revisions(id) ON DELETE CASCADE,
   object_id uuid NOT NULL REFERENCES storage.objects(id) ON DELETE RESTRICT,
   PRIMARY KEY (revision_id,object_id)
 );
-CREATE INDEX idx_revision_media_refs_object ON app_private.revision_media_refs(object_id);
+CREATE INDEX IF NOT EXISTS idx_revision_media_refs_object ON app_private.revision_media_refs(object_id);
 REVOKE ALL ON app_private.revision_media_refs FROM PUBLIC, anon, authenticated;
-CREATE FUNCTION app_private.sync_revision_media_refs()
+CREATE OR REPLACE FUNCTION app_private.sync_revision_media_refs()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE b jsonb; v_url text; v_path text; v_object uuid;
 BEGIN
@@ -116,13 +116,14 @@ BEGIN
   RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION app_private.sync_revision_media_refs() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_sync_revision_media_refs ON public.course_revisions;
 CREATE TRIGGER trg_sync_revision_media_refs AFTER UPDATE OF snapshot_json,status ON public.course_revisions
   FOR EACH ROW EXECUTE FUNCTION app_private.sync_revision_media_refs();
 
 -- Captured legacy snapshots can already contain inconsistent aliases. Preserve
 -- any extant objects on insert without making draft creation rewrite history;
 -- subsequent edits pass the strict validator above.
-CREATE FUNCTION app_private.capture_revision_media_refs()
+CREATE OR REPLACE FUNCTION app_private.capture_revision_media_refs()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 BEGIN
   IF NEW.status='draft' THEN
@@ -138,6 +139,7 @@ BEGIN
   RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION app_private.capture_revision_media_refs() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_capture_revision_media_refs ON public.course_revisions;
 CREATE TRIGGER trg_capture_revision_media_refs AFTER INSERT ON public.course_revisions
   FOR EACH ROW EXECUTE FUNCTION app_private.capture_revision_media_refs();
 COMMIT;

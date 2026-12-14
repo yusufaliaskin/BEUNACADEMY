@@ -23,13 +23,23 @@
 
 begin;
 
-alter table public.support_requests add column request_key text;
+alter table public.support_requests add column if not exists request_key text;
 
-alter table public.support_requests
-  add constraint support_requests_request_key_check
-  check (request_key is null or char_length(request_key) between 8 and 128);
+-- V19-84: ADD CONSTRAINT has no IF NOT EXISTS form; catalog-guarded so a retry
+-- of this step re-runs clean (first apply behaves identically).
+do $$ begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.support_requests'::regclass
+      and conname = 'support_requests_request_key_check'
+  ) then
+    alter table public.support_requests
+      add constraint support_requests_request_key_check
+      check (request_key is null or char_length(request_key) between 8 and 128);
+  end if;
+end $$;
 
-create unique index ux_support_requests_user_request_key
+create unique index if not exists ux_support_requests_user_request_key
   on public.support_requests (user_id, request_key)
   where request_key is not null;
 

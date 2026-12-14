@@ -2,7 +2,7 @@
 BEGIN;
 
 ALTER TABLE public.courses
-  ADD COLUMN review_revision integer NOT NULL DEFAULT 0 CHECK (review_revision >= 0);
+  ADD COLUMN IF NOT EXISTS review_revision integer NOT NULL DEFAULT 0 CHECK (review_revision >= 0);
 
 -- Reuse the shared revision ledger. Keep historical published rows accessible, including
 -- courses imported before there were publication receipts.
@@ -62,7 +62,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.guard_course_history()
+CREATE OR REPLACE FUNCTION public.guard_course_history()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog
@@ -78,12 +78,13 @@ BEGIN
   RETURN OLD;
 END;
 $$;
+DROP TRIGGER IF EXISTS trg_course_history ON public.courses;
 CREATE TRIGGER trg_course_history
   BEFORE DELETE ON public.courses FOR EACH ROW EXECUTE FUNCTION public.guard_course_history();
 
 -- All editions acquire the canonical course lock before their row is changed.
 -- NOWAIT avoids waiting behind publish or an edit that already holds a child row lock.
-CREATE FUNCTION public.guard_curriculum_edit()
+CREATE OR REPLACE FUNCTION public.guard_curriculum_edit()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog
@@ -141,30 +142,41 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS trg_curriculum_edit ON public.course_modules;
 CREATE TRIGGER trg_curriculum_edit BEFORE INSERT OR UPDATE OR DELETE ON public.course_modules
   FOR EACH ROW EXECUTE FUNCTION public.guard_curriculum_edit('course_id');
+DROP TRIGGER IF EXISTS trg_curriculum_edit ON public.lessons;
 CREATE TRIGGER trg_curriculum_edit BEFORE INSERT OR UPDATE OR DELETE ON public.lessons
   FOR EACH ROW EXECUTE FUNCTION public.guard_curriculum_edit('module_id');
+DROP TRIGGER IF EXISTS trg_curriculum_edit ON public.lesson_blocks;
 CREATE TRIGGER trg_curriculum_edit BEFORE INSERT OR UPDATE OR DELETE ON public.lesson_blocks
   FOR EACH ROW EXECUTE FUNCTION public.guard_curriculum_edit('lesson_id');
+DROP TRIGGER IF EXISTS trg_curriculum_edit ON public.lesson_assets;
 CREATE TRIGGER trg_curriculum_edit BEFORE INSERT OR UPDATE OR DELETE ON public.lesson_assets
   FOR EACH ROW EXECUTE FUNCTION public.guard_curriculum_edit('lesson_id');
+DROP TRIGGER IF EXISTS trg_curriculum_edit ON public.quizzes;
 CREATE TRIGGER trg_curriculum_edit BEFORE INSERT OR UPDATE OR DELETE ON public.quizzes
   FOR EACH ROW EXECUTE FUNCTION public.guard_curriculum_edit('course_id');
+DROP TRIGGER IF EXISTS trg_curriculum_edit ON public.questions;
 CREATE TRIGGER trg_curriculum_edit BEFORE INSERT OR UPDATE OR DELETE ON public.questions
   FOR EACH ROW EXECUTE FUNCTION public.guard_curriculum_edit('quiz_id');
+DROP TRIGGER IF EXISTS trg_curriculum_edit ON public.answer_options;
 CREATE TRIGGER trg_curriculum_edit BEFORE INSERT OR UPDATE OR DELETE ON public.answer_options
   FOR EACH ROW EXECUTE FUNCTION public.guard_curriculum_edit('question_id');
+DROP TRIGGER IF EXISTS trg_curriculum_edit ON public.course_finals;
 CREATE TRIGGER trg_curriculum_edit BEFORE INSERT OR UPDATE OR DELETE ON public.course_finals
   FOR EACH ROW EXECUTE FUNCTION public.guard_curriculum_edit('course_id');
+DROP TRIGGER IF EXISTS trg_curriculum_edit ON public.final_questions;
 CREATE TRIGGER trg_curriculum_edit BEFORE INSERT OR UPDATE OR DELETE ON public.final_questions
   FOR EACH ROW EXECUTE FUNCTION public.guard_curriculum_edit('final_id');
+DROP TRIGGER IF EXISTS trg_curriculum_edit ON public.final_answer_options;
 CREATE TRIGGER trg_curriculum_edit BEFORE INSERT OR UPDATE OR DELETE ON public.final_answer_options
   FOR EACH ROW EXECUTE FUNCTION public.guard_curriculum_edit('question_id', 'final_questions');
+DROP TRIGGER IF EXISTS trg_curriculum_edit ON public.mini_projects;
 CREATE TRIGGER trg_curriculum_edit BEFORE INSERT OR UPDATE OR DELETE ON public.mini_projects
   FOR EACH ROW EXECUTE FUNCTION public.guard_curriculum_edit('course_id');
 
-CREATE FUNCTION public.capture_course_review_snapshot(p_course_id text)
+CREATE OR REPLACE FUNCTION public.capture_course_review_snapshot(p_course_id text)
 RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog
@@ -234,7 +246,7 @@ END;
 $$;
 
 -- Preserve the preexisting shared web publishing validation.
-CREATE FUNCTION public.validate_course_review_publication(p_course_id text)
+CREATE OR REPLACE FUNCTION public.validate_course_review_publication(p_course_id text)
 RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog
@@ -277,7 +289,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.admin_review_course(
+CREATE OR REPLACE FUNCTION public.admin_review_course(
   p_course_id text, p_decision text, p_note text, p_expected_revision integer
 )
 RETURNS boolean

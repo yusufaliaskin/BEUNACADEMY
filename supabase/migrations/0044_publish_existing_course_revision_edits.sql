@@ -99,7 +99,7 @@ BEGIN
   RETURN NEW;
 END $$;
 
-CREATE FUNCTION public.course_revision_array_without(p_items jsonb,p_column text,p_nested text DEFAULT NULL)
+CREATE OR REPLACE FUNCTION public.course_revision_array_without(p_items jsonb,p_column text,p_nested text DEFAULT NULL)
 RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
   SELECT coalesce(jsonb_agg(
     CASE WHEN p_nested IS NULL THEN item-p_column
@@ -108,7 +108,7 @@ RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
   FROM jsonb_array_elements(p_items) AS x(item)
 $$;
 
-CREATE FUNCTION public.api_publish_course_revision(
+CREATE OR REPLACE FUNCTION public.api_publish_course_revision(
   p_course_id text,p_revision integer,p_expected_updated_at timestamptz)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE

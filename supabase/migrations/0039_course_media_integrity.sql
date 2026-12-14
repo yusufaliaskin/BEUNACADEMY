@@ -1,11 +1,11 @@
 -- Scope private course media to its lesson, enrollment, and published reference.
 BEGIN;
 
-CREATE INDEX idx_lesson_blocks_course_media_url
+CREATE INDEX IF NOT EXISTS idx_lesson_blocks_course_media_url
   ON public.lesson_blocks ((payload_json ->> 'url'))
   WHERE (payload_json ->> 'url') LIKE 'storage://course-media/%';
 
-CREATE FUNCTION app_private.course_media_is_linked(p_path text)
+CREATE OR REPLACE FUNCTION app_private.course_media_is_linked(p_path text)
 RETURNS boolean
 LANGUAGE sql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog
@@ -17,7 +17,7 @@ AS $$
   );
 $$;
 
-CREATE FUNCTION public.can_access_course_media(p_path text, p_write boolean)
+CREATE OR REPLACE FUNCTION public.can_access_course_media(p_path text, p_write boolean)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog
@@ -40,7 +40,7 @@ AS $$
     );
 $$;
 
-CREATE FUNCTION public.can_remove_course_media(p_path text)
+CREATE OR REPLACE FUNCTION public.can_remove_course_media(p_path text)
 RETURNS boolean
 LANGUAGE sql SECURITY DEFINER
 SET search_path = pg_catalog
@@ -66,7 +66,7 @@ CREATE POLICY course_media_delete ON storage.objects FOR DELETE TO authenticated
     AND public.can_remove_course_media(name)
   );
 
-CREATE FUNCTION public.guard_linked_course_media()
+CREATE OR REPLACE FUNCTION public.guard_linked_course_media()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog
@@ -79,10 +79,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+DROP TRIGGER IF EXISTS trg_linked_course_media ON storage.objects;
 CREATE TRIGGER trg_linked_course_media BEFORE UPDATE OR DELETE ON storage.objects
   FOR EACH ROW EXECUTE FUNCTION public.guard_linked_course_media();
 
-CREATE FUNCTION public.guard_course_media_reference()
+CREATE OR REPLACE FUNCTION public.guard_course_media_reference()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog
@@ -110,12 +111,15 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+DROP TRIGGER IF EXISTS trg_course_media_reference ON public.lesson_blocks;
 CREATE TRIGGER trg_course_media_reference BEFORE INSERT OR UPDATE OF payload_json ON public.lesson_blocks
   FOR EACH ROW EXECUTE FUNCTION public.guard_course_media_reference();
 
 -- Restrictive coverage applies even if a hosted instance has older permissive Storage policies.
+DROP POLICY IF EXISTS course_media_no_client_overwrite ON storage.objects;
 CREATE POLICY course_media_no_client_overwrite ON storage.objects AS RESTRICTIVE FOR UPDATE TO authenticated
   USING (bucket_id <> 'course-media') WITH CHECK (bucket_id <> 'course-media');
+DROP POLICY IF EXISTS private_storage_active_account ON storage.objects;
 CREATE POLICY private_storage_active_account ON storage.objects AS RESTRICTIVE FOR ALL TO authenticated
   USING (bucket_id NOT IN ('course-media','lesson-media','user-avatars','project-submissions')
          OR (SELECT public.has_active_account()))
