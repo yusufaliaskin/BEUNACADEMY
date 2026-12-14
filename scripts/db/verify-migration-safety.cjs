@@ -69,6 +69,53 @@ const body = sql.replace(/^(?:(?:\/\*[\s\S]*?\*\/|--[^\n]*)\s*)*/, '').trim();
 // A file that is neither wrapped nor fully guarded remains FAIL (non-atomic
 // AND retry-unsafe = the wedge class V19-64 removed).
 const wrapped = begin === 1 && commit === 1 && /^\s*begin\s*;/i.test(body) && /commit\s*;\s*$/i.test(strippedExec.trimEnd());
+// V19-88 (W1.8d): a wrapper protects ATOMICITY, not re-run-safety — a retry after
+// a partial commit re-executes a wrapped file's body too, so bare CREATE TRIGGER /
+// unpaired CREATE POLICY / unguarded ADD CONSTRAINT / bare CREATE VIEW / bare
+// table-index-column DDL hard-error there exactly as they do unwrapped (26 of the
+// 39 objects in V19-84's census sat in classes this linter could not see). These
+// PRECISE guards run on BOTH branches. Text-scoped heuristics (name-keyed
+// pairing, file-level catalog-guard presence) — advisory linter, not a catalog
+// model. The coarse :77/:82 rules stay unwrapped-only: CREATE OR REPLACE FUNCTION
+// with an identical signature IS re-runnable, which is the V19-84 accepted form.
+function preciseReRunIssues(lower) {
+  const out = [];
+  // V19-88b (W1.8d sweep evidence): pairing is NAME-KEYED FILE-WIDE, the same
+  // semantics as the trigger rule below — two window-only misses proved this
+  // linter variant wrong on files the twice-apply rehearsal passed twice:
+  //  - 0039 groups four `drop policy if exists` lines BEFORE multi-line policy
+  //    bodies, so a later create sits >320 chars from its own drop;
+  //  - 20261213150000 `create table public.course_likes` sits inside
+  //    `if to_regclass('public.course_likes') is null then` (DO block), and its
+  //    three policy texts are single-quoted literals EXECUTED only when a
+  //    `pg_policies … policyname = r.name` loop finds them absent.
+  // File-wide name pairing assumes the guard precedes the create (advisory
+  // text-scope rule, not a catalog model — rehearsal remains the authority).
+  const regGuarded = new Set([...lower.matchAll(/to_regclass\(\s*'(?:public|app_private)\.([a-z_0-9]+)'\s*\)\s+is\s+null/g)].map((m) => m[1]));
+  const bareTbl = [...lower.matchAll(/create\s+table\s+(?!if\s+not\s+exists\s+)(?:(?:public|app_private)\.)?([a-z_0-9]+)/g)].map((m) => m[1]).filter((n) => !regGuarded.has(n));
+  if (bareTbl.length) out.push('bare CREATE TABLE: ' + bareTbl.join(', '));
+  if (/create\s+(?:unique\s+)?index\s+(?!if\s+not\s+exists|concurrently)/.test(lower)) out.push('bare CREATE INDEX');
+  if (/alter\s+table[^;]*add\s+column\s+(?!if\s+not\s+exists)/.test(lower)) out.push('bare ADD COLUMN');
+  if (lower.split(';').some((s) => /insert\s+into/.test(s) && !/on\s+conflict/.test(s))) out.push('INSERT without ON CONFLICT');
+  const tn = [...lower.matchAll(/create\s+trigger\s+([a-z_0-9]+)/g)].map((m) => m[1]);
+  const td = new Set([...lower.matchAll(/drop\s+trigger\s+if\s+exists\s+([a-z_0-9]+)/g)].map((m) => m[1]));
+  const unpairedT = [...new Set(tn.filter((n) => !td.has(n)))];
+  if (unpairedT.length) out.push('unpaired CREATE TRIGGER: ' + unpairedT.join(', '));
+  const droppedPol = new Set([...lower.matchAll(/drop\s+policy\s+if\s+exists\s+([a-z_0-9]+)/g)].map((m) => m[1]));
+  const loopGuard = /pg_policies[\s\S]{0,600}policyname\s*=\s*r\.name/.test(lower);
+  for (const m of lower.matchAll(/create\s+(?:or\s+replace\s+)?policy\s+([a-z_0-9]+)/g)) {
+    const n = m[1];
+    if (droppedPol.has(n)) continue; // file-wide unconditional pre-drop (V19-88b)
+    if (loopGuard && lower[m.index - 1] === "'") continue; // dynamic EXECUTE under pg_policies loop guard
+    const window = lower.slice(Math.max(0, m.index - 320), m.index);
+    if (!new RegExp(`pg_policies[\\s\\S]{0,240}${n}\\b`).test(window) &&
+        !new RegExp(`policyname\\s*=\\s*'${n}'`).test(window)) { out.push('unpaired CREATE POLICY: ' + n); break; }
+  }
+  if (/add\s+constraint/.test(lower) && !/pg_constraint|to_regclass|if\s+not\s+exists/.test(lower)) out.push('ADD CONSTRAINT without a catalog guard');
+  if (/create\s+view\b/.test(lower) && !/create\s+or\s+replace\s+view/.test(lower) && !/to_regclass|if\s+not\s+exists/.test(lower)) out.push('bare CREATE VIEW without a catalog guard');
+  return out;
+}
+const preciseIssues = preciseReRunIssues(strippedExec.toLowerCase());
 if (!wrapped) {
   const c = strippedExec.toLowerCase();
   const unguarded = [];
@@ -80,11 +127,13 @@ if (!wrapped) {
   // one guarded INSERT no longer whitelists every INSERT in the file (A04 (g)).
   if (c.split(';').some((s) => /insert\s+into/.test(s) && !/on\s+conflict/.test(s))) unguarded.push('INSERT without ON CONFLICT');
   if (/create\s+policy/.test(c) || /drop\s+policy\s+(?!if\s+exists)/.test(c)) unguarded.push('CREATE POLICY (needs the in-file transaction pairing it with its guards)');
+  for (const p of preciseIssues) if (!unguarded.some((u) => u.startsWith(p.split(':')[0]))) unguarded.push(p);
   if (begin + commit > 0) unguarded.push(`unbalanced transaction control (${begin}/${commit})`);
   if (unguarded.length) fail(`not wrapped in BEGIN;/COMMIT; AND not re-run-safe: ${unguarded.join(', ')}`);
   else notes.push('unwrapped but re-run-safe (all statements guarded); transaction comes from the per-step batch shape BEGIN;<unwrapped body>;ledger INSERT;COMMIT;');
 } else {
-  notes.push('wrapped: one case-insensitive top-level BEGIN;/COMMIT; pair bookending the body (V19-78 shared rule)');
+  if (preciseIssues.length) fail(`wrapped but not re-run-safe (V19-88): ${preciseIssues.join(', ')}`);
+  notes.push('wrapped: one case-insensitive top-level BEGIN;/COMMIT; pair bookending the body (V19-78 shared rule); V19-88 precise re-run guard scan clean');
 }
 
 const destructive = [

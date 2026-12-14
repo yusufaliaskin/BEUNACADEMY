@@ -10,6 +10,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const cp = require('node:child_process');
+const crypto = require('node:crypto');
 
 const root = path.resolve(__dirname, '../..');
 const outDir = path.join(root, '.argon', 'w1', 'gen-test');
@@ -262,6 +263,47 @@ t('VMS fixtures: lowercase wrapper honoured; begin;-without-commit; red; mixed I
   assert.equal(run('vms-comment-drop.sql', '-- rollback: DROP TABLE public.staging_note;\ncreate index if not exists ix_w15c on public.courses (author_id);\n'), 0, 'V19-79: a DROP TABLE named in a comment is inert and must not doom a clean file');
   assert.equal(run('vms-string-drop.sql', "do $$ begin execute 'DROP TABLE public.courses'; end $$;\n"), 1, 'V19-79 boundary: string literals are PRESERVED for the destructive scan (EXECUTE payload risk)');
   assert.equal(run('vms-references.sql', 'create table if not exists public.ref_fixture (id uuid primary key, rev uuid not null references public.hosted_only_ref(id));\nalter table public.ref_fixture enable row level security;\n'), 0, 'V19-81 follow-up: REFERENCES t(col) is a table FK clause, not an unknown function call (0047/course_revisions class)');
+});
+
+// ---- R16: V19-87 — the DELIVERED operator artifact must be current (content gate) ----
+// The W1.8c code proved the procedure, but the operator follows
+// artifacts/…/hosted-migration-manifest/batch-preview-*/steps/. Gate by CONTENT,
+// not mtime (mtime is unreliable across clone/checkout — A04's proposed
+// "mtime predates ROLLOUT_MANIFEST.md" would false-red): newest steps/ dir must
+// exist, carry exactly the freshly-derived 29-member staged set, and every step
+// file's sha256 must equal what stage.stepSql() produces RIGHT NOW. A stale
+// pre-V19-80 batch (no steps/, old counts, old bytes) cannot pass.
+t('R16: newest batch-preview steps/ == live 29-member staged set byte-for-byte', () => {
+  const base = path.join(root, 'artifacts', 'verification', 'hosted-migration-manifest');
+  const dirs = fs.readdirSync(base).filter((n) => /^batch-preview-/.test(n) && fs.statSync(path.join(base, n)).isDirectory());
+  assert.ok(dirs.length, 'no batch-preview-* directory exists at all — --emit-batch was never delivered to the evidence tree');
+  const newest = dirs.sort().at(-1); // ISO names sort chronologically
+  const stepsDir = path.join(base, newest, 'steps');
+  assert.ok(fs.existsSync(stepsDir), 'newest batch ' + newest + ' has NO steps/ (pre-V19-80 artifact shape) — rerun stage-hosted-batch.cjs --emit-batch');
+  const expected = stage.allEntries().map(([key, version]) => {
+    const src = stage.sourceFile(key);
+    const source = path.basename(src);
+    const targetName = source.startsWith(version + '_') ? source : version + '_' + source;
+    return { name: targetName, sha: crypto.createHash('sha256').update(stage.stepSql(src, source, version)).digest('hex') };
+  });
+  assert.equal(expected.length, 29, 'staged set must be 29');
+  const onDisk = fs.readdirSync(stepsDir).sort();
+  assert.equal(onDisk.length, 29, newest + '/steps has ' + onDisk.length + ' files, expected 29');
+  assert.deepEqual(onDisk, expected.map((e) => e.name).sort(), newest + '/steps membership != live staged set');
+  const manPath = path.join(base, newest, 'MANIFEST.json');
+  if (fs.existsSync(manPath)) {
+    const man = JSON.parse(fs.readFileSync(manPath, 'utf8'));
+    assert.equal((man.migrations || []).filter((m) => m.stepSha256).length, 29, 'MANIFEST.json must carry stepSha256 for all 29 steps');
+    for (const m of man.migrations) {
+      const exp = expected.find((e) => e.name === path.basename(m.stepFile || ''));
+      if (exp && m.stepSha256 !== exp.sha) assert.fail(newest + ': MANIFEST stepSha256 stale for ' + exp.name);
+    }
+  }
+  for (const e of expected) {
+    const bytes = fs.readFileSync(path.join(stepsDir, e.name));
+    const got = crypto.createHash('sha256').update(bytes).digest('hex');
+    assert.equal(got, e.sha, newest + '/steps/' + e.name + ' bytes are STALE vs stepSql() output — rerun --emit-batch');
+  }
 });
 
 const failed = results.filter(([ok]) => !ok).length;
