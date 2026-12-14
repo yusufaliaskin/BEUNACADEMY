@@ -56,10 +56,17 @@ function buildRepo(options: FakeClientOptions = {}) {
     functions: { invoke: () => invoke() },
     from: () => ({ select: () => ({
       order: () => invitations(),
-      // V19-61 makes the resend claim pre-read typed (no optional-cast bypass), so the double must
-      // expose .eq. Returning a cleared (delivery_id null) pending claim keeps resend on its existing
-      // path straight to the edge function, so every assertion below is unchanged.
-      eq: async () => ({ data: [{ id: 'inv-claim', status: 'pending', delivery_id: null }], error: null }),
+      // V19-61 makes the resend claim pre-read typed: LooseClient.from().select() declares .order and
+      // .eq as siblings (instructorAdminRepository.ts:66-70), so the double must expose .eq. One CLEARED
+      // (delivery_id null) pending claim keeps resend on its existing path to the edge function, so every
+      // assertion below is unchanged. The filter is honoured instead of ignored: a production regression
+      // that filters the wrong column gets no row and fails closed, which is what the server does. Refuse
+      // paths (locked claim, hidden row, the 42703 schema gap on hosted until 0037) are covered by
+      // __tests__/studio/instructor-admin-invite-error-mapping.test.ts, not duplicated here.
+      eq: async (column: string, value: unknown) =>
+        column === 'id'
+          ? { data: [{ id: String(value), status: 'pending', delivery_id: null }], error: null }
+          : { data: [], error: null },
     }) }),
   } as never);
   return { repo, invoke, invitations, rpc };
