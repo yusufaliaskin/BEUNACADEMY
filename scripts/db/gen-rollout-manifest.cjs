@@ -142,19 +142,16 @@ const DEPS = {
   '20261213150000_hosted_only_parity_backfill.sql': 'web baseline + 0035 is_admin; hosted no-op',
 };
 
-// Files whose hosted presence CANNOT be classified from local evidence. These
-// rows get an explicit FAIL mode (never a silent review/UNKNOWN fallthrough).
-// Evidence status (2026-12-14): 0054 declares 6 bare CREATE INDEX
-// (course_assignments_assigned_by_idx, courses_reviewed_by_idx, audit_events_actor_id_idx,
-// instructor_invitations_invited_by_idx, instructor_invitations_accepted_profile_id_idx,
-// course_revisions_reviewed_by_idx). The FK-index capture files 12-constraints.json and
-// 13-fk-indexes.json are EMPTY (HttpClientError transport failures); 15/20 captures do not
-// list these names; the names appear ONLY in staged batch-preview copies (staged content,
-// not hosted observation). docs/qoder-v19-discovery/13_W0_QA_ATTESTATION.md carries no 0054
-// index proof. Resolution requires the approval-gated read-only P5 live pg_indexes probe.
-const UNPROVEN = {
-  '0054': 'FAIL-UNPROVEN: 6 bare CREATE INDEX not classifiable vs hosted (12/13 index captures empty, 15/20 lack the names, names exist only in staged batch copies). If applied out-of-band the batch aborts on duplicate index. Needs approval-gated live pg_indexes read (probe P5) before batch run.',
-};
+// Files whose hosted presence CANNOT be classified from local evidence get an
+// explicit FAIL mode (never a silent review/UNKNOWN fallthrough). The map is
+// the mechanism; resolution requires named evidence.
+// RESOLVED 2026-12-14 (W1.4, approval A00, read-only SELECT on pg_indexes —
+// project ref masked): 0054's six index names (course_assignments_assigned_by_idx,
+// courses_reviewed_by_idx, audit_events_actor_id_idx, instructor_invitations_invited_by_idx,
+// instructor_invitations_accepted_profile_id_idx, course_revisions_reviewed_by_idx)
+// returned 0/6 rows hosted -> genuinely NOT applied; the batch step is safe and
+// must run. Recorded as a MODES entry with the probe citation.
+const UNPROVEN = {};
 
 // ---- staged-batch single source of truth (W1.3) ----
 // Tail numeric migrations (>=0061) get deterministic CLI-visible ledger keys
@@ -189,7 +186,10 @@ function extractProtected(text) {
     if (PROTECTED_MANUAL.some((p) => lines[i].startsWith(p))) {
       let j = i + 1;
       while (j < lines.length && !/^## /.test(lines[j])) j++;
-      blocks.push(lines.slice(i, j).join('\n'));
+      // normalize trailing blank lines so repeated regeneration stays stable
+      let end = j;
+      while (end > i + 1 && lines[end - 1].trim() === '') end--;
+      blocks.push(lines.slice(i, end).join('\n'));
       i = j - 1;
     }
   }
@@ -198,6 +198,7 @@ function extractProtected(text) {
 
 const MODES = {
   '0035_role_architecture_instructor_workspaces.sql': 'ledger repair via 20261213130000 (no DDL re-run)',
+  '0054_fk_indexes_role_tables.sql': 'BATCH after 0053 (6 FK indexes). PROVEN ABSENT hosted: approved read-only P5 pg_indexes probe 2026-12-14 returned 0/6 names -> genuinely pending; bare CREATE INDEX cannot collide, step must run.',
   'v16_push_devices.sql': 'legacy — superseded in batch by 20261213120000; never push by this name',
   '20261213120000_v16_push_device_registry.sql': 'BATCH step after 0059/0060 (v16 slot)',
   '20261213130000_reconcile_0035_role_architecture.sql': 'BATCH final numeric-pending step (ledger convergence); 0061/0062 stage after it (keys 20261214090001/2)',
@@ -302,7 +303,7 @@ function renderManifest(opts = {}) {
   L.push('- For pending files 0037+ the `applied-hosted` column measures name-existence in the 2026-12-12 capture; PARTIAL/yes values there usually reflect routines or policies redefined from an EARLIER already-applied file (for example 0052 redefines the api_quiz_detail that 0014 created). Rollout decisions key off the ledger map and the batch ordering, not off that column alone.');
   L.push('- The 0035 row shows PARTIAL 71/76 because its 7 plain indexes are not covered by the FK-only index capture files; a live read-only MCP probe on 2026-12-13 found ALL 7 hosted (idx_profiles_role_status, idx_courses_owner_id, idx_courses_review_status, idx_course_assignments_instructor, idx_audit_events_created_at, idx_audit_events_entity, ux_instructor_invitations_pending_email). 0035 object equivalence is therefore fully verified.');
   L.push('- The 20261213150000 row shows PARTIAL 8/9 solely because `course_likes_course_id_idx` is absent from the 2026-12-12 FK-index capture files; the same live MCP probe (2026-12-13, V13-A03-5 `pg_indexes` read) confirmed it exists hosted. All 9 declared objects are live-verified; the file is a measured no-op on current hosted state.');
-  L.push('- 0054 is the one step the captures CANNOT classify (its 6 index names are in no hosted capture; the FK-index capture files were transport-failed). It is emitted as an explicit FAIL step above, not as an UNKNOWN row — the frozen P02 package carried this as silent step-19 UNKNOWN, which is what made it unpresentable. Resolution: approval-gated live pg_indexes read (probe P5).');
+  L.push('- 0054 WAS the one step the captures could not classify (its 6 index names in no hosted capture; the FK-index capture files transport-failed) and the frozen P02 package carried it as silent step-19 UNKNOWN. RESOLVED 2026-12-14: the approved read-only P5 pg_indexes probe returned 0/6 names — genuinely not applied hosted — so 0054 is a normal proven BATCH step. The UNPROVEN mechanism above still applies to any future unclassifiable file.');
   L.push('- Classification method (audit fix V13-A03-6): idempotency/destructive heuristics run on body-stripped SQL — dollar-quoted DO/function bodies are removed before measuring, then re-added as an explicit `guarded: DO/EXECUTE bodies` / `body-only` label when the full text still trips a marker. This is why rows like 20261213150000 no longer show `bare CREATE TABLE`/`deletes:1` (its DDL is to_regclass-guarded and its only DELETE is inside the RPC body) and why function-body DROP/DELETE counts moved from top-level numbers to `body-only` labels. Row changes are diff-verifiable against the pre-fix snapshot.');
   L.push('');
   L.push('## Restore fidelity');
@@ -333,7 +334,7 @@ function renderManifest(opts = {}) {
   L.push('');
   L.push('## Needs-approval queue (nothing executed)');
   L.push('');
-  L.push('1. Hosted batch apply of `APPROVAL_PACKAGE.md` + the three new files (`20261213120000`, `20261213130000`, `0060`) in the documented order, after a pre-apply MCP schema dump as restore point. 0061 and 0062 stage after that set (keys 20261214090001/20261214090002); 0054 stays FAIL-UNPROVEN until probe P5 resolves it.');
+  L.push('1. Hosted batch apply of `APPROVAL_PACKAGE.md` + the three new files (`20261213120000`, `20261213130000`, `0060`) in the documented order, after a pre-apply MCP schema dump as restore point. 0061 and 0062 stage after that set (keys 20261214090001/20261214090002); 0054 resolved by the read-only P5 probe (0/6 names hosted) and is a normal BATCH step.');
   L.push('2. `supabase migration list --remote` re-check + `get_advisors` delta after apply.');
   L.push('3. Pooler credential setup (user) to unlock real `pg_dump`; or Dashboard PITR confirmation.');
   L.push('4. Invitation Edge Function + SMTP; push credential rotation review (separate waves).');

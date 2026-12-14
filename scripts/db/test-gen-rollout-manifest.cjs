@@ -79,7 +79,7 @@ t('deriveKeys: v16 before 0053, reconcile pair before tail numerics, 0062 last, 
 });
 
 // ---- R5: generated table is internally consistent, derived numbers only ----
-t('generated manifest: class counts total rows; pending count = CLI+DIRECT; exactly one explicit FAIL (0054)', () => {
+t('generated manifest: class counts sum; pending count = CLI+DIRECT; 0054 P5-proven, zero FAIL/review rows', () => {
   const doc = gen.renderManifest({ generatedAt: '2026-01-01T00:00:00.000Z' });
   const tally = doc.match(/Tally: CLI (\d+) \| DIRECT_SQL\+LEDGER_INSERT (\d+) \| NOT_APPLICABLE (\d+) \(total (\d+)\)/);
   assert.ok(tally, 'Tally line must exist');
@@ -89,8 +89,11 @@ t('generated manifest: class counts total rows; pending count = CLI+DIRECT; exac
   assert.equal(+pend[1], +pend[2] + +pend[3]);
   assert.equal(+pend[2], +tally[2], 'pending numeric count must equal DIRECT class');
   const fails = doc.match(/FAIL-UNPROVEN/g) || [];
-  assert.ok(fails.length >= 1, 'unproven step must be an explicit FAIL, never a silent review row');
-  assert.match(doc, /0054.*FAIL-UNPROVEN/, '0054 must carry the FAIL-UNPROVEN classification with named probe');
+  assert.equal(fails.length, 0, 'after the P5 resolution no step may be FAIL-UNPROVEN; the mechanism must stay reserved for genuinely unclassifiable files');
+  assert.match(doc, /0054.*PROVEN ABSENT hosted.*0\/6/, '0054 must carry the P5-proven BATCH classification with the probe citation');
+  assert.match(doc, /Explicit FAIL steps: 0/, 'derived FAIL-step count must print 0');
+  const reviews = doc.match(/\| review: /g) || [];
+  assert.equal(reviews.length, 0, 'no row may fall through to the silent review bucket');
 });
 
 // ---- R6: --check detects committed-vs-generated drift loudly ----
@@ -128,6 +131,9 @@ t('protected manual sections: kept byte-verbatim when present, loud throw when m
   catch (e) { threw = e.message; }
   assert.ok(threw && /protected section missing/i.test(threw), 'losing a protected section must throw, got: ' + threw);
   assert.match(String(threw), /W1 hand-appended/, 'throw must name the missing sections');
+  const d1 = gen.renderManifest({ generatedAt: '2026-01-01T00:00:00.000Z', committedText: committed });
+  const d2 = gen.renderManifest({ generatedAt: '2026-01-01T00:00:00.000Z', committedText: d1 });
+  assert.equal(d1, d2, 'regeneration must be a fixed point (no blank-line/section drift across runs)');
 });
 
 // ---- R9: staged batch tail derives from the generator source of truth ----
