@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { safeBack } from '@/design-system/navigation/safeBack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AppError } from '@/contracts/errors';
+import { AppError } from '@/contracts/errors';
 import {
   InstructorAdminRepository,
   type InstructorDirectoryEntry,
@@ -56,6 +56,12 @@ const INVITATION_LABELS: Record<InstructorInvitationEntry['status'], string> = {
  * own copy, so this sentence stays a last resort rather than the default for every failed send.
  */
 const UNKNOWN_DELIVERY_NOTICE = 'Davet kaydedildi ancak e-posta teslimi doğrulanamadı. Tekrar göndermeden önce e-posta adresini ve davet durumunu doğrulayın; emin değilseniz kurumsal yöneticinizle iletişime geçin.';
+/**
+ * A REJECTED `resendInvitation` call is not a mapped Result error: it means the request itself never
+ * completed (transport or SDK failure), so the delivery effect is unproven and the cause carries no
+ * user-facing meaning. It gets its own sentence instead of borrowing the last-resort one above.
+ */
+const SEND_UNPROVEN_NOTICE = 'Davet kaydı oluşturuldu ancak gönderim isteği tamamlanamadı. Bağlantınızı kontrol edip yeniden deneyebilirsiniz; davet kaydı korundu.';
 const LOCKED_RESEND_HINT = 'Bu davet için yeniden gönderim kapalı.';
 
 type InviteOutcome =
@@ -179,14 +185,27 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
       });
       if (!result.ok) throw result.error;
       const invitationId = result.data.id;
-      const delivery = await resolvedRepo.resendInvitation(invitationId).catch(() => null);
-      if (delivery?.ok) return { sent: true, invitationId };
-      const error = delivery && !delivery.ok ? delivery.error : null;
+      // A rejection here is not a Result error: the repository maps every server outcome into `err(...)`
+      // and only throws when the request itself failed. Discarding that cause (`catch(() => null)`) made
+      // the last-resort sentence the default for every crash and turned retryability into a guess, so a
+      // provably terminal thrown outcome was offered as retryable. Preserve it instead.
+      const delivery = await resolvedRepo.resendInvitation(invitationId).catch((cause: unknown) => ({
+        ok: false as const,
+        error: cause instanceof AppError
+          ? cause
+          : new AppError({
+            code: 'UNKNOWN',
+            messageKey: 'studio.invitationSendUnproven',
+            safeMessage: SEND_UNPROVEN_NOTICE,
+            retryable: true,
+          }),
+      }));
+      if (delivery.ok) return { sent: true, invitationId };
       return {
         sent: false,
         invitationId,
-        notice: error?.safeMessage || UNKNOWN_DELIVERY_NOTICE,
-        retryable: error?.retryable ?? true,
+        notice: delivery.error.safeMessage || UNKNOWN_DELIVERY_NOTICE,
+        retryable: delivery.error.retryable,
       };
     },
     onSuccess: (outcome) => {

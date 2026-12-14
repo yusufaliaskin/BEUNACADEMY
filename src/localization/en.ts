@@ -1438,6 +1438,7 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   "Davet yeniden gönderildi.": "The invitation has been resent.",
   "Davet iptal edildi.": "The invitation has been cancelled.",
   "Bu davet için yeniden gönderim kapalı.": "Resending is disabled for this invitation.",
+  "Davet kaydı oluşturuldu ancak gönderim isteği tamamlanamadı. Bağlantınızı kontrol edip yeniden deneyebilirsiniz; davet kaydı korundu.": "The invitation was saved, but the send request could not be completed. Check your connection and try again; the invitation record is preserved.",
   "Davet gönderimi için bekleme sınırı doldu, birazdan tekrar deneyin.": "The invitation send limit was reached; try again shortly.",
   "Bu davet daha önce teslim edilmiş; eğitmen hesabı oluşturulmuş.": "This invitation was delivered earlier; the instructor account already exists.",
   "Davet teslimatı hâlâ doğrulanamadı; yeniden gönderim kilitli.": "The invitation delivery is still unconfirmed; resending is locked.",

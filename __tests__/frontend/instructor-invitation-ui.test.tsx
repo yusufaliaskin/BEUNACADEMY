@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { InstructorAdminRepository } from '@/features/studio/data/instructorAdminRepository';
 import { InstructorDirectoryScreen } from '@/features/studio/ui/InstructorDirectoryScreen';
+import { AppError } from '@/contracts/errors';
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }),
@@ -21,6 +22,9 @@ const RATE_LIMIT = 'Davet gönderimi için bekleme sınırı doldu, birazdan tek
 const ALREADY_DELIVERED = 'Bu davet daha önce teslim edilmiş; eğitmen hesabı oluşturulmuş.';
 const UNCONFIRMED = 'Davet teslimatı hâlâ doğrulanamadı; yeniden gönderim kilitli.';
 const LEGACY_GENERIC = 'kurumsal yöneticinizle';
+// The V19 W2 contract: a REJECTED send call (transport crash) is not a mapped Result error, so it
+// must get its own copy instead of being collapsed into the documented last-resort sentence.
+const SEND_UNPROVEN = 'Davet kaydı oluşturuldu ancak gönderim isteği tamamlanamadı. Bağlantınızı kontrol edip yeniden deneyebilirsiniz; davet kaydı korundu.';
 
 function functionError(body: unknown) {
   return { name: 'FunctionsHttpError', message: 'non-2xx', context: { json: async () => body } };
@@ -248,4 +252,58 @@ test('states a rate limit on the first send instead of the generic delivery warn
   await waitFor(() => expect(screen.getByText(RATE_LIMIT)).toBeTruthy());
   expect(screen.queryByText(new RegExp(LEGACY_GENERIC))).toBeNull();
   expect(screen.getByText(RATE_LIMIT).props.accessibilityRole).toBe('alert');
+});
+
+/** Drives the create form to a submit; the send then runs through repo.resendInvitation. */
+async function submitInvitation(fake: ReturnType<typeof buildRepo>) {
+  await renderScreen(fake.repo);
+  await fireEvent.press(await waitFor(() => buttonByLabel('Yeni eğitmen daveti oluştur')));
+  await fireEvent.changeText(screen.getByLabelText('Eğitmen adı'), 'Zeynep');
+  await fireEvent.changeText(screen.getByLabelText('Eğitmen soyadı'), 'Kaya');
+  await fireEvent.changeText(screen.getByLabelText('Davet e-posta adresi'), 'zeynep.kaya@beun.edu.tr');
+  await fireEvent.press(screen.getByTestId('instructor-invite-submit'));
+  await waitFor(() => expect(fake.invoke).toHaveBeenCalledTimes(1));
+}
+
+test('names a rejected send request as unproven instead of reusing the last-resort sentence', async () => {
+  const fake = buildRepo({
+    // supabase-js functions.invoke REJECTS on transport failure; only a returned error is a mapped
+    // outcome. The screen must not discard the distinction.
+    invoke: () => { throw new Error('socket hang up'); },
+    rpc: async (fn) => (fn === 'admin_create_instructor_invitation'
+      ? { data: invitationRow('inv-9', 'Zeynep', 'Kaya'), error: null }
+      : { data: [], error: null }),
+  });
+  await submitInvitation(fake);
+
+  await waitFor(() => expect(screen.getByText(SEND_UNPROVEN)).toBeTruthy());
+  // The copy its own comment calls a last resort must not be the default for every crash.
+  expect(screen.queryByText(new RegExp(LEGACY_GENERIC))).toBeNull();
+  // An unproven effect keeps the operator in control: surfaced as an alert, retry not suppressed.
+  expect(screen.getByText(SEND_UNPROVEN).props.accessibilityRole).toBe('alert');
+  expect(buttonByLabel(resendLabel('Ayşe Yılmaz')).props.accessibilityState).toEqual({ disabled: false, busy: false });
+});
+
+test('honours a non-retryable outcome thrown by the send call instead of inventing retryability', async () => {
+  const terminal = new AppError({
+    code: 'CONFLICT',
+    messageKey: 'studio.invitationDeliveryUnconfirmed',
+    safeMessage: UNCONFIRMED,
+    retryable: false,
+  });
+  const fake = buildRepo({
+    invoke: () => { throw terminal; },
+    // inv-1 is one of the rendered rows, so the row-level lock is observable.
+    rpc: async (fn) => (fn === 'admin_create_instructor_invitation'
+      ? { data: invitationRow('inv-1', 'Ayşe', 'Yılmaz'), error: null }
+      : { data: [], error: null }),
+  });
+  await submitInvitation(fake);
+
+  await waitFor(() => expect(screen.getByText(UNCONFIRMED)).toBeTruthy());
+  expect(screen.queryByText(new RegExp(LEGACY_GENERIC))).toBeNull();
+  // Only a surviving retryable=false can lock the row against a second non-idempotent send.
+  const ayse = buttonByLabel(resendLabel('Ayşe Yılmaz'));
+  expect(ayse.props.accessibilityState).toEqual({ disabled: true, busy: false });
+  expect(ayse.props.accessibilityHint).toBe('Bu davet için yeniden gönderim kapalı.');
 });
