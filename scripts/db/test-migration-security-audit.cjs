@@ -90,6 +90,9 @@ async function main() {
   const db = new PGlite();
   try {
     await db.exec(fs.readFileSync(path.join(root, 'supabase', 'tests', 'role-and-content-fixtures.sql'), 'utf8'));
+    // Mirror real Supabase auth.users.is_sso_user (NOT NULL DEFAULT false) so 0061's F4 email-match
+    // filter can execute; the simplified fixture omits it.
+    await db.exec('ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS is_sso_user boolean NOT NULL DEFAULT false;');
     await apply(db, sharedFiles.slice(0, 1), sharedDir);
     await db.exec(`
       INSERT INTO public.categories(id,slug,name) VALUES ('existing','existing','Existing catalogue');

@@ -49,6 +49,9 @@ async function main() {
   const db = new PGlite();
   try {
     await db.exec(fs.readFileSync(fixtureFile, 'utf8'));
+    // Fixtures are a simplified auth.users; real Supabase carries is_sso_user (NOT NULL DEFAULT false)
+    // and 0061 F4 filters the email match on it. Mirror the production column so reconcile can execute.
+    await db.exec('ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS is_sso_user boolean NOT NULL DEFAULT false;');
     await apply(db, sharedFiles, sharedDir);
     const bootstrapSql = fs.readFileSync(path.join(migrationDir, '0004_rls_grants_views_and_triggers.sql'), 'utf8');
     for (const name of ['is_content_manager', 'is_course_published', 'guard_profile_role']) {

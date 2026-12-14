@@ -77,7 +77,7 @@ Columns: applied-hosted = object evidence vs 2026-12-12 capture (not filename). 
 | 0058_invitation_delivery_uncertainty.sql | 1 | no | — | 0037,0057 | yes (guarded: DO/EXECUTE bodies) | none | no | DIRECT_SQL+LEDGER_INSERT | BATCH step (pending; order per stage-hosted-batch.cjs) |
 | 0059_catalog_policy_privileges.sql | 0 | n/a (no new objects) | — | 0049,0052,0053 | n/a | none | no | DIRECT_SQL+LEDGER_INSERT | BATCH step (pending; order per stage-hosted-batch.cjs) |
 | 0060_security_definer_contract_hardening.sql | 0 | n/a (no new objects) | — | 0035,0053 | n/a | none | yes | DIRECT_SQL+LEDGER_INSERT | BATCH after 0056-0059 (privileges only) |
-| 0061_invite_delivery_reconciliation.sql | 1 | no | — | 0037,0057,0058 | yes | none | yes | DIRECT_SQL+LEDGER_INSERT | BATCH after 0060 (admin reconciliation RPC + its authenticated grant) |
+| 0061_invite_delivery_reconciliation.sql | 1 | no | — | 0037,0057,0058 | yes | none | yes | DIRECT_SQL+LEDGER_INSERT | BATCH after 0060 (admin reconciliation RPC + its authenticated grant). A04 audit hardened in-place (0061 applied nowhere): F2 status<>'pending'->not_pending (mirrors 0057), F1 NULL-or-in-flight delivery_requested_at->reconcile_too_soon, F4 email match filtered `is_sso_user=false ORDER BY created_at DESC,id LIMIT 1`, F3 delivered only when `delivery_requested_at<=invited_at`; F5 lower(email) seq-scan documented as accepted inherited cost (no index on Supabase-managed auth.users) |
 | 20261213120000_v16_push_device_registry.sql | 5 | no | — | 0037 (replaces legacy v16 slot; content-independent) | yes | none | no | CLI | BATCH step after 0059/0060 (v16 slot) |
 | 20261213130000_reconcile_0035_role_architecture.sql | 0 | n/a (no new objects) | — | 0035 objects only | n/a | none | yes | CLI | BATCH final step (ledger convergence) |
 | 20261213150000_hosted_only_parity_backfill.sql | 10 | PARTIAL 9/10 | — | web baseline + 0035 is_admin; hosted no-op | yes (guarded: DO/EXECUTE bodies) | none (body-only: drops:0 deletes:1) | yes | CLI | BATCH after 20261213130000 (hosted no-op; faithful-restore recipe; see header for trigger approval item) |
@@ -177,11 +177,17 @@ Consequence: a restore point BEFORE any hosted apply is achievable today as a sc
 
 ## Local gate results (V14.2, 2026-12-14, real commands)
 
-- `node scripts/db/test-invite-delivery-lifecycle.cjs` — 11 sections PASS, exit 0. Four new sections
-  cover `0061`: an unsent uncertain claim reconciles to retryable, an in-flight claim is refused
+- `node scripts/db/test-invite-delivery-lifecycle.cjs` — 12 sections PASS, exit 0. Four sections cover
+  `0061`: an unsent uncertain claim reconciles to retryable, an in-flight claim is refused
   (`reconcile_too_soon`), a landed claim reconciles to the real `auth_user_id` and can never be
   re-sent, and a pre-existing account reconciles to promotion without stealing an identity. Written
   before the migration and observed failing with `function ... does not exist`.
+- `node scripts/db/test-invite-delivery-security.cjs` — A04 independent 13-dimension harness, 13/13 PASS,
+  exit 0. Wave-2 TDD: F1/F2/F3/F4 assertions were added first and observed RED against the pre-fix 0061
+  (D7 fell through to `not_delivered`, D8 to `not_delivered`, D10/D13 to a wrong `delivered`), then GREEN
+  after the in-place fix. F4 (SSO-address reuse) is validated via the `is_sso_user=false` filter because
+  the fixture keeps `email UNIQUE`; hosted enforces uniqueness only `WHERE is_sso_user=false`, so the
+  filter is the real production risk vector.
 - `node scripts/db/replay-to-real-pg.cjs` — `REAL-PG REHEARSAL: PASS` with 0061 in the chain: 66 files
   applied, inventory `59/135/188/592/224/67/57` identical before and after `pg_dump -Fc` ->
   `pg_restore`, 0 source-only and 0 restored-only schema lines. The deltas against the V14.1 run are
@@ -218,7 +224,7 @@ Per hosted step the shape is `BEGIN; <file body>; INSERT INTO supabase_migration
 | 25 | 20261212090025 | 0060_security_definer_contract_hardening.sql | DIRECT_SQL+LEDGER_INSERT | privileges only; revokes the one orphan EXECUTE |
 | 26 | 20261213130000 | reconcile 0035 role architecture | CLI | fail-closed guard then 0035 ledger row; no DDL |
 | 27 | 20261213150000 | hosted-only parity backfill | CLI | measured no-op live; makes a from-scratch rebuild faithful |
-| 28 | 20261214090001 | 0061_invite_delivery_reconciliation.sql | DIRECT_SQL+LEDGER_INSERT | one admin RPC + its `authenticated` EXECUTE grant; reads `auth.users` evidence, rewrites no rows; rollback is one REVOKE |
+| 28 | 20261214090001 | 0061_invite_delivery_reconciliation.sql | DIRECT_SQL+LEDGER_INSERT | one admin RPC + its `authenticated` EXECUTE grant; guards `is_admin`/status/90s-horizon, reads `auth.users` evidence (non-SSO only), updates only the locked `instructor_invitations` row, never writes `auth.users`; rollback is one REVOKE |
 
 ## Needs-approval queue (nothing executed)
 

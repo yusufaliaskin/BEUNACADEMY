@@ -63,6 +63,9 @@ async function apply(db, files, dir = migrationDir) {
 async function boot() {
   const db = new PGlite();
   await db.exec(fs.readFileSync(fixtureFile, 'utf8'));
+  // The fixtures are a simplified auth.users stand-in; real Supabase auth.users carries is_sso_user
+  // (NOT NULL DEFAULT false) and 0061's F4 email match filters on it. Mirror the production column.
+  await db.exec('ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS is_sso_user boolean NOT NULL DEFAULT false;');
   await apply(db, sharedFiles, sharedDir);
   const bootstrapSql = fs.readFileSync(path.join(migrationDir, '0004_rls_grants_views_and_triggers.sql'), 'utf8');
   for (const name of ['is_content_manager', 'is_course_published', 'guard_profile_role']) {
@@ -305,13 +308,15 @@ async function main() {
       await age(id, 90);
       assert.notEqual((await recon(id)).out.outcome, 'reconcile_too_soon', 'the guard is a strict >, so exactly 90s resolves');
 
-      // Adversarial: a claim with a NULL lease marker skips the horizon entirely.
+      // F1: a claim with delivery_id set but a NULL lease marker must be treated as still in flight,
+      // not judged absent (the protective side of the horizon comparison must be the NULL).
       const orphan = await invite('D7-orphan@example.test');
       await db.query('update public.instructor_invitations set delivery_requested_at = null where id = $1', [orphan.id]);
       const orphanOut = (await recon(orphan.id)).out;
-
-      console.log('NOTE D7b a claim with delivery_id set and delivery_requested_at NULL bypasses the 90s horizon'
-        + ' -> observed outcome "' + orphanOut.outcome + '" (NULL > interval is NULL, so the IF never fires)');
+      assert.equal(orphanOut.outcome, 'reconcile_too_soon',
+        'F1: a NULL delivery_requested_at with a live delivery_id must never fall through to the evidence lookup');
+      assert.equal((await state(orphan.id)).delivery_id, orphan.claim.deliveryId, 'F1: the NULL-lease horizon must not clear the claim');
+      assert.equal((await audits(orphan.id)).n, 0, 'F1: the inert horizon refusal must not audit');
     });
 
     // ---------------------------------------------------------------- D8 vs 0057 contract
@@ -327,8 +332,15 @@ async function main() {
       const settled = await invite('D8-settle@example.test');
       await db.query("update public.instructor_invitations set status = 'accepted' where id = $1", [settled.id]);
       await age(settled.id, 600);
-      assert.equal((await recon(settled.id)).out.outcome, 'not_delivered',
-        'OBSERVED (finding F2): reconcile has no status guard, unlike release_instructor_invitation_delivery, so it resolves claims on terminal invitations');
+      // F2: reconcile must refuse terminal invitations exactly like release_instructor_invitation_delivery
+      // does (status <> 'pending' -> not_pending, no write, no audit) instead of resolving their claims.
+      const settledBefore = await state(settled.id);
+      assert.equal((await recon(settled.id)).out.outcome, 'not_pending',
+        'F2: reconcile must never resolve a claim on an accepted/revoked invitation');
+      const settledAfter = await state(settled.id);
+      assert.equal(settledAfter.delivery_id, settledBefore.delivery_id, 'F2: a not_pending refusal must not clear the claim');
+      assert.equal(settledAfter.auth_user_id, settledBefore.auth_user_id, 'F2: a not_pending refusal must not link an identity');
+      assert.equal((await audits(settled.id)).n, 0, 'F2: a not_pending refusal must not audit');
     });
 
     // ---------------------------------------------------------------- D9 retry ceiling
@@ -396,15 +408,15 @@ async function main() {
         (await one(tx, 'select public.admin_cancel_instructor_invitation($1) as ok', [e.id])).ok), true,
         'cancel must clear a live claim as the operator escape hatch');      assert.equal((await state(e.id)).delivery_id, null);
 
-      // Adversarial: an auth.users row created LONG before the claim is still reported as delivered.
+      // F3: an auth.users row whose invited_at predates the claim cannot be the evidence of THIS send.
       const f = await invite('D10-f@example.test');
       await age(f.id, 600);
       await db.query("insert into auth.users(id,email,invited_at) values ($1,'d10-f@example.test',now() - interval '30 days')", ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa']);
       const stale = (await recon(f.id)).out;
-
-      console.log('NOTE D10b an invited_at row 30 days older than this claim is still resolved as "'
-        + stale.outcome + '" and links auth_user_id=' + stale.authUserId
-        + ' -> the 90s horizon bounds the CLAIM, not the evidence row (see report)');
+      assert.equal(stale.outcome, 'existing_account',
+        'F3: an invited_at older than delivery_requested_at predates this claim, so the identity must not be linked as delivered');
+      assert.equal((await state(f.id)).auth_user_id, null, 'F3: a predating invited_at row must never be attached to the invitation');
+      assert.equal((await state(f.id)).delivery_id, null, 'F3: the stale claim must still be cleared via the promotion path');
     });
 
     // ---------------------------------------------------------------- D11 hygiene
@@ -469,6 +481,37 @@ async function main() {
         'a proven-absent send must re-claim through begin, never call the provider directly');
       assert.ok(!/reconcile.*inviteUserByEmail/i.test(idx.replace(/\s+/g, ' ')),
         'the reconcile branch must never call the provider itself');
+    });
+
+    // ------------------------------------------------------------- extra: email-match determinism (F4)
+    await dimension('13 email-match determinism (F4)', 'is_sso_user filter + single-row LIMIT keep the evidence lookup deterministic', async () => {
+      // The fixture keeps email UNIQUE, so two rows cannot share one address here. Hosted auth.users
+      // enforces uniqueness only partially (WHERE is_sso_user = false), so an SSO row CAN share the
+      // invited address. F4's real risk vector is the un-filtered SELECT matching an SSO account (or,
+      // if the schema ever drifts, >1 row -> "more than one row" error). We exercise the filter with a
+      // single SSO row: it must NOT be treated as the invite-created identity.
+      const { id } = await invite('D13@example.test');
+      await age(id, 600);
+      await db.query("insert into auth.users(id,email,invited_at,is_sso_user) values ($1,'d13@example.test',now(),true)",
+        ['bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb']);
+      const out = (await recon(id)).out;
+      assert.equal(out.outcome, 'not_delivered',
+        'F4: the invite created no non-SSO row, so an SSO account on the same address must not be linked as delivered');
+      assert.equal((await state(id)).auth_user_id, null, 'F4: an SSO row must never be attached as the delivered identity');
+      // The genuine invite-created (non-SSO) row is the authoritative evidence the lookup must accept.
+      const { id: id2 } = await invite('D13b@example.test');
+      await age(id2, 600);
+      await db.query("insert into auth.users(id,email,invited_at,is_sso_user) values ($1,'d13b@example.test',now(),false)",
+        ['cccccccc-cccc-4ccc-8ccc-cccccccccccc']);
+      assert.equal((await recon(id2)).out.outcome, 'delivered', 'F4: the newest non-SSO row is authoritative evidence');
+      assert.equal((await state(id2)).auth_user_id, 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'F4: delivered links the non-SSO identity');
+      // A pre-existing, un-invited account (is_sso_user false, invited_at NULL) stays the promotion path.
+      const { id: id3 } = await invite('D13c@example.test');
+      await age(id3, 600);
+      await db.query("insert into auth.users(id,email,email_confirmed_at,encrypted_password,is_sso_user) values ($1,'d13c@example.test',now(),'fixture',false)",
+        ['dddddddd-dddd-4ddd-8ddd-dddddddddddd']);
+      assert.equal((await recon(id3)).out.outcome, 'existing_account', 'F4: an invited_at-NULL non-SSO row is an existing account');
+      assert.equal((await state(id3)).auth_user_id, null, 'F4: existing_account must not link an identity');
     });
 
     const failed = results.filter((r) => !r.ok);
