@@ -209,17 +209,24 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
       };
     },
     onSuccess: (outcome) => {
-      setInviteOpen(false);
-      setInviteEmail('');
-      setInviteFirst('');
-      setInviteLast('');
-      setInviteTitle('');
-      setInviteExpertise('');
-      setInviteBio('');
+      // A refused first send is a server decision about DELIVERY, not about the draft. Closing the form
+      // and clearing every field destroyed a correct e-mail address on a failure the operator could not
+      // cause and could not fix by retyping (the schema-gap refusal is exactly that: the held batch).
+      // Keep the draft until the send actually succeeds; the stale validation line still clears.
       setInviteError(null);
       if (outcome.sent) {
+        setInviteOpen(false);
+        setInviteEmail('');
+        setInviteFirst('');
+        setInviteLast('');
+        setInviteTitle('');
+        setInviteExpertise('');
+        setInviteBio('');
         reportDone('Davet e-postası gönderildi.');
       } else {
+        // Non-retryable outcomes still lock the row: the refusal is about this invitation, and a second
+        // send is the non-idempotent action the claim guard exists to prevent. refresh() runs on both
+        // branches so a delivered/cancelled row leaves the pending list either way.
         if (!outcome.retryable) lockInvitation(outcome.invitationId, outcome.notice);
         reportProblem({ tone: outcome.retryable ? 'warning' : 'danger', text: outcome.notice });
       }

@@ -25,6 +25,13 @@ const LEGACY_GENERIC = 'kurumsal yöneticinizle';
 // The V19 W2 contract: a REJECTED send call (transport crash) is not a mapped Result error, so it
 // must get its own copy instead of being collapsed into the documented last-resort sentence.
 const SEND_UNPROVEN = 'Davet kaydı oluşturuldu ancak gönderim isteği tamamlanamadı. Bağlantınızı kontrol edip yeniden deneyebilirsiniz; davet kaydı korundu.';
+// V19-76 render proof. This sentence is built in the repository layer as an AppError `safeMessage:`
+// (instructorAdminRepository.ts:322-324), which is exactly the position translation-coverage.test.ts:25
+// cannot see, so nothing in the repo proves it survives the screen. It is asserted here as RENDERED text.
+const SCHEMA_LOCK = 'Davet teslimat kilidi bu sürümde okunamıyor; veritabanı güncellemesi tamamlanana dek yeniden gönderim kapalıdır.';
+// The 42703 signature PostgREST returns while the held batch has not added delivery_id (isSchemaMismatch,
+// instructorAdminRepository.ts:117-124).
+const SCHEMA_MISMATCH = { code: '42703', message: 'column "delivery_id" does not exist' };
 
 function functionError(body: unknown) {
   return { name: 'FunctionsHttpError', message: 'non-2xx', context: { json: async () => body } };
@@ -49,6 +56,11 @@ interface FakeClientOptions {
   invoke?: () => Promise<{ data: unknown; error: unknown }>;
   invitations?: () => Promise<{ data: unknown; error: unknown }>;
   rpc?: (fn: string) => Promise<{ data: unknown; error: unknown }>;
+  // V19-76: makes the resend claim pre-read (instructorAdminRepository.ts:313-316) fail the way hosted
+  // does while 0037 is unapplied, so the repository returns its typed schema-gap CONFLICT instead of
+  // reaching the Edge Function. Set together with an `admin_create_instructor_invitation` row, this
+  // drives the create -> first-send path into the fail-closed branch.
+  claimError?: unknown;
 }
 
 function buildRepo(options: FakeClientOptions = {}) {
@@ -66,10 +78,12 @@ function buildRepo(options: FakeClientOptions = {}) {
       // assertion below is unchanged. The filter is honoured instead of ignored: a production regression
       // that filters the wrong column gets no row and fails closed, which is what the server does. Refuse
       // paths (locked claim, hidden row, the 42703 schema gap on hosted until 0037) are covered by
-      // __tests__/studio/instructor-admin-invite-error-mapping.test.ts, not duplicated here.
+      // __tests__/services/instructor-admin-invite-error-mapping.test.ts, not duplicated here.
       eq: async (column: string, value: unknown) =>
         column === 'id'
-          ? { data: [{ id: String(value), status: 'pending', delivery_id: null }], error: null }
+          ? options.claimError !== undefined
+            ? { data: null, error: options.claimError }
+            : { data: [{ id: String(value), status: 'pending', delivery_id: null }], error: null }
           : { data: [], error: null },
     }) }),
   } as never);
@@ -264,6 +278,90 @@ async function submitInvitation(fake: ReturnType<typeof buildRepo>) {
   await fireEvent.press(screen.getByTestId('instructor-invite-submit'));
   await waitFor(() => expect(fake.invoke).toHaveBeenCalledTimes(1));
 }
+
+/**
+ * V19-76 render proof for the schema-gap branch. The repository refuses the send BEFORE the Edge
+ * Function is reached (instructorAdminRepository.ts:317-325), so `invoke` never fires here and the
+ * wait must be on the rendered notice, unlike `submitInvitation` above.
+ */
+async function submitSchemaLockedInvite(fake: ReturnType<typeof buildRepo>) {
+  await renderScreen(fake.repo);
+  await fireEvent.press(await waitFor(() => buttonByLabel('Yeni eğitmen daveti oluştur')));
+  await fireEvent.changeText(screen.getByLabelText('Eğitmen adı'), 'Zeynep');
+  await fireEvent.changeText(screen.getByLabelText('Eğitmen soyadı'), 'Kaya');
+  await fireEvent.changeText(screen.getByLabelText('Davet e-posta adresi'), 'zeynep.kaya@beun.edu.tr');
+  await fireEvent.press(screen.getByTestId('instructor-invite-submit'));
+  await waitFor(() => expect(fake.rpc).toHaveBeenCalledWith('admin_create_instructor_invitation'));
+  await waitFor(() => expect(screen.queryByText(SCHEMA_LOCK)).toBeTruthy());
+}
+
+function schemaLockedRepo() {
+  return buildRepo({
+    claimError: SCHEMA_MISMATCH,
+    rpc: async (fn) => (fn === 'admin_create_instructor_invitation'
+      ? { data: invitationRow('inv-1', 'Ayşe', 'Yılmaz'), error: null }
+      : { data: [], error: null }),
+  });
+}
+
+test('renders the schema-gap refusal in the tree so the safeMessage is not a dead string', async () => {
+  const fake = schemaLockedRepo();
+  await submitSchemaLockedInvite(fake);
+
+  // The sentence lives in a `safeMessage:` position, invisible to translation-coverage.test.ts:25, so
+  // this assertion is the only proof in the repo that the screen actually renders it.
+  const alert = screen.getByText(SCHEMA_LOCK);
+  expect(alert.props.accessibilityRole).toBe('alert');
+  expect(screen.queryByText(new RegExp(LEGACY_GENERIC))).toBeNull();
+  // Fail-closed means the non-idempotent send is never attempted against the un-deployed function.
+  expect(fake.invoke).not.toHaveBeenCalled();
+});
+
+test('keeps the entered address in the form after a refused send so a retry needs no retyping', async () => {
+  const fake = schemaLockedRepo();
+  await submitSchemaLockedInvite(fake);
+
+  // The refusal is not the operator's fault and is not terminal for the DRAFT; making them retype the
+  // address on every attempt is the input-loss defect W4 closes.
+  expect(screen.getByLabelText('Eğitmen adı').props.value).toBe('Zeynep');
+  expect(screen.getByLabelText('Eğitmen soyadı').props.value).toBe('Kaya');
+  expect(screen.getByLabelText('Davet e-posta adresi').props.value).toBe('zeynep.kaya@beun.edu.tr');
+});
+
+test('keeps the create form open and still offers a retry after a refused send', async () => {
+  const fake = schemaLockedRepo();
+  await submitSchemaLockedInvite(fake);
+
+  expect(screen.getByTestId('instructor-invite-submit')).toBeTruthy();
+  // The list refresh and the row lock still happen while the form stays open.
+  await waitFor(() => expect(fake.invitations).toHaveBeenCalledTimes(2));
+  expect(buttonByLabel(resendLabel('Ayşe Yılmaz')).props.accessibilityState).toEqual({ disabled: true, busy: false });
+});
+
+test('locks the row against a non-retryable refusal while the create form stays open', async () => {
+  const fake = schemaLockedRepo();
+  await submitSchemaLockedInvite(fake);
+
+  const ayse = buttonByLabel(resendLabel('Ayşe Yılmaz'));
+  expect(ayse.props.accessibilityState).toEqual({ disabled: true, busy: false });
+  expect(ayse.props.accessibilityHint).toBe('Bu davet için yeniden gönderim kapalı.');
+  // A second submit must be possible for the DRAFT, but the locked row must not offer a send.
+  await fireEvent.press(ayse);
+  expect(fake.invoke).not.toHaveBeenCalled();
+});
+
+test('closes and clears the form only when the send actually succeeds', async () => {
+  const fake = buildRepo({
+    rpc: async (fn) => (fn === 'admin_create_instructor_invitation'
+      ? { data: invitationRow('inv-9', 'Zeynep', 'Kaya'), error: null }
+      : { data: [], error: null }),
+  });
+  await submitInvitation(fake);
+
+  await waitFor(() => expect(screen.getByText('Davet e-postası gönderildi.')).toBeTruthy());
+  // The success path is unchanged by the input-preservation fix: the draft is consumed, so it clears.
+  expect(screen.queryByTestId('instructor-invite-submit')).toBeNull();
+});
 
 test('names a rejected send request as unproven instead of reusing the last-resort sentence', async () => {
   const fake = buildRepo({
