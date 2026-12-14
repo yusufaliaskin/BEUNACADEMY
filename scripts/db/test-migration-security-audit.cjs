@@ -2,8 +2,16 @@
 /*
  * Fresh-install rehearsal for the pending hosted batch.
  * Chain: shared web baseline -> mobile 0012-0035 -> hosted v13 stub ->
- * v13f/v14/v14f (recorded hosted order) -> 0037-0061 -> v16 + the two
+ * v13f/v14/v14f (recorded hosted order) -> 0037-0062 -> v16 + the two
  * timestamped ledger/parity files (regex at `late` selects 00(37-69)+2026*).
+ * Checks 18-20 encode the 0062 least-privilege contract (V19.1 W1):
+ * full direct-DML revoke on answer_options/contact_messages/final_answers/
+ * practice_answers/practice_attempts, SELECT-only conversion on final_attempts/
+ * mini_project_progress/notifications, final_answer_options DELIBERATELY kept
+ * writable (studio direct insert until the RPC layer exists), plus the 0062
+ * standing rule: authenticated write grants may never exceed the caller-backed
+ * allowlist below. Option (a) of the default-privileges decision: the repo never
+ * ALTERs platform DEFAULT PRIVILEGES; the allowlist check is the guard.
  * Set BEUN_SKIP_0061=1 to rehearse the chain WITHOUT 0061 and prove the
  * dedicated 0061 reconciliation check actually guards that migration.
  * Asserts schema/RLS/privilege invariants and writes a JSON evidence report.
@@ -490,6 +498,104 @@ async function main() {
         assert.ok(uniques.includes(fragment) || uniques.includes(fragment.replaceAll('"', '')), 'missing ordering uniqueness: ' + fragment);
       }
       report.facts.checkConstraintSample = checks.slice(0, 40);
+    });
+
+    // ------------------------------------------------------------------
+    // 0062 least-privilege direct-DML contract (V19.1 W1, A03)
+    // ------------------------------------------------------------------
+    await check('0062 full DML revoke and SELECT-only conversion hold on grants', async () => {
+      const rows = (await db.query(`select c.relname as name,
+          has_table_privilege('authenticated', c.oid, 'SELECT') as s,
+          has_table_privilege('authenticated', c.oid, 'INSERT') as i,
+          has_table_privilege('authenticated', c.oid, 'UPDATE') as u,
+          has_table_privilege('authenticated', c.oid, 'DELETE') as d,
+          has_table_privilege('anon', c.oid, 'INSERT') as anon_i
+        from pg_class c join pg_namespace n on n.oid=c.relnamespace
+        where n.nspname='public' and c.relkind='r' and c.relname = any($1::text[])`,
+        [['answer_options', 'contact_messages', 'final_answers', 'practice_answers', 'practice_attempts',
+          'final_attempts', 'mini_project_progress', 'notifications', 'final_answer_options']])).rows;
+      const by = Object.fromEntries(rows.map((r) => [r.name, r]));
+      // contact_messages is a 0001-era legacy table; the replay chain (0012+) may not carry it at all.
+      // Its hosted ACL was probed read-only (hosted-2026-12-14: zero anon/authenticated grants), and
+      // 0062 must therefore guard that revoke with to_regclass — absence satisfies the invariant.
+      report.facts.contactMessagesInReplay = Boolean(by.contact_messages);
+      for (const t of ['answer_options', 'final_answers', 'practice_answers', 'practice_attempts']) {
+        const r = by[t];
+        assert.ok(r, 'table missing from replay: ' + t);
+        assert.equal(Boolean(r.s || r.i || r.u || r.d), false, t + ': authenticated keeps direct DML after 0062');
+      }
+      if (by.contact_messages) {
+        assert.equal(Boolean(by.contact_messages.s || by.contact_messages.i || by.contact_messages.u || by.contact_messages.d), false,
+          'contact_messages: authenticated DML must be revoked');
+        assert.equal(by.contact_messages.anon_i, false, 'contact_messages anon INSERT must be revoked');
+      }
+      for (const t of ['final_attempts', 'mini_project_progress', 'notifications']) {
+        const r = by[t];
+        assert.ok(r, 'table missing from replay: ' + t);
+        assert.equal(r.s, true, t + ': client SELECT must survive 0062');
+        assert.equal(Boolean(r.i || r.u || r.d), false, t + ': authenticated write survives 0062');
+      }
+      // Deliberate divergence (A02 14_*.md §4/§5): final_answer_options is NOT answer_options.
+      const fao = by.final_answer_options;
+      assert.ok(fao, 'final_answer_options missing');
+      for (const [verb, key] of [['INSERT', 'i'], ['UPDATE', 'u'], ['DELETE', 'd'], ['SELECT', 's']]) {
+        assert.equal(fao[key], true, 'final_answer_options ' + verb + ' must stay granted for studio until the RPC layer exists');
+      }
+    });
+
+    await check('revoked writes are refused at runtime and select-only paths still read', async () => {
+      const student = '00000000-0000-4000-8000-000000000010';
+      await db.query("insert into auth.users(id,email,email_confirmed_at) values ($1,'leastpriv@example.test',now()) on conflict (id) do nothing", [student]);
+      const denied = async (sqlText, args) => assert.rejects(
+        asRole(db, 'authenticated', (tx) => tx.query(sqlText, args || []), student),
+        (error) => error.code === '42501' && /permission denied for table/.test(error.message),
+        'expected privilege denial (not RLS): ' + sqlText);
+      await denied('insert into public.notifications default values');
+      await denied('insert into public.final_answers default values');
+      await denied('delete from public.practice_attempts');
+      await denied('update public.mini_project_progress set profile_id = profile_id');
+      await denied('select count(*)::int as n from public.answer_options');
+      if ((await db.query("select to_regclass('public.contact_messages') as r")).rows[0].r) {
+        await denied('select count(*)::int as n from public.contact_messages');
+      }
+      // Reads that must survive the SELECT-only conversion.
+      for (const sqlText of ['select count(*)::int as n from public.notifications',
+        'select count(*)::int as n from public.final_attempts',
+        'select count(*)::int as n from public.mini_project_progress']) {
+        const ok = await asRole(db, 'authenticated', (tx) => tx.query(sqlText), student);
+        assert.equal(typeof ok.rows[0].n, 'number', 'read failed: ' + sqlText);
+      }
+    });
+
+    await check('0062 standing rule: authenticated writes stay within the caller-backed allowlist', async () => {
+      // Any future migration that hands authenticated direct write DML to a table not listed
+      // here fails this guard. Entries need a mobile caller (docs/qoder-v19-discovery/14_*.md §1)
+      // or an explicit pending-RPC deferral (§5). Removing an entry without retiring the grant fails too.
+      const allow = new Set([
+        // student own-row DML, policy-gated to auth.uid()
+        'profiles', 'user_settings', 'user_legal_acceptances', 'user_privacy_preferences',
+        'privacy_requests', 'support_requests', 'course_bookmarks', 'lesson_bookmarks',
+        'lesson_highlights', 'study_plans', 'learning_notes', 'notification_reads',
+        'search_history', 'content_reports', 'enrollments',
+        // studio direct DML deferred until SECURITY DEFINER RPC equivalents exist (0062 header)
+        'courses', 'course_modules', 'lessons', 'categories', 'mini_projects', 'learning_paths',
+        'learning_path_courses', 'course_finals', 'final_questions', 'final_answer_options',
+        'announcements', 'lesson_blocks', 'quizzes',
+      ]);
+      // Web-baseline grants carried by the shared repo's own migrations, NOT part of the A02/0062
+      // scope. Zero MOBILE direct-DML callers (full looseRows()/from() grep, 2026-12-14), but the
+      // sibling web studio is a plausible consumer; revoking from here is unproven-safe and out of
+      // this wave's file ownership. W1.1 must probe the web repo, then move each table to `allow`
+      // (caller found) or revoke it in a follow-up migration. This set may only shrink.
+      const pendingWebReview = new Set(['questions', 'lesson_assets', 'media_assets']);
+      const rows = (await db.query(`select c.relname as name from pg_class c join pg_namespace n on n.oid=c.relnamespace
+        where n.nspname='public' and c.relkind='r'
+          and (has_table_privilege('authenticated', c.oid, 'INSERT')
+            or has_table_privilege('authenticated', c.oid, 'UPDATE')
+            or has_table_privilege('authenticated', c.oid, 'DELETE')) order by 1`)).rows;
+      const violators = rows.map((r) => r.name).filter((t) => !allow.has(t) && !pendingWebReview.has(t));
+      report.facts.authenticatedWritable = rows.map((r) => r.name);
+      assert.deepEqual(violators, [], 'authenticated-writable tables outside allowlist: ' + violators.join(','));
     });
 
     report.checks = results;
