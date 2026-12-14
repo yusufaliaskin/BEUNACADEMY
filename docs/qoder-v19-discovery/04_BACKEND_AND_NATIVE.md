@@ -537,8 +537,8 @@ allowlist entry) is **channel-specific** — QA needs the `beunacademy-qa` callb
 | Invite calls `admin.auth.admin.inviteUserByEmail(email,{redirectTo,…})` | `index.ts:133-141` | VERIFIED (repo) |
 | SMTP sender **absent** — "no config readable, no credential" | `BACKEND.md:173` | worker-self-report (prior read-only probe) |
 | **Blocking, not a nicety**: "Without it `inviteUserByEmail` fails and, after the P04 fix, only a definitive 4xx releases the claim" | `BACKEND.md:173` | documented assertion |
-| **GoTrue invite transaction is tied to the mail send** (user creation + audit + sendInvite share one transaction) | `validation.ts:70-77`; `index.ts:126-129`; memory `a57b2dec` "Supabase Auth invite endpoint ties its transaction to the mail send" | **documented-assertion** — an in-repo code comment + recalled fact; the upstream GoTrue `internal/api/invite.go` / `internal/api/mail.go` behaviour it cites was **NOT fetched/verified against source** this session |
-| Failure-mode state machine: only `definitive`/`deferred` attempt a claim release; 408/5xx/transport keep it locked | `delivery.ts:28-35`; `validation.ts:81-89` | VERIFIED (repo) |
+| **GoTrue invite transaction is tied to the mail send** (user creation + audit + sendInvite share one transaction) | `validation.ts:70-77` + `index.ts:126-129` — **these are ONE source**: both are in-repo comments authored together; memory `a57b2dec` was itself recorded from that same comment, so it is NOT independent corroboration and is deliberately excluded here | **documented-assertion** — an in-repo comment only. The upstream GoTrue `internal/api/invite.go` / `internal/api/mail.go` behaviour it cites was **NOT fetched/verified** this session; no independent source exists in this wave. **Proposed (not performed) later read-only check:** fetch those two files at the hosted GoTrue tag (see memory `3aef5482` lower-bound method) to confirm the one-transaction rollback — zero-network by design for this pass, so left as a follow-up |
+| Failure-mode state machine: only `definitive`/`deferred` attempt a claim release; 408/5xx/transport keep it locked | `delivery.ts:28-35`; `validation.ts:81-89` | VERIFIED (repo) **for the branching logic only** — but the 4xx/429/5xx→verdict *mapping* inherits the single un-fetched upstream premise above; in particular 429→`deferred`="provably-no-send" is asserted, not verified, so `deferred`'s release path rests on the same coupling. Read as **one** upstream-assumption-backed classification, not three independently verified facts |
 | `finish_instructor_invitation_delivery` runs ONLY on the success branch | `index.ts:147-155`; `delivery.ts:36-40` | VERIFIED (repo) |
 | Docs record mail as an unmet external dependency | `SECURITY.md:68`, `PROJECT_STATUS.md:169`, `BACKEND.md:259` | documented |
 
@@ -631,10 +631,13 @@ Management-API token (`BACKEND.md:168,174`) or a Dashboard read, out of scope fo
   `finish_instructor_invitation_delivery` runs only on success (`index.ts:147-155`); failed send keeps the DB
   claim locked unless 4xx/429 (`delivery.ts:28-35`); per-channel scheme→redirect coupling (`pkce.ts:8-12`);
   function depends on batch RPCs.
-- **DOCUMENTED-ASSERTION (in-repo comment + recalled memory, NOT verified against upstream source):** the
-  GoTrue invite transaction is tied to the mail send — `validation.ts:70-77` and `index.ts:126-129` both
-  *cite* `internal/api/invite.go`/`mail.go` behaviour that was not fetched this session; treat as asserted
-  contract, revisit against GoTrue source before relying on the 429-is-rollback claim.
+- **DOCUMENTED-ASSERTION (single in-repo comment; NOT verified against upstream source, and NOT independently corroborated):** the
+  GoTrue invite transaction is tied to the mail send — `validation.ts:70-77` and `index.ts:126-129` are the
+  *same* comment pair (memory `a57b2dec` derives from them, so it adds no independent support); both
+  *cite* `internal/api/invite.go`/`mail.go` behaviour that was not fetched this session. Because this single
+  premise backs the whole 4xx/429/5xx classification, `deferred` (429 = provably-no-send) release rests on it
+  too. Revisit against GoTrue source (proposed read-only fetch at the hosted tag) before treating any of it
+  as verified.
 - **CONFIRMED (prior read-only, worker-self-report on disk):** hosted function list was zero as of 2026-12-12
   (`EDGE_FUNCTIONS.md:56`); SMTP absent (`BACKEND.md:173`); `SUPABASE_ACCESS_TOKEN` absent (`BACKEND.md:168`).
 - **UNVERIFIED:** live deploy state *today*; live values of all hosted secrets/auth/SMTP settings; ability to
