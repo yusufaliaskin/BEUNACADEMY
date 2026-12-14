@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppError } from '@/contracts/errors';
 import {
   InstructorAdminRepository,
+  type InstructorDeliveryOutcome,
   type InstructorDirectoryEntry,
   type InstructorInvitationEntry,
 } from '@/features/studio/data/instructorAdminRepository';
@@ -64,9 +65,31 @@ const UNKNOWN_DELIVERY_NOTICE = 'Davet kaydedildi ancak e-posta teslimi doğrula
 const SEND_UNPROVEN_NOTICE = 'Davet kaydı oluşturuldu ancak gönderim isteği tamamlanamadı. Bağlantınızı kontrol edip yeniden deneyebilirsiniz; davet kaydı korundu.';
 const LOCKED_RESEND_HINT = 'Bu davet için yeniden gönderim kapalı.';
 
+/**
+ * V19 W5 T3(a): a locked row used to be a dead end. `reconcileInvitationDelivery` is the only reconcile
+ * path (instructorAdminRepository.ts:267) and its outcome union is deliberately five-way, so each kind
+ * gets its own sentence here: collapsing `deferred` into a failure, or `delivered` into a free resend,
+ * is exactly the mistake the claim guard exists to prevent. Style follows LOCKED_RESEND_HINT above —
+ * a rendered literal, each with an EN_STRINGS entry so the English locale does not fall back to Turkish.
+ * NOTE (honest, hosted): public.admin_reconcile_instructor_invitation_delivery is NOT installed on the
+ * live project yet (to_regprocedure -> false; migration 0061 is in the held batch), so a real press
+ * today lands in onError with mapSupabaseError's generic UNKNOWN sentence. That is fail-closed by
+ * design: the lock is never lifted on an error and there is deliberately no client-side fallback.
+ */
+const RECONCILE_DELIVERED_NOTICE = 'Teslimat doğrulandı: davet e-postası iletildi. Yeni bir gönderim gerekmez.';
+const RECONCILE_NOT_DELIVERED_NOTICE = 'Önceki gönderim teslim edilmemiş; daveti yeniden gönderebilirsiniz.';
+const RECONCILE_NO_ATTEMPT_NOTICE = 'Bu davet için kayıtlı bir teslimat denemesi yok; yeniden gönderim açık.';
+const RECONCILE_TOO_SOON_NOTICE = 'Teslimat sonucu henüz kesinleşmedi; bu davet için kontrol bir süre kapalı tutuluyor. Yeniden gönderim kilidi değişmedi.';
+const RECONCILE_TOO_SOON_HINT = 'Teslimat kontrolü için çok erken; bu davet için kontrol kapalı.';
+const RECONCILE_EXISTING_ACCOUNT_NOTICE = 'Bu e-postada zaten bir hesap var; teslimat doğrulanamadı, yeniden gönderim kilitli kaldı.';
+const RECONCILE_NOT_PENDING_NOTICE = 'Davet bekliyor durumunda değil; yeniden gönderim kilidi kaldırıldı.';
+
 type InviteOutcome =
   | { readonly sent: true; readonly invitationId: string }
   | { readonly sent: false; readonly invitationId: string; readonly notice: string; readonly retryable: boolean };
+
+/** Which row-level invitation action is running, so busy/disabled can be keyed to exactly one row. */
+type InviteRowAction = 'resend' | 'cancel' | 'reconcile';
 
 interface ActionFeedback {
   readonly tone: 'warning' | 'danger';
@@ -122,7 +145,14 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
   const [assignTarget, setAssignTarget] = useState<InstructorDirectoryEntry | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [actionFeedback, setActionFeedback] = useState<ActionFeedback | null>(null);
-  const [inviteAction, setInviteAction] = useState<{ kind: 'resend' | 'cancel'; id: string } | null>(null);
+  // V19 W5 T3(b): one in-flight slot PER ROW. A single `inviteAction` made every invitation row look busy
+  // while one send ran, and `toggleStatus` used the bare mutation flag, which is shared by the whole
+  // directory. The mutation semantics are unchanged; only the bookkeeping is keyed by id.
+  const [inviteActions, setInviteActions] = useState<Readonly<Record<string, InviteRowAction>>>({});
+  const [statusActions, setStatusActions] = useState<Readonly<Record<string, true>>>({});
+  // A `reconcile_too_soon` answer is a claim-window signal, so the check closes on that row instead of
+  // inviting another press. Process-lifetime state, same V19-59 caveat as the delivery lock.
+  const [reconcileCooloff, setReconcileCooloff] = useState<Readonly<Record<string, true>>>({});
   const [lockedInvitations, setLockedInvitations] = useState<Readonly<Record<string, string>>>({});
   const showInstructorsSkeleton = useDelayedLoading(instructors.isLoading);
   const showInvitationsSkeleton = useDelayedLoading(invitations.isLoading);
@@ -142,6 +172,25 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
     delete next[id];
     return next;
   });
+
+  // Every setter below is keyed by id and idempotent, so two rows can be in flight at once and a late
+  // settle for row A can never clear row B's busy state (the failure mode of a single shared slot).
+  const beginInviteAction = (id: string, kind: InviteRowAction) =>
+    setInviteActions((prev) => (prev[id] === kind ? prev : { ...prev, [id]: kind }));
+  const endInviteAction = (id: string, kind: InviteRowAction) => setInviteActions((prev) => {
+    if (prev[id] !== kind) return prev;
+    const next = { ...prev };
+    delete next[id];
+    return next;
+  });
+  const beginStatusToggle = (id: string) => setStatusActions((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+  const endStatusToggle = (id: string) => setStatusActions((prev) => {
+    if (!prev[id]) return prev;
+    const next = { ...prev };
+    delete next[id];
+    return next;
+  });
+  const startReconcileCooloff = (id: string) => setReconcileCooloff((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: instructorKey });
@@ -310,7 +359,7 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
       reportProblem({ tone: error.retryable ? 'warning' : 'danger', text: error.safeMessage });
       refresh();
     },
-    onSettled: () => setInviteAction(null),
+    onSettled: (_sent, _error, id) => endInviteAction(id, 'resend'),
   });
 
   const cancelInvitation = useMutation<void, AppError, string>({
@@ -324,7 +373,64 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
       refresh();
     },
     onError: (error) => reportProblem({ tone: 'danger', text: error.safeMessage }),
-    onSettled: () => setInviteAction(null),
+    onSettled: (_cancelled, _error, id) => endInviteAction(id, 'cancel'),
+  });
+
+  /**
+   * Reads the authoritative delivery claim for exactly one invitation. Deliberately NOT wired to any
+   * send: a reconcile answers a question, it does not retry anything, so `invoke` is never reached from
+   * here (asserted in __tests__/frontend/instructor-invitation-ui.test.tsx).
+   */
+  const reconcileDelivery = useMutation<InstructorDeliveryOutcome, AppError, string>({
+    mutationFn: async (id) => {
+      const result = await resolvedRepo.reconcileInvitationDelivery(id);
+      if (!result.ok) throw result.error;
+      return result.data;
+    },
+    onSuccess: (outcome, id) => {
+      switch (outcome.kind) {
+        case 'success':
+          // A proven delivery makes the claim real, so this row must not offer a second send. Re-locking
+          // with the same sentence keeps one visible explanation instead of a second, invisible reason.
+          lockInvitation(id, RECONCILE_DELIVERED_NOTICE);
+          reportDone(RECONCILE_DELIVERED_NOTICE);
+          break;
+        case 'definitiveFailure':
+          // The only branch that frees the row. previousDeliveryId distinguishes "an attempt exists and
+          // provably failed" from "there was nothing to reconcile"; a null id is read as the latter, which
+          // is the honest limit of the typed union (see 23_W2_DIRECTORY_STATE.md §11).
+          unlockInvitation(id);
+          if (outcome.previousDeliveryId === null) reportDone(RECONCILE_NO_ATTEMPT_NOTICE);
+          else reportProblem({ tone: 'warning', text: RECONCILE_NOT_DELIVERED_NOTICE });
+          break;
+        case 'deferred':
+          // Too early is not a failure: polite channel, no alert, and the row's check closes so the screen
+          // cannot encourage a repeat press. The existing lock is untouched — a deferral says nothing about
+          // whether the send happened.
+          startReconcileCooloff(id);
+          reportDone(RECONCILE_TOO_SOON_NOTICE);
+          break;
+        case 'uncertain':
+          // An account already exists for the invitee, so the send effect stays unproven: keep it locked.
+          lockInvitation(id, RECONCILE_EXISTING_ACCOUNT_NOTICE);
+          reportProblem({ tone: 'danger', text: RECONCILE_EXISTING_ACCOUNT_NOTICE });
+          break;
+        case 'noLongerPending':
+          // V19-63: a terminal invitation is not a delivery failure. Informational, and the row leaves the
+          // pending list on the refresh below.
+          unlockInvitation(id);
+          reportDone(RECONCILE_NOT_PENDING_NOTICE);
+          break;
+      }
+      refresh();
+    },
+    onError: (error) => {
+      // Fail closed on every error shape — not_found, an unrecognised token, a 42501 non-admin rejection,
+      // and the RPC-absent case this hosted build produces today. No lock is lifted, no send is implied.
+      reportProblem({ tone: error.retryable ? 'warning' : 'danger', text: error.safeMessage });
+      refresh();
+    },
+    onSettled: (_outcome, _error, id) => endInviteAction(id, 'reconcile'),
   });
 
   const invitationEntries = invitations.data ?? [];
@@ -438,6 +544,8 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
           ) : null}
           {showInvitationsSkeleton ? null : invitationEntries.map((entry) => {
             const lockedReason = lockedInvitations[entry.id];
+            const rowAction = inviteActions[entry.id];
+            const coolingOff = reconcileCooloff[entry.id] === true;
             return (
               <ListRow
                 key={entry.id}
@@ -449,23 +557,41 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
                       label="Yeniden gönder"
                       variant="secondary"
                       size="sm"
-                      loading={inviteAction?.kind === 'resend' && inviteAction.id === entry.id && resendInvitation.isPending}
-                      disabled={inviteAction !== null || lockedReason !== undefined}
+                      loading={rowAction === 'resend'}
+                      disabled={rowAction !== undefined || lockedReason !== undefined}
                       accessibilityHint={lockedReason ? LOCKED_RESEND_HINT : undefined}
                       onPress={() => {
-                        setInviteAction({ kind: 'resend', id: entry.id });
+                        beginInviteAction(entry.id, 'resend');
                         resendInvitation.mutate(entry.id);
                       }}
                       accessibilityLabel={`${entry.firstName} ${entry.lastName} davetini yeniden gönder`}
                     />
+                    {lockedReason === undefined ? null : (
+                      // Only a locked row needs this: it is the row whose send is closed and whose outcome
+                      // is unknown. Unlocked rows keep two actions so the pending list stays readable.
+                      <Button
+                        label="Teslimatı kontrol"
+                        variant="ghost"
+                        size="sm"
+                        loading={rowAction === 'reconcile'}
+                        disabled={rowAction !== undefined || coolingOff}
+                        accessibilityHint={coolingOff ? RECONCILE_TOO_SOON_HINT : undefined}
+                        onPress={() => {
+                          beginInviteAction(entry.id, 'reconcile');
+                          reconcileDelivery.mutate(entry.id);
+                        }}
+                        accessibilityLabel={`${entry.firstName} ${entry.lastName} davet teslimatını kontrol et`}
+                        testID={`instructor-reconcile-${entry.id}`}
+                      />
+                    )}
                     <Button
                       label="İptal"
                       variant="ghost"
                       size="sm"
-                      loading={inviteAction?.kind === 'cancel' && inviteAction.id === entry.id && cancelInvitation.isPending}
-                      disabled={inviteAction !== null}
+                      loading={rowAction === 'cancel'}
+                      disabled={rowAction !== undefined}
                       onPress={() => {
-                        setInviteAction({ kind: 'cancel', id: entry.id });
+                        beginInviteAction(entry.id, 'cancel');
                         cancelInvitation.mutate(entry.id);
                       }}
                       accessibilityLabel={`${entry.firstName} ${entry.lastName} davetini iptal et`}
@@ -527,8 +653,14 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
                     label={entry.accountStatus === 'active' ? 'Askıya al' : 'Etkinleştir'}
                     variant="secondary"
                     size="sm"
-                    loading={toggleStatus.isPending}
-                    onPress={() => toggleStatus.mutate(entry)}
+                    loading={statusActions[entry.id] === true}
+                    disabled={statusActions[entry.id] === true}
+                    onPress={() => {
+                      beginStatusToggle(entry.id);
+                      // Per-mutate onSettled so the mutation definition stays as-is: the flag clears for
+                      // THIS profile only, which is what makes two rows toggling at once honest.
+                      toggleStatus.mutate(entry, { onSettled: () => endStatusToggle(entry.id) });
+                    }}
                     accessibilityLabel={`${entry.firstName} ${entry.lastName} hesabı ${entry.accountStatus === 'active' ? 'askıya al' : 'etkinleştir'}`}
                   />
                   <Button
@@ -627,5 +759,7 @@ const styles = StyleSheet.create({
   directoryRow: { gap: SPACING.xs },
   trailingStack: { alignItems: 'flex-end', gap: SPACING.xs },
   actionRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: SPACING.sm, flexWrap: 'wrap' },
-  inviteActions: { flexDirection: 'row', gap: SPACING.sm },
+  // Three short actions cannot fit a 360dp row: wrap instead of clipping the newest one. Needs a real
+  // device pass (NOT_RUN_DEVICE) — the wrap is a defensive guess, not a verified layout.
+  inviteActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: SPACING.sm },
 });

@@ -1443,4 +1443,15 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   "Bu davet daha önce teslim edilmiş; eğitmen hesabı oluşturulmuş.": "This invitation was delivered earlier; the instructor account already exists.",
   "Davet teslimatı hâlâ doğrulanamadı; yeniden gönderim kilitli.": "The invitation delivery is still unconfirmed; resending is locked.",
   "Davet kaydedildi ancak e-posta teslimi doğrulanamadı. Tekrar göndermeden önce e-posta adresini ve davet durumunu doğrulayın; emin değilseniz kurumsal yöneticinizle iletişime geçin.": "The invitation was saved but its delivery could not be confirmed. Verify the email address and the invitation status before resending; contact your institution administrator if you are unsure.",
+  // V19 W5 T3(a): the single-row delivery check. The label is scanned by translation-coverage.test.ts;
+  // the notices are rendered literals, so they need an entry here for the English locale to not fall
+  // back to Turkish (languageStore.ts:200 exact lookup).
+  "Teslimatı kontrol": "Check delivery",
+  "Teslimat doğrulandı: davet e-postası iletildi. Yeni bir gönderim gerekmez.": "Delivery confirmed: the invitation email was delivered. No new send is needed.",
+  "Önceki gönderim teslim edilmemiş; daveti yeniden gönderebilirsiniz.": "The previous send was not delivered; you can send the invitation again.",
+  "Bu davet için kayıtlı bir teslimat denemesi yok; yeniden gönderim açık.": "No delivery attempt is recorded for this invitation; resending is available.",
+  "Teslimat sonucu henüz kesinleşmedi; bu davet için kontrol bir süre kapalı tutuluyor. Yeniden gönderim kilidi değişmedi.": "The delivery result is not final yet; the check stays closed for this invitation for a while. The resend lock is unchanged.",
+  "Teslimat kontrolü için çok erken; bu davet için kontrol kapalı.": "It is too early to check delivery; the check is closed for this invitation.",
+  "Bu e-postada zaten bir hesap var; teslimat doğrulanamadı, yeniden gönderim kilitli kaldı.": "An account already exists for this email; the delivery could not be verified and resending stays locked.",
+  "Davet bekliyor durumunda değil; yeniden gönderim kilidi kaldırıldı.": "The invitation is no longer pending; the resend lock has been removed.",
 };

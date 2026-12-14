@@ -33,6 +33,28 @@ const SCHEMA_LOCK = 'Davet teslimat kilidi bu sürümde okunamıyor; veritabanı
 // instructorAdminRepository.ts:117-124).
 const SCHEMA_MISMATCH = { code: '42703', message: 'column "delivery_id" does not exist' };
 
+/**
+ * V19 W5 T3(a): the single-row delivery check consumes instructorAdminRepository.reconcileInvitationDelivery
+ * (:267). Every copy below is authored in InstructorDirectoryScreen.tsx as a rendered literal, so each test
+ * asserts the exact sentence the operator sees; a drift in either direction fails this suite, not a regex.
+ */
+const RECONCILE_FN = 'admin_reconcile_instructor_invitation_delivery';
+const RECONCILE_DELIVERED = 'Teslimat doğrulandı: davet e-postası iletildi. Yeni bir gönderim gerekmez.';
+const RECONCILE_NOT_DELIVERED = 'Önceki gönderim teslim edilmemiş; daveti yeniden gönderebilirsiniz.';
+const RECONCILE_NO_ATTEMPT = 'Bu davet için kayıtlı bir teslimat denemesi yok; yeniden gönderim açık.';
+const RECONCILE_TOO_SOON = 'Teslimat sonucu henüz kesinleşmedi; bu davet için kontrol bir süre kapalı tutuluyor. Yeniden gönderim kilidi değişmedi.';
+const RECONCILE_TOO_SOON_HINT = 'Teslimat kontrolü için çok erken; bu davet için kontrol kapalı.';
+const RECONCILE_EXISTING_ACCOUNT = 'Bu e-postada zaten bir hesap var; teslimat doğrulanamadı, yeniden gönderim kilitli kaldı.';
+const RECONCILE_NOT_PENDING = 'Davet bekliyor durumunda değil; yeniden gönderim kilidi kaldırıldı.';
+// 0061 is not installed on live hosted (A02 probe: to_regprocedure -> false). mapSupabaseError has no
+// 42883 entry and the message carries no domain token, so the RPC-absent press lands on the generic
+// UNKNOWN sentence — asserted here so the fail-closed behaviour is a fact, not an assumption.
+const RECONCILE_RPC_MISSING_ERROR = {
+  code: '42883',
+  message: 'Could not find the function public.admin_reconcile_instructor_invitation_delivery(uuid) in the schema cache',
+};
+const GENERIC_UNKNOWN = 'Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.';
+
 function functionError(body: unknown) {
   return { name: 'FunctionsHttpError', message: 'non-2xx', context: { json: async () => body } };
 }
@@ -55,7 +77,7 @@ const PENDING_ROWS = [invitationRow('inv-1', 'Ayşe', 'Yılmaz'), invitationRow(
 interface FakeClientOptions {
   invoke?: () => Promise<{ data: unknown; error: unknown }>;
   invitations?: () => Promise<{ data: unknown; error: unknown }>;
-  rpc?: (fn: string) => Promise<{ data: unknown; error: unknown }>;
+  rpc?: (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>;
   // V19-76: makes the resend claim pre-read (instructorAdminRepository.ts:313-316) fail the way hosted
   // does while 0037 is unapplied, so the repository returns its typed schema-gap CONFLICT instead of
   // reaching the Edge Function. Set together with an `admin_create_instructor_invitation` row, this
@@ -68,7 +90,9 @@ function buildRepo(options: FakeClientOptions = {}) {
   const invitations = jest.fn(options.invitations ?? (async () => ({ data: PENDING_ROWS, error: null })));
   const rpc = jest.fn(options.rpc ?? (async () => ({ data: [], error: null })));
   const repo = new InstructorAdminRepository({
-    rpc: (fn: string) => rpc(fn),
+    // Forward the payload: a reconcile press must be provably addressed to THIS invitation, which the
+    // previous one-argument wrapper silently discarded.
+    rpc: (fn: string, args?: Record<string, unknown>) => rpc(fn, args),
     functions: { invoke: () => invoke() },
     from: () => ({ select: () => ({
       order: () => invitations(),
@@ -136,6 +160,48 @@ function deferred<T>(value: T) {
   return { promise, value, release };
 }
 
+const reconcileLabel = (name: string) => `${name} davet teslimatını kontrol et`;
+
+/** Routes the reconcile RPC to one canned row, everything else to an empty success. */
+function deliveryRpc(data: unknown, error: unknown = null) {
+  return async (fn: string) => (fn === RECONCILE_FN ? { data, error } : { data: [], error: null });
+}
+
+/**
+ * Locks Ayşe's row the way a real terminal refusal does (the send comes back
+ * `invitation_already_delivered`, retryable=false), then returns the rendered row buttons. This is the
+ * state the reconcile affordance exists for: an operator whose resend is closed and who has no way to
+ * learn what actually happened.
+ */
+async function lockAyseRow(fake: ReturnType<typeof buildRepo>) {
+  await renderScreen(fake.repo);
+  await fireEvent.press(await waitFor(() => buttonByLabel(resendLabel('Ayşe Yılmaz'))));
+  await waitFor(() => expect(screen.getByText(ALREADY_DELIVERED)).toBeTruthy());
+  expect(buttonByLabel(resendLabel('Ayşe Yılmaz')).props.accessibilityState.disabled).toBe(true);
+}
+
+function instructorRow(id: string, firstName: string, lastName: string) {
+  return {
+    id,
+    email: `${firstName}.${lastName}@beun.edu.tr`.toLowerCase(),
+    first_name: firstName,
+    last_name: lastName,
+    display_name: `${firstName} ${lastName}`,
+    role: 'instructor',
+    account_status: 'active',
+    course_count: 1,
+  };
+}
+
+const suspendLabel = (name: string) => `${name} hesabı askıya al`;
+
+function directoryRpc(gate?: { promise: Promise<{ data: unknown; error: unknown }> }) {
+  const rows = [instructorRow('p-1', 'Mehmet', 'Kaya'), instructorRow('p-2', 'Fatma', 'Aksoy')];
+  return async (fn: string) => (fn === 'admin_list_instructors'
+    ? { data: rows, error: null }
+    : gate ? gate.promise : { data: true, error: null });
+}
+
 test('marks only the resent invitation busy and blocks a second tap while it is in flight', async () => {
   const gate = deferred({ data: null, error: null });
   const fake = buildRepo({ invoke: () => gate.promise });
@@ -148,8 +214,9 @@ test('marks only the resent invitation busy and blocks a second tap while it is 
   await waitFor(() => expect(fake.invoke).toHaveBeenCalledTimes(1));
 
   expect(buttonByLabel(resendLabel('Ayşe Yılmaz')).props.accessibilityState).toEqual({ disabled: true, busy: true });
-  // The untouched invitation must not claim to be working.
-  expect(buttonByLabel(resendLabel('Ali Demir')).props.accessibilityState).toEqual({ disabled: true, busy: false });
+  // V19 W5 T3(b): a neighbouring invitation is a different row with a different claim. Greying it out was
+  // the coarse behaviour (screen :453 `inviteAction !== null`) and told the operator nothing was available.
+  expect(buttonByLabel(resendLabel('Ali Demir')).props.accessibilityState).toEqual({ disabled: false, busy: false });
 
   await fireEvent.press(buttonByLabel(resendLabel('Ayşe Yılmaz')));
   gate.release(gate.value);
@@ -221,10 +288,10 @@ test('reports only the cancelled invitation row as busy and confirms the cancell
   expect(ayseCancel.props.accessibilityState).toEqual({ disabled: false, busy: false });
 
   await fireEvent.press(ayseCancel);
-  await waitFor(() => expect(fake.rpc).toHaveBeenCalledWith('admin_cancel_instructor_invitation'));
+  await waitFor(() => expect(fake.rpc).toHaveBeenCalledWith('admin_cancel_instructor_invitation', expect.any(Object)));
 
   expect(buttonByLabel(cancelLabel('Ayşe Yılmaz')).props.accessibilityState).toEqual({ disabled: true, busy: true });
-  expect(buttonByLabel(cancelLabel('Ali Demir')).props.accessibilityState).toEqual({ disabled: true, busy: false });
+  expect(buttonByLabel(cancelLabel('Ali Demir')).props.accessibilityState).toEqual({ disabled: false, busy: false });
 
   gate.release(gate.value);
   await waitFor(() => expect(screen.getByText('Davet iptal edildi.')).toBeTruthy());
@@ -291,7 +358,7 @@ async function submitSchemaLockedInvite(fake: ReturnType<typeof buildRepo>) {
   await fireEvent.changeText(screen.getByLabelText('Eğitmen soyadı'), 'Kaya');
   await fireEvent.changeText(screen.getByLabelText('Davet e-posta adresi'), 'zeynep.kaya@beun.edu.tr');
   await fireEvent.press(screen.getByTestId('instructor-invite-submit'));
-  await waitFor(() => expect(fake.rpc).toHaveBeenCalledWith('admin_create_instructor_invitation'));
+  await waitFor(() => expect(fake.rpc).toHaveBeenCalledWith('admin_create_instructor_invitation', expect.any(Object)));
   await waitFor(() => expect(screen.queryByText(SCHEMA_LOCK)).toBeTruthy());
 }
 
@@ -404,4 +471,208 @@ test('honours a non-retryable outcome thrown by the send call instead of inventi
   const ayse = buttonByLabel(resendLabel('Ayşe Yılmaz'));
   expect(ayse.props.accessibilityState).toEqual({ disabled: true, busy: false });
   expect(ayse.props.accessibilityHint).toBe('Bu davet için yeniden gönderim kapalı.');
+});
+
+/* ── V19 W5 T3(a): the single-row delivery check (reconcile) ────────────────── */
+
+test('offers a delivery check on a locked invitation row and routes it to the 0061 reconcile RPC', async () => {
+  const fake = buildRepo({
+    invoke: async () => ({ data: null, error: functionError({ error: 'invitation_already_delivered' }) }),
+    rpc: deliveryRpc({ outcome: 'delivered', authUserId: 'u-9' }),
+  });
+  await lockAyseRow(fake);
+
+  // Before this affordance the lock was a dead end: the row could neither be sent nor inspected, so the
+  // operator had no way to learn whether the e-mail actually went out.
+  const check = await waitFor(() => buttonByLabel(reconcileLabel('Ayşe Yılmaz')));
+  expect(check.props.accessibilityState).toEqual({ disabled: false, busy: false });
+
+  await fireEvent.press(check);
+  await waitFor(() => expect(fake.rpc).toHaveBeenCalledWith(RECONCILE_FN, { p_invitation_id: 'inv-1' }));
+  // Reconcile READS the claim; it must never reach the non-idempotent send path.
+  expect(fake.invoke).toHaveBeenCalledTimes(1);
+});
+
+test('keeps an unlocked pending invitation row free of the check affordance', async () => {
+  const fake = buildRepo();
+  await renderScreen(fake.repo);
+
+  await waitFor(() => expect(buttonByLabel(resendLabel('Ayşe Yılmaz')).props.accessibilityState.disabled).toBe(false));
+  // Deliberate: the affordance exists for the stuck case, not as a third button on every row.
+  expect(screen.getAllByRole('button').filter((el) => String(el.props.accessibilityLabel ?? '') === reconcileLabel('Ayşe Yılmaz'))).toHaveLength(0);
+  expect(fake.rpc).not.toHaveBeenCalledWith(RECONCILE_FN, expect.anything());
+});
+
+test('renders a delivered reconciliation as a neutral confirmation and keeps the row locked', async () => {
+  const fake = buildRepo({
+    invoke: async () => ({ data: null, error: functionError({ error: 'invitation_already_delivered' }) }),
+    rpc: deliveryRpc({ outcome: 'delivered', authUserId: 'u-9' }),
+  });
+  await lockAyseRow(fake);
+
+  await fireEvent.press(buttonByLabel(reconcileLabel('Ayşe Yılmaz')));
+  const notice = await waitFor(() => screen.getByText(RECONCILE_DELIVERED));
+  // A proven delivery is not a problem to announce: polite channel, no alert role.
+  expect(notice.props.accessibilityLiveRegion).toBe('polite');
+  expect(notice.props.accessibilityRole).not.toBe('alert');
+
+  // It is also not a free pass: the claim is real, so a second send would double-invite.
+  expect(buttonByLabel(resendLabel('Ayşe Yılmaz')).props.accessibilityState.disabled).toBe(true);
+  await fireEvent.press(buttonByLabel(resendLabel('Ayşe Yılmaz')));
+  expect(fake.invoke).toHaveBeenCalledTimes(1);
+});
+
+test('unlocks the row only when the RPC proves the recorded send did not deliver', async () => {
+  const fake = buildRepo({
+    invoke: async () => ({ data: null, error: functionError({ error: 'invitation_already_delivered' }) }),
+    rpc: deliveryRpc({ outcome: 'not_delivered', previousDeliveryId: 'del-7' }),
+  });
+  await lockAyseRow(fake);
+
+  await fireEvent.press(buttonByLabel(reconcileLabel('Ayşe Yılmaz')));
+  const alert = await waitFor(() => screen.getByText(RECONCILE_NOT_DELIVERED));
+  expect(alert.props.accessibilityRole).toBe('alert');
+  expect(buttonByLabel(resendLabel('Ayşe Yılmaz')).props.accessibilityState).toEqual({ disabled: false, busy: false });
+
+  await fireEvent.press(buttonByLabel(resendLabel('Ayşe Yılmaz')));
+  await waitFor(() => expect(fake.invoke).toHaveBeenCalledTimes(2));
+});
+
+test('tells a row with no recorded delivery attempt apart from a provably failed send', async () => {
+  const fake = buildRepo({
+    invoke: async () => ({ data: null, error: functionError({ error: 'invitation_already_delivered' }) }),
+    rpc: deliveryRpc({ outcome: 'nothing_to_reconcile' }),
+  });
+  await lockAyseRow(fake);
+
+  await fireEvent.press(buttonByLabel(reconcileLabel('Ayşe Yılmaz')));
+  const notice = await waitFor(() => screen.getByText(RECONCILE_NO_ATTEMPT));
+  // Distinct copy from RECONCILE_NOT_DELIVERED and on the neutral channel: nothing failed, there was
+  // simply no attempt to reconcile.
+  expect(notice.props.accessibilityRole).not.toBe('alert');
+  expect(screen.queryByText(RECONCILE_NOT_DELIVERED)).toBeNull();
+  expect(buttonByLabel(resendLabel('Ayşe Yılmaz')).props.accessibilityState.disabled).toBe(false);
+});
+
+test('shows a too-soon reconciliation as a status, not a failure, and closes repeat checks on that row', async () => {
+  const fake = buildRepo({
+    invoke: async () => ({ data: null, error: functionError({ error: 'invitation_already_delivered' }) }),
+    rpc: deliveryRpc({ outcome: 'reconcile_too_soon', deliveryId: 'del-7' }),
+  });
+  await lockAyseRow(fake);
+
+  await fireEvent.press(buttonByLabel(reconcileLabel('Ayşe Yılmaz')));
+  const notice = await waitFor(() => screen.getByText(RECONCILE_TOO_SOON));
+  expect(notice.props.accessibilityLiveRegion).toBe('polite');
+  expect(notice.props.accessibilityRole).not.toBe('alert');
+  expect(screen.queryByTestId('instructor-action-error')).toBeNull();
+
+  // No repeat press is offered, so a second tap cannot re-fire the RPC.
+  const check = buttonByLabel(reconcileLabel('Ayşe Yılmaz'));
+  expect(check.props.accessibilityState).toEqual({ disabled: true, busy: false });
+  expect(check.props.accessibilityHint).toBe(RECONCILE_TOO_SOON_HINT);
+  await fireEvent.press(check);
+  await waitFor(() => expect(fake.invoke).toHaveBeenCalledTimes(1));
+  expect(fake.rpc.mock.calls.filter((call) => call[0] === RECONCILE_FN)).toHaveLength(1);
+
+  // The deferral is not evidence about the send, so the row keeps the lock it already had.
+  expect(buttonByLabel(resendLabel('Ayşe Yılmaz')).props.accessibilityState.disabled).toBe(true);
+});
+
+test('keeps the lock when the invitee already has an account', async () => {
+  const fake = buildRepo({
+    invoke: async () => ({ data: null, error: functionError({ error: 'invitation_already_delivered' }) }),
+    rpc: deliveryRpc({ outcome: 'existing_account', authUserId: 'u-4' }),
+  });
+  await lockAyseRow(fake);
+
+  await fireEvent.press(buttonByLabel(reconcileLabel('Ayşe Yılmaz')));
+  const alert = await waitFor(() => screen.getByText(RECONCILE_EXISTING_ACCOUNT));
+  expect(alert.props.accessibilityRole).toBe('alert');
+  expect(buttonByLabel(resendLabel('Ayşe Yılmaz')).props.accessibilityState.disabled).toBe(true);
+  await fireEvent.press(buttonByLabel(resendLabel('Ayşe Yılmaz')));
+  expect(fake.invoke).toHaveBeenCalledTimes(1);
+});
+
+test('treats a no-longer-pending reconciliation as informational and frees the row', async () => {
+  const fake = buildRepo({
+    invoke: async () => ({ data: null, error: functionError({ error: 'invitation_already_delivered' }) }),
+    rpc: deliveryRpc({ outcome: 'not_pending' }),
+  });
+  await lockAyseRow(fake);
+
+  await fireEvent.press(buttonByLabel(reconcileLabel('Ayşe Yılmaz')));
+  const notice = await waitFor(() => screen.getByText(RECONCILE_NOT_PENDING));
+  // V19-63: a terminal invitation is not a delivery failure, so it must not read as one.
+  expect(notice.props.accessibilityRole).not.toBe('alert');
+  expect(buttonByLabel(resendLabel('Ayşe Yılmaz')).props.accessibilityState.disabled).toBe(false);
+});
+
+test('fails closed when the reconcile RPC is not installed, without inventing a client-side fallback', async () => {
+  const fake = buildRepo({
+    invoke: async () => ({ data: null, error: functionError({ error: 'invitation_already_delivered' }) }),
+    rpc: deliveryRpc(null, RECONCILE_RPC_MISSING_ERROR),
+  });
+  await lockAyseRow(fake);
+
+  await fireEvent.press(buttonByLabel(reconcileLabel('Ayşe Yılmaz')));
+  // On live hosted 0061 is absent, so the press lands on mapSupabaseError's generic UNKNOWN sentence.
+  // The lock survives (fail closed) and no local guess is made about what the delivery did.
+  const alert = await waitFor(() => screen.getByText(GENERIC_UNKNOWN));
+  expect(alert.props.accessibilityRole).toBe('alert');
+  expect(buttonByLabel(resendLabel('Ayşe Yılmaz')).props.accessibilityState.disabled).toBe(true);
+  expect(fake.invoke).toHaveBeenCalledTimes(1);
+});
+
+test('leaves the lock alone for an unrecognised reconciliation token', async () => {
+  const fake = buildRepo({
+    invoke: async () => ({ data: null, error: functionError({ error: 'invitation_already_delivered' }) }),
+    rpc: deliveryRpc({ outcome: 'zzz_unmapped' }),
+  });
+  await lockAyseRow(fake);
+
+  await fireEvent.press(buttonByLabel(reconcileLabel('Ayşe Yılmaz')));
+  const alert = await waitFor(() => screen.getByText(UNCONFIRMED));
+  expect(alert.props.accessibilityRole).toBe('alert');
+  expect(buttonByLabel(resendLabel('Ayşe Yılmaz')).props.accessibilityState.disabled).toBe(true);
+});
+
+/* ── V19 W5 T3(b): per-row in-flight state ─────────────────────────────────── */
+
+test('marks only the toggled instructor busy and leaves a different row actionable', async () => {
+  const gate = deferred({ data: true, error: null });
+  const fake = buildRepo({ rpc: directoryRpc(gate) });
+  await renderScreen(fake.repo);
+
+  const mehmet = await waitFor(() => buttonByLabel(suspendLabel('Mehmet Kaya')));
+  expect(mehmet.props.accessibilityState).toEqual({ disabled: false, busy: false });
+
+  await fireEvent.press(mehmet);
+  await waitFor(() => expect(fake.rpc).toHaveBeenCalledWith('admin_set_account_status', { p_profile_id: 'p-1', p_status: 'suspended' }));
+
+  expect(buttonByLabel(suspendLabel('Mehmet Kaya')).props.accessibilityState).toEqual({ disabled: true, busy: true });
+  // The screen bound loading to toggleStatus.isPending (screen :530), which is true for EVERY row, so a
+  // single toggle claimed to be working on the whole directory.
+  expect(buttonByLabel(suspendLabel('Fatma Aksoy')).props.accessibilityState).toEqual({ disabled: false, busy: false });
+
+  gate.release(gate.value);
+  await waitFor(() => expect(buttonByLabel(suspendLabel('Mehmet Kaya')).props.accessibilityState).toEqual({ disabled: false, busy: false }));
+});
+
+test('blocks a second press on the row being toggled without freezing its neighbours', async () => {
+  const gate = deferred({ data: true, error: null });
+  const fake = buildRepo({ rpc: directoryRpc(gate) });
+  await renderScreen(fake.repo);
+
+  await fireEvent.press(await waitFor(() => buttonByLabel(suspendLabel('Mehmet Kaya'))));
+  await fireEvent.press(buttonByLabel(suspendLabel('Mehmet Kaya')));
+  expect(fake.rpc.mock.calls.filter((call) => call[0] === 'admin_set_account_status')).toHaveLength(1);
+
+  // Two different rows are two different profiles: both may be in flight at once.
+  await fireEvent.press(buttonByLabel(suspendLabel('Fatma Aksoy')));
+  await waitFor(() => expect(fake.rpc).toHaveBeenCalledWith('admin_set_account_status', { p_profile_id: 'p-2', p_status: 'suspended' }));
+  expect(buttonByLabel(suspendLabel('Fatma Aksoy')).props.accessibilityState).toEqual({ disabled: true, busy: true });
+
+  gate.release(gate.value);
+  await waitFor(() => expect(buttonByLabel(suspendLabel('Fatma Aksoy')).props.accessibilityState).toEqual({ disabled: false, busy: false }));
 });
