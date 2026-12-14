@@ -122,9 +122,24 @@ ledger row did not (cannot happen on the `steps/` path — both are in one trans
 exact subset of missing versions, never wholesale after raw file content.
 ```
 
-## 6. Clean-HEAD confirmation (post-commit; appended in the follow-up commit)
+## 6. Clean-HEAD confirmation (post-commit)
 
-TODO-PLACEHOLDER-CLEANHEAD
+Commit A: `9675220` (scripts + docs 12/27; `git diff 882bea6..9675220 -- supabase/migrations`
+empty). Gates re-run at `9675220`, all separate redirections:
+
+| Command | Exit | Log (.argon/w1/) | sha256 (first 16) |
+|---|---|---|---|
+| `gen-rollout-manifest.cjs --check` | 0 — CHECK PASS: no drift | `w18g-check.txt` | `5f4bfe1c0fd4d1be` |
+| `test-gen-rollout-manifest.cjs` | 0 — PASS 16 | `w18g-testgen.txt` | `b022dd79a84fd620` (identical to w18f) |
+| `verify-migration-safety.cjs` 0039 | 0 | `w18g-vms-0039.txt` | `0eb3e86397da4f03` |
+| `verify-migration-safety.cjs` 20261213150000 | 0 | `w18g-vms-150000.txt` | `3ebbf0a4fd723b9b` |
+| `test-twice-apply.cjs` (report `%TEMP%\w18g-twice-report.json`, copy in .argon/w1/) | 0 — identical snapshots | `w18g-twice.txt` | `ee13a0023559ace7` (identical to w18f) |
+| `prepare-atomic-preview.cjs "%TEMP%\w18g-prev"` | 0 → `da34ab50…3970ed` / 29 / HELD | `w18g-preview.txt` | `1b616d5fd590c20e` |
+
+(`stage-hosted-batch.cjs --check-only` was probed once at HEAD, is NOT a supported
+gate flag, exited 1 mid-JSON, and its log was deleted; no gate depends on it.)
+This addendum itself is commit B (docs-only; no gate-affecting file changed in it,
+`git diff 9675220..<B> -- supabase scripts artifacts` empty by construction).
 
 ## 7. Not done / parked (by design)
 
