@@ -134,4 +134,15 @@ No PGlite or real-PG replay of my own; no twice-apply; no full-suite Jest (singl
 
 **Register deltas from this addendum:** V19-86 status rewritten to the two worktree SHAs (and its earlier "clean vs HEAD" claim explicitly retracted); new **V19-91** for the non-resolving SHA handed to you as a report identifier, since the same class of error would let a future worker's "landed" claim pass unchallenged.
 
-*End of 26_W1_8_ACCEPTANCE.md — A04, 2026-12-14 (§12 added at HEAD `9eea2fc`).*
+## §13 LIVE CONDITION at the moment of writing (HEAD `aa71447`) — A03 is mid-edit again
+
+`git status --short scripts/ supabase/` → **`M scripts/db/stage-hosted-batch.cjs` (+12/−1), `M scripts/db/test-gen-rollout-manifest.cjs` (+42/0), `M scripts/db/verify-migration-safety.cjs` (+34/−1)**; `supabase/` clean. Those are exactly the three files §1–§10 attested, and the shape (a VMS rule block plus new R-checks plus a staging tweak) looks like the remaining **V19-88** sub-items (trigger / `ADD CONSTRAINT` / view classes, and the `wrapped`-branch bypass).
+
+**I deliberately did not run any gate against this tree** — that is the mistake §12 corrects, and a red or green here would belong to no commit. Consequences you should carry forward:
+
+- My §1/§3/§10 exit codes describe **`ad6a655`** (`git rev-list --count ad6a655..HEAD -- supabase/migrations scripts/db` → **0** at the time I checked, and `git log -1 -- supabase/migrations scripts/db` → `3a8c32b`). They remain valid for that commit and for every commit up to `aa71447`, because nothing committed changed those paths.
+- **`gen-rollout-manifest.cjs --check` is now unsafe to interpret**: it compares generated output against the working-tree manifest while `stage-hosted-batch.cjs` (which the generator and R14 require) is dirty, so any exit code I could produce now would be in-flight evidence. Re-run at A03's next commit, not before.
+- **The bundle anchor cannot have moved** from these edits (it is content-derived from `supabase/migrations/**`, which are clean), so `da34ab50…` and V19-87's staleness finding stand unchanged regardless of what A03 commits in `scripts/db/**`.
+- Re-audit list for that commit, minimal: `test-gen-rollout-manifest.cjs`, `--check`, VMS sweep ×29 + my `x3/x7/x9` synthetics (does V19-88 (a) actually close?), one `--emit-batch` + my byte audit, and `test-twice-apply.cjs` only if migration bytes move.
+
+*End of 26_W1_8_ACCEPTANCE.md — A04, 2026-12-14 (§12 at HEAD `9eea2fc`, §13 at HEAD `aa71447`).*
