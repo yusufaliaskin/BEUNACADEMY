@@ -342,9 +342,11 @@ describe('push registration lifecycle and token management', () => {
 
 describe('PushNotificationBridge deep-link allowlist and AppState resume sync', () => {
   const originalOs = Platform.OS;
+  let consoleErrorSpy: ReturnType<typeof jest.spyOn>;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    consoleErrorSpy = jest.spyOn(console, 'error');
     mockSecureStoreMap.clear();
     __resetPushRegistrationStateForTests();
     Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
@@ -352,6 +354,15 @@ describe('PushNotificationBridge deep-link allowlist and AppState resume sync', 
     mockGetExpoPushTokenAsync.mockResolvedValue({ data: 'ExponentPushToken[bridge-token-123]' });
     mockGetLastNotificationResponseAsync.mockResolvedValue(null);
     mockAuthGateRef.current = { status: 'authenticated', session: { user: { id: 'user-1' } } };
+  });
+
+  afterEach(async () => {
+    await Promise.resolve();
+    const actWarnings = consoleErrorSpy.mock.calls
+      .map((args: unknown[]) => args.map(String).join(' '))
+      .filter((msg: string) => msg.includes('act('));
+    consoleErrorSpy.mockRestore();
+    expect(actWarnings).toEqual([]);
   });
 
   afterAll(() => {
@@ -370,7 +381,7 @@ describe('PushNotificationBridge deep-link allowlist and AppState resume sync', 
     } as unknown as AppServices;
     mockServicesRef.current = services;
 
-    render(<PushNotificationBridge />);
+    await render(<PushNotificationBridge />);
     await waitFor(() => {
       expect(mockAddNotificationResponseReceivedListener).toHaveBeenCalledTimes(1);
     });
@@ -403,13 +414,13 @@ describe('PushNotificationBridge deep-link allowlist and AppState resume sync', 
       .mockResolvedValueOnce({ status: 'denied', granted: false, canAskAgain: true })
       .mockResolvedValueOnce({ status: 'granted', granted: true, canAskAgain: true });
 
-    render(<PushNotificationBridge />);
+    await render(<PushNotificationBridge />);
     await waitFor(() => {
       expect(mockGetPermissionsAsync).toHaveBeenCalledTimes(1);
     });
     expect(services.registerPushToken).not.toHaveBeenCalled();
 
-    act(() => {
+    await act(async () => {
       appStateHandler?.('active');
     });
     await waitFor(() => {

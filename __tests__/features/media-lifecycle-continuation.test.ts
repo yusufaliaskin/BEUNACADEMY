@@ -28,8 +28,23 @@ jest.mock('@/design-system/primitives', () => {
 
 describe('media field lifecycle', () => {
   const video = { uri: 'file:///video.mp4', name: 'video.mp4', mimeType: 'video/mp4', sizeBytes: 10 };
-  beforeEach(() => jest.clearAllMocks());
-  afterEach(() => mockAccountScope.transitionAccount(null));
+  let consoleErrorSpy: ReturnType<typeof jest.spyOn>;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    consoleErrorSpy = jest.spyOn(console, 'error');
+  });
+
+  afterEach(async () => {
+    await act(async () => {
+      mockAccountScope.transitionAccount(null);
+    });
+    const actWarnings = consoleErrorSpy.mock.calls
+      .map((args: unknown[]) => args.map(String).join(' '))
+      .filter((msg: string) => msg.includes('act('));
+    consoleErrorSpy.mockRestore();
+    expect(actWarnings).toEqual([]);
+  });
 
   it('ignores a pending picker result after the lesson changes', async () => {
     let finish!: (value: ReturnType<typeof ok<typeof video>>) => void;

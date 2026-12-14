@@ -2,12 +2,21 @@ import { renderHook, act } from '@testing-library/react-native';
 import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 
 describe('useDelayedLoading', () => {
+  let consoleErrorSpy: ReturnType<typeof jest.spyOn>;
+
   beforeEach(() => {
+    consoleErrorSpy = jest.spyOn(console, 'error');
     jest.useFakeTimers();
   });
 
   afterEach(() => {
+    jest.clearAllTimers();
     jest.useRealTimers();
+    const actWarnings = consoleErrorSpy.mock.calls
+      .map((args: unknown[]) => args.map(String).join(' '))
+      .filter((msg: string) => msg.includes('act('));
+    consoleErrorSpy.mockRestore();
+    expect(actWarnings).toEqual([]);
   });
 
   async function advanceAndSettle(ms: number) {
@@ -131,7 +140,7 @@ describe('useDelayedLoading', () => {
       { initialProps: { loading: true } },
     );
 
-    unmount();
+    await unmount();
 
     await advanceAndSettle(500);
   });
