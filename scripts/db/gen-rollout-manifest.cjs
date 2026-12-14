@@ -45,6 +45,11 @@ const hosted = {
 const ledger = new Map(readJson(path.join(base, 'hosted-ledger-map.json')).rows.map((r) => [r.localFile, r.version]));
 
 // ---- per-file object extraction + idempotency + destructiveness ----
+// V19-66 (A04, 2026-12-14): the old case-sensitive test published 0061/0062 as
+// non-transactional because they spell uppercase BEGIN;/COMMIT;. Postgres is
+// case-insensitive here, so the classifier must be too.
+const isTransactional = (raw) => /^\s*begin\s*;/im.test(raw) && /commit\s*;/im.test(raw);
+
 function analyze(file) {
   const raw = read(path.join(migDir, file));
   const sql = strip(raw);
@@ -100,7 +105,7 @@ function analyze(file) {
   const hb = stripBodies(sql);
   const bad = marks(hb), badFull = marks(sql);
   const dt = dcount(hb), df = dcount(sql), dlT = delc(hb), dlF = delc(sql);
-  const transactional = /^\s*begin\s*;/m.test(raw) && /commit\s*;/m.test(raw);
+  const transactional = isTransactional(raw);
   return {
     declared, found, present: present.slice(0, 4),
     applied: declared > 0 && found === declared ? 'yes' : declared === 0 ? 'n/a (no new objects)' : found === 0 ? 'no' : 'PARTIAL ' + found + '/' + declared,
@@ -198,7 +203,7 @@ function extractProtected(text) {
 
 const MODES = {
   '0035_role_architecture_instructor_workspaces.sql': 'ledger repair via 20261213130000 (no DDL re-run)',
-  '0054_fk_indexes_role_tables.sql': 'BATCH after 0053 (6 FK indexes). PROVEN ABSENT hosted: approved read-only P5 pg_indexes probe 2026-12-14 returned 0/6 names -> genuinely pending; bare CREATE INDEX cannot collide, step must run.',
+  '0054_fk_indexes_role_tables.sql': 'BATCH after 0053 (6 FK indexes). PROVEN ABSENT hosted: approved read-only P5 pg_indexes probe 2026-12-14 returned 0/6 names -> genuinely pending; step must run. V19-64 pre-apply correction (2026-12-14, proven applied nowhere first): statements are now CREATE INDEX IF NOT EXISTS, so a retry after partial failure cannot raise 42P07 or wedge step 19; the frozen preview bundle digest changes as a result.',
   'v16_push_devices.sql': 'legacy — superseded in batch by 20261213120000; never push by this name',
   '20261213120000_v16_push_device_registry.sql': 'BATCH step after 0059/0060 (v16 slot)',
   '20261213130000_reconcile_0035_role_architecture.sql': 'BATCH final numeric-pending step (ledger convergence); 0061/0062 stage after it (keys 20261214090001/2)',
@@ -420,4 +425,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { analyze, deployPath, modeFor, collectRows, renderManifest, writeManifest, checkDrift, compareTexts, loudStatus, PENDING_NUMERIC_RE, DEPS, MODES, UNPROVEN, deriveStageKey, STAGE_NOTES, PROTECTED_MANUAL, extractProtected };
+module.exports = { analyze, deployPath, modeFor, collectRows, renderManifest, writeManifest, checkDrift, compareTexts, loudStatus, isTransactional, PENDING_NUMERIC_RE, DEPS, MODES, UNPROVEN, deriveStageKey, STAGE_NOTES, PROTECTED_MANUAL, extractProtected };

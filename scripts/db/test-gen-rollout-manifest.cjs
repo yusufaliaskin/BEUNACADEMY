@@ -162,6 +162,42 @@ t('re-grant scan: clean repo green, synthetic re-grant red', () => {
   assert.deepEqual(f3, [], '0062 itself and non-authenticated/anon grants are not re-grants');
 });
 
+// ---- R11: transactional classifier is case-insensitive (V19-66) ----
+t('isTransactional: BEGIN;/begin;/mixed all true; COMMIT-less false; real 0060/0061/0062 rows true', () => {
+  assert.equal(gen.isTransactional('BEGIN;\nselect 1;\nCOMMIT;\n'), true, 'uppercase synthetic BEGIN;-wrapped file must classify transactional');
+  assert.equal(gen.isTransactional('begin;\nselect 1;\ncommit;\n'), true, 'lowercase');
+  assert.equal(gen.isTransactional('Begin;\nCOMMIT;'), true, 'mixed case');
+  assert.equal(gen.isTransactional('BEGIN;\nselect 1;\n'), false, 'BEGIN without COMMIT is not transactional');
+  assert.equal(gen.isTransactional('select 1;\n'), false, 'no block at all');
+  assert.equal(gen.analyze('0061_invite_delivery_reconciliation.sql').transactional, true, '0061 uppercase BEGIN; at char 679 — V19-66 regression');
+  assert.equal(gen.analyze('0062_least_privilege_direct_dml.sql').transactional, true, '0062 nine-statement uppercase block — V19-66 regression');
+  assert.equal(gen.analyze('0060_security_definer_contract_hardening.sql').transactional, true, '0060 lowercase spellings still true');
+});
+
+// ---- R12: frozen P02 28-step section == real staged list minus tail (V19-60) ----
+t('P02 cross-check: 28 reconstructed versions deepEqual staged steps 1-28; staged=29 with 0062 tail last', () => {
+  const committed = fs.readFileSync(path.join(root, 'supabase', 'ROLLOUT_MANIFEST.md'), 'utf8');
+  const sec = committed.match(/^## P02 exact live change list[^\n]*\n[\s\S]*?(?=^## |\Z)/m);
+  assert.ok(sec, 'P02 section must exist in the committed manifest');
+  const listed = [];
+  for (const r of sec[0].matchAll(/^\|\s*(\d+)(?:-(\d+))?\s*\|\s*(\d{14})(?:-(\d{6}))?\s*\|/gm)) {
+    const n1 = +r[1], n2 = r[2] ? +r[2] : n1, v1 = r[3];
+    if (r[4]) {
+      const vEnd = v1.slice(0, 8) + r[4];
+      assert.equal(Number(vEnd) - Number(v1), n2 - n1, 'row ' + r[1] + ': version range width must equal step range width');
+      for (let i = 0; i <= n2 - n1; i++) listed.push(String(Number(v1) + i));
+    } else {
+      assert.equal(n1, listed.length + 1, 'single row ' + r[1] + ' must continue the step numbering');
+      listed.push(v1);
+    }
+  }
+  assert.equal(listed.length, 28, 'P02 must enumerate exactly 28 steps, got ' + listed.length);
+  const staged = stage.allEntries().map((e) => e[1]);
+  assert.equal(staged.length, 29, 'real staged list must be 29 steps, got ' + staged.length);
+  assert.deepEqual(listed, staged.slice(0, 28), 'frozen P02 28 rows must match the real list step-for-step');
+  assert.deepEqual(staged[28], '20261214090002', 'the one addition beyond the frozen section is 0062');
+});
+
 const failed = results.filter(([ok]) => !ok).length;
 console.log('\n' + (failed ? 'FAIL ' : 'PASS ') + results.length + ' checks, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
