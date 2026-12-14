@@ -145,6 +145,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     './plugins/with-gradle-capacity.js',
     './plugins/with-internal-qa.js',
     './plugins/with-native-product.js',
+    './plugins/with-network-security.js',
     'expo-status-bar',
     ['expo-splash-screen', {
       backgroundColor: '#0B1530',
