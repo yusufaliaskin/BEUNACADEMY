@@ -1,11 +1,21 @@
-/* Static safety review for the unapplied role-architecture migration.
- * This linter proves only the mechanical guarantees that need no database:
- *   - single transaction, OR unwrapped-but-fully-guarded re-run-safe statements
- *     under the per-step batch wrapper (W1.6; see verify block below)
- *   - balanced dollar quotes and parentheses
- *   - no destructive statements
+/* Static safety review for one migration file.
+ * THIS IS AN ADVISORY PER-FILE LINTER, NOT A BATCH GATE (V19-80 acceptance,
+ * A04 24 §3): exit 0 means "nothing this linter can see is wrong", never
+ * "safe to apply" — it does not model catalog state or dynamic SQL.
+ * Proven mechanical guarantees, no database needed:
+ *   - single transaction (case-insensitive — the SAME rule as
+ *     gen-rollout-manifest.cjs isTransactional, V19-78), OR unwrapped-but-fully-
+ *     guarded re-run-safe statements under the per-step batch wrapper
+ *     (W1.6; see verify block below)
+ *   - balanced dollar quotes (raw) and parentheses (comment+string-stripped)
+ *   - no destructive statements — scanned on COMMENT-STRIPPED text with string
+ *     literals PRESERVED (V19-79 rule: comments are inert, an EXECUTE '…'
+ *     payload is not; so a rollback note in a header no longer dooms a clean
+ *     file, while a DROP TABLE inside a string literal still fails)
  *   - every new table enables RLS
- *   - policies only call helpers defined here or in prior migrations
+ *   - policies only call helpers defined here or in any prior migration
+ *     (allowlist derived from supabase/migrations/**, V19-80 acceptance item 3;
+ *     the stale hard-coded list is gone)
  * It is NOT a substitute for a dry run on an isolated Postgres. For that, use
  * scripts/db/test-restore-parity.cjs (PGlite replay plus hosted parity gates) and
  * scripts/db/replay-to-real-pg.cjs (portable PostgreSQL 17.12 cluster, physical
@@ -13,35 +23,68 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const gen = require('./gen-rollout-manifest.cjs'); // shared CI rule (V19-78); require is side-effect-free
+const pre = require('./prepare-atomic-preview.cjs'); // dollar/quote-aware top-level splitter
 
+const root = path.resolve(__dirname, '../..');
+const migDir = path.join(root, 'supabase', 'migrations');
 const file = process.argv[2] || path.join('supabase', 'migrations', '0035_role_architecture_instructor_workspaces.sql');
 const sql = fs.readFileSync(file, 'utf8');
 const failures = [];
 const notes = [];
 const fail = (msg) => failures.push(msg);
+const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, ' ');
+const stripLiterals = (s) => stripComments(s).replace(/'(?:''|[^'])*'/gs, "''").replace(/"(?:""|[^"])*"/gs, '""');
 
-const begin = (sql.match(/^BEGIN;$/gm) || []).length;
-const commit = (sql.match(/^COMMIT;$/gm) || []).length;
-const body = sql.replace(/^(?:--[^\n]*\n\s*)*/, '').trim();
+// Migration-time executable text: top-level statements with the DEFERRED
+// dollar-quoted bodies of CREATE FUNCTION/PROCEDURE removed (they run at call
+// time, not apply time — V19-81 judgement: `20261213150000`'s
+// `delete from public.course_likes` at :86 is ordinary `api_set_course_like`
+// logic inside its body, never a migration data delete). DO-block bodies and
+// everything else STAY (they execute at apply time). A file this lexer cannot
+// parse is not "clean" — it fails loudly.
+let execText = sql;
+try {
+  execText = pre.statements(sql).map((s) =>
+    /create\s+(?:or\s+replace\s+)?(?:function|procedure)/i.test(stripComments(s))
+      ? s.replace(/\$\w*\$[\s\S]*?\$\w*\$/g, ' ')
+      : s).join(' ');
+} catch (e) { fail('unlexable SQL (unterminated quote/statement): ' + e.message); }
+
+// V19-78: one case-insensitive transaction-control rule, shared with the
+// generator (gen.isTransactional) and preview unwrap() (already /i at
+// prepare-atomic-preview.cjs:62-64). Uppercase-only counting let lowercase
+// wrappers classify as "unwrapped" in the manifest-vs-VMS pair (0060) and let
+// a lowercase begin; without commit; pass as "re-run-safe" (A04 synthetic (h)).
+const begin = (stripComments(execText).match(/^\s*begin\s*;/gim) || []).length;
+const commit = (stripComments(execText).match(/^\s*commit\s*;/gim) || []).length;
+const strippedExec = stripComments(execText);
+const body = sql.replace(/^(?:(?:\/\*[\s\S]*?\*\/|--[^\n]*)\s*)*/, '').trim();
 // W1.6 option (a): accept EITHER a proper wrapper (one top-level BEGIN;/COMMIT;
 // pair bookending the body) OR an unwrapped file whose statements are all
 // individually re-run-safe. Rationale: the documented per-step batch shape is
-// `BEGIN; <body>; ledger INSERT; COMMIT;`, so an in-file wrapper is redundant —
-// applied verbatim, the file's own COMMIT would end the runner's transaction
-// before the ledger insert. A file that is neither wrapped nor fully guarded
-// remains FAIL (non-atomic AND retry-unsafe = the wedge class V19-64 removed).
-if (!(begin === 1 && commit === 1 && body.startsWith('BEGIN;') && /COMMIT;\s*$/.test(sql))) {
-  const g = sql.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, ' ').toLowerCase();
+// `BEGIN; <unwrapped body>; ledger INSERT; COMMIT;` (V19-80: the body is the
+// UNWRAPPED one), so an in-file wrapper is redundant — applied verbatim, the
+// file's own COMMIT ends the runner's transaction before the ledger insert.
+// A file that is neither wrapped nor fully guarded remains FAIL (non-atomic
+// AND retry-unsafe = the wedge class V19-64 removed).
+const wrapped = begin === 1 && commit === 1 && /^\s*begin\s*;/i.test(body) && /commit\s*;\s*$/i.test(strippedExec.trimEnd());
+if (!wrapped) {
+  const c = strippedExec.toLowerCase();
   const unguarded = [];
-  if (/create\s+table\s+(?!if\s+not\s+exists)/.test(g)) unguarded.push('bare CREATE TABLE');
-  if (/create\s+(?:unique\s+)?index\s+(?!if\s+not\s+exists|concurrently)/.test(g)) unguarded.push('bare CREATE INDEX');
-  if (/create\s+(?:or\s+replace\s+)?function/.test(g)) unguarded.push('CREATE FUNCTION (needs the in-file transaction or a proven guard)');
-  if (/alter\s+table[^;]*add\s+column\s+(?!if\s+not\s+exists)/.test(g)) unguarded.push('bare ADD COLUMN');
-  if (/insert\s+into/.test(g) && !/on\s+conflict/.test(g)) unguarded.push('INSERT without ON CONFLICT');
-  if (/create\s+policy/.test(g) || /drop\s+policy\s+(?!if\s+exists)/.test(g)) unguarded.push('CREATE POLICY (needs the in-file transaction pairing it with its guards)');
+  if (/create\s+table\s+(?!if\s+not\s+exists)/.test(c)) unguarded.push('bare CREATE TABLE');
+  if (/create\s+(?:unique\s+)?index\s+(?!if\s+not\s+exists|concurrently)/.test(c)) unguarded.push('bare CREATE INDEX');
+  if (/create\s+(?:or\s+replace\s+)?function/.test(c)) unguarded.push('CREATE FUNCTION (needs the in-file transaction or a proven guard)');
+  if (/alter\s+table[^;]*add\s+column\s+(?!if\s+not\s+exists)/.test(c)) unguarded.push('bare ADD COLUMN');
+  // V19-80 acceptance item 3(a): INSERT ON CONFLICT is judged PER STATEMENT —
+  // one guarded INSERT no longer whitelists every INSERT in the file (A04 (g)).
+  if (c.split(';').some((s) => /insert\s+into/.test(s) && !/on\s+conflict/.test(s))) unguarded.push('INSERT without ON CONFLICT');
+  if (/create\s+policy/.test(c) || /drop\s+policy\s+(?!if\s+exists)/.test(c)) unguarded.push('CREATE POLICY (needs the in-file transaction pairing it with its guards)');
   if (begin + commit > 0) unguarded.push(`unbalanced transaction control (${begin}/${commit})`);
   if (unguarded.length) fail(`not wrapped in BEGIN;/COMMIT; AND not re-run-safe: ${unguarded.join(', ')}`);
-  else notes.push('unwrapped but re-run-safe (all statements guarded); transaction comes from the per-step batch shape BEGIN;<body>;ledger INSERT;COMMIT;');
+  else notes.push('unwrapped but re-run-safe (all statements guarded); transaction comes from the per-step batch shape BEGIN;<unwrapped body>;ledger INSERT;COMMIT;');
+} else {
+  notes.push('wrapped: one case-insensitive top-level BEGIN;/COMMIT; pair bookending the body (V19-78 shared rule)');
 }
 
 const destructive = [
@@ -55,37 +98,55 @@ const destructive = [
   /\bDROP\s+SCHEMA\b/i,
   /\bALTER\s+TYPE\b/i,
 ];
+// V19-79 + V19-81: comment-stripped, string-preserving, function-body-free
+// scan (see header rules). DO-block statements remain — they run at apply time.
+const destructiveText = strippedExec;
 for (const pattern of destructive) {
-  const match = sql.match(pattern);
+  const match = destructiveText.match(pattern);
   if (match) fail(`destructive statement found: ${match[0]}`);
 }
 
 const dollarQuotes = (sql.match(/\$\$/g) || []).length;
 if (dollarQuotes % 2 !== 0) fail(`unbalanced $$ dollar quotes: ${dollarQuotes}`);
 
-const openParens = (sql.match(/\(/g) || []).length;
-const closeParens = (sql.match(/\)/g) || []).length;
+// V19-80 acceptance item 3(c): parens counted on comment+string-stripped text;
+// raw counting reported phantom mismatches (0052 30/33 etc, A04 24 §3).
+const openParens = (stripLiterals(execText).match(/\(/g) || []).length;
+const closeParens = (stripLiterals(execText).match(/\)/g) || []).length;
 if (openParens !== closeParens) fail(`unbalanced parentheses: ${openParens}/${closeParens}`);
 
-const createdTables = [...sql.matchAll(/CREATE TABLE IF NOT EXISTS public\.([a-z_]+)/g)].map((m) => m[1]);
+const createdTables = [...strippedExec.matchAll(/CREATE TABLE IF NOT EXISTS public\.([a-z_]+)/gi)].map((m) => m[1]);
 for (const table of createdTables) {
-  const enabled = new RegExp(`ALTER TABLE public\\.${table} ENABLE ROW LEVEL SECURITY;`).test(sql);
+  const enabled = new RegExp(`ALTER TABLE public\\.${table} ENABLE ROW LEVEL SECURITY;`, 'i').test(strippedExec);
   if (!enabled) fail(`new table ${table} does not enable RLS`);
 }
 notes.push(`new tables: ${createdTables.join(', ') || 'none'}`);
 
 const definedFunctions = new Set(
-  [...sql.matchAll(/CREATE OR REPLACE FUNCTION public\.([a-z_]+)/g)].map((m) => m[1]),
+  [...strippedExec.matchAll(/CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.([a-z_]+)/gi)].map((m) => m[1]),
 );
-const priorHelpers = new Set([
-  'is_admin', 'is_content_manager', 'is_course_published', 'is_enrolled', 'tr_normalize_text',
-  'can_edit_course', 'can_edit_module', 'can_edit_lesson', 'is_course_owner', 'is_course_instructor',
-  'can_edit_quiz', 'can_edit_question', 'can_edit_final', 'can_edit_final_question', 'can_edit_project',
-  'auth.uid', 'auth.role',
-  'profiles', 'courses', 'quizzes', 'questions', 'course_finals', 'final_questions', 'mini_projects',
-]);
+// V19-80 acceptance item 3(b): the allowlist is DERIVED from every other
+// migration in supabase/migrations/** (functions AND tables — policies/RPCs
+// reference both), not from a hand-maintained snapshot that alone flagged
+// 16 of 29 staged candidates for helpers that genuinely exist (A04 24 §3).
+// The static seed covers only non-migration objects (auth schema helpers).
+const priorHelpers = new Set(['auth.uid', 'auth.role']);
+for (const f of fs.readdirSync(migDir)) {
+  if (!f.endsWith('.sql') || path.join(migDir, f) === path.resolve(file)) continue;
+  const t = stripComments(fs.readFileSync(path.join(migDir, f), 'utf8'));
+  for (const m of t.matchAll(/CREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMP\s+)?FUNCTION\s+(?:public|app_private)\.([a-z_]+)/gi)) priorHelpers.add(m[1]);
+  for (const m of t.matchAll(/CREATE\s+(?:TEMP\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:public|app_private)\.([a-z_]+)/gi)) priorHelpers.add(m[1]);
+}
+// V19-81 acceptance follow-up: `REFERENCES public.t(col)` is a TABLE FK clause,
+// not a function call — the naive `public\.([a-z_]+)\(` scan flagged 0047's
+// `REFERENCES public.course_revisions(id)` as an unknown helper. Real finding
+// kept in the record: no migration creates course_revisions (it predates the
+// chain — hosted-only drift, same class as 20261213150000 backfills). The linter
+// only claims "unknown FUNCTION", never "unknown object".
 const referenced = new Set(
-  [...sql.matchAll(/public\.([a-z_]+)\(/g)].map((m) => m[1]),
+  [...strippedExec.matchAll(/(\bREFERENCES\s+)?public\.([a-z_]+)\(/gi)]
+    .filter((m) => !m[1])
+    .map((m) => m[2]),
 );
 const unknown = [...referenced].filter((name) => !definedFunctions.has(name) && !priorHelpers.has(name));
 if (unknown.length) fail(`policies/RPCs reference unknown helpers: ${unknown.join(', ')}`);
@@ -117,4 +178,4 @@ if (failures.length) {
   for (const failure of failures) console.log(`FAIL ${failure}`);
   process.exit(1);
 }
-console.log('PASS static migration safety review');
+console.log('PASS static migration safety review (ADVISORY per-file linter — not a batch gate; see header)');

@@ -17,9 +17,25 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const gen = require('./gen-rollout-manifest.cjs');
+const pre = require('./prepare-atomic-preview.cjs');
 
 const root = path.resolve(__dirname, '../..');
 const srcDir = path.join(root, 'supabase', 'migrations');
+
+// V19-80 (A04 24 §4; approval-package blocker): the apply procedure wraps each
+// step as BEGIN; <body>; ledger INSERT; COMMIT;. For the wrapped pending files
+// the raw file content contains its OWN trailing COMMIT;, which — pasted
+// verbatim — ends the runner transaction BEFORE the ledger insert, leaving
+// body-applied/ledger-missing drift on retry or session loss. The fix is to
+// build each step's runnable SQL through the SAME case-insensitive unwrap()
+// the preview bundle uses (prepare-atomic-preview.cjs), so an operator never
+// handles a body carrying its own COMMIT;. Pure text; no DB, no migration edit.
+function stepSql(sourcePath, source, version) {
+  const text = fs.readFileSync(sourcePath, 'utf8');
+  const body = pre.unwrap(text, source); // throws on any non-(single BEGIN/COMMIT-pair) structure
+  const stem = source.replace(/\.sql$/, '');
+  return `-- Step ${version} (${source}) — ready-to-run, approval-gated. Body UNWRAPPED via prepare-atomic-preview.cjs unwrap(); the file's own BEGIN;/COMMIT; were removed so the ledger insert stays inside THIS transaction.\nBEGIN;\n${body}\nINSERT INTO supabase_migrations.schema_migrations (version, name) VALUES ('${version}', '${stem}') ON CONFLICT (version) DO NOTHING;\nCOMMIT;\n`;
+}
 const outIdx = process.argv.indexOf('--out');
 const outDir = outIdx > 0 ? path.resolve(root, process.argv[outIdx + 1])
   : path.join(root, 'artifacts', 'verification', 'hosted-migration-manifest');
@@ -176,11 +192,19 @@ for (const [key, version, summary, dependsOn, risk] of all) {
   const source = path.basename(sourcePath);
   const targetName = source.startsWith(version + '_') ? source : `${version}_${source}`;
   fs.copyFileSync(sourcePath, path.join(batchDir, targetName));
+  // V19-80: PRIMARY apply artifact — one ready-to-run file per step. Written
+  // BEFORE the ledger caption is emitted so a failure here aborts staging.
+  const stepsDir = path.join(batchRoot, 'steps');
+  fs.mkdirSync(stepsDir, { recursive: true });
+  const stepText = stepSql(sourcePath, source, version);
+  fs.writeFileSync(path.join(stepsDir, targetName), stepText);
   manifest.migrations.push({
     order: manifest.migrations.length + 1,
     version,
     source,
     stagedFile: path.join('batch', 'migrations', targetName),
+    stepFile: path.join('batch', 'steps', targetName),
+    stepSha256: sha256(path.join(stepsDir, targetName)),
     sha256: sha256(sourcePath),
     bytes: fs.statSync(sourcePath).size,
     summary,
@@ -203,7 +227,8 @@ select version, name from supabase_migrations.schema_migrations where version = 
 `);
 
 fs.writeFileSync(path.join(outDir, 'ledger-inserts.sql'),
-  '-- Fallback path only: run after each staged file has been applied through the SQL editor.\n' +
+  '-- FALLBACK ONLY (V19-80). PRIMARY procedure: run batch/steps/<staged file> — each is one transaction (BEGIN; unwrapped body; ledger INSERT ON CONFLICT DO NOTHING; COMMIT;) built through prepare-atomic-preview.cjs unwrap().\n' +
+  '-- These bare rows exist for recovery bookkeeping; pasting them AFTER raw file content is NOT the approved apply path: a staged file copied verbatim may carry its own COMMIT;, which ends any earlier wrapper transaction before the row lands (body-applied/ledger-missing = the wedge class).\n' +
   '-- The CLI `db push` path writes these rows automatically; do not double-insert.\n' +
   manifest.migrations.map((m) => `insert into supabase_migrations.schema_migrations (version, name) values ('${m.version}', '${m.source.replace(/\.sql$/, '')}');`).join('\n') + '\n');
 
@@ -280,4 +305,4 @@ console.log(`Staged ${manifest.migrations.length} migrations in ${batchDir}`);
 
 if (require.main === module) run();
 
-module.exports = { baseEntries: entries, tailEntries, allEntries, sourceFile, run, deriveStageKey: gen.deriveStageKey };
+module.exports = { baseEntries: entries, tailEntries, allEntries, sourceFile, run, deriveStageKey: gen.deriveStageKey, stepSql };

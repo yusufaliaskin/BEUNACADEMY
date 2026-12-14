@@ -286,7 +286,14 @@ function renderManifest(opts = {}) {
   L.push(`Explicit FAIL steps: ${failRows.length}${failRows.length ? ' — ' + failRows.map((r) => r.f.split('_')[0]).join(', ') : ''}. Unclassified review fallthrough rows: ${reviewRows.length}${reviewRows.length ? ' — ' + reviewRows.map((r) => r.f).join(', ') : ''}.`);
   L.push('');
   L.push('- **CLI** — timestamp-named local file, ledger-recorded by the CLI itself. Shape: `supabase migration list --remote` (read-check parity) then, after approval, `supabase db push`; the CLI inserts the `schema_migrations` row. Today only `20261213120000` and `20261213130000` qualify directly; the staged APPROVAL_PACKAGE copies (20261212090001-24) are the CLI-admissible twins of the numeric pending files.');
-  L.push('- **DIRECT_SQL+LEDGER_INSERT** — numeric-named pending file (0037-0062, generic 0037-0099 classifier): CLI 3.6.0 cannot sequence it, so the batch applies its content in one transaction and records the ledger explicitly. Shape (approval-gated, per step): `BEGIN; <file content>; INSERT INTO supabase_migrations.schema_migrations (version,name) VALUES (\'<staged timestamp 202612120900NN>\',\'<stem>\') ON CONFLICT (version) DO NOTHING; COMMIT;` via MCP `execute_sql` or linked psql; never via `db push` under the numeric name.');
+  // V19-80 (A04 24 §4): the procedure text must name the UNWRAPPED body, because
+  // for wrapped pending files the verbatim content contains an inner COMMIT;
+  // that would end the per-step runner transaction before the ledger insert.
+  // The wrapped-step list is DERIVED here — it may never be hand-enumerated.
+  const wrappedPending = rows
+    .filter((r) => r.deploy === 'DIRECT_SQL+LEDGER_INSERT' && isTransactional(fs.readFileSync(path.join(migDir, r.f), 'utf8')))
+    .map((r) => r.f.split('_')[0]);
+  L.push(`- **DIRECT_SQL+LEDGER_INSERT** — numeric-named pending file (0037-0062, generic 0037-0099 classifier): CLI 3.6.0 cannot sequence it, so the batch applies its content in one transaction and records the ledger explicitly. Shape (approval-gated, per step): \`BEGIN; <unwrapped body>; INSERT INTO supabase_migrations.schema_migrations (version,name) VALUES ('<staged version>','<stem>') ON CONFLICT (version) DO NOTHING; COMMIT;\` — \`<unwrapped body>\` means the file's statements with its own transaction control removed by \`unwrap()\` (\`scripts/db/prepare-atomic-preview.cjs:60-68\`, case-insensitive; it throws on any file whose controls are not exactly a first \`BEGIN;\` / last \`COMMIT;\` pair). NEVER paste verbatim file content into the wrapper: an inner \`COMMIT;\` ends the runner transaction before the ledger insert, leaving body-applied/ledger-missing drift on retry or session loss (V19-80). \`node scripts/db/stage-hosted-batch.cjs --emit-batch\` writes every step ready-to-run as \`steps/<version>_<name>.sql\` through this same rule. This matters for the derived wrapped-pending set (${wrappedPending.length ? wrappedPending.join(', ') : 'none'}); unwrapped-pending files are already control-free by policy and are pasted as-is. Via MCP \`execute_sql\` or linked psql; never via \`db push\` under the numeric name.`);
   L.push('- **NOT_APPLICABLE** — nothing to deploy: already applied hosted (ledger-mapped or verified present), replay-forbidden 0001-0011, local-only 0012/0013, superseded legacy `v16_push_devices.sql`, and 0035 whose repair runs through 20261213130000 instead of re-applying DDL.');
   L.push('');
   L.push('## Atomicity plan (0052 / 0053 / 0059 + revision publications)');
@@ -334,7 +341,7 @@ function renderManifest(opts = {}) {
   L.push('');
   L.push('- `node scripts/db/test-course-revision-drafts.cjs` — 18/18 PASS, exit 0, selection widened to 0037-0060 + `20261213*` (0001-0011 stay excluded; 0007 columns such as `lesson_assets.updated_at` are absent by design).');
   L.push('- `node scripts/db/test-role-and-content.cjs` — 6 PASS, exit 0.');
-  L.push('- `node scripts/db/test-migration-security-audit.cjs` — fresh-install replay (web baseline -> 0012-0035 -> v13 stub -> v13f/v14/v14f -> 0037-0062 + v16 repack/reconcile), 20 checks PASS, exit 0 (0062 privilege-denial checks 18-20 added in W1).');
+  L.push('- `node scripts/db/test-migration-security-audit.cjs` — fresh-install replay (web baseline -> 0012-0035 -> v13 stub -> v13f/v14/v14f -> 0037-0062 + v16 repack/reconcile), 21 checks PASS, exit 0 (0062 privilege-denial checks 18-20 added in W1; the 21st is the W1.4 re-grant scan). This section\'s results are dated 2026-12-13; current default report path is scratch (`resolveReportPath`, V19-82: the artifacts evidence file is git-ignored, verify by hash).');
   L.push('- `npx jest __tests__/services/supabase-contract-usage.test.ts __tests__/services/assessment-rpc-privacy.test.ts __tests__/services/quiz-detail-rpc.test.ts __tests__/studio/curriculum-reorder-contract.test.ts --maxWorkers=2` — 4 suites / 14 tests PASS, exit 0.');
   L.push('');
   L.push('## Needs-approval queue (nothing executed)');

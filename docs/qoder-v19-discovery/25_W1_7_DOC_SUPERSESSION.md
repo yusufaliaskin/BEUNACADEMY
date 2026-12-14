@@ -29,7 +29,7 @@
 | `node scripts/db/prepare-atomic-preview.cjs <fresh tmp>` | **0** | `source_count 29`, `commit 9d1f193…`, digest `d5c9cb4b9674275173395a857cc44722a0c93527a3d64198af4d512f3977c34a` (`.argon/w1/atomic-preview-w17b.txt`) — identical digest at `b8ec633`/`4992663`/`9d1f193` |
 | `node scripts/db/stage-hosted-batch.cjs` | 1 by design | HELD, 29 ordered candidates (earlier this wave at `4992663`) |
 | `node scripts/db/test-gen-rollout-manifest.cjs` | **0** | 13/13 (re-runs clean each wave since `b8ec633`) |
-| `node scripts/db/test-migration-security-audit.cjs` (plain) | **0** | 21 checks, scratch-only, tracked artifact byte-unchanged (`a50d3379…`) |
+| `node scripts/db/test-migration-security-audit.cjs` (plain) | **0** | 21 checks, scratch-only, git-ignored evidence file byte-unchanged (`a50d3379…` — V19-82 wording fix: `/artifacts/` is git-ignored per `.gitignore:82`; verified by HASH, not `git diff`) |
 | `node scripts/db/verify-migration-safety.cjs` 0035/0054/0061/0062 | 0/0/0/0 | plus two synthetic red probes exit 1 (22 §3) |
 | git forensics batch (`log`, `diff --name-only`, `show --stat`) | 0 | one foreign commit; none of my paths |
 
@@ -60,5 +60,13 @@ All exit codes captured without pipes masking the gate status (separate redirect
 ## 6. Rollback
 
 Revert commit of these three docs (`git revert <sha>`), or delete the `> [ANNOTATED/SUPERSEDED…@W1.7]` blocks / 05 banner lines 3-8 to restore pre-sweep text verbatim.
+
+## 7. W1.8 addendum (same agent, later turn — A04 acceptance `24` processed)
+
+- **W1.7 near-miss disclosure:** during the W1.7 sweep one parallel `Edit` on `11:25` accidentally dropped the "Destructive-DDL grep … not at risk." sentence (old_string carried it, new_string did not). Caught in the same session by follow-up inspection, the full original sentence was restored before `3d661a2`; committed content verified intact. Recorded here because the sweep's rule was "no deletions" and honesty requires noting the transient violation even though the committed bytes are correct.
+- **Wrapped-step count corrected: 21, not 16.** `24` §4's remedy enumerated "the 16 wrapped steps" from an uppercase-only scan. The shared case-insensitive rule (V19-78) derives **21**: 0037–0048, 0053, 0055–0062. The manifest now prints this list **derived at generation time** (`gen-rollout-manifest.cjs:293-296`); it may never be hand-enumerated again. Unwrapped-pending files (0049-0052, 0054) stay pasted as-is inside the runner wrapper.
+- **V19-81 judgement (A00's reading CONFIRMED, verified from source):** the `delete from public.course_likes` in `20261213150000_hosted_only_parity_backfill.sql` sits at `:86` **inside** the `api_set_course_like` `$function$` body (`:76` `begin` … `:92` `$function$`) — call-time RPC logic, not a migration data delete; not V19-64's class. The `create table public.course_likes (` at `:51` is inside a guarded DO block. Consequently VMS now scans apply-time text only (deferred function bodies removed; DO bodies kept). **Separate real finding, migration-owner action needed (out of A03 scope):** `0055_support_request_idempotency.sql:32` `create unique index ux_support_requests_user_request_key` is **bare** (no `IF NOT EXISTS`) — under the batch shape the step is atomic so retry converges (whole transaction rolls back, index never half-exists), but a re-run outside that wrapper errors; acceptable for the single approval-gated batch, flag it if 0055 is ever re-applied standalone.
+- **New residual (hosted-only drift):** no migration in `supabase/migrations/**` creates `public.course_revisions` — 0016 already FK-indexes it, so it predates the chain (same class as the 20261213150000 backfill). VMS's 0047 flag was misclassified (FK clause `REFERENCES t(col)` parsed as a call — fixed); the drift fact stands and belongs to whoever owns schema parity, not to this gate.
+- W1.8 gates, digest status (`d5c9cb4b…c34a` UNCHANGED at `b411c39`, 29/HELD) and per-file VMS exit codes: `.argon/w1/w18.done`.
 
 *End of 25_W1_7_DOC_SUPERSESSION.md — A03, 2026-12-14.*

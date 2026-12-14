@@ -208,6 +208,49 @@ t('audit report path: default scratch, tracked needs explicit opt-in, env overri
   assert.equal(audit.resolveReportPath({ BEUN_AUDIT_REPORT: '.argon/w1/x.json' }, ['--write-tracked']), path.resolve(root, '.argon/w1/x.json'), 'explicit BEUN_AUDIT_REPORT beats the opt-in');
 });
 
+// ---- R14: V19-80 — shape text, unwrap semantics and step bytes must AGREE ----
+t('V19-80: generated shape names the UNWRAPPED body; every step is exactly one BEGIN;/COMMIT; with the ledger insert inside', () => {
+  const doc = gen.renderManifest({ generatedAt: '2026-01-01T00:00:00.000Z' });
+  const genSection = doc.split(/^## W1 hand-appended entries/m)[0];
+  assert.match(genSection, /BEGIN; <unwrapped body>; INSERT INTO supabase_migrations\.schema_migrations/, 'shape text must instruct the unwrapped body');
+  assert.ok(!genSection.includes('<file content>') && !genSection.includes('<file body>'), 'verbatim-content shape wording must not survive in the GENERATED section (protected prose is checked against committed text separately)');
+  assert.match(genSection, /This matters for the derived wrapped-pending set \(/, 'wrapped-step enumeration must be generated, not hand-written');
+  // V19-80 also requires the committed PROTECTED prose to carry the same rule.
+  const committed = fs.readFileSync(path.join(root, 'supabase', 'ROLLOUT_MANIFEST.md'), 'utf8');
+  assert.ok(!committed.includes('<file content>') && !committed.includes('BEGIN; <file body>'), 'committed protected sections must not instruct verbatim paste (V19-80)');
+  const migDir = path.join(root, 'supabase', 'migrations');
+  const wrapped = fs.readdirSync(migDir).filter((f) => /\.sql$/.test(f) && gen.deployPath({ f }) === 'DIRECT_SQL+LEDGER_INSERT' && gen.isTransactional(fs.readFileSync(path.join(migDir, f), 'utf8'))).map((f) => f.split('_')[0]);
+  assert.ok(wrapped.length >= 16, 'at least the 16 pre-0060 wrapped steps must be present, got ' + wrapped.join(','));
+  // The machine cross-check class R12 exists for: the bytes an operator runs
+  // must agree with the documented shape for EVERY staged step.
+  for (const [key, version] of stage.allEntries()) {
+    const src = stage.sourceFile(key);
+    const step = stage.stepSql(src, path.basename(src), version);
+    const b = (step.match(/^\s*begin\s*;/gim) || []).length;
+    const c = (step.match(/^\s*commit\s*;/gim) || []).length;
+    assert.equal(b, 1, key + ': step must carry exactly one BEGIN; (inner ones stripped by unwrap)');
+    assert.equal(c, 1, key + ': step must carry exactly one COMMIT; (last statement, after the ledger insert)');
+    assert.match(step, /ON CONFLICT \(version\) DO NOTHING;\nCOMMIT;\n?$/, key + ': ledger insert must sit inside the single transaction');
+  }
+});
+
+// ---- R15: V19-78 / V19-79 — VMS single CI rule + per-statement INSERT (A04 synthetics) ----
+t('VMS fixtures: lowercase wrapper honoured; begin;-without-commit; red; mixed INSERT pair red; comment DROP inert, string DROP red', () => {
+  const vms = path.join(__dirname, 'verify-migration-safety.cjs');
+  const run = (name, body) => {
+    const p = path.join(outDir, name);
+    fs.writeFileSync(p, body);
+    try { cp.execFileSync(process.execPath, [vms, p], { stdio: 'pipe' }); return 0; }
+    catch (e) { return e.status; }
+  };
+  assert.equal(run('vms-lc-openonly.sql', 'begin;\ncreate index if not exists ix_w15a on public.courses (author_id);\n'), 1, 'A04 (h) FALSE NEGATIVE: lowercase begin; with no commit; must FAIL (unbalanced control), not pass as re-run-safe');
+  assert.equal(run('vms-lc-wrapped.sql', 'begin;\ncreate index if not exists ix_w15b on public.courses (author_id);\ncommit;\n'), 0, 'lowercase BEGIN;/COMMIT; pair must classify as WRAPPED (V19-78 shared rule)');
+  assert.equal(run('vms-insert-mixed.sql', 'insert into public.audit_events (action) values (1) on conflict (action) do nothing;\ninsert into public.audit_events (action) values (2);\n'), 1, 'A04 (g) FALSE NEGATIVE: one guarded INSERT must not whitelist a blind INSERT in the same file');
+  assert.equal(run('vms-comment-drop.sql', '-- rollback: DROP TABLE public.staging_note;\ncreate index if not exists ix_w15c on public.courses (author_id);\n'), 0, 'V19-79: a DROP TABLE named in a comment is inert and must not doom a clean file');
+  assert.equal(run('vms-string-drop.sql', "do $$ begin execute 'DROP TABLE public.courses'; end $$;\n"), 1, 'V19-79 boundary: string literals are PRESERVED for the destructive scan (EXECUTE payload risk)');
+  assert.equal(run('vms-references.sql', 'create table if not exists public.ref_fixture (id uuid primary key, rev uuid not null references public.hosted_only_ref(id));\nalter table public.ref_fixture enable row level security;\n'), 0, 'V19-81 follow-up: REFERENCES t(col) is a table FK clause, not an unknown function call (0047/course_revisions class)');
+});
+
 const failed = results.filter(([ok]) => !ok).length;
 console.log('\n' + (failed ? 'FAIL ' : 'PASS ') + results.length + ' checks, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
