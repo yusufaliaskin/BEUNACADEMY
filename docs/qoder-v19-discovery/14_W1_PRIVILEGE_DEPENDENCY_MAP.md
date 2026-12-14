@@ -114,4 +114,68 @@ Student own-row writes (profiles update, bookmarks, highlights, notes, study_pla
 ## Correction to graph
 `db <table>` under-reports `loose()`/`looseRows()` string-literal table args → `final_questions`, `final_answer_options`, `course_assignments`, `learning_path_courses`, `mini_project_progress`, `content_reports`, `notification_reads` showed `kullanım 0` but ARE written/read (VERIFIED by grep). Do not treat `kullanım 0` as "unused" for any studio or loose()-routed table.
 
+## §8 Out-of-tree sibling-repo dependency in the DB gates (A02 verified, no-execution)
+
+`grep -rln BEUN_SHARED_MIGRATIONS scripts/` → **8 files**. Every one resolves a web-repo migration
+directory *outside this repository* and applies it as the schema baseline. Default is
+`path.resolve(root,'../BEUN Academy Web/supabase/migrations')`; that sibling tree is **untracked and
+absent from a fresh clone of this repo alone**. Present here (5 files). Classified by *how* each fails
+when the sibling is missing — all are **hard boot-blockers** (they cannot assemble a usable schema
+without the web baseline), differing only in message quality:
+
+| script | default line | failure mode when sibling absent | kind |
+|---|---|---|---|
+| `replay-to-real-pg.cjs` | :29 | `fs.readdirSync` :87 **raw ENOENT at load**, no guard | hard / unguarded |
+| `test-course-revision-drafts.cjs` | :8 | `readdirSync` :9 **ENOENT at load**; `apply` slices :67/:74 | hard / unguarded |
+| `test-invite-delivery-lifecycle.cjs` | :12 | `readdirSync` :13 **ENOENT at load**; `apply` :55 | hard / unguarded |
+| `test-invite-delivery-security.cjs` | :15 | `readdirSync` :16 **ENOENT at load**; `apply` :69 | hard / unguarded |
+| `test-migration-security-audit.cjs` | :69 | `readdirSync` :100 **ENOENT at load**; `apply` :171/:178 | hard / unguarded |
+| `test-role-and-content.cjs` | :8 | `readdirSync` :9 **ENOENT at load**; `apply` :56 | hard / unguarded |
+| `test-restore-parity.cjs` | :30 | **guarded** :147 `if(!existsSync) throw 'shared web migrations missing at …'` | hard / clean msg |
+| `test-twice-apply.cjs` | :34 | **guarded** :39 `if(!existsSync) fail('shared web baseline dir missing: …')`; `apply` :60/:67 | hard / clean msg |
+
+**6 of 8** throw a bare ENOENT at module load (the `readdirSync` runs before `main()`), so the run
+dies with no `PASS/FAIL` line at all — **loud, not a false green**. **2** (restore-parity, twice-apply)
+guard with `existsSync` and emit a clear precondition message.
+
+Consequence: **(a) a fresh-clone CI run of this repo alone cannot execute any of these 8 gates** —
+they all require the untracked sibling web repo (none are wired into `.github`, so CI never runs them;
+they are local-only). **(b) the claim "a repository-derived PostgreSQL rehearsal reproduces hosted
+schema" is FALSE for this repo alone** — the rehearsal is a **two-repo** reconstruction; the web chain
+supplies `profiles`, `courses`, `categories`, `course_revisions`, etc. that the mobile chain only
+*references*, never creates. Note: the **twice-apply harness demanded as V19-84 acceptance evidence is
+itself in this list** (`test-twice-apply.cjs`), so its "PASS" is valid only on a machine that happens
+to hold both repos side-by-side. **UNVERIFIED:** whether that sibling is version-pinned to this repo
+(checked out at a specific commit); it is not, so the web baseline content can drift silently.
+
+## §9 `public.course_revisions` cross-chain parity (V19-81 apply-time-vs-body classification)
+
+`grep` across `supabase/migrations/**`: **no mobile migration CREATEs `course_revisions`** (created
+only by web `202611300001_web_core.sql:371`). Dollar-quote parity (top-level apply-time vs deferred
+function body) on every mobile reference:
+
+| mobile step | in 29-batch? | reference kind | mobile-only replay sufficient? |
+|---|---|---|---|
+| `0016_fk_indexes.sql:14` | base (pre-batch) | **DDL** `CREATE INDEX … ON course_revisions` | NO — ENOENT at apply |
+| `0038…:232/:234/:336` | yes | function **body** (deferred) | applies, runtime-unsafe |
+| `0038…:509` | yes | **DDL** `REVOKE … ON course_revisions` (top-level) | NO — ENOENT at apply |
+| `0041…:5` + `:16` | yes | **DDL** `ALTER TABLE` **and** top-level `UPDATE` backfill (2 stmts) | NO — ENOENT at apply |
+| `0044…:116/:126/:184` | yes | function **body** only | applies, runtime-unsafe |
+| `0045…:22/105/107/192/201/623` | yes | function **body** only | applies, runtime-unsafe |
+| `0047…:37/:54` | yes | function **body** (deferred) | applies, runtime-unsafe |
+| `0047…:85` `:119/120/142/143` | yes | **DDL**: `REFERENCES course_revisions(id)` FK + `CREATE TRIGGER … ON course_revisions` | NO — ENOENT at apply |
+| `0054…:27` | yes | **DDL** `CREATE INDEX … ON course_revisions` | NO — ENOENT at apply |
+| `v14f…:119-122` | base | **DDL** `DROP/CREATE POLICY ON course_revisions` | NO (already-hosted baseline) |
+
+**CONFIRMED:** the batch steps that *both* touch the web-owned `course_revisions` *at apply time* are
+**0038(:509), 0041(:5 + :16), 0047(:85 + triggers :119/120/142/143), 0054(:27)** — four steps, not the
+two the initial read suggested (0041=1, 0054=1; 0038/0047 "body only"). 0044 and 0045 are the only
+pure-function-body files. Those four **cannot replay against a mobile-chain-only schema** — they fail
+at apply with `relation "public.course_revisions" does not exist`. They are **fine on hosted** because
+the web chain already ran there (restore-parity memory confirms a 65-file replay *including* the shared
+web baseline reaches PASS). Therefore **the mobile repository alone is not a restore-complete source**;
+a mobile-only rehearsal of the held batch would abort at 0038, and even the earlier base step 0016
+already depends on the web table. This is the exact case where a repository-derived rehearsal ≠ hosted
+equivalent.
+
 *End of 14_W1_PRIVILEGE_DEPENDENCY_MAP.md — A02, 2026-12-14.*
