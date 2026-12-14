@@ -50,6 +50,23 @@ const INVITATION_LABELS: Record<InstructorInvitationEntry['status'], string> = {
   expired: 'Süresi doldu',
 };
 
+/**
+ * Used only when the send result is genuinely unknown. The repository maps the Edge Function tokens
+ * (`invite_rate_limited`, `invitation_already_delivered`, `invite_delivery_unconfirmed`) onto their
+ * own copy, so this sentence stays a last resort rather than the default for every failed send.
+ */
+const UNKNOWN_DELIVERY_NOTICE = 'Davet kaydedildi ancak e-posta teslimi doğrulanamadı. Tekrar göndermeden önce e-posta adresini ve davet durumunu doğrulayın; emin değilseniz kurumsal yöneticinizle iletişime geçin.';
+const LOCKED_RESEND_HINT = 'Bu davet için yeniden gönderim kapalı.';
+
+type InviteOutcome =
+  | { readonly sent: true; readonly invitationId: string }
+  | { readonly sent: false; readonly invitationId: string; readonly notice: string; readonly retryable: boolean };
+
+interface ActionFeedback {
+  readonly tone: 'warning' | 'danger';
+  readonly text: string;
+}
+
 export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -98,7 +115,27 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
   const [editBio, setEditBio] = useState('');
   const [assignTarget, setAssignTarget] = useState<InstructorDirectoryEntry | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [actionFeedback, setActionFeedback] = useState<ActionFeedback | null>(null);
+  const [inviteAction, setInviteAction] = useState<{ kind: 'resend' | 'cancel'; id: string } | null>(null);
+  const [lockedInvitations, setLockedInvitations] = useState<Readonly<Record<string, string>>>({});
   const showInstructorsSkeleton = useDelayedLoading(instructors.isLoading);
+  const showInvitationsSkeleton = useDelayedLoading(invitations.isLoading);
+
+  const reportDone = (text: string) => {
+    setActionFeedback(null);
+    setActionNotice(text);
+  };
+  const reportProblem = (feedback: ActionFeedback) => {
+    setActionNotice(null);
+    setActionFeedback(feedback);
+  };
+  const lockInvitation = (id: string, reason: string) => setLockedInvitations((prev) => ({ ...prev, [id]: reason }));
+  const unlockInvitation = (id: string) => setLockedInvitations((prev) => {
+    if (prev[id] === undefined) return prev;
+    const next = { ...prev };
+    delete next[id];
+    return next;
+  });
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: instructorKey });
@@ -127,7 +164,7 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
     onError: (error) => setPromoteNotice(error.safeMessage),
   });
 
-  const invite = useMutation({
+  const invite = useMutation<InviteOutcome, Error, void>({
     mutationFn: async () => {
       const name = validatePersonName({ firstName: inviteFirst, lastName: inviteLast });
       if (!name.ok) throw new Error(name.errors.firstName ?? name.errors.lastName ?? 'Ad ve soyad zorunludur.');
@@ -141,14 +178,18 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
         bio: inviteBio || null,
       });
       if (!result.ok) throw result.error;
-      try {
-        const delivery = await resolvedRepo.resendInvitation(result.data.id);
-        return delivery.ok;
-      } catch {
-        return false;
-      }
+      const invitationId = result.data.id;
+      const delivery = await resolvedRepo.resendInvitation(invitationId).catch(() => null);
+      if (delivery?.ok) return { sent: true, invitationId };
+      const error = delivery && !delivery.ok ? delivery.error : null;
+      return {
+        sent: false,
+        invitationId,
+        notice: error?.safeMessage || UNKNOWN_DELIVERY_NOTICE,
+        retryable: error?.retryable ?? true,
+      };
     },
-    onSuccess: (sent) => {
+    onSuccess: (outcome) => {
       setInviteOpen(false);
       setInviteEmail('');
       setInviteFirst('');
@@ -157,9 +198,12 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
       setInviteExpertise('');
       setInviteBio('');
       setInviteError(null);
-      setActionNotice(sent
-        ? 'Davet e-postası gönderildi.'
-        : 'Davet kaydedildi ancak e-posta teslimi doğrulanamadı. Tekrar göndermeden önce e-posta adresini ve davet durumunu doğrulayın; emin değilseniz kurumsal yöneticinizle iletişime geçin.');
+      if (outcome.sent) {
+        reportDone('Davet e-postası gönderildi.');
+      } else {
+        if (!outcome.retryable) lockInvitation(outcome.invitationId, outcome.notice);
+        reportProblem({ tone: outcome.retryable ? 'warning' : 'danger', text: outcome.notice });
+      }
       refresh();
     },
     onError: (error) => setInviteError(error instanceof Error ? error.message : 'Davet oluşturulamadı.'),
@@ -214,11 +258,12 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
       return result.data;
     },
     onSuccess: (assigned) => {
-      setActionNotice(assigned ? 'Eğitim eğitmene atandı.' : 'Atama yapılamadı; eğitim veya eğitmen uygun değil.');
+      if (assigned) reportDone('Eğitim eğitmene atandı.');
+      else reportProblem({ tone: 'danger', text: 'Atama yapılamadı; eğitim veya eğitmen uygun değil.' });
       setAssignTarget(null);
       refresh();
     },
-    onError: (error) => setActionNotice(error.safeMessage),
+    onError: (error) => reportProblem({ tone: 'danger', text: error.safeMessage }),
   });
 
   const resendInvitation = useMutation<void, AppError, string>({
@@ -226,11 +271,20 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
       const result = await resolvedRepo.resendInvitation(id);
       if (!result.ok) throw result.error;
     },
-    onSuccess: () => {
-      setActionNotice('Davet yeniden gönderildi.');
+    onSuccess: (_sent, id) => {
+      // A send that went through disproves any earlier terminal verdict for this row.
+      unlockInvitation(id);
+      reportDone('Davet yeniden gönderildi.');
       refresh();
     },
-    onError: (error) => setActionNotice(error.safeMessage),
+    onError: (error, id) => {
+      // Retryable outcomes keep the resend control live; a proven terminal outcome must not offer
+      // another send, otherwise the admin re-fires a request the backend has already locked.
+      if (!error.retryable) lockInvitation(id, error.safeMessage);
+      reportProblem({ tone: error.retryable ? 'warning' : 'danger', text: error.safeMessage });
+      refresh();
+    },
+    onSettled: () => setInviteAction(null),
   });
 
   const cancelInvitation = useMutation<void, AppError, string>({
@@ -238,8 +292,13 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
       const result = await resolvedRepo.cancelInvitation(id);
       if (!result.ok) throw result.error;
     },
-    onSuccess: refresh,
-    onError: (error) => setActionNotice(error.safeMessage),
+    onSuccess: (_cancelled, id) => {
+      unlockInvitation(id);
+      reportDone('Davet iptal edildi.');
+      refresh();
+    },
+    onError: (error) => reportProblem({ tone: 'danger', text: error.safeMessage }),
+    onSettled: () => setInviteAction(null),
   });
 
   const invitationEntries = invitations.data ?? [];
@@ -326,7 +385,7 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
             />
             <TextField label="Uzmanlık (isteğe bağlı)" accessibilityLabel="Uzmanlık alanı" value={inviteExpertise} onChangeText={setInviteExpertise} />
             <TextField label="Biyografi (isteğe bağlı)" accessibilityLabel="Biyografi" value={inviteBio} onChangeText={setInviteBio} multiline />
-            {inviteError ? <Text variant="caption" tone="danger">{inviteError}</Text> : null}
+            {inviteError ? <Text variant="caption" tone="danger" accessibilityRole="alert">{inviteError}</Text> : null}
             <Button
               label="Davet Gönder"
               variant="primary"
@@ -341,36 +400,55 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
         ) : null}
       </Card>
 
-      {invitationEntries.length > 0 || invitations.error ? (
+      {invitationEntries.length > 0 || showInvitationsSkeleton || invitations.error ? (
         <Card style={styles.section} testID="instructor-pending-invitations">
           <Text variant="sectionTitle">Eğitmen davetleri</Text>
           {invitations.error ? <ErrorState message={invitations.error.safeMessage} onRetry={() => void invitations.refetch()} /> : null}
-          {invitationEntries.map((entry) => (
-            <ListRow
-              key={entry.id}
-              title={`${entry.firstName} ${entry.lastName}`}
-              subtitle={`${entry.email} · ${INVITATION_LABELS[entry.status]}`}
-              trailing={entry.status === 'pending' ? (
-                <View style={styles.inviteActions}>
-                  <Button
-                    label="Yeniden gönder"
-                    variant="secondary"
-                    size="sm"
-                    loading={resendInvitation.isPending}
-                    onPress={() => resendInvitation.mutate(entry.id)}
-                    accessibilityLabel={`${entry.firstName} ${entry.lastName} davetini yeniden gönder`}
-                  />
-                  <Button
-                    label="İptal"
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => cancelInvitation.mutate(entry.id)}
-                    accessibilityLabel={`${entry.firstName} ${entry.lastName} davetini iptal et`}
-                  />
-                </View>
-              ) : undefined}
-            />
-          ))}
+          {showInvitationsSkeleton ? (
+            <>
+              <Skeleton height={64} testID="instructor-invitations-loading" />
+              <Skeleton height={64} />
+            </>
+          ) : null}
+          {showInvitationsSkeleton ? null : invitationEntries.map((entry) => {
+            const lockedReason = lockedInvitations[entry.id];
+            return (
+              <ListRow
+                key={entry.id}
+                title={`${entry.firstName} ${entry.lastName}`}
+                subtitle={`${entry.email} · ${INVITATION_LABELS[entry.status]}`}
+                trailing={entry.status === 'pending' ? (
+                  <View style={styles.inviteActions}>
+                    <Button
+                      label="Yeniden gönder"
+                      variant="secondary"
+                      size="sm"
+                      loading={inviteAction?.kind === 'resend' && inviteAction.id === entry.id && resendInvitation.isPending}
+                      disabled={inviteAction !== null || lockedReason !== undefined}
+                      accessibilityHint={lockedReason ? LOCKED_RESEND_HINT : undefined}
+                      onPress={() => {
+                        setInviteAction({ kind: 'resend', id: entry.id });
+                        resendInvitation.mutate(entry.id);
+                      }}
+                      accessibilityLabel={`${entry.firstName} ${entry.lastName} davetini yeniden gönder`}
+                    />
+                    <Button
+                      label="İptal"
+                      variant="ghost"
+                      size="sm"
+                      loading={inviteAction?.kind === 'cancel' && inviteAction.id === entry.id && cancelInvitation.isPending}
+                      disabled={inviteAction !== null}
+                      onPress={() => {
+                        setInviteAction({ kind: 'cancel', id: entry.id });
+                        cancelInvitation.mutate(entry.id);
+                      }}
+                      accessibilityLabel={`${entry.firstName} ${entry.lastName} davetini iptal et`}
+                    />
+                  </View>
+                ) : undefined}
+              />
+            );
+          })}
         </Card>
       ) : null}
 
@@ -441,7 +519,16 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
         )}
       </Card>
 
-      {actionNotice ? <Text variant="caption" tone="muted">{actionNotice}</Text> : null}
+      {actionNotice ? (
+        <Text variant="caption" tone="success" accessibilityLiveRegion="polite" testID="instructor-action-notice">
+          {actionNotice}
+        </Text>
+      ) : null}
+      {actionFeedback ? (
+        <Text variant="caption" tone={actionFeedback.tone} accessibilityRole="alert" testID="instructor-action-error">
+          {actionFeedback.text}
+        </Text>
+      ) : null}
 
       <BottomSheet
         visible={editTarget !== null}

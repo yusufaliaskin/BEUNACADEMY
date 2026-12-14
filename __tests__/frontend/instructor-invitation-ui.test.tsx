@@ -1,0 +1,238 @@
+import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { ThemeProvider } from '@/providers/ThemeProvider';
+import { InstructorAdminRepository } from '@/features/studio/data/instructorAdminRepository';
+import { InstructorDirectoryScreen } from '@/features/studio/ui/InstructorDirectoryScreen';
+
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }),
+}));
+jest.mock('@/providers/AuthGateContext', () => ({
+  useAuthGate: () => ({ session: { user: { id: 'admin-1' } } }),
+}));
+jest.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => true }));
+jest.mock('@/features/studio/hooks/useStudio', () => ({
+  useManagedCourses: () => ({ data: [], isLoading: false, error: null, refetch: jest.fn() }),
+}));
+
+// Verbatim Turkish delivery copy the V14.2 mapping produces for each Edge Function outcome token.
+const RATE_LIMIT = 'Davet gönderimi için bekleme sınırı doldu, birazdan tekrar deneyin.';
+const ALREADY_DELIVERED = 'Bu davet daha önce teslim edilmiş; eğitmen hesabı oluşturulmuş.';
+const UNCONFIRMED = 'Davet teslimatı hâlâ doğrulanamadı; yeniden gönderim kilitli.';
+const LEGACY_GENERIC = 'kurumsal yöneticinizle';
+
+function functionError(body: unknown) {
+  return { name: 'FunctionsHttpError', message: 'non-2xx', context: { json: async () => body } };
+}
+
+function invitationRow(id: string, firstName: string, lastName: string) {
+  return {
+    id,
+    email: `${firstName}.${lastName}@beun.edu.tr`.toLowerCase(),
+    first_name: firstName,
+    last_name: lastName,
+    title: null,
+    status: 'pending',
+    expires_at: '2099-01-01T00:00:00.000Z',
+    created_at: '2026-12-01T00:00:00.000Z',
+  };
+}
+
+const PENDING_ROWS = [invitationRow('inv-1', 'Ayşe', 'Yılmaz'), invitationRow('inv-2', 'Ali', 'Demir')];
+
+interface FakeClientOptions {
+  invoke?: () => Promise<{ data: unknown; error: unknown }>;
+  invitations?: () => Promise<{ data: unknown; error: unknown }>;
+  rpc?: (fn: string) => Promise<{ data: unknown; error: unknown }>;
+}
+
+function buildRepo(options: FakeClientOptions = {}) {
+  const invoke = jest.fn(options.invoke ?? (async () => ({ data: null, error: null })));
+  const invitations = jest.fn(options.invitations ?? (async () => ({ data: PENDING_ROWS, error: null })));
+  const rpc = jest.fn(options.rpc ?? (async () => ({ data: [], error: null })));
+  const repo = new InstructorAdminRepository({
+    rpc: (fn: string) => rpc(fn),
+    functions: { invoke: () => invoke() },
+    from: () => ({ select: () => ({ order: () => invitations() }) }),
+  } as never);
+  return { repo, invoke, invitations, rpc };
+}
+
+type RenderView = Awaited<ReturnType<typeof render>>;
+
+let view: RenderView | undefined;
+let queryClient: QueryClient | undefined;
+
+async function renderScreen(repo: InstructorAdminRepository) {
+  queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
+  });
+  view = await render(
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <InstructorDirectoryScreen repo={repo} />
+      </ThemeProvider>
+    </QueryClientProvider>,
+  );
+  return view;
+}
+
+afterEach(() => {
+  view?.unmount();
+  queryClient?.clear();
+  view = undefined;
+  queryClient = undefined;
+});
+
+function buttonByLabel(label: string) {
+  const matches = screen.getAllByRole('button').filter((el) => String(el.props.accessibilityLabel ?? '') === label);
+  expect(matches).toHaveLength(1);
+  return matches[0]!;
+}
+
+const resendLabel = (name: string) => `${name} davetini yeniden gönder`;
+const cancelLabel = (name: string) => `${name} davetini iptal et`;
+
+function invitationActionButtons() {
+  return screen.getAllByRole('button').filter((el) => String(el.props.accessibilityLabel ?? '').includes(' davetini '));
+}
+
+/** Lets a request be held open while the in-flight UI is inspected. */
+function deferred<T>(value: T) {
+  let release!: (v: T) => void;
+  const promise = new Promise<T>((resolve) => { release = resolve; });
+  return { promise, value, release };
+}
+
+test('marks only the resent invitation busy and blocks a second tap while it is in flight', async () => {
+  const gate = deferred({ data: null, error: null });
+  const fake = buildRepo({ invoke: () => gate.promise });
+  await renderScreen(fake.repo);
+
+  const ayse = await waitFor(() => buttonByLabel(resendLabel('Ayşe Yılmaz')));
+  expect(ayse.props.accessibilityState).toEqual({ disabled: false, busy: false });
+
+  await fireEvent.press(ayse);
+  await waitFor(() => expect(fake.invoke).toHaveBeenCalledTimes(1));
+
+  expect(buttonByLabel(resendLabel('Ayşe Yılmaz')).props.accessibilityState).toEqual({ disabled: true, busy: true });
+  // The untouched invitation must not claim to be working.
+  expect(buttonByLabel(resendLabel('Ali Demir')).props.accessibilityState).toEqual({ disabled: true, busy: false });
+
+  await fireEvent.press(buttonByLabel(resendLabel('Ayşe Yılmaz')));
+  gate.release(gate.value);
+  await waitFor(() => expect(screen.getByText('Davet yeniden gönderildi.')).toBeTruthy());
+  expect(fake.invoke).toHaveBeenCalledTimes(1);
+});
+
+test('announces a resent invitation politely instead of as an error', async () => {
+  const fake = buildRepo();
+  await renderScreen(fake.repo);
+
+  await fireEvent.press(await waitFor(() => buttonByLabel(resendLabel('Ayşe Yılmaz'))));
+  await waitFor(() => expect(screen.getByText('Davet yeniden gönderildi.')).toBeTruthy());
+
+  const notice = screen.getByText('Davet yeniden gönderildi.');
+  expect(notice.props.accessibilityLiveRegion).toBe('polite');
+  expect(notice.props.accessibilityRole).not.toBe('alert');
+});
+
+test('keeps a rate-limited resend retryable and announces it as an alert', async () => {
+  const fake = buildRepo({ invoke: async () => ({ data: null, error: functionError({ error: 'invite_rate_limited' }) }) });
+  await renderScreen(fake.repo);
+
+  await fireEvent.press(await waitFor(() => buttonByLabel(resendLabel('Ayşe Yılmaz'))));
+  await waitFor(() => expect(screen.getByText(RATE_LIMIT)).toBeTruthy());
+
+  expect(screen.getByText(RATE_LIMIT).props.accessibilityRole).toBe('alert');
+  expect(buttonByLabel(resendLabel('Ayşe Yılmaz')).props.accessibilityState).toEqual({ disabled: false, busy: false });
+
+  await fireEvent.press(buttonByLabel(resendLabel('Ayşe Yılmaz')));
+  await waitFor(() => expect(fake.invoke).toHaveBeenCalledTimes(2));
+});
+
+test('treats a provably delivered invitation as terminal, locks its row and reloads the lists', async () => {
+  const fake = buildRepo({ invoke: async () => ({ data: null, error: functionError({ error: 'invitation_already_delivered' }) }) });
+  await renderScreen(fake.repo);
+
+  await waitFor(() => expect(fake.invitations).toHaveBeenCalledTimes(1));
+  await fireEvent.press(await waitFor(() => buttonByLabel(resendLabel('Ayşe Yılmaz'))));
+  await waitFor(() => expect(screen.getByText(ALREADY_DELIVERED)).toBeTruthy());
+
+  expect(screen.getByText(ALREADY_DELIVERED).props.accessibilityRole).toBe('alert');
+  // The row is still "pending" server-side, so the UI has to reload and stop offering a send.
+  await waitFor(() => expect(fake.invitations).toHaveBeenCalledTimes(2));
+  expect(buttonByLabel(resendLabel('Ayşe Yılmaz')).props.accessibilityState).toEqual({ disabled: true, busy: false });
+
+  await fireEvent.press(buttonByLabel(resendLabel('Ayşe Yılmaz')));
+  expect(fake.invoke).toHaveBeenCalledTimes(1);
+});
+
+test('keeps an unconfirmed delivery locked without re-firing the send', async () => {
+  const fake = buildRepo({ invoke: async () => ({ data: null, error: functionError({ error: 'invite_delivery_unconfirmed' }) }) });
+  await renderScreen(fake.repo);
+
+  await fireEvent.press(await waitFor(() => buttonByLabel(resendLabel('Ayşe Yılmaz'))));
+  await waitFor(() => expect(screen.getByText(UNCONFIRMED)).toBeTruthy());
+
+  expect(screen.getByText(UNCONFIRMED).props.accessibilityRole).toBe('alert');
+  expect(buttonByLabel(resendLabel('Ayşe Yılmaz')).props.accessibilityState.disabled).toBe(true);
+  expect(fake.invoke).toHaveBeenCalledTimes(1);
+});
+
+test('reports only the cancelled invitation row as busy and confirms the cancellation', async () => {
+  const gate = deferred({ data: true, error: null });
+  const fake = buildRepo({ rpc: async (fn) => (fn === 'admin_cancel_instructor_invitation' ? gate.promise : { data: [], error: null }) });
+  await renderScreen(fake.repo);
+
+  const ayseCancel = await waitFor(() => buttonByLabel(cancelLabel('Ayşe Yılmaz')));
+  expect(ayseCancel.props.accessibilityState).toEqual({ disabled: false, busy: false });
+
+  await fireEvent.press(ayseCancel);
+  await waitFor(() => expect(fake.rpc).toHaveBeenCalledWith('admin_cancel_instructor_invitation'));
+
+  expect(buttonByLabel(cancelLabel('Ayşe Yılmaz')).props.accessibilityState).toEqual({ disabled: true, busy: true });
+  expect(buttonByLabel(cancelLabel('Ali Demir')).props.accessibilityState).toEqual({ disabled: true, busy: false });
+
+  gate.release(gate.value);
+  await waitFor(() => expect(screen.getByText('Davet iptal edildi.')).toBeTruthy());
+  expect(screen.getByText('Davet iptal edildi.').props.accessibilityLiveRegion).toBe('polite');
+});
+
+test('never flashes an invitation placeholder and holds it without actions while loading', async () => {
+  const gate = deferred<{ data: unknown; error: unknown }>({ data: PENDING_ROWS, error: null });
+  const fake = buildRepo({ invitations: () => gate.promise });
+  await renderScreen(fake.repo);
+
+  // Convention: useDelayedLoading suppresses the placeholder for loads under 250ms.
+  expect(screen.queryByText('Eğitmen davetleri')).toBeNull();
+
+  await waitFor(() => expect(screen.getByText('Eğitmen davetleri')).toBeTruthy(), { timeout: 2000 });
+  // A list that has not loaded yet must not offer row actions it has no rows for.
+  expect(invitationActionButtons()).toHaveLength(0);
+
+  gate.release(gate.value);
+  await waitFor(() => expect(screen.getByText('Ayşe Yılmaz')).toBeTruthy());
+  expect(fake.invitations).toHaveBeenCalledTimes(1);
+});
+
+test('states a rate limit on the first send instead of the generic delivery warning', async () => {
+  const fake = buildRepo({
+    invoke: async () => ({ data: null, error: functionError({ error: 'invite_rate_limited' }) }),
+    rpc: async (fn) => (fn === 'admin_create_instructor_invitation'
+      ? { data: invitationRow('inv-9', 'Zeynep', 'Kaya'), error: null }
+      : { data: [], error: null }),
+  });
+  await renderScreen(fake.repo);
+
+  await fireEvent.press(await waitFor(() => buttonByLabel('Yeni eğitmen daveti oluştur')));
+  await fireEvent.changeText(screen.getByLabelText('Eğitmen adı'), 'Zeynep');
+  await fireEvent.changeText(screen.getByLabelText('Eğitmen soyadı'), 'Kaya');
+  await fireEvent.changeText(screen.getByLabelText('Davet e-posta adresi'), 'zeynep.kaya@beun.edu.tr');
+  await fireEvent.press(screen.getByTestId('instructor-invite-submit'));
+
+  await waitFor(() => expect(screen.getByText(RATE_LIMIT)).toBeTruthy());
+  expect(screen.queryByText(new RegExp(LEGACY_GENERIC))).toBeNull();
+  expect(screen.getByText(RATE_LIMIT).props.accessibilityRole).toBe('alert');
+});

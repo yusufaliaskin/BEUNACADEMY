@@ -1434,4 +1434,12 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   "Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.": "An unexpected error occurred. Please try again.",
   "Güvenlik ayarları için oturum açın.": "Sign in to access security settings.",
   "Çalışma planı yüklenemedi.": "Could not load study plan.",
+  "Davet e-postası gönderildi.": "The invitation email has been sent.",
+  "Davet yeniden gönderildi.": "The invitation has been resent.",
+  "Davet iptal edildi.": "The invitation has been cancelled.",
+  "Bu davet için yeniden gönderim kapalı.": "Resending is disabled for this invitation.",
+  "Davet gönderimi için bekleme sınırı doldu, birazdan tekrar deneyin.": "The invitation send limit was reached; try again shortly.",
+  "Bu davet daha önce teslim edilmiş; eğitmen hesabı oluşturulmuş.": "This invitation was delivered earlier; the instructor account already exists.",
+  "Davet teslimatı hâlâ doğrulanamadı; yeniden gönderim kilitli.": "The invitation delivery is still unconfirmed; resending is locked.",
+  "Davet kaydedildi ancak e-posta teslimi doğrulanamadı. Tekrar göndermeden önce e-posta adresini ve davet durumunu doğrulayın; emin değilseniz kurumsal yöneticinizle iletişime geçin.": "The invitation was saved but its delivery could not be confirmed. Verify the email address and the invitation status before resending; contact your institution administrator if you are unsure.",
 };
