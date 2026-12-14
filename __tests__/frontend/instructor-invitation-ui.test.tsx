@@ -54,7 +54,13 @@ function buildRepo(options: FakeClientOptions = {}) {
   const repo = new InstructorAdminRepository({
     rpc: (fn: string) => rpc(fn),
     functions: { invoke: () => invoke() },
-    from: () => ({ select: () => ({ order: () => invitations() }) }),
+    from: () => ({ select: () => ({
+      order: () => invitations(),
+      // V19-61 makes the resend claim pre-read typed (no optional-cast bypass), so the double must
+      // expose .eq. Returning a cleared (delivery_id null) pending claim keeps resend on its existing
+      // path straight to the edge function, so every assertion below is unchanged.
+      eq: async () => ({ data: [{ id: 'inv-claim', status: 'pending', delivery_id: null }], error: null }),
+    }) }),
   } as never);
   return { repo, invoke, invitations, rpc };
 }

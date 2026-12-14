@@ -29,22 +29,27 @@ export interface InstructorInvitationEntry {
   readonly status: 'pending' | 'accepted' | 'revoked' | 'expired';
   readonly expiresAt: string;
   readonly createdAt: string;
-  // Durable delivery-claim fields. These survive refetch/remount/restart because they live on the
-  // row, so a locked or UNCERTAIN delivery cannot be "forgotten" by the client re-reading state.
+  // Delivery-claim fields, mapped when present. NOTE (V19-59, honest scope): the live hosted
+  // instructor_invitations has none of these columns yet — they arrive with 0037, step 1 of the HELD
+  // rollout batch. Until the batch through 0061/0062 is applied + re-probed, they are always null on
+  // this path, so a delivery lock is PROCESS-LIFETIME ONLY and does NOT survive remount/restart.
+  // Durability is hosted-blocked, not delivered here; the resend pre-read fails closed meanwhile.
   readonly deliveryId: string | null;
   readonly deliveryRequestedAt: string | null;
   readonly authUserId: string | null;
 }
 
 /**
- * Result of the 0061 admin_reconcile_instructor_invitation_delivery RPC. Four distinct outcomes so
- * the UI can never collapse a still-uncertain delivery into a success or an auto-retryable failure.
+ * Result of the 0061 admin_reconcile_instructor_invitation_delivery RPC. Distinct outcomes so the UI
+ * can never collapse a still-uncertain delivery into a success or an auto-retryable failure, and
+ * never treat a terminal (no-longer-pending) invitation as "definitely failed → fresh send is safe".
  */
 export type InstructorDeliveryOutcome =
   | { readonly kind: 'success'; readonly authUserId: string | null }
   | { readonly kind: 'definitiveFailure'; readonly previousDeliveryId: string | null }
   | { readonly kind: 'deferred'; readonly deliveryId: string | null }
-  | { readonly kind: 'uncertain'; readonly authUserId: string | null };
+  | { readonly kind: 'uncertain'; readonly authUserId: string | null }
+  | { readonly kind: 'noLongerPending' };
 
 export interface CreateInstructorInvitationInput {
   readonly email: string;
@@ -107,6 +112,16 @@ function toInvitation(row: Record<string, unknown>): InstructorInvitationEntry {
     deliveryRequestedAt: typeof row.delivery_requested_at === 'string' ? row.delivery_requested_at : null,
     authUserId: typeof row.auth_user_id === 'string' ? row.auth_user_id : null,
   };
+}
+
+// PostgREST/Postgres signatures that the requested column is not present in the live schema (the
+// held batch has not added delivery_id yet). Distinguishes a fail-closed schema gap from transport.
+function isSchemaMismatch(raw: unknown): boolean {
+  const obj = (raw ?? {}) as { code?: unknown; message?: unknown };
+  const code = typeof obj.code === 'string' ? obj.code : '';
+  const message = typeof obj.message === 'string' ? obj.message.toLowerCase() : '';
+  if (code === '42703' || code === 'PGRST204' || code === 'PGRST100') return true;
+  return /column .* does not exist|does not exist|schema cache|could not find the .* column/.test(message);
 }
 
 async function readFunctionErrorToken(error: unknown): Promise<string | null> {
@@ -272,6 +287,9 @@ export class InstructorAdminRepository {  constructor(private readonly clientOve
         // An account already exists for the invitee, so the send's effect is unproven: keep locked.
         return ok({ kind: 'uncertain', authUserId });
       case 'not_pending':
+        // 0061 returns this for a TERMINAL invitation (accepted/revoked/expired). It is NOT a
+        // delivery failure, so it must not unlock a fresh send; surface "no longer pending" (V19-63).
+        return ok({ kind: 'noLongerPending' });
       case 'nothing_to_reconcile':
         return ok({ kind: 'definitiveFailure', previousDeliveryId: null });
       case 'not_found':
@@ -287,25 +305,34 @@ export class InstructorAdminRepository {  constructor(private readonly clientOve
   async resendInvitation(invitationId: string): Promise<Result<void>> {
     const client = this.resolveClient();
     if (!client.ok) return client;
-    // Read the durable claim BEFORE the non-idempotent send. A pending row still holding a
-    // delivery_id has an unproven external effect; resending would double-invite, so refuse and
-    // route the operator through reconcileInvitationDelivery instead. Never auto-retry here.
-    // A client double without an equality filter cannot be pre-read, so fall through to the
-    // send and rely on the server-side invite_delivery_unconfirmed token mapped below — the read
-    // is an optimisation, never a way to invent a result or swallow a real error.
-    const claimQuery = (client.data as LooseClient)
+    // Read the claim BEFORE the non-idempotent send. A pending row still holding a delivery_id has
+    // an unproven external effect; resending would double-invite, so refuse and route the operator
+    // through reconcileInvitationDelivery. There is deliberately no compatibility branch here: the
+    // typed LooseClient declares `.eq`, so an incompatible client is a compile error, not a silent
+    // fall-through into a blind send (V19-61).
+    const { data: claimData, error: claimError } = await (client.data as LooseClient)
       .from('instructor_invitations')
-      .select('id,status,delivery_id') as {
-        eq?: (column: string, value: unknown) => PromiseLike<{ data: unknown; error: unknown }>;
-      };
-    if (typeof claimQuery.eq === 'function') {
-      const { data: claimData, error: claimError } = await claimQuery.eq('id', invitationId);
-      if (claimError) return err(mapSupabaseError(claimError));
-      const claim = (Array.isArray(claimData) ? claimData[0] : claimData) as Record<string, unknown> | undefined;
-      if (claim && claim.status === 'pending' && typeof claim.delivery_id === 'string') {
-        return err(new AppError({ code: 'CONFLICT', messageKey: 'studio.invitationDeliveryUnconfirmed',
-          retryable: false, safeMessage: 'Davet teslimatı hâlâ doğrulanamadı; yeniden gönderim kilitli.' }));
+      .select('id,status,delivery_id')
+      .eq('id', invitationId);
+    if (claimError) {
+      // Hosted has no delivery_id until the held batch through 0037 is applied; PostgREST then
+      // rejects the unknown column. That is a fail-closed schema gap, not an opaque transport
+      // error, so name it (V19-59). Any other read error still propagates typed. Never send blind.
+      if (isSchemaMismatch(claimError)) {
+        return err(new AppError({ code: 'CONFLICT', messageKey: 'studio.invitationClaimSchemaUnavailable',
+          retryable: false, safeMessage: 'Davet teslimat kilidi bu sürümde okunamıyor; veritabanı güncellemesi tamamlanana dek yeniden gönderim kapalıdır.' }));
       }
+      return err(mapSupabaseError(claimError));
+    }
+    const claim = (Array.isArray(claimData) ? claimData[0] : claimData) as Record<string, unknown> | undefined;
+    // No readable claim row (absent or RLS-hidden) is a server decision, not a client guess: refuse.
+    if (!claim) {
+      return err(new AppError({ code: 'CONFLICT', messageKey: 'studio.invitationDeliveryUnconfirmed',
+        retryable: false, safeMessage: 'Davet teslimatı doğrulanamadı; yeniden gönderim kilitli.' }));
+    }
+    if (claim.status === 'pending' && typeof claim.delivery_id === 'string') {
+      return err(new AppError({ code: 'CONFLICT', messageKey: 'studio.invitationDeliveryUnconfirmed',
+        retryable: false, safeMessage: 'Davet teslimatı hâlâ doğrulanamadı; yeniden gönderim kilitli.' }));
     }
     const { error } = await (client.data as LooseClient).functions.invoke('admin-invite-instructor', {
       body: { invitationId },

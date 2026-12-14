@@ -135,13 +135,23 @@ describe('invitation delivery lifecycle — reconcile via the 0061 RPC', () => {
     expect(result.data.kind).toBe('uncertain');
   });
 
-  it('treats terminal/no-claim states as no longer holding an uncertain delivery', async () => {
-    for (const outcome of ['not_pending', 'nothing_to_reconcile']) {
-      const result = await rpcClient({ data: { outcome }, error: null }).reconcileInvitationDelivery(INV);
-      expect(result.ok).toBe(true);
-      if (!result.ok) return;
-      expect(result.data.kind).toBe('definitiveFailure');
-    }
+  it('maps nothing_to_reconcile (pending, no live claim) to a definitive failure that permits a fresh send', async () => {
+    const result = await rpcClient({ data: { outcome: 'nothing_to_reconcile' }, error: null })
+      .reconcileInvitationDelivery(INV);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.kind).toBe('definitiveFailure');
+  });
+
+  it('gives a terminal invitation its own noLongerPending outcome, never definitiveFailure', async () => {
+    // 0061 returns not_pending for an accepted/revoked/expired row. definitiveFailure means "a fresh
+    // send is safe" to the UI, so collapsing a terminal row into it invites re-inviting a real user.
+    const result = await rpcClient({ data: { outcome: 'not_pending' }, error: null })
+      .reconcileInvitationDelivery(INV);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.kind).toBe('noLongerPending');
+    expect(result.data.kind).not.toBe('definitiveFailure');
   });
 
   it('surfaces a missing invitation as a NOT_FOUND error, never a synthetic success', async () => {
@@ -203,5 +213,55 @@ describe('invitation delivery lifecycle — blind resend refusal', () => {
     const result = await new InstructorAdminRepository(client as never).resendInvitation(INV);
     expect(result.ok).toBe(true);
     expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses (fail closed) when the claim row is empty or RLS-hidden, without sending', async () => {
+    // Whether the row is absent or hidden is a server decision; the client must not guess and fire
+    // the non-idempotent send. V19-61: previously data:[] fell through to functions.invoke silently.
+    const invoke = jest.fn(async () => ({ data: null, error: null }));
+    const client = {
+      functions: { invoke },
+      from: () => ({ select: () => ({ eq: async () => ({ data: [], error: null }) }) }),
+    };
+    const result = await new InstructorAdminRepository(client as never).resendInvitation(INV);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.code).toBe('CONFLICT');
+    expect(result.error.retryable).toBe(false);
+    expect(result.error.messageKey).toBe('studio.invitationDeliveryUnconfirmed');
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it('fails closed with a clear schema-not-migrated reason when the claim read hits a missing column', async () => {
+    // V19-59: hosted lacks delivery_id until 0037 ships. PostgREST rejects the unknown column, and
+    // that must read as an explicit "claim schema unavailable → resend locked", not an opaque UNKNOWN.
+    const invoke = jest.fn(async () => ({ data: null, error: null }));
+    const client = {
+      functions: { invoke },
+      from: () => ({ select: () => ({ eq: async () => ({
+        data: null,
+        error: { code: '42703', message: 'column instructor_invitations.delivery_id does not exist' },
+      }) }) }),
+    };
+    const result = await new InstructorAdminRepository(client as never).resendInvitation(INV);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.code).toBe('CONFLICT');
+    expect(result.error.retryable).toBe(false);
+    expect(result.error.messageKey).toBe('studio.invitationClaimSchemaUnavailable');
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it('still propagates a genuine (non-schema) read error without sending', async () => {
+    const invoke = jest.fn(async () => ({ data: null, error: null }));
+    const client = {
+      functions: { invoke },
+      from: () => ({ select: () => ({ eq: async () => ({ data: null, error: { message: 'failed to fetch' } }) }) }),
+    };
+    const result = await new InstructorAdminRepository(client as never).resendInvitation(INV);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.code).toBe('NETWORK');
+    expect(invoke).not.toHaveBeenCalled();
   });
 });
