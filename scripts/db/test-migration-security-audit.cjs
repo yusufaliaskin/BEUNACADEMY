@@ -17,6 +17,9 @@
  * Set BEUN_FORCE_0062_RED=1 to fail the four 0062 checks immediately, before
  * any replay runs and without editing this script (V19-54 red toggle; the
  * report goes to .argon/w1/ unless BEUN_AUDIT_REPORT overrides it).
+ * W1.6 safe default: plain runs write .argon/w1/fresh-install-audit.json ONLY;
+ * the tracked artifacts/.../fresh-install-audit.json needs --write-tracked or
+ * BEUN_AUDIT_WRITE_TRACKED=1 (guard test: test-gen-rollout-manifest.cjs R13).
  * V19.1 W1.3: 'enrollments' dropped from the allowlist (V19-55: absent from
  * the measured authenticated-writable set of the last green run) and a new
  * STATIC re-grant check detects any later migration restoring authenticated/
@@ -65,7 +68,20 @@ function regrantFindings(files, readSql) {
 }
 const sharedDir = process.env.BEUN_SHARED_MIGRATIONS || path.resolve(root, '../BEUN Academy Web/supabase/migrations');
 const outDir = path.join(root, 'artifacts', 'verification', 'hosted-migration-manifest');
-const reportFile = process.env.BEUN_AUDIT_REPORT || path.join(outDir, 'fresh-install-audit.json');
+// W1.6: a diagnostic must not mutate tracked state by default (same failure
+// class as the unguarded require() that overwrote ROLLOUT_MANIFEST.md in W1.2).
+// Plain runs now write UNTRACKED scratch (.argon/w1/fresh-install-audit.json);
+// the tracked evidence file is rewritten ONLY by explicit opt-in:
+// `--write-tracked` argv or BEUN_AUDIT_WRITE_TRACKED=1. BEUN_AUDIT_REPORT
+// always wins and stays honored verbatim (resolved against the repo root).
+const TRACKED_REPORT = path.join(outDir, 'fresh-install-audit.json');
+const SCRATCH_REPORT = path.join(root, '.argon', 'w1', 'fresh-install-audit.json');
+function resolveReportPath(env, argv) {
+  if (env.BEUN_AUDIT_REPORT) return path.resolve(root, env.BEUN_AUDIT_REPORT);
+  if (env.BEUN_AUDIT_WRITE_TRACKED === '1' || (argv || []).includes('--write-tracked')) return TRACKED_REPORT;
+  return SCRATCH_REPORT;
+}
+const reportFile = resolveReportPath(process.env, process.argv);
 const report = { generatedAt: new Date().toISOString(), checks: [], facts: {} };
 const results = [];
 
@@ -674,4 +690,4 @@ if (require.main === module) main().catch((error) => {
   process.exit(1);
 });
 
-module.exports = { regrantFindings, REVOKED_0062_TABLES };
+module.exports = { regrantFindings, REVOKED_0062_TABLES, resolveReportPath, TRACKED_REPORT, SCRATCH_REPORT };

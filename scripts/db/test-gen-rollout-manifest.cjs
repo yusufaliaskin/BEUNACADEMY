@@ -198,6 +198,16 @@ t('P02 cross-check: 28 reconstructed versions deepEqual staged steps 1-28; stage
   assert.deepEqual(staged[28], '20261214090002', 'the one addition beyond the frozen section is 0062');
 });
 
+// ---- R13: audit default must NOT target tracked evidence (W1.6 trap class) ----
+t('audit report path: default scratch, tracked needs explicit opt-in, env override wins', () => {
+  assert.match(audit.TRACKED_REPORT, /[\\/]artifacts[\\/]/, 'tracked constant must point into artifacts/');
+  assert.equal(audit.resolveReportPath({}, []), audit.SCRATCH_REPORT, 'plain run defaults to untracked scratch');
+  assert.notEqual(audit.resolveReportPath({}, []), audit.TRACKED_REPORT, 'SAFE DEFAULT: plain run must not target the tracked artifact');
+  assert.equal(audit.resolveReportPath({ BEUN_AUDIT_WRITE_TRACKED: '1' }, []), audit.TRACKED_REPORT, 'env opt-in writes tracked');
+  assert.equal(audit.resolveReportPath({}, ['--write-tracked']), audit.TRACKED_REPORT, 'argv opt-in writes tracked');
+  assert.equal(audit.resolveReportPath({ BEUN_AUDIT_REPORT: '.argon/w1/x.json' }, ['--write-tracked']), path.resolve(root, '.argon/w1/x.json'), 'explicit BEUN_AUDIT_REPORT beats the opt-in');
+});
+
 const failed = results.filter(([ok]) => !ok).length;
 console.log('\n' + (failed ? 'FAIL ' : 'PASS ') + results.length + ' checks, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

@@ -1,6 +1,8 @@
 /* Static safety review for the unapplied role-architecture migration.
  * This linter proves only the mechanical guarantees that need no database:
- *   - single transaction, balanced dollar quotes and parentheses
+ *   - single transaction, OR unwrapped-but-fully-guarded re-run-safe statements
+ *     under the per-step batch wrapper (W1.6; see verify block below)
+ *   - balanced dollar quotes and parentheses
  *   - no destructive statements
  *   - every new table enables RLS
  *   - policies only call helpers defined here or in prior migrations
@@ -20,10 +22,27 @@ const fail = (msg) => failures.push(msg);
 
 const begin = (sql.match(/^BEGIN;$/gm) || []).length;
 const commit = (sql.match(/^COMMIT;$/gm) || []).length;
-if (begin !== 1 || commit !== 1) fail(`expected one BEGIN and one COMMIT, got ${begin}/${commit}`);
 const body = sql.replace(/^(?:--[^\n]*\n\s*)*/, '').trim();
-if (!body.startsWith('BEGIN;')) fail('file body must start with BEGIN;');
-if (!/COMMIT;\s*$/.test(sql)) fail('file must end with COMMIT;');
+// W1.6 option (a): accept EITHER a proper wrapper (one top-level BEGIN;/COMMIT;
+// pair bookending the body) OR an unwrapped file whose statements are all
+// individually re-run-safe. Rationale: the documented per-step batch shape is
+// `BEGIN; <body>; ledger INSERT; COMMIT;`, so an in-file wrapper is redundant —
+// applied verbatim, the file's own COMMIT would end the runner's transaction
+// before the ledger insert. A file that is neither wrapped nor fully guarded
+// remains FAIL (non-atomic AND retry-unsafe = the wedge class V19-64 removed).
+if (!(begin === 1 && commit === 1 && body.startsWith('BEGIN;') && /COMMIT;\s*$/.test(sql))) {
+  const g = sql.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, ' ').toLowerCase();
+  const unguarded = [];
+  if (/create\s+table\s+(?!if\s+not\s+exists)/.test(g)) unguarded.push('bare CREATE TABLE');
+  if (/create\s+(?:unique\s+)?index\s+(?!if\s+not\s+exists|concurrently)/.test(g)) unguarded.push('bare CREATE INDEX');
+  if (/create\s+(?:or\s+replace\s+)?function/.test(g)) unguarded.push('CREATE FUNCTION (needs the in-file transaction or a proven guard)');
+  if (/alter\s+table[^;]*add\s+column\s+(?!if\s+not\s+exists)/.test(g)) unguarded.push('bare ADD COLUMN');
+  if (/insert\s+into/.test(g) && !/on\s+conflict/.test(g)) unguarded.push('INSERT without ON CONFLICT');
+  if (/create\s+policy/.test(g) || /drop\s+policy\s+(?!if\s+exists)/.test(g)) unguarded.push('CREATE POLICY (needs the in-file transaction pairing it with its guards)');
+  if (begin + commit > 0) unguarded.push(`unbalanced transaction control (${begin}/${commit})`);
+  if (unguarded.length) fail(`not wrapped in BEGIN;/COMMIT; AND not re-run-safe: ${unguarded.join(', ')}`);
+  else notes.push('unwrapped but re-run-safe (all statements guarded); transaction comes from the per-step batch shape BEGIN;<body>;ledger INSERT;COMMIT;');
+}
 
 const destructive = [
   /\bDROP\s+TABLE\b/i,
