@@ -29,7 +29,22 @@ export interface InstructorInvitationEntry {
   readonly status: 'pending' | 'accepted' | 'revoked' | 'expired';
   readonly expiresAt: string;
   readonly createdAt: string;
+  // Durable delivery-claim fields. These survive refetch/remount/restart because they live on the
+  // row, so a locked or UNCERTAIN delivery cannot be "forgotten" by the client re-reading state.
+  readonly deliveryId: string | null;
+  readonly deliveryRequestedAt: string | null;
+  readonly authUserId: string | null;
 }
+
+/**
+ * Result of the 0061 admin_reconcile_instructor_invitation_delivery RPC. Four distinct outcomes so
+ * the UI can never collapse a still-uncertain delivery into a success or an auto-retryable failure.
+ */
+export type InstructorDeliveryOutcome =
+  | { readonly kind: 'success'; readonly authUserId: string | null }
+  | { readonly kind: 'definitiveFailure'; readonly previousDeliveryId: string | null }
+  | { readonly kind: 'deferred'; readonly deliveryId: string | null }
+  | { readonly kind: 'uncertain'; readonly authUserId: string | null };
 
 export interface CreateInstructorInvitationInput {
   readonly email: string;
@@ -47,6 +62,7 @@ type LooseClient = SupabaseClient<Database> & {
   from(table: string): {
     select(columns?: string): {
       order(column: string, options?: { ascending?: boolean }): PromiseLike<{ data: unknown; error: unknown }>;
+      eq(column: string, value: unknown): PromiseLike<{ data: unknown; error: unknown }>;
     };
   };
 };
@@ -87,6 +103,9 @@ function toInvitation(row: Record<string, unknown>): InstructorInvitationEntry {
     status,
     expiresAt,
     createdAt: String(row.created_at ?? ''),
+    deliveryId: typeof row.delivery_id === 'string' ? row.delivery_id : null,
+    deliveryRequestedAt: typeof row.delivery_requested_at === 'string' ? row.delivery_requested_at : null,
+    authUserId: typeof row.auth_user_id === 'string' ? row.auth_user_id : null,
   };
 }
 
@@ -224,9 +243,70 @@ export class InstructorAdminRepository {  constructor(private readonly clientOve
     return ok(Boolean(data));
   }
 
+  /**
+   * Reads the authoritative delivery state from the 0061 RPC — the ONLY reconcile path. Preserves
+   * the RPC's four-way semantics: a provable success, a definitive failure that unlocks a fresh
+   * send, a deferred (too-soon) failure carrying the live claim, and an uncertain outcome that must
+   * keep the resend locked. A 42501 non-admin rejection and transport errors surface typed.
+   */
+  async reconcileInvitationDelivery(invitationId: string): Promise<Result<InstructorDeliveryOutcome>> {
+    const client = this.resolveClient();
+    if (!client.ok) return client;
+    const { data, error } = await (client.data as LooseClient)
+      .rpc('admin_reconcile_instructor_invitation_delivery', { p_invitation_id: invitationId });
+    if (error) return err(mapSupabaseError(error));
+    const row = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null;
+    const fields = row ?? {};
+    const outcome = typeof fields.outcome === 'string' ? fields.outcome : null;
+    const authUserId = typeof fields.authUserId === 'string' ? fields.authUserId : null;
+    const deliveryId = typeof fields.deliveryId === 'string' ? fields.deliveryId : null;
+    const previousDeliveryId = typeof fields.previousDeliveryId === 'string' ? fields.previousDeliveryId : null;
+    switch (outcome) {
+      case 'delivered':
+        return ok({ kind: 'success', authUserId });
+      case 'not_delivered':
+        return ok({ kind: 'definitiveFailure', previousDeliveryId });
+      case 'reconcile_too_soon':
+        return ok({ kind: 'deferred', deliveryId });
+      case 'existing_account':
+        // An account already exists for the invitee, so the send's effect is unproven: keep locked.
+        return ok({ kind: 'uncertain', authUserId });
+      case 'not_pending':
+      case 'nothing_to_reconcile':
+        return ok({ kind: 'definitiveFailure', previousDeliveryId: null });
+      case 'not_found':
+        return err(new AppError({ code: 'NOT_FOUND', messageKey: 'studio.invitationNotFound',
+          safeMessage: 'Bekleyen davet bulunamadı.' }));
+      default:
+        // Never invent a success for an unrecognised token; keep the resend locked.
+        return err(new AppError({ code: 'UNKNOWN', messageKey: 'studio.invitationDeliveryUnconfirmed',
+          retryable: false, safeMessage: 'Davet teslimatı hâlâ doğrulanamadı; yeniden gönderim kilitli.' }));
+    }
+  }
+
   async resendInvitation(invitationId: string): Promise<Result<void>> {
     const client = this.resolveClient();
     if (!client.ok) return client;
+    // Read the durable claim BEFORE the non-idempotent send. A pending row still holding a
+    // delivery_id has an unproven external effect; resending would double-invite, so refuse and
+    // route the operator through reconcileInvitationDelivery instead. Never auto-retry here.
+    // A client double without an equality filter cannot be pre-read, so fall through to the
+    // send and rely on the server-side invite_delivery_unconfirmed token mapped below — the read
+    // is an optimisation, never a way to invent a result or swallow a real error.
+    const claimQuery = (client.data as LooseClient)
+      .from('instructor_invitations')
+      .select('id,status,delivery_id') as {
+        eq?: (column: string, value: unknown) => PromiseLike<{ data: unknown; error: unknown }>;
+      };
+    if (typeof claimQuery.eq === 'function') {
+      const { data: claimData, error: claimError } = await claimQuery.eq('id', invitationId);
+      if (claimError) return err(mapSupabaseError(claimError));
+      const claim = (Array.isArray(claimData) ? claimData[0] : claimData) as Record<string, unknown> | undefined;
+      if (claim && claim.status === 'pending' && typeof claim.delivery_id === 'string') {
+        return err(new AppError({ code: 'CONFLICT', messageKey: 'studio.invitationDeliveryUnconfirmed',
+          retryable: false, safeMessage: 'Davet teslimatı hâlâ doğrulanamadı; yeniden gönderim kilitli.' }));
+      }
+    }
     const { error } = await (client.data as LooseClient).functions.invoke('admin-invite-instructor', {
       body: { invitationId },
     });
