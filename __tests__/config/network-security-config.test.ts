@@ -59,11 +59,45 @@ describe('Android network security config (defence-in-depth hardening)', () => {
     expect((config.plugins as unknown[])).toContain('./plugins/with-network-security.js');
   });
 
+  it('wires each XML constant to the correct source set (not just that both exist)', () => {
+    // A-2/V19-60: tests 1-2 read the *constants*, so swapping which constant is written to which
+    // source set stayed green even though release would then ship cleartext=true. Assert the calls.
+    const src = fs.readFileSync(path.join(ROOT, 'plugins/with-network-security.js'), 'utf8');
+    expect(src).toMatch(/writeResource\(\s*root,\s*'main',\s*RELEASE_NETWORK_XML\s*\)/);
+    expect(src).toMatch(/writeResource\(\s*root,\s*'debug',\s*DEBUG_NETWORK_XML\s*\)/);
+    // The dangerous inversion must not be present in any form.
+    expect(src).not.toMatch(/writeResource\(\s*root,\s*'main',\s*DEBUG_NETWORK_XML\s*\)/);
+    expect(src).not.toMatch(/writeResource\(\s*root,\s*'debug',\s*RELEASE_NETWORK_XML\s*\)/);
+  });
+
   it('does not opt the app config itself into cleartext traffic', () => {
     const config = loadAppConfig({
       EXPO_PUBLIC_APP_ENV: 'production',
       EXPO_PUBLIC_DISTRIBUTION_CHANNEL: 'github',
     });
     expect(config.android?.usesCleartextTraffic).not.toBe(true);
+  });
+});
+
+// A-1/V19-60: the plugin has never run on this host, so the generated project carries no config and
+// the merge outcome is repo-inferred, not build-proven. When a prebuild IS present, gate on the real
+// files instead of a comment; otherwise skip so the suite stays honest about the inert state.
+// (Jest 30.5.2 in this config does not expose describe.skipIf, so the equivalent describe.skip gate
+// is used — same prebuild-polarity behaviour, no version-specific API.)
+const GENERATED_MAIN = path.join(ROOT, 'android', 'app', 'src', 'main', 'res', 'xml', 'network_security_config.xml');
+const GENERATED_DEBUG = path.join(ROOT, 'android', 'app', 'src', 'debug', 'res', 'xml', 'network_security_config.xml');
+const generatedProjectExists = fs.existsSync(GENERATED_MAIN) && fs.existsSync(GENERATED_DEBUG);
+
+const describeGenerated = generatedProjectExists ? describe : describe.skip;
+describeGenerated('generated Android network security resources (prebuild-gated)', () => {
+  it('writes the restrictive no-cleartext config to the release source set', () => {
+    const main = fs.readFileSync(GENERATED_MAIN, 'utf8');
+    expect(main).toMatch(/<base-config cleartextTrafficPermitted="false"/);
+    expect(main).not.toContain('cleartextTrafficPermitted="true"');
+  });
+
+  it('confines the cleartext exception to the debug source set', () => {
+    const debug = fs.readFileSync(GENERATED_DEBUG, 'utf8');
+    expect(debug).toContain('cleartextTrafficPermitted="true"');
   });
 });
