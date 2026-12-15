@@ -149,7 +149,7 @@ const DEPS = {
   '0047': 'web-core (202611300001),0039,0045', '0048': '0046', '0049': '0035', '0050': '0035', '0051': '0015',
   '0052': '0014', '0053': '0035-0052,v16', '0054': '0035,0037,0038', '0055': '0021,0037',
   '0056': 'storage,0035,0053', '0057': '0035,0037', '0058': '0037,0057', '0059': '0049,0052,0053',
-  '0060': '0035,0053', '0061': '0037,0057,0058', '0062': '0061,0015', '0063': '0003,0006,0015,0030,0034,0040,0045,0049,0062', '0064': '0015,0035,0051,0062,0063', 'v16_push_devices.sql': 'auth.users',
+  '0060': '0035,0053', '0061': '0037,0057,0058', '0062': '0061,0015', '0063': '0003,0006,0015,0030,0034,0040,0045,0049,0062', '0064': '0015,0035,0051,0062,0063', '0065': 'web-core (202611300001),0064', 'v16_push_devices.sql': 'auth.users',
   '20261213120000_v16_push_device_registry.sql': '0037 (replaces legacy v16 slot; content-independent)',
   '20261213130000_reconcile_0035_role_architecture.sql': '0035 objects only',
   '20261213150000_hosted_only_parity_backfill.sql': 'web baseline + 0035 is_admin; hosted no-op',
@@ -181,6 +181,7 @@ const STAGE_NOTES = {
   '0062': ['least-privilege direct-DML revoke (additive hardening)', 'REVOKE-only; contact_messages guarded by to_regclass; final_answer_options deliberately untouched; rollback = documented GRANT block.'],
   '0063': ['DB1 atomic RPC contracts, CAS, idempotency & submit hardening', 'Additive columns + SECURITY DEFINER v2 RPCs + operation_idempotency RLS lock; preserves 0001..0062 history; rollback = REVOKE EXECUTE.'],
   '0064': ['revoke direct write DML on final_answer_options', 'REVOKE-only (INSERT/UPDATE/DELETE revoked; SELECT kept for getFinalEditor under admin/owner RLS); rollback = GRANT.'],
+  '0065': ['grant service_role INSERT on audit_logs for account-delete', 'Additive GRANT-only (INSERT on public.audit_logs to service_role; required by canonical account-delete Edge Function); rollback = REVOKE INSERT.'],
 };
 // Hand-appended narrative sections the approval package depends on. The
 // generator copies each VERBATIM from the committed manifest (structural
@@ -223,6 +224,7 @@ const MODES = {
   '0062_least_privilege_direct_dml.sql': 'BATCH after 0061, last (staged key 20261214090002; additive least-privilege REVOKE only; contact_messages to_regclass-guarded; final_answer_options deliberately untouched)',
   '0063_db1_atomic_contracts_and_cas.sql': 'BATCH after 0062, last (staged key 20261214090003; additive atomic v2 RPCs, CAS, operation_idempotency RLS lock, submit/enroll hardening)',
   '0064_revoke_final_answer_options_dml.sql': 'BATCH after 0063, last (staged key 20261214090004; revokes INSERT/UPDATE/DELETE on final_answer_options after API2-RPC-1; SELECT retained for getFinalEditor RLS)',
+  '0065_account_delete_service_grants.sql': 'BATCH after 0064, last (staged key 20261214090005; grants INSERT on public.audit_logs to service_role for account-delete audit logging)',
 };
 
 // ---- mode cascade: every pending step resolves to a BATCH/FAIL/repair mode;

@@ -102,3 +102,40 @@ export function planAfterReconciliation(data: unknown): ReconcileAction {
   if (outcome === 'delivered') return 'report_delivered';
   return 'keep_locked';
 }
+
+export type InviteLogOutcome =
+  | 'invited'
+  | 'invite_released'
+  | 'invite_deferred'
+  | 'invite_release_failed'
+  | 'invite_delivery_unconfirmed'
+  | 'claim_rejected'
+  | 'reconcile_delivered'
+  | 'reconcile_locked'
+  | 'reconcile_retry'
+  | 'server_error';
+
+export interface InviteAuditLogInput {
+  readonly outcome: InviteLogOutcome;
+  readonly invitationId?: string;
+  readonly deliveryId?: string;
+  readonly actorId?: string;
+  readonly providerStatus?: number | null;
+  readonly errorCode?: string;
+}
+
+/**
+ * Formats a structured, PII-free log line for Edge Function observability.
+ * Never accepts or emits email, name, token, redirect URL, or secret values.
+ */
+export function formatInviteAuditLog(input: InviteAuditLogInput): string {
+  return JSON.stringify({
+    fn: 'admin-invite-instructor',
+    outcome: input.outcome,
+    ...(input.invitationId ? { invitationId: input.invitationId } : {}),
+    ...(input.deliveryId ? { deliveryId: input.deliveryId } : {}),
+    ...(input.actorId ? { actorId: input.actorId } : {}),
+    ...(typeof input.providerStatus === 'number' ? { providerStatus: input.providerStatus } : {}),
+    ...(input.errorCode ? { errorCode: input.errorCode } : {}),
+  });
+}

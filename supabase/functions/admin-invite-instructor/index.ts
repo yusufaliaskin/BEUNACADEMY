@@ -4,6 +4,7 @@ import {
   CLAIM_ERROR_STATUS,
   classifyReleaseRpcResult,
   classifySendError,
+  formatInviteAuditLog,
   parseInvitationIdRequest,
   planAfterReconciliation,
 } from './validation.ts';
@@ -102,12 +103,21 @@ async function handleRequest(request: Request): Promise<Response> {
       'admin_begin_instructor_invitation_delivery',
       { p_invitation_id: invitationId },
     );
-    if (claimError?.code === '42501') return { kind: 'response', response: json({ error: 'forbidden' }, 403) };
-    if (claimError || !claim) return { kind: 'response', response: json({ error: 'invitation_unavailable' }, 503) };
+    if (claimError?.code === '42501') {
+      console.warn(formatInviteAuditLog({ outcome: 'claim_rejected', invitationId, actorId, errorCode: 'forbidden' }));
+      return { kind: 'response', response: json({ error: 'forbidden' }, 403) };
+    }
+    if (claimError || !claim) {
+      console.error(formatInviteAuditLog({ outcome: 'claim_rejected', invitationId, actorId, errorCode: 'invitation_unavailable' }));
+      return { kind: 'response', response: json({ error: 'invitation_unavailable' }, 503) };
+    }
     if (typeof claim.error === 'string') {
       if (claim.error === 'invite_delivery_unconfirmed') return { kind: 'locked' };
       const status = CLAIM_ERROR_STATUS.get(claim.error);
-      if (status) return { kind: 'response', response: json({ error: claim.error }, status) };
+      if (status) {
+        console.info(formatInviteAuditLog({ outcome: 'claim_rejected', invitationId, actorId, errorCode: claim.error }));
+        return { kind: 'response', response: json({ error: claim.error }, status) };
+      }
     }
     if (typeof claim.deliveryId !== 'string' || typeof claim.email !== 'string') {
       return { kind: 'response', response: json({ error: 'invitation_unavailable' }, 503) };
@@ -128,6 +138,7 @@ async function handleRequest(request: Request): Promise<Response> {
   // GoTrue throttles (429) inside the rolled-back invite transaction, so that send is provably
   // absent and reported as retryable rather than as a rejected address.
   async function deliver(claim: DeliveryClaim): Promise<Response> {
+    let providerStatus: number | null = null;
     const outcome = await deliverInvitation(
       async () => {
         const { data, error } = await admin.auth.admin.inviteUserByEmail(claim.email, {
@@ -139,6 +150,9 @@ async function handleRequest(request: Request): Promise<Response> {
             instructor_invitation_id: invitationId,
           },
         });
+        providerStatus = typeof (error as { status?: unknown } | null)?.status === 'number'
+          ? ((error as { status: number }).status)
+          : (error ? null : 200);
         return {
           userId: error ? null : data?.user?.id ?? null,
           rejection: classifySendError(error),
@@ -162,6 +176,13 @@ async function handleRequest(request: Request): Promise<Response> {
         return classifyReleaseRpcResult(error, data) === 'released';
       },
     );
+    console.info(formatInviteAuditLog({
+      outcome,
+      invitationId,
+      deliveryId: claim.deliveryId,
+      actorId,
+      providerStatus,
+    }));
     if (outcome === 'invited') return json({ status: 'invited' }, 200);
     if (outcome === 'invite_released') return json({ error: 'invite_rejected' }, 409);
     if (outcome === 'invite_deferred') return json({ error: 'invite_rate_limited' }, 429);
@@ -176,8 +197,15 @@ async function handleRequest(request: Request): Promise<Response> {
       p_invitation_id: invitationId,
     });
     const action = planAfterReconciliation(reconciled);
-    if (action === 'report_delivered') return json({ error: 'invitation_already_delivered' }, 409);
-    if (action === 'keep_locked') return json({ error: 'invite_delivery_unconfirmed' }, 409);
+    if (action === 'report_delivered') {
+      console.info(formatInviteAuditLog({ outcome: 'reconcile_delivered', invitationId, actorId }));
+      return json({ error: 'invitation_already_delivered' }, 409);
+    }
+    if (action === 'keep_locked') {
+      console.warn(formatInviteAuditLog({ outcome: 'reconcile_locked', invitationId, actorId }));
+      return json({ error: 'invite_delivery_unconfirmed' }, 409);
+    }
+    console.info(formatInviteAuditLog({ outcome: 'reconcile_retry', invitationId, actorId }));
     attempt = await claimDelivery();
   }
   if (attempt.kind === 'response') return attempt.response;
@@ -189,6 +217,7 @@ Deno.serve(async (request) => {
   try {
     return await handleRequest(request);
   } catch {
+    console.error(formatInviteAuditLog({ outcome: 'server_error' }));
     // Never surface runtime internals; an early env/auth failure yields the same client contract.
     return new Response(JSON.stringify({ error: 'server_error' }), {
       status: 503,

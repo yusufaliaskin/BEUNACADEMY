@@ -383,6 +383,11 @@ where n.nspname = 'public' and c.relname = 'final_answer_options'
   and a.grantee = 0
   and a.privilege_type in ('INSERT', 'UPDATE', 'DELETE')
 order by a.privilege_type;
+
+-- 0065 (step 20261214090005) — audit_logs: service_role INSERT true; anon/authenticated INSERT false.
+select has_table_privilege('service_role', 'public.audit_logs', 'INSERT') as service_role_insert,
+       has_table_privilege('authenticated', 'public.audit_logs', 'INSERT') as authenticated_insert,
+       has_table_privilege('anon', 'public.audit_logs', 'INSERT') as anon_insert;
 `);
 
 console.log(`Staged ${manifest.migrations.length} migrations in ${batchDir}`);

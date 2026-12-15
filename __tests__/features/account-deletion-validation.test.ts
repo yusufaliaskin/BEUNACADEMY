@@ -70,3 +70,40 @@ test('allows OAuth-only account without password and still enforces dedupe', asy
   expect(signInWithPassword).not.toHaveBeenCalled();
   expect(insert).toHaveBeenCalledTimes(1);
 });
+
+test('blocks deletion request when verified MFA factor requires AAL2 step-up', async () => {
+  getSession.mockResolvedValue({
+    data: {
+      session: {
+        user: {
+          id: 'u3',
+          email: 'mfa@beun.edu.tr',
+          identities: [{ provider: 'email' }],
+          factors: [{ status: 'verified' }],
+        },
+      },
+    },
+  });
+  const mfaClient = {
+    auth: {
+      getSession,
+      signInWithPassword,
+      mfa: {
+        getAuthenticatorAssuranceLevel: jest.fn().mockResolvedValue({
+          data: { currentLevel: 'aal1', nextLevel: 'aal2' },
+        }),
+      },
+    },
+    from: () => ({ select, insert }),
+  };
+  const res = await new SupabaseAuthRepository({ client: mfaClient as never }).deleteAccount({
+    confirmationPhrase: 'HESABIMI SİL',
+    reauthTokenOrPassword: 'secret',
+  });
+  expect(res.ok).toBe(false);
+  expect(!res.ok && res.error).toMatchObject({
+    code: 'FORBIDDEN',
+    causeCode: 'DELETE_ACCOUNT_MFA_REQUIRED',
+  });
+  expect(insert).not.toHaveBeenCalled();
+});

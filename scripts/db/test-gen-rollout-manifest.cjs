@@ -141,21 +141,23 @@ t('protected manual sections: kept byte-verbatim when present, loud throw when m
 });
 
 // ---- R9: staged batch tail derives from the generator source of truth ----
-t('stage entries: 31 steps, 0061/0062/0063/0064 derived with correct keys, order and DEPS', () => {
+t('stage entries: 32 steps, 0061/0062/0063/0064/0065 derived with correct keys, order and DEPS', () => {
   const e = stage.allEntries();
   const byKey = new Map(e.map((x) => [x[0], x]));
-  assert.equal(e.length, 31, 'batch must be 31 steps, got ' + e.length);
+  assert.equal(e.length, 32, 'batch must be 32 steps, got ' + e.length);
   assert.equal(byKey.get('0061')[1], '20261214090001');
   assert.equal(byKey.get('0062')[1], '20261214090002');
   assert.equal(byKey.get('0063')[1], '20261214090003');
   assert.equal(byKey.get('0064')[1], '20261214090004');
+  assert.equal(byKey.get('0065')[1], '20261214090005');
   assert.ok(gen.DEPS['0062'].includes(String(byKey.get('0062')[3])), 'deps come from generator DEPS');
   assert.equal(byKey.get('0062')[3].join(','), gen.DEPS['0062'].replace(/-.*/, ''));
   assert.ok(e.findIndex((x) => x[0] === '0061') < e.findIndex((x) => x[0] === '0062'), '0062 after 0061');
   assert.ok(e.findIndex((x) => x[0] === '0062') < e.findIndex((x) => x[0] === '0063'), '0063 after 0062');
   assert.ok(e.findIndex((x) => x[0] === '0063') < e.findIndex((x) => x[0] === '0064'), '0064 after 0063');
+  assert.ok(e.findIndex((x) => x[0] === '0064') < e.findIndex((x) => x[0] === '0065'), '0065 after 0064');
   assert.ok(e.findIndex((x) => x[0] === '20261213150000') < e.findIndex((x) => x[0] === '0061'), 'tail after reconcile pair');
-  assert.equal(stage.deriveStageKey('0065'), '20261214090005', 'future tail numerics derive');
+  assert.equal(stage.deriveStageKey('0066'), '20261214090006', 'future tail numerics derive');
 });
 
 // ---- R10: re-grant detection catches the silent ALTER-DEFAULT-PRIVILEGES substitute ----
@@ -183,7 +185,7 @@ t('isTransactional: BEGIN;/begin;/mixed all true; COMMIT-less false; real 0060/0
 });
 
 // ---- R12: frozen P02 28-step section == real staged list minus tail (V19-60) ----
-t(`P02 cross-check: 28 reconstructed versions deepEqual staged steps 1-28; staged=${stage.allEntries().length} with 0062/0063/0064 tail last`, () => {
+t(`P02 cross-check: 28 reconstructed versions deepEqual staged steps 1-28; staged=${stage.allEntries().length} with 0062/0063/0064/0065 tail last`, () => {
   const committed = fs.readFileSync(path.join(root, 'supabase', 'ROLLOUT_MANIFEST.md'), 'utf8');
   const sec = committed.match(/^## P02 exact live change list[^\n]*\n[\s\S]*?(?=^## |\Z)/m);
   assert.ok(sec, 'P02 section must exist in the committed manifest');
@@ -201,11 +203,12 @@ t(`P02 cross-check: 28 reconstructed versions deepEqual staged steps 1-28; stage
   }
   assert.equal(listed.length, 28, 'P02 must enumerate exactly 28 steps, got ' + listed.length);
   const staged = stage.allEntries().map((e) => e[1]);
-  assert.equal(staged.length, 31, 'real staged list must be 31 steps, got ' + staged.length);
+  assert.equal(staged.length, 32, 'real staged list must be 32 steps, got ' + staged.length);
   assert.deepEqual(listed, staged.slice(0, 28), 'frozen P02 28 rows must match the real list step-for-step');
   assert.deepEqual(staged[28], '20261214090002', 'step 29 is 0062');
   assert.deepEqual(staged[29], '20261214090003', 'step 30 is 0063');
   assert.deepEqual(staged[30], '20261214090004', 'step 31 is 0064');
+  assert.deepEqual(staged[31], '20261214090005', 'step 32 is 0065');
 });
 
 // ---- R13: audit default must NOT target tracked evidence (W1.6 trap class) ----
@@ -224,8 +227,8 @@ t('V19-80: generated shape names the UNWRAPPED body; every step is exactly one B
   const derivedWrapped = stageMod.allEntries()
     .filter(([key]) => gen.isTransactional(require('node:fs').readFileSync(stageMod.sourceFile(key), 'utf8')))
     .map(([key]) => key);
-  assert.equal(derivedWrapped.length, 25, 'wrapped-batch set must be 25, got ' + derivedWrapped.join(','));
-  for (const k of ['0053', '0055', '0056', '0057', '0060', '20261213130000', '20261213150000', '0061', '0062', '0063', '0064', '0037']) {
+  assert.equal(derivedWrapped.length, 26, 'wrapped-batch set must be 26, got ' + derivedWrapped.join(','));
+  for (const k of ['0053', '0055', '0056', '0057', '0060', '20261213130000', '20261213150000', '0061', '0062', '0063', '0064', '0065', '0037']) {
     assert.ok(derivedWrapped.includes(k), 'wrapped set must include ' + k);
   }
   if (!(process.env.GITHUB_ACTIONS === 'true' && gen.hasHostedCapture === false)) {
@@ -320,7 +323,7 @@ t(`R16: newest batch-preview steps/ + root MANIFEST.json == live ${stage.allEntr
     const targetName = source.startsWith(version + '_') ? source : version + '_' + source;
     return { name: targetName, sha: crypto.createHash('sha256').update(stage.stepSql(src, source, version)).digest('hex') };
   });
-  assert.equal(expected.length, 31, 'staged set must be 31');
+  assert.equal(expected.length, 32, 'staged set must be 32');
   verifyDeliveredBatch(base, expected);
 
   // Synthetic tamper checks: missing or stale root MANIFEST.json MUST fail (cannot dead-code skip).

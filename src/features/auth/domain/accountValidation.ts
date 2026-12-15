@@ -63,3 +63,17 @@ export function normalizeRole(raw: string | null | undefined): UserRole {
       return 'user';
   }
 }
+
+export const DELETE_ACCOUNT_CONFIRMATION_PHRASE = 'HESABIMI SIL';
+
+/**
+ * Normalizes Turkish dotted/dotless I and surrounding whitespace so both
+ * "HESABIMI SIL" and "HESABIMI SİL" are accepted consistently across mobile and web.
+ */
+export function normalizeDeletionConfirmation(raw: string): string {
+  return raw.trim().replace(/[İı]/g, 'I').toUpperCase();
+}
+
+export function isDeletionConfirmationValid(raw: string): boolean {
+  return normalizeDeletionConfirmation(raw) === DELETE_ACCOUNT_CONFIRMATION_PHRASE;
+}

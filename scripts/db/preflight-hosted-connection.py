@@ -93,7 +93,10 @@ def main():
              and not has_table_privilege(current_user,c.oid,'SELECT')),
           (select rolbypassrls or rolsuper from pg_roles where rolname=current_user);"""
         try:
-            p=subprocess.run([str(PSQL),'-X','-w','-v','ON_ERROR_STOP=1','-A','-t','-F','|','-c',query],
+            # Supavisor's session pooler drops the PGOPTIONS startup parameter, so
+            # enforce the read-only session with an explicit SET before the probe.
+            p=subprocess.run([str(PSQL),'-X','-w','-q','-v','ON_ERROR_STOP=1','-A','-t','-F','|',
+                              '-c','SET default_transaction_read_only=on;','-c',query],
                              env=env,capture_output=True,text=True,timeout=20,creationflags=subprocess.CREATE_NO_WINDOW)
         except subprocess.TimeoutExpired: fail('TLS connection preflight timed out')
         finally: env.pop('PGPASSWORD',None)

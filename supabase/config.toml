@@ -1,0 +1,9 @@
+# Canonical Edge Function configuration for BEUN Academy.
+# Both functions enforce JWT verification at the Supabase gateway (verify_jwt = true)
+# AND verify caller identity/authorization in code (defense in depth).
+
+[functions.admin-invite-instructor]
+verify_jwt = true
+
+[functions.account-delete]
+verify_jwt = true

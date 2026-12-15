@@ -3,6 +3,7 @@ import {
   classifyReleaseResult,
   classifyReleaseRpcResult,
   classifySendError,
+  formatInviteAuditLog,
   isReleaseRpcMissing,
   parseInvitationIdRequest,
   planAfterReconciliation,
@@ -120,5 +121,34 @@ describe('admin-invite-instructor uncertain-outcome reconciliation', () => {
     expect(planAfterReconciliation(undefined)).toBe('keep_locked');
     expect(planAfterReconciliation({})).toBe('keep_locked');
     expect(planAfterReconciliation('delivered')).toBe('keep_locked');
+  });
+});
+
+describe('admin-invite-instructor structured logging', () => {
+  it('emits only non-PII operational fields', () => {
+    const raw = formatInviteAuditLog({
+      outcome: 'invited',
+      invitationId: VALID,
+      deliveryId: 'del-123',
+      actorId: 'actor-456',
+      providerStatus: 200,
+    });
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    expect(parsed).toEqual({
+      fn: 'admin-invite-instructor',
+      outcome: 'invited',
+      invitationId: VALID,
+      deliveryId: 'del-123',
+      actorId: 'actor-456',
+      providerStatus: 200,
+    });
+  });
+
+  it('omits undefined optional fields cleanly', () => {
+    const parsed = JSON.parse(formatInviteAuditLog({ outcome: 'server_error' })) as Record<string, unknown>;
+    expect(parsed).toEqual({
+      fn: 'admin-invite-instructor',
+      outcome: 'server_error',
+    });
   });
 });

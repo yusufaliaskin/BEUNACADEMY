@@ -22,7 +22,12 @@ import { clearCachedSession, readCachedSession, writeCachedSession } from '@/ser
 import { authCallbackUrl, PkceReplayTracker, validateAuthRedirectUrl, validatePkceCallback } from '@/services/auth/pkce';
 import { getSupabaseClient } from '@/services/supabase/client';
 import { createTimedFetch } from '@/services/supabase/timedFetch';
-import { deriveDisplayName, isValidEmail, validatePersonName } from '@/features/auth/domain/accountValidation';
+import {
+  deriveDisplayName,
+  isDeletionConfirmationValid,
+  isValidEmail,
+  validatePersonName,
+} from '@/features/auth/domain/accountValidation';
 import { revokePushRegistration } from '@/services/device/pushRegistration';
 import { clearWidgetsForSignedOut } from '@/services/device/widgetSync';
 import {
@@ -950,8 +955,7 @@ export class SupabaseAuthRepository implements AuthRepository {
   }
 
   async deleteAccount(input: DeleteAccountInput): Promise<Result<void>> {
-    const normalizedPhrase = input.confirmationPhrase.trim().replace(/[İı]/g, 'I').toUpperCase();
-    if (normalizedPhrase !== 'HESABIMI SIL') {
+    if (!isDeletionConfirmationValid(input.confirmationPhrase)) {
       return err(
         new AppError({
           code: 'VALIDATION',
@@ -1004,6 +1008,25 @@ export class SupabaseAuthRepository implements AuthRepository {
             messageKey: 'auth.deleteReauthFailed',
             safeMessage: 'Parola doğrulanamadı. Hesap silme talebi oluşturulmadı.',
             causeCode: mapped.causeCode ?? undefined,
+          }),
+        );
+      }
+    }
+
+    const userFactors = (sessionData.session.user as { factors?: readonly { status?: string }[] }).factors;
+    const hasVerifiedFactor = Array.isArray(userFactors) && userFactors.some((f) => f.status === 'verified');
+    const getAal = clientRes.data.auth.mfa?.getAuthenticatorAssuranceLevel;
+    if (hasVerifiedFactor || typeof getAal === 'function') {
+      const aalResult = typeof getAal === 'function' ? await getAal.call(clientRes.data.auth.mfa) : null;
+      const currentLevel = aalResult?.data?.currentLevel;
+      const nextLevel = aalResult?.data?.nextLevel;
+      if ((hasVerifiedFactor || nextLevel === 'aal2') && currentLevel !== 'aal2') {
+        return err(
+          new AppError({
+            code: 'FORBIDDEN',
+            messageKey: 'auth.deleteMfaRequired',
+            safeMessage: 'Hesap silme talebi için iki adımlı doğrulama (MFA) gerekli.',
+            causeCode: 'DELETE_ACCOUNT_MFA_REQUIRED',
           }),
         );
       }
