@@ -1,5 +1,17 @@
 # Project Status
 
+## 2026-12-15 V22 live production-execution checkpoint (HEAD 4e27c82 + docs commit)
+
+- **Status flags:** `BACKUP_VERIFIED`, `HOSTED_DATABASE_RECONCILED`, `HOSTED_MIGRATIONS_APPLIED`, `HOSTED_SECURITY_VERIFIED`, `EDGE_FUNCTIONS_VERIFIED`, `PRODUCTION_APK_VERIFIED`, `DEVICE_VERIFICATION_PENDING`, `PUBLIC_RELEASE_PENDING`, `BLOCKED_EXTERNAL`, `PRODUCTION_READY = NO`.
+- **Commits (local only, no push):** `4e27c82` `fix(db): guard optional 0012 routines in 0053 for hosted parity (V22)` (2 files: `0053_least_privilege_execute.sql`, `supabase/ROLLOUT_MANIFEST.md`), after `cea5ddf` & `e909f46`; plus this `docs/PROJECT_STATUS.md` commit.
+- **Hosted Supabase (`uyallpcykygkdcezpgym`):** All 32/32 batch steps (`batch-preview-2026-12-15T16-58-16-793Z/`, `APPROVAL_PACKAGE.md` SHA-256 `35746ec39e531075739aba61df919f31b2d55ff8180f7f3d3e68b42d916a0f00`) applied cleanly (`schema_migrations = 63`, `max = 20261214090005`). Verified: `56/56` public tables RLS enabled, `0` anon-executable SECURITY DEFINER (20→0), `0` unindexed FKs (5→0), `0060`/`0063`/`0064`/`0065` live, `0` real user rows lost (`profiles = 4`, 13-table diffs `{}`).
+- **Edge Functions & Hosted QA:** `admin-invite-instructor` v2 (`c9b1d8a8...`) & `account-delete` v2 (`22b4008a...`) `ACTIVE`, `verify_jwt = true`; `26/26` isolated 3-role hosted QA passed & cleaned up (`leftover_qa = 0`).
+- **Production Keystore & APK:** `C:\Users\yusuf\.beun-academy-signing\beun-academy-release.jks` (public cert SHA-256 `c271cf36755b79842c7944681a9a8234c4b193185fb69f0bedd2f488467b9ce1`), cross-platform PKCS12 offline backup (`beun-academy-release.p12.bak`) + `RECOVERY-README.md`; `artifacts/release/BEUN-Academy-v0.1.2.apk` (`108,799,772` B, SHA-256 `8bd1f1b696a57abc5be6846657c9fa306abd498f2c0fe807e7e0c63679fd9bfd`, `productionSigningVerified = true`, 4 ABIs + 16 KiB, A04 MASVS PASS).
+- **Web (`BEUN Academy Web`):** Hosted API compatibility verified, `96/96` Vitest + `typecheck` + `build` + `guard-production --scan-dist-only` (`72` files, `0` APKs) PASS, not deployed.
+- **Consolidated Regression Gates & Cleanup:** `tsc --noEmit` exit `0`, `eslint` exit `0`, `db:check` exit `0` (`19/19` + `22/22`), focused Jest `6/6` suites `62/62` tests exit `0`; build intermediates cleaned (`8.82 GB` logical / `+3.39 GB` C: free reclaimed, all 4 protected hashes verified).
+- **Remaining owner/external actions:** Physical Android device verification (`0` ADB devices), Dashboard custom SMTP / final Auth redirect URLs / `APP_WEB_ORIGINS` / MFA / leaked-password toggle, institutional/KVKK legal sign-off, and explicit public release approval for Git push / GitHub Release / Cloudflare deploy.
+- **Evidence:** `.argon/v22/A01-web-hosted-compatibility.md`, `.argon/v22/A02-edge-auth-and-hosted-qa.md`, `.argon/v22/A03-hosted-migration-execution.md`, `.argon/v22/A04-production-apk-masvs.md`, `.argon/v22/A04-final-production-acceptance.md`.
+
 ## 2026-12-15 V22 production takeover checkpoint (HEAD cea5ddf)
 
 - **Commits (local only, no push):** `cea5ddf` (`cea5ddf1a967e408431f1c5686a6c736605632ad`, 16 files: reconciled `account-delete` + `admin-invite-instructor` Edge Functions, `supabase/config.toml` `verify_jwt=true`, `0065_account_delete_service_grants.sql`, mobile auth validation/repo + tests, `preflight-hosted-connection.py` read-only session fix, `gen-rollout-manifest.cjs`, `stage-hosted-batch.cjs`, `test-gen-rollout-manifest.cjs`, `supabase/ROLLOUT_MANIFEST.md`); plus this `docs/PROJECT_STATUS.md` commit.
