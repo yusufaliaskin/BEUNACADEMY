@@ -287,7 +287,12 @@ describe('B1 — Auth, PKCE, SecureStore, Account Isolation, Catalog & Enrollmen
   /* ------------------------------------------------------------------------ */
   describe('Cross-account isolation', () => {
     it('aborts in-flight requests and clears private cache on Account A -> Account B switch', async () => {
-      const queryClient = new QueryClient();
+      const queryClient = new QueryClient({
+        defaultOptions: {
+          queries: { retry: false, gcTime: 0 },
+          mutations: { retry: false, gcTime: 0 },
+        },
+      });
       const scope = new AccountScopeManager();
 
       scope.transitionAccount('user-a', queryClient);
@@ -315,7 +320,12 @@ describe('B1 — Auth, PKCE, SecureStore, Account Isolation, Catalog & Enrollmen
     });
 
     it('keeps public catalog queries alive across an account switch', async () => {
-      const queryClient = new QueryClient();
+      const queryClient = new QueryClient({
+        defaultOptions: {
+          queries: { retry: false, gcTime: 0 },
+          mutations: { retry: false, gcTime: 0 },
+        },
+      });
       const scope = new AccountScopeManager();
       scope.transitionAccount('user-a', queryClient);
       queryClient.setQueryData(['catalog-browse', 'public', 'course', 'siber-guvenlik'], { title: 'Public course' });

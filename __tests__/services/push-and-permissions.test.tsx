@@ -437,7 +437,12 @@ describe('widgetSync signed-out isolation', () => {
   });
 
   it('clears widget snapshot when accountId is null or clearWidgetsForSignedOut is called', async () => {
-    const queryClient = new QueryClient();
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: 0 },
+        mutations: { retry: false, gcTime: 0 },
+      },
+    });
     await syncWidgetSnapshot(queryClient, null);
     expect(mockClearWidgetSnapshot).toHaveBeenCalledTimes(1);
     expect(mockPublishWidgetSnapshot).not.toHaveBeenCalled();
@@ -447,7 +452,12 @@ describe('widgetSync signed-out isolation', () => {
   });
 
   it('publishes clean signed-in empty state with zeroed metrics when account has no cached courses', async () => {
-    const queryClient = new QueryClient();
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: 0 },
+        mutations: { retry: false, gcTime: 0 },
+      },
+    });
     await syncWidgetSnapshot(queryClient, 'user-new');
     expect(mockPublishWidgetSnapshot).toHaveBeenCalledWith({
       authed: true,
@@ -464,7 +474,12 @@ describe('widgetSync signed-out isolation', () => {
   });
 
   it('does not restore a private widget snapshot when the pending study request finishes after sign-out', async () => {
-    const queryClient = new QueryClient();
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: 0 },
+        mutations: { retry: false, gcTime: 0 },
+      },
+    });
     queryClient.setQueryData(['account', 'user-old', 'learner-courses', false, false], {
       pages: [{ items: [{
         course: { id: 'private-course', title: 'Private course' },

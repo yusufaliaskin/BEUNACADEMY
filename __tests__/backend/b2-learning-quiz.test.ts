@@ -875,7 +875,10 @@ describe('B2 — Learning, Video/Notes, 7-Type Quiz Assessment & Server-Authorit
 
     it('restores draft, blocks double-tap submit, and recovers lost response via readReceipt in useQuizAttempt', async () => {
       const queryClient = new QueryClient({
-        defaultOptions: { queries: { retry: false, gcTime: 0 } },
+        defaultOptions: {
+          queries: { retry: false, gcTime: 0 },
+          mutations: { retry: false, gcTime: 0 },
+        },
       });
 
       const quiz = buildSampleQuiz(1);

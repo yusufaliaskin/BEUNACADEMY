@@ -38,6 +38,7 @@ describe('V12.3 skeleton and loading regression', () => {
     queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false, gcTime: 0 },
+        mutations: { retry: false, gcTime: 0 },
       },
     });
   });
@@ -149,7 +150,7 @@ describe('V12.3 skeleton and loading regression', () => {
     await act(async () => {
       await queryClient.refetchQueries({ queryKey });
       await Promise.resolve();
-      await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
     expect(screen.queryByTestId('skeleton-loader')).toBeNull();
