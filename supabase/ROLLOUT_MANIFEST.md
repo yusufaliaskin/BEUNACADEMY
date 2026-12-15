@@ -1,6 +1,6 @@
 # BEÜN Academy — Supabase rollout manifest
 
-Generated: 2026-12-15T16:33:44.625Z by `scripts/db/gen-rollout-manifest.cjs` (re-runnable, read-only).
+Generated: 2026-12-15T16:58:16.556Z by `scripts/db/gen-rollout-manifest.cjs` (re-runnable, read-only).
 Evidence: `artifacts/verification/hosted-migration-manifest/hosted-2026-12-12/` catalog captures (55 tables, 89 routines, 156+ policies, RLS on every table) + `hosted-2026-12-13/` definer/capture set + `hosted-ledger-map.json`.
 Hosted project: `uyallpcykygkdcezpgym` (production). NOTHING in this manifest has been applied; every hosted step needs explicit user approval.
 

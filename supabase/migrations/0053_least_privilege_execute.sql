@@ -80,7 +80,11 @@ declare
     'capture_course_review_snapshot','course_revision_publish_guard_active','course_revision_array_without',
     'course_revision_live_quiz_content','course_revision_snapshot_quiz_content',
     'course_revision_live_final_content','course_revision_snapshot_final_content',
-    'bump_direct_lesson_blocks_version','bump_lesson_blocks_version',
+    'bump_direct_lesson_blocks_version','bump_lesson_blocks_version'
+  ];
+  -- 0012_lesson_video_versions.sql is local-only and excluded from hosted; revoke if present
+  -- (e.g. local replay), without failing when 0012 is absent on hosted.
+  v_optional_0012 text[] := array[
     'guard_lesson_video_version_immutable','register_verified_lesson_video_version'
   ];
   v_missing text;
@@ -99,7 +103,7 @@ begin
   for r in
     select p.oid::regprocedure as sig
     from pg_proc p join pg_namespace s on s.oid = p.pronamespace
-    where s.nspname = 'public' and p.proname = any (v_names)
+    where s.nspname = 'public' and p.proname = any (v_names || v_optional_0012)
   loop
     execute format('revoke all on function %s from public, anon, authenticated', r.sig);
   end loop;
