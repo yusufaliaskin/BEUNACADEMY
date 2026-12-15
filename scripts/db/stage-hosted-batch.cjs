@@ -243,10 +243,15 @@ fs.writeFileSync(path.join(outDir, 'ledger-inserts.sql'),
   '-- The CLI `db push` path writes these rows automatically; do not double-insert.\n' +
   manifest.migrations.map((m) => `insert into supabase_migrations.schema_migrations (version, name) values ('${m.version}', '${m.source.replace(/\.sql$/, '')}');`).join('\n') + '\n');
 
+// Ledger visibility: 0035 plus EVERY staged batch version, derived from the
+// live stage entries so new tail steps (0061+, future 0065+) cannot be omitted
+// from the first post-deploy check.
+const ledgerVersionList = ['0035', ...all.map(([, version]) => version)].map((v) => `'${v}'`).join(',');
+
 fs.writeFileSync(path.join(outDir, 'post-deploy-verification.sql'), `-- Post-deploy verification (read-only).
+-- Ledger check: 0035 + all ${all.length} staged batch versions (expect ${all.length + 1} rows), derived from stage entries.
 select version, name from supabase_migrations.schema_migrations
-where version = '0035' or version between '20261212090001' and '20261212090025'
-   or version in ('20261213130000','20261213150000')
+where version in (${ledgerVersionList})
 order by version;
 
 select count(*) filter (where n.nspname='public') as public_tables,
@@ -309,6 +314,75 @@ union all select 'learning_path_courses', count(*) from public.learning_path_cou
 union all select 'lesson_highlights', count(*) from public.lesson_highlights
 union all select 'study_sessions', count(*) from public.study_sessions
 order by 1;
+
+-- 0063 (step 20261214090003) — the 8 new api_*_v2 SECURITY DEFINER RPCs must resolve (all 8 non-null).
+select to_regprocedure('public.api_save_learning_note_v2(text,text,integer,text,text)') as api_save_learning_note_v2,
+       to_regprocedure('public.api_delete_learning_note_v2(text,integer,text)') as api_delete_learning_note_v2,
+       to_regprocedure('public.api_restore_course_v2(text,integer,integer,text)') as api_restore_course_v2,
+       to_regprocedure('public.api_create_announcement_v2(text,text,text,boolean,text)') as api_create_announcement_v2,
+       to_regprocedure('public.api_save_learning_path_v2(text,text,text,text,text,text,boolean,text,text,jsonb,jsonb,text,text[],timestamp with time zone,text)') as api_save_learning_path_v2,
+       to_regprocedure('public.api_save_course_final_v2(text,text,text,integer,integer,jsonb,integer,text)') as api_save_course_final_v2,
+       to_regprocedure('public.api_set_course_final_published_v2(text,boolean,integer,text)') as api_set_course_final_published_v2,
+       to_regprocedure('public.api_save_lesson_blocks_v2(text,jsonb,integer,text,text)') as api_save_lesson_blocks_v2;
+
+-- 0063 — all 8 v2 RPCs are SECURITY DEFINER, authenticated EXECUTE true, anon EXECUTE false.
+select p.proname,
+       pg_get_function_identity_arguments(p.oid) as args,
+       p.prosecdef as security_definer,
+       has_function_privilege('authenticated', p.oid, 'EXECUTE') as authenticated_execute,
+       has_function_privilege('anon', p.oid, 'EXECUTE') as anon_execute
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.proname in (
+  'api_save_learning_note_v2', 'api_delete_learning_note_v2', 'api_restore_course_v2',
+  'api_create_announcement_v2', 'api_save_learning_path_v2', 'api_save_course_final_v2',
+  'api_set_course_final_published_v2', 'api_save_lesson_blocks_v2')
+order by p.proname;
+
+-- 0063 — additive columns must exist (expect 8 rows: 5 operation_idempotency + 3 snapshot/operation_id columns).
+select table_name, column_name
+from information_schema.columns
+where table_schema = 'public'
+  and ((table_name = 'operation_idempotency'
+        and column_name in ('function_name','operation_kind','status','response_json','updated_at'))
+    or (table_name = 'final_attempts' and column_name = 'review_snapshot_json')
+    or (table_name = 'practice_attempts' and column_name = 'review_snapshot_json')
+    or (table_name = 'learning_notes' and column_name = 'operation_id'))
+order by table_name, column_name;
+
+-- 0063 — operation_idempotency scoped unique key exists (expect 1 row: UNIQUE (profile_id, function_name, operation_id)).
+select c.conname, pg_get_constraintdef(c.oid) as definition
+from pg_constraint c
+join pg_class t on t.oid = c.conrelid
+join pg_namespace n on n.oid = t.relnamespace
+where n.nspname = 'public' and t.relname = 'operation_idempotency'
+  and c.conname = 'operation_idempotency_profile_fn_op_key';
+
+-- 0063 — operation_idempotency RLS enabled and no client SELECT privilege (expect true, false, false).
+select c.relrowsecurity as operation_idempotency_rls_enabled,
+       has_table_privilege('authenticated', 'public.operation_idempotency', 'SELECT') as authenticated_select,
+       has_table_privilege('anon', 'public.operation_idempotency', 'SELECT') as anon_select
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relname = 'operation_idempotency';
+
+-- 0064 (step 20261214090004) — final_answer_options: SELECT true for authenticated, INSERT/UPDATE/DELETE false for authenticated and anon.
+select has_table_privilege('authenticated', 'public.final_answer_options', 'SELECT') as authenticated_select,
+       has_table_privilege('authenticated', 'public.final_answer_options', 'INSERT') as authenticated_insert,
+       has_table_privilege('authenticated', 'public.final_answer_options', 'UPDATE') as authenticated_update,
+       has_table_privilege('authenticated', 'public.final_answer_options', 'DELETE') as authenticated_delete,
+       has_table_privilege('anon', 'public.final_answer_options', 'SELECT') as anon_select,
+       has_table_privilege('anon', 'public.final_answer_options', 'INSERT') as anon_insert,
+       has_table_privilege('anon', 'public.final_answer_options', 'UPDATE') as anon_update,
+       has_table_privilege('anon', 'public.final_answer_options', 'DELETE') as anon_delete;
+
+-- 0064 — PUBLIC must hold no DML ACL on final_answer_options (expect 0 rows).
+select a.privilege_type
+from pg_class c
+join pg_namespace n on n.oid = c.relnamespace
+cross join lateral aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
+where n.nspname = 'public' and c.relname = 'final_answer_options'
+  and a.grantee = 0
+  and a.privilege_type in ('INSERT', 'UPDATE', 'DELETE')
+order by a.privilege_type;
 `);
 
 console.log(`Staged ${manifest.migrations.length} migrations in ${batchDir}`);

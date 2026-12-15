@@ -183,7 +183,7 @@ t('isTransactional: BEGIN;/begin;/mixed all true; COMMIT-less false; real 0060/0
 });
 
 // ---- R12: frozen P02 28-step section == real staged list minus tail (V19-60) ----
-t('P02 cross-check: 28 reconstructed versions deepEqual staged steps 1-28; staged=29 with 0062 tail last', () => {
+t(`P02 cross-check: 28 reconstructed versions deepEqual staged steps 1-28; staged=${stage.allEntries().length} with 0062/0063/0064 tail last`, () => {
   const committed = fs.readFileSync(path.join(root, 'supabase', 'ROLLOUT_MANIFEST.md'), 'utf8');
   const sec = committed.match(/^## P02 exact live change list[^\n]*\n[\s\S]*?(?=^## |\Z)/m);
   assert.ok(sec, 'P02 section must exist in the committed manifest');
@@ -278,10 +278,10 @@ t('VMS fixtures: lowercase wrapper honoured; begin;-without-commit; red; mixed I
 // artifacts/…/hosted-migration-manifest/batch-preview-*/steps/. Gate by CONTENT,
 // not mtime (mtime is unreliable across clone/checkout — A04's proposed
 // "mtime predates ROLLOUT_MANIFEST.md" would false-red): newest steps/ dir must
-// exist, carry exactly the freshly-derived 29-member staged set, and every step
+// exist, carry exactly the freshly-derived staged set, and every step
 // file's sha256 must equal what stage.stepSql() produces RIGHT NOW. Root
 // MANIFEST.json (stage-hosted-batch.cjs:227 writes path.join(base, 'MANIFEST.json'))
-// must ALSO exist and match all 29 stepSha256 digests.
+// must ALSO exist and match all staged stepSha256 digests.
 function verifyDeliveredBatch(baseDir, expected) {
   const dirs = fs.readdirSync(baseDir).filter((n) => /^batch-preview-/.test(n) && fs.statSync(path.join(baseDir, n)).isDirectory());
   assert.ok(dirs.length, 'no batch-preview-* directory exists at all — --emit-batch was never delivered to the evidence tree');
@@ -307,7 +307,7 @@ function verifyDeliveredBatch(baseDir, expected) {
   }
 }
 
-t('R16: newest batch-preview steps/ + root MANIFEST.json == live 29-member staged set byte-for-byte', () => {
+t(`R16: newest batch-preview steps/ + root MANIFEST.json == live ${stage.allEntries().length}-member staged set byte-for-byte`, () => {
   const base = process.env.BEUN_HOSTED_CAPTURE_DIR
     ? path.resolve(root, process.env.BEUN_HOSTED_CAPTURE_DIR)
     : path.join(root, 'artifacts', 'verification', 'hosted-migration-manifest');

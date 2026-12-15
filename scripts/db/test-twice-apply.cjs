@@ -9,8 +9,8 @@
  *
  * Method: boot PGlite on the same baseline chain the security-audit harness
  * uses (role-and-content-fixtures -> web baseline -> 0012-0035 -> v13 stub ->
- * named v13f/v14/v14f), create the CLI ledger table, then apply all 29
- * PRIMARY-ARTIFACT step blobs from stage.stepSql() (BEGIN; SET LOCAL
+ * named v13f/v14/v14f), create the CLI ledger table, then apply every staged
+ * PRIMARY-ARTIFACT step blob from stage.stepSql() (BEGIN; SET LOCAL
  * lock_timeout; unwrapped body; ledger INSERT ON CONFLICT DO NOTHING; COMMIT;)
  * in batch order — PASS 1, then replay the identical blobs again as PASS 2
  * without touching anything in between. Exit 0 both passes AND an identical
@@ -106,12 +106,17 @@ async function main() {
     );
   `);
 
-  // ---- the 29 PRIMARY-ARTIFACT step blobs, in apply order ----
-  const steps = stage.allEntries().map(([key, version]) => {
+  // ---- every PRIMARY-ARTIFACT step blob from the live generator, in apply order ----
+  // The expected set is derived, not hardcoded: staging additions/removals (e.g. tail
+  // 0063/0064) flow through stage.allEntries() without editing this harness.
+  const entries = stage.allEntries();
+  const steps = entries.map(([key, version]) => {
     const sourcePath = stage.sourceFile(key);
     return { version, source: path.basename(sourcePath), sql: stage.stepSql(sourcePath, path.basename(sourcePath), version) };
   });
-  assert.equal(steps.length, 29, 'expected 29 staged steps, got ' + steps.length);
+  assert.ok(steps.length > 0, 'expected at least one staged step, got 0');
+  assert.equal(steps.length, entries.length, 'staged step list drifted from generator entries');
+  assert.equal(new Set(steps.map((s) => s.version)).size, steps.length, 'duplicate staged versions in generator entries');
 
   const snapshotSql = `
     select 'policy' as k, schemaname||'.'||tablename||'.'||policyname||coalesce(roles::text,'')||cmd||coalesce(qual,'')||coalesce(with_check,'') as v from pg_policies
@@ -139,7 +144,7 @@ async function main() {
     const versions = new Set((await db.query('select version from supabase_migrations.schema_migrations')).rows.map((r) => r.version));
     for (const s of steps) assert.ok(versions.has(s.version), `pass ${pass}: ledger missing row for staged version ${s.version}`);
     const n = (await db.query('select count(*)::int as n from supabase_migrations.schema_migrations')).rows[0].n;
-    console.log(`PASS pass ${pass}: 29 steps applied; ledger rows = ${n} (29 staged + in-file self-recorded)`);
+    console.log(`PASS pass ${pass}: ${steps.length} steps applied; ledger rows = ${n} (${steps.length} staged + in-file self-recorded)`);
     return snapshot();
   }
 
