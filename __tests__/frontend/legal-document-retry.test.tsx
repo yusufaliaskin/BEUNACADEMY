@@ -36,10 +36,10 @@ test('error state retry reloads the document instead of navigating away', async 
     .mockRejectedValueOnce(new Error('network'))
     .mockResolvedValueOnce([{ id: 'doc-1', title: 'Kullanım Koşulları', version: 3, content: 'Metin' }]);
 
-  renderScreen();
+  await renderScreen();
   await waitFor(() => expect(screen.getByText('Belge yüklenemedi.')).toBeTruthy());
 
-  fireEvent.press(screen.getByText('Tekrar dene'));
+  await fireEvent.press(screen.getByText('Tekrar dene'));
 
   await waitFor(() => expect(mockListPublishedLegalDocuments).toHaveBeenCalledTimes(2));
   expect(mockBack).not.toHaveBeenCalled();
@@ -52,7 +52,7 @@ test('does not flash a skeleton for a fast load', async () => {
     { id: 'doc-1', title: 'Kullanım Koşulları', version: 3, content: 'Metin' },
   ]);
 
-  renderScreen();
+  await renderScreen();
   await waitFor(() => expect(screen.getByText('Metin')).toBeTruthy());
   expect(screen.queryByTestId('legal-loading-skeleton')).toBeNull();
 });

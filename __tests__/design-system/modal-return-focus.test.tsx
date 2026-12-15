@@ -25,7 +25,7 @@ describe('useModalReturnFocus (A11Y-1)', () => {
       { initialProps: { visible: true } },
     );
 
-    rerender({ visible: false });
+    await rerender({ visible: false });
     result.current();
 
     expect(sendMock).toHaveBeenCalledWith(fakeHost, 'focus');

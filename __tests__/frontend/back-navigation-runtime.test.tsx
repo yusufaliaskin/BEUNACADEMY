@@ -1,6 +1,6 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import { TR_STRINGS } from '@/localization';
 import { AboutScreen } from '@/features/settings/ui/AboutScreen';
 import { ContentReviewScreen } from '@/features/studio/ui/ContentReviewScreen';
@@ -89,6 +89,16 @@ async function renderCold(ui: React.ReactElement, canGoBack: boolean) {
   return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
 }
 
+// TanStack Query batches store notifications on a macrotask. Awaiting a 0ms
+// macrotask inside act lets any pending query notification settle before the
+// test ends instead of firing (unwrapped) after assertions.
+async function flushQueryNotifications() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
 const noopRepo = {} as AuthRepository;
 
 /** One migrated screen per distinct fallback parent chosen in the V13-A01-3 migration. */
@@ -134,16 +144,18 @@ const MATRIX: readonly {
 describe.each(MATRIX)('cold entry back affordance: $name', ({ fallback, element }) => {
   test('replaces to the intended parent and never pops an empty stack', async () => {
     const view = await renderCold(element, false);
-    fireEvent.press(view.getByLabelText(TR_STRINGS.common.back));
+    await fireEvent.press(view.getByLabelText(TR_STRINGS.common.back));
     expect(mockRouter.back).not.toHaveBeenCalled();
     expect(mockRouter.replace).toHaveBeenCalledTimes(1);
     expect(mockRouter.replace).toHaveBeenCalledWith(fallback);
+    await flushQueryNotifications();
   });
 
   test('pops the real history instead of replacing when a previous route exists', async () => {
     const view = await renderCold(element, true);
-    fireEvent.press(view.getByLabelText(TR_STRINGS.common.back));
+    await fireEvent.press(view.getByLabelText(TR_STRINGS.common.back));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
     expect(mockRouter.replace).not.toHaveBeenCalled();
+    await flushQueryNotifications();
   });
 });

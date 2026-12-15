@@ -107,7 +107,9 @@ describe('root auth scene boundary', () => {
       profile: { getProfile: jest.fn().mockResolvedValue({ ok: true, data: { id: 'uid-1', accountStatus } }) },
       auth: { signOut },
     });
-    const queryClient = new QueryClient();
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false, gcTime: 0 } },
+    });
     const view = await render(
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
@@ -128,7 +130,7 @@ describe('root auth scene boundary', () => {
     await fireEvent.press(view.getByText('Çıkış yap'));
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(auth)/login'));
     expect(signOut).toHaveBeenCalledTimes(1);
-    view.unmount();
+    await view.unmount();
     queryClient.clear();
   });
 
@@ -159,7 +161,7 @@ describe('root auth scene boundary', () => {
     expect(view.queryByTestId('private-child')).toBeNull();
     await fireEvent.press(view.getByTestId('make-authenticated'));
     await waitFor(() => expect(view.getByTestId('private-child')).toBeTruthy());
-    view.unmount();
+    await view.unmount();
   });
 
   it('offers retry and retains an internal pending deep link for the normal login entry', async () => {
@@ -176,7 +178,7 @@ describe('root auth scene boundary', () => {
     expect(mockReplace).toHaveBeenCalledWith('/(auth)/login');
     expect(consumePendingProtectedPath()).toBe('/course/42/lesson/7');
     expect(view.queryByTestId('private-child')).toBeNull();
-    view.unmount();
+    await view.unmount();
   });
 
   it('shows a real restore error and retries through the compatible injected resolver', async () => {
@@ -204,6 +206,6 @@ describe('root auth scene boundary', () => {
     await waitFor(() => expect(view.getByTestId('restore-status').props.children).toBe('authenticated'));
     await waitFor(() => expect(view.getByTestId('private-child')).toBeTruthy());
     expect(view.getByTestId('restore-error').props.children).toBe('');
-    view.unmount();
+    await view.unmount();
   });
 });

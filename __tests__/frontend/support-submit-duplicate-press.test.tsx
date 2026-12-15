@@ -35,15 +35,15 @@ test('ignores rapid duplicate presses while a support request is in flight', asy
     resolveSubmit = resolve;
   }));
 
-  render(<ThemeProvider><SupportScreen /></ThemeProvider>);
+  await render(<ThemeProvider><SupportScreen /></ThemeProvider>);
   await waitFor(() => expect(screen.getByText('Önceki talep')).toBeTruthy());
   await fireEvent.changeText(screen.getByLabelText('Konu'), 'Yeni konu başlığı');
   await fireEvent.changeText(screen.getByLabelText('Açıklama'), 'Bu bir açıklama metnidir.');
   const submit = screen.getByTestId('support-submit');
   await waitFor(() => expect(submit.props.accessibilityState.disabled).toBe(false));
 
-  fireEvent.press(submit);
-  fireEvent.press(submit);
+  await fireEvent.press(submit);
+  await fireEvent.press(submit);
   await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
   resolveSubmit(existing);
   await waitFor(() => expect(mockList).toHaveBeenCalledTimes(2));

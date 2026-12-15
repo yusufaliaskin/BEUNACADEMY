@@ -49,12 +49,12 @@ async function renderWithClient(ui: React.ReactElement) {
 test('practice screen asks for a sign-in and offers the sign-in route when no account is bound', async () => {
   const view = await renderWithClient(<QuizPracticeScreen quizId="quiz-1" attemptId="attempt-1" />);
   expect(view.getByText('Devam etmek için kurumsal hesabınızla oturum açın.')).toBeTruthy();
-  fireEvent.press(view.getByText('Giriş Yap'));
+  await fireEvent.press(view.getByText('Giriş Yap'));
   expect(mockRouter.push).toHaveBeenCalledWith('/(auth)/login');
 });
 
 test('liked courses screen offers a sign-in route instead of a dead-end message', async () => {
   const view = await renderWithClient(<LikedCoursesScreen />);
-  fireEvent.press(view.getByText('Giriş Yap'));
+  await fireEvent.press(view.getByText('Giriş Yap'));
   expect(mockRouter.push).toHaveBeenCalledWith('/(auth)/login');
 });

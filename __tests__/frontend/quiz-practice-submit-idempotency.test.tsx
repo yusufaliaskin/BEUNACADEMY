@@ -74,24 +74,24 @@ test('reuses one client attempt id across submit retries', async () => {
     .mockResolvedValueOnce(err(new AppError({ code: 'NETWORK', messageKey: 'net', safeMessage: 'Bağlantı hatası.', retryable: true })))
     .mockResolvedValueOnce(ok({ percent: 100, score: 10, maxScore: 10, outcomes: [{ questionId: 'q-1', correct: true, pointsAwarded: 10, maxPoints: 10, explanation: null }] }));
 
-  renderScreen();
+  await renderScreen();
   await waitFor(() => expect(screen.getByTestId('single-option-opt-1')).toBeTruthy());
-  fireEvent.press(screen.getByTestId('single-option-opt-1'));
+  await fireEvent.press(screen.getByTestId('single-option-opt-1'));
 
   const submitButton = screen.getByTestId('quiz-practice-submit');
   await waitFor(() => expect(submitButton.props.accessibilityState.disabled).toBe(false));
-  fireEvent.press(submitButton);
+  await fireEvent.press(submitButton);
 
   await waitFor(() => expect(mockSubmitPracticeAttempt).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(screen.getByText('Bağlantı hatası.')).toBeTruthy());
 
   const lockedOption = screen.getByTestId('single-option-opt-2');
   expect(lockedOption.props.accessibilityState.disabled).toBe(true);
-  fireEvent.press(lockedOption);
+  await fireEvent.press(lockedOption);
 
   const retryButton = screen.getByTestId('quiz-practice-submit');
   await waitFor(() => expect(retryButton.props.accessibilityState.disabled).toBe(false));
-  fireEvent.press(retryButton);
+  await fireEvent.press(retryButton);
 
   await waitFor(() => expect(mockSubmitPracticeAttempt).toHaveBeenCalledTimes(2));
 

@@ -40,6 +40,7 @@ jobs:
           test -n "${{ secrets.BEUN_RELEASE_STORE_PASSWORD }}" || (echo "Missing BEUN_RELEASE_STORE_PASSWORD" && exit 1)
           test -n "${{ secrets.BEUN_RELEASE_KEY_ALIAS }}" || (echo "Missing BEUN_RELEASE_KEY_ALIAS" && exit 1)
           test -n "${{ secrets.BEUN_RELEASE_KEY_PASSWORD }}" || (echo "Missing BEUN_RELEASE_KEY_PASSWORD" && exit 1)
+          test -n "${{ secrets.BEUN_RELEASE_CERT_SHA256 }}" || (echo "Missing BEUN_RELEASE_CERT_SHA256" && exit 1)
       - name: Prepare signing material
         run: |
           echo "${{ secrets.BEUN_RELEASE_STORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/beun-release.keystore"
@@ -47,6 +48,7 @@ jobs:
           echo "BEUN_RELEASE_STORE_PASSWORD=${{ secrets.BEUN_RELEASE_STORE_PASSWORD }}" >> "$GITHUB_ENV"
           echo "BEUN_RELEASE_KEY_ALIAS=${{ secrets.BEUN_RELEASE_KEY_ALIAS }}" >> "$GITHUB_ENV"
           echo "BEUN_RELEASE_KEY_PASSWORD=${{ secrets.BEUN_RELEASE_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+          echo "BEUN_RELEASE_CERT_SHA256=${{ secrets.BEUN_RELEASE_CERT_SHA256 }}" >> "$GITHUB_ENV"
       - name: Build release APK
         env:
           EXPO_PUBLIC_APP_ENV: production
@@ -69,7 +71,7 @@ jobs:
           "$BT/apksigner" verify --print-certs "artifacts/release/$APK_NAME"
       - name: Verify release contract
         run: |
-          node -e "const m=require('./artifacts/release/update-manifest.json'); if(m.packageName!=='dev.beun.academy'){throw new Error('unexpected package '+m.packageName)}; if(!m.signingCertSha256){throw new Error('missing signing fingerprint')}; if(m.channel!=='stable'){throw new Error('unexpected channel')}; console.log('manifest contract ok', m.versionName, m.versionCode);"
+          node -e "const m=require('./artifacts/release/update-manifest.json'); if(m.packageName!=='dev.beun.academy'){throw new Error('unexpected package '+m.packageName)}; if(!m.signingCertSha256){throw new Error('missing signing fingerprint')}; if(m.channel!=='stable'||m.internalTestPackage){throw new Error('unexpected channel '+m.channel)}; const approved=(process.env.BEUN_RELEASE_CERT_SHA256||'').replace(/[^a-f0-9]/gi,'').toLowerCase(); if(!/^[a-f0-9]{64}$/.test(approved)){throw new Error('BEUN_RELEASE_CERT_SHA256 is missing or invalid')}; if(m.signingCertSha256.toLowerCase()!==approved){throw new Error('APK signer does not match the approved release certificate')}; console.log('manifest contract ok', m.versionName, m.versionCode, m.signingCertSha256);"
       - name: Publish GitHub Release (draft unless explicitly approved)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -6,6 +6,19 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repositoryRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
+# A QA build is debug-signed and internal-test only. Fail closed if any caller points the
+# isolated QA output at the production release directory (or anything inside it).
+$releaseRoot = [IO.Path]::GetFullPath((Join-Path $repositoryRoot 'artifacts\release'))
+$requestedOutput = if ([IO.Path]::IsPathRooted($OutputDirectory)) {
+    [IO.Path]::GetFullPath($OutputDirectory)
+} else {
+    [IO.Path]::GetFullPath((Join-Path $repositoryRoot $OutputDirectory))
+}
+$releasePrefix = $releaseRoot.TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+if ($requestedOutput.Equals($releaseRoot, [StringComparison]::OrdinalIgnoreCase) -or
+    $requestedOutput.StartsWith($releasePrefix, [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'REFUSE_QA_TO_RELEASE_DIR: QA builds cannot write into artifacts/release.'
+}
 Push-Location -LiteralPath $repositoryRoot
 try {
     # Fail before prebuild when a caller requests isolated evidence destinations that exist.
@@ -136,7 +149,7 @@ try {
     try {
         & node (Join-Path $repositoryRoot 'scripts/release/verify-apk.cjs') $apkPath --verify-only
         if ($LASTEXITCODE -ne 0) { throw "Canonical APK verification failed (exit $LASTEXITCODE)." }
-        if ($OutputDirectory -and $OutputDirectory -ne 'artifacts/release') {
+        if ($OutputDirectory) {
             & (Join-Path $PSScriptRoot 'verify-internal-qa.ps1') -OutputDirectory $OutputDirectory `
                 -AbiContract $abiContractPath
             if ($LASTEXITCODE -ne 0) { throw "Internal QA verification failed (exit $LASTEXITCODE)." }

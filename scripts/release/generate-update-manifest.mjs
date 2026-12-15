@@ -77,6 +77,11 @@ function resolveDebugCert() {
   }
 }
 const debugCertSha256 = resolveDebugCert();
+const requestedChannel = arg('channel') ?? (identity.packageName.endsWith('.qa') ? 'internal-test' : 'stable');
+if (!debugCertSha256 && requestedChannel === 'stable') {
+  console.error('Refusing to publish a stable release: the debug signing certificate fingerprint could not be resolved, so the debug-signer guard cannot run.');
+  process.exit(1);
+}
 if (!debugCertSha256) {
   console.warn('WARNING: the debug signing certificate fingerprint could not be resolved; the debug-signer guard is inactive.');
 }

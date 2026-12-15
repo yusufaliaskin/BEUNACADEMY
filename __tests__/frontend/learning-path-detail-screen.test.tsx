@@ -32,7 +32,7 @@ jest.mock('@/features/learning/hooks/useAccountQueryScope', () => ({
 
 function renderPath() {
   const qc = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false, gcTime: 0 } },
   });
   return render(
     <QueryClientProvider client={qc}>

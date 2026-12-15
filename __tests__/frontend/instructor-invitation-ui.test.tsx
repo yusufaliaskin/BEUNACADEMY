@@ -121,7 +121,7 @@ let queryClient: QueryClient | undefined;
 
 async function renderScreen(repo: InstructorAdminRepository) {
   queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
+    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false, gcTime: 0 } },
   });
   view = await render(
     <QueryClientProvider client={queryClient}>
@@ -133,8 +133,8 @@ async function renderScreen(repo: InstructorAdminRepository) {
   return view;
 }
 
-afterEach(() => {
-  view?.unmount();
+afterEach(async () => {
+  await view?.unmount();
   queryClient?.clear();
   view = undefined;
   queryClient = undefined;

@@ -37,9 +37,9 @@ describe('SafeKeyboardContainer platform behavior', () => {
     expect(resolveKeyboardBehavior('android', 'padding')).toBe('padding');
     expect(resolveKeyboardBehavior('ios')).toBe('padding');
   });
-  it('renders children', () => {
+  it('renders children', async () => {
     const original = Platform.OS;
-    render(
+    await render(
       <SafeKeyboardContainer>
         <></>
       </SafeKeyboardContainer>,

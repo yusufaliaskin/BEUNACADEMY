@@ -65,7 +65,7 @@ describe('IndexScreen bootstrap routing', () => {
 
     expect(mockReplace).not.toHaveBeenCalled();
     expect(screen.getByTestId('splash-auth-gate')).toBeTruthy();
-    view.unmount();
+    await view.unmount();
   });
 
   it('does not navigate away while a restore error is shown', async () => {
@@ -74,7 +74,7 @@ describe('IndexScreen bootstrap routing', () => {
 
     expect(mockReplace).not.toHaveBeenCalled();
     expect(screen.getByText('Oturum doğrulanamadı.')).toBeTruthy();
-    view.unmount();
+    await view.unmount();
   });
 
   it('routes an authenticated session to the home tabs', async () => {
@@ -82,7 +82,7 @@ describe('IndexScreen bootstrap routing', () => {
     const view = await renderIndex();
 
     expect(mockReplace).toHaveBeenCalledWith('/(tabs)/home');
-    view.unmount();
+    await view.unmount();
   });
 
   it('routes an unauthenticated user with completed onboarding to login', async () => {
@@ -90,6 +90,6 @@ describe('IndexScreen bootstrap routing', () => {
     const view = await renderIndex();
 
     expect(mockReplace).toHaveBeenCalledWith('/(auth)/login');
-    view.unmount();
+    await view.unmount();
   });
 });

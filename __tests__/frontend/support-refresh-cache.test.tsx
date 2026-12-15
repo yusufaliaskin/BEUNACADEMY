@@ -36,7 +36,7 @@ test('keeps cached support requests visible when refresh fails and recovers on r
     .mockResolvedValueOnce([existing, newlyCreated]);
   mockCreate.mockReset().mockResolvedValue(newlyCreated);
 
-  render(<ThemeProvider><SupportScreen /></ThemeProvider>);
+  await render(<ThemeProvider><SupportScreen /></ThemeProvider>);
   await waitFor(() => expect(screen.getByText('Önceki talep')).toBeTruthy());
   await fireEvent.changeText(screen.getByLabelText('Konu'), 'Yeni konu başlığı');
   await fireEvent.changeText(screen.getByLabelText('Açıklama'), 'Bu bir açıklama metnidir.');

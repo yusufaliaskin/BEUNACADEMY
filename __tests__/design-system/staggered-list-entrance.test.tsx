@@ -31,8 +31,8 @@ describe('StaggeredListEntrance (MOT-1)', () => {
     mockWithTiming.mockClear();
   });
 
-  afterEach(() => {
-    cleanup();
+  afterEach(async () => {
+    await cleanup();
     jest.useRealTimers();
     jest.restoreAllMocks();
   });
@@ -71,7 +71,7 @@ describe('StaggeredListEntrance (MOT-1)', () => {
 
     expect(mockWithTiming).not.toHaveBeenCalled();
 
-    act(() => {
+    await act(() => {
       jest.runAllTimers();
     });
 

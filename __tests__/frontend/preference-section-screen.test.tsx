@@ -19,7 +19,7 @@ describe('PreferenceSectionScreen (V19-30)', () => {
     } as never;
 
     const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
+      defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false, gcTime: 0 } },
     });
 
     await render(

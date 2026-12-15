@@ -11,6 +11,13 @@ const { releaseSigningIsNonDebug, classifySigning } = require('./signing-verific
 const { parseNativeAbis } = require('./apk-badging.cjs');
 
 const ROOT = path.resolve(__dirname, '..', '..');
+// Windows paths are case-insensitive, so a destination like ARTIFACTS\RELEASE resolves to the
+// same release directory as artifacts/release; compare normalized case-insensitively there.
+const samePath = (a, b) => {
+  const left = path.resolve(a);
+  const right = path.resolve(b);
+  return process.platform === 'win32' ? left.toLowerCase() === right.toLowerCase() : left === right;
+};
 const verifyOnly = process.argv.includes('--verify-only');
 const positionalApk = process.argv.slice(2).find((arg) => !arg.startsWith('--'));
 const APK = positionalApk ?? path.join(ROOT, 'android', 'app', 'build', 'outputs', 'apk', 'internal', 'app-internal.apk');
@@ -137,7 +144,7 @@ const releaseDir = releaseOverride ? path.resolve(ROOT, releaseOverride) : defau
 const verificationDir = verificationOverride ? path.resolve(ROOT, verificationOverride) : path.join(ROOT, 'artifacts', 'verification');
 const isDebugOrQaArtifact = !signingClass.productionSigningVerified || packageName.endsWith('.qa');
 
-if (!verifyOnly && isDebugOrQaArtifact && path.resolve(releaseDir) === path.resolve(defaultReleaseDir)) {
+if (!verifyOnly && isDebugOrQaArtifact && samePath(releaseDir, defaultReleaseDir)) {
   throw new Error('REFUSE_DEBUG_QA_TO_RELEASE_DIR: debug-signed or QA APKs cannot be written to artifacts/release; pass --verify-only or BEUN_RELEASE_OUTPUT_DIR.');
 }
 

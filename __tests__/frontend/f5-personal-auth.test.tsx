@@ -65,6 +65,15 @@ jest.mock('@/services/device/reminderScheduler', () => ({
 
 const activeQueryClients: QueryClient[] = [];
 
+// RNTL v14 act() is async and TanStack Query batches store notifications on a
+// macrotask; flush that timer inside act so a pending query notification from
+// one test cannot fire (unwrapped) while the next test is running.
+async function flushQueryNotifications() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
 async function renderWithProviders(
   ui: React.ReactElement,
   options?: {
@@ -290,6 +299,7 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
       pathname: '/(auth)/verify-email',
       params: { email: 'ayse@example.edu' },
     }));
+    await flushQueryNotifications();
   });
 
   test('public catalog access does not hide hosted password recovery', async () => {
@@ -329,6 +339,7 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
       <RegisterScreen authRepo={authRepo} accessPolicyMode="closed_staging" />,
       { authStatus: 'unauthenticated', session: null },
     );
+    await flushQueryNotifications();
 
     expect(screen.getByText(/Kayıt şu anda kapalı/i)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Kayıt Ol' })).toBeNull();

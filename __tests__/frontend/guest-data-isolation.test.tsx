@@ -340,6 +340,16 @@ function makeRepos(options?: {
 
 const activeClients: QueryClient[] = [];
 
+// TanStack Query batches store notifications on a macrotask. Awaiting a 0ms
+// macrotask inside act lets pending query notifications (and the delayed
+// loading reset they trigger) settle before the test ends.
+async function flushQueryNotifications() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
 async function renderWithAuth(
   ui: React.ReactElement,
   options?: {
@@ -445,6 +455,7 @@ describe('Unauthenticated data isolation & auth separation (P0-ISOLATION)', () =
     expect(repos.bookmarkRepo.listBookmarks).not.toHaveBeenCalled();
     expect(repos.profileRepo.getProfile).not.toHaveBeenCalled();
     expect(repos.notificationRepo.listNotifications).not.toHaveBeenCalled();
+    await flushQueryNotifications();
   });
 
   it('HomeScreen does not leak personal sections even when authStatus is loading or session is stale while unauthenticated', async () => {
@@ -472,6 +483,7 @@ describe('Unauthenticated data isolation & auth separation (P0-ISOLATION)', () =
     expect(screen.queryByTestId('home-notifications-button')).toBeNull();
     expect(repos.catalogRepo.listLearnerCourses).not.toHaveBeenCalled();
     expect(repos.notificationRepo.listNotifications).not.toHaveBeenCalled();
+    await flushQueryNotifications();
   });
 
   it('Authenticated user with active enrollment renders "Öğrenmeye Devam Et"; 0 active enrollments or completed-only never renders it', async () => {
@@ -534,6 +546,7 @@ describe('Unauthenticated data isolation & auth separation (P0-ISOLATION)', () =
     await waitFor(() => expect(screen.getByTestId('home-empty-continue')).toBeTruthy());
     expect(screen.queryByText('Öğrenmeye Devam Et')).toBeNull();
     expect(screen.queryByText(/\d+\/\d+ ders/i)).toBeNull();
+    await flushQueryNotifications();
   });
 
   it('Personal TanStack Query hooks fire ZERO repository requests when unauthenticated', async () => {
@@ -566,6 +579,7 @@ describe('Unauthenticated data isolation & auth separation (P0-ISOLATION)', () =
     expect(repos.profileRepo.getProfile).not.toHaveBeenCalled();
     expect(repos.profileRepo.getPreferences).not.toHaveBeenCalled();
     expect(repos.notificationRepo.listNotifications).not.toHaveBeenCalled();
+    await flushQueryNotifications();
   });
 
   it('Transition User A -> Logout immediately removes all User A data from Home and Profile', async () => {
@@ -639,6 +653,7 @@ describe('Unauthenticated data isolation & auth separation (P0-ISOLATION)', () =
     expect(screen.queryByText('Ayşe Yılmaz')).toBeNull();
     expect(screen.queryByText('ayse@beun.edu.tr')).toBeNull();
     expect(screen.queryByTestId('profile-learning-summary')).toBeNull();
+    await flushQueryNotifications();
   });
 
 });

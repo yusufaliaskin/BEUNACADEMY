@@ -47,7 +47,7 @@ beforeEach(() => {
 test('a failed submit keeps the already loaded requests visible', async () => {
   mockCreateSupportRequest.mockRejectedValue(new Error('network'));
 
-  renderScreen();
+  await renderScreen();
   await waitFor(() => expect(screen.getByText('Önceki talep')).toBeTruthy());
 
   await fireEvent.changeText(screen.getByLabelText('Konu'), 'Yeni konu başlığı');
@@ -70,7 +70,7 @@ test('reuses one request key across retries and resets it after success', async 
     .mockResolvedValueOnce(existing)
     .mockResolvedValueOnce({ ...existing, id: 'fedcba9876543210' });
 
-  renderScreen();
+  await renderScreen();
   await waitFor(() => expect(screen.getByText('Önceki talep')).toBeTruthy());
 
   await fireEvent.changeText(screen.getByLabelText('Konu'), 'Yeni konu başlığı');

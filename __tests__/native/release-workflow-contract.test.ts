@@ -27,4 +27,10 @@ describe('release workflow contract (V19-47 / V19-48)', () => {
     expect(workflow.indexOf('GITHUB_ENV')).toBeGreaterThan(-1);
     expect(workflow.indexOf('APK_NAME=')).toBeLessThan(workflow.indexOf('gh release create'));
   });
+
+  test('release workflow requires, propagates and enforces the approved release certificate fingerprint', () => {
+    expect(workflow).toMatch(/secrets\.BEUN_RELEASE_CERT_SHA256/);
+    expect(workflow).toMatch(/echo "BEUN_RELEASE_CERT_SHA256=.*>> "\$GITHUB_ENV"/);
+    expect(workflow).toMatch(/APK signer does not match the approved release certificate/);
+  });
 });

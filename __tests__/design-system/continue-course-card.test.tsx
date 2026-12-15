@@ -52,7 +52,7 @@ describe('ContinueCourseCard', () => {
 
   it('keeps a single press target for navigation', async () => {
     const { onPress } = await renderCard();
-    fireEvent.press(screen.getByTestId('continue-card'));
+    await fireEvent.press(screen.getByTestId('continue-card'));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 

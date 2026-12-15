@@ -58,7 +58,7 @@ beforeEach(() => {
 
 test('shows the remaining requirements without faking completion', async () => {
   mockLearning.getCourseCompletion.mockResolvedValue(ok(pendingSummary));
-  show();
+  await show();
   await waitFor(() => expect(screen.getByTestId('course-completion-hero')).toBeTruthy());
   expect(screen.getByText(/2 gereksinim kaldı/)).toBeTruthy();
   expect(screen.getByTestId('completion-requirement-lessons')).toBeTruthy();
@@ -78,7 +78,7 @@ test('shows the remaining requirements without faking completion', async () => {
 
 test('celebrates a completed course with real summary and next suggestion', async () => {
   mockLearning.getCourseCompletion.mockResolvedValue(ok(completedSummary));
-  show();
+  await show();
   await waitFor(() => expect(screen.getByTestId('course-completion-hero')).toBeTruthy());
   expect(screen.getByText('Kurs Tamamlandı')).toBeTruthy();
   expect(screen.getByTestId('completion-next-course')).toBeTruthy();

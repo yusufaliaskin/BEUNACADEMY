@@ -26,7 +26,7 @@ test('falls back to the home route when the e-mail verification screen is opened
   const view = await render(
     <VerifyEmailScreen email="ogrenci@beun.edu.tr" authRepo={{} as AuthRepository} />,
   );
-  fireEvent.press(view.getByLabelText('Geri'));
+  await fireEvent.press(view.getByLabelText('Geri'));
   expect(mockRouter.back).not.toHaveBeenCalled();
   expect(mockRouter.replace).toHaveBeenCalledWith('/');
 });
@@ -44,14 +44,14 @@ describe('useSafeBack', () => {
   test('pops the history stack when a previous route exists', async () => {
     mockRouter.canGoBack.mockReturnValue(true);
     const view = await render(<BackProbe />);
-    fireEvent.press(view.getByLabelText('Geri'));
+    await fireEvent.press(view.getByLabelText('Geri'));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 
   test('replaces to an explicit fallback route when there is no history', async () => {
     const view = await render(<BackProbe fallback="/(tabs)/explore" />);
-    fireEvent.press(view.getByLabelText('Geri'));
+    await fireEvent.press(view.getByLabelText('Geri'));
     expect(mockRouter.back).not.toHaveBeenCalled();
     expect(mockRouter.replace).toHaveBeenCalledWith('/(tabs)/explore');
   });

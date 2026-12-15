@@ -23,10 +23,10 @@ test('resends the verification email and starts a cooldown', async () => {
   resend.mockReset().mockResolvedValue(ok(undefined));
   const repo = { resendVerificationEmail: resend } as unknown as AuthRepository;
   const view = await render(<VerifyEmailScreen email="ogrenci@beun.edu.tr" authRepo={repo} />);
-  fireEvent.press(view.getByTestId('verify-resend-btn'));
+  await fireEvent.press(view.getByTestId('verify-resend-btn'));
   await waitFor(() => expect(resend).toHaveBeenCalledWith('ogrenci@beun.edu.tr'));
   await waitFor(() => expect(view.getByText(/Doğrulama e-postası yeniden gönderildi/)).toBeTruthy());
   expect(view.getByText(/Tekrar gönder \(60 sn\)/)).toBeTruthy();
-  fireEvent.press(view.getByTestId('verify-back-to-login'));
+  await fireEvent.press(view.getByTestId('verify-back-to-login'));
   expect(mockReplace).toHaveBeenCalledWith('/(auth)/login');
 });
