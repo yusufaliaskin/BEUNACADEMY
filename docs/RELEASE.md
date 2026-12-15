@@ -4,7 +4,7 @@
 
 - Canonical product version: `0.1.2` (single source: `package.json`, `app.config.ts`, Android
   build config, About screen).
-- Android `versionCode`: monotonically increasing integer, currently `8`.
+- Android `versionCode`: monotonically increasing integer, currently `9`.
 - Git tag / GitHub release: `v0.1.2`, title `BEÜN Academy 0.1.2`.
 
 ## Distribution
