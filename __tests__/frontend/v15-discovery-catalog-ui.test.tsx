@@ -69,12 +69,19 @@ jest.mock('react-native-gesture-handler', () => {
   const actual = jest.requireActual<typeof import('react-native-gesture-handler')>('react-native-gesture-handler');
   const ReactActual = jest.requireActual<typeof import('react')>('react');
   const Native = jest.requireActual<typeof import('react-native')>('react-native');
-  return {
-    ...actual,
-    GestureDetector: ({ children }: { children: React.ReactNode }) => children,
-    GestureHandlerRootView: ({ children, style }: ReactNative.ViewProps) =>
-      ReactActual.createElement(Native.View, { style }, children),
-  };
+  // Copy export descriptors instead of spreading `actual`: spreading evaluates every
+  // gesture-handler getter, including the deprecated `LegacyDrawerLayoutAndroid`
+  // re-export of React Native's `DrawerLayoutAndroid`, which logs a deprecation warning.
+  // Descriptor copy keeps the real module surface lazy, so the warning still fires
+  // only if deprecated API is actually read.
+  const descriptors: Record<string, PropertyDescriptor> = { ...Object.getOwnPropertyDescriptors(actual) };
+  delete descriptors.GestureDetector;
+  delete descriptors.GestureHandlerRootView;
+  const mocked = Object.create(Object.getPrototypeOf(actual), descriptors) as Record<string, unknown>;
+  mocked.GestureDetector = ({ children }: { children: React.ReactNode }) => children;
+  mocked.GestureHandlerRootView = ({ children, style }: ReactNative.ViewProps) =>
+    ReactActual.createElement(Native.View, { style }, children);
+  return mocked;
 });
 
 const THREE_CATEGORIES: readonly Category[] = [
