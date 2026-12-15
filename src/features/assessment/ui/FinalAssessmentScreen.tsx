@@ -4,6 +4,7 @@ import Animated, { FadeInLeft, FadeInRight, FadeOutLeft, FadeOutRight } from 're
 import { getLanguage, localeTag } from '@/localization/languageStore';
 import { useRouter } from 'expo-router';
 import { safeBack } from '@/design-system/navigation/safeBack';
+import { DraftPersistenceBanner } from '@/features/offline/ui/DraftPersistenceBanner';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type {
@@ -88,6 +89,8 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
   const [message, setMessage] = useState<string | null>(null);
   const [retryPending, setRetryPending] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const [draftBannerState, setDraftBannerState] = useState<'write_failed' | 'quarantined' | null>(null);
   const [historyLoadingId, setHistoryLoadingId] = useState<string | null>(null);
   // One client attempt id per final attempt: a retry after a mid-flight failure must resume
   // the same server-side attempt instead of creating a second graded attempt.
@@ -125,6 +128,9 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
     queryFn: async () => {
       if (!repo || !finalId || !detail) return null;
       const result = await repo.loadDraft?.(finalId, detail.final.version);
+      if (result && !result.ok) {
+        setDraftBannerState(result.error.causeCode === 'DRAFT_QUARANTINED' ? 'quarantined' : 'write_failed');
+      }
       return result && result.ok ? result.data : null;
     },
   });
@@ -183,21 +189,28 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
     setPhase('taking');
   }, [draftQuery.data]);
 
+  const persistDraftNow = useCallback(async () => {
+    if (!repo || !finalId || !detail) return;
+    const res = await repo.saveDraft?.({
+      accountId: accountId ?? '',
+      quizId: finalId,
+      quizVersion: detail.final.version,
+      clientAttemptId: createUiOperationId('final-draft'),
+      state: 'DRAFT',
+      answers,
+      updatedAt: new Date().toISOString() as IsoUtcTimestamp,
+    });
+    if (res && !res.ok) setDraftBannerState('write_failed');
+    else if (res && res.ok) setDraftBannerState(null);
+  }, [accountId, answers, detail, finalId, repo]);
+
   useEffect(() => {
     if (!repo || !finalId || !detail || phase !== 'taking') return;
     const handle = setTimeout(() => {
-      void repo.saveDraft?.({
-        accountId: accountId ?? '',
-        quizId: finalId,
-        quizVersion: detail.final.version,
-        clientAttemptId: createUiOperationId('final-draft'),
-        state: 'DRAFT',
-        answers,
-        updatedAt: new Date().toISOString() as IsoUtcTimestamp,
-      });
+      void persistDraftNow();
     }, 400);
     return () => clearTimeout(handle);
-  }, [accountId, answers, detail, finalId, phase, repo]);
+  }, [detail, finalId, persistDraftNow, phase, repo]);
 
   const questions = detail?.questions ?? [];
   const currentQuestion = questions[currentIndex] ?? null;
@@ -308,8 +321,8 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
       centerTitle
       showBack
       onBack={() => {
-        if (phase === 'taking' && !confirmOpen) {
-          setConfirmOpen(true);
+        if (phase === 'taking') {
+          setLeaveConfirmOpen(true);
           return;
         }
         if (phase !== 'start') {
@@ -508,6 +521,13 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
                 </Card>
               </Animated.View>
 
+              {draftBannerState ? (
+                <DraftPersistenceBanner
+                  state={draftBannerState}
+                  onRetrySave={draftBannerState === 'write_failed' ? () => void persistDraftNow() : undefined}
+                  testID="final-draft-persistence-banner"
+                />
+              ) : null}
               {!allAnswered ? (
                 <Text variant="caption" tone="secondary">
                   Göndermek için tüm soruları yanıtlayın ({questions.length - answeredCount} kaldı).
@@ -575,8 +595,30 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
             message="Yanıtlarınız değerlendirilecek. Gönderdikten sonra bu deneme geçmişe kaydedilir."
             confirmLabel={submitMutation.isPending ? 'Gönderiliyor…' : 'Gönder'}
             cancelLabel="Vazgeç"
-            onConfirm={() => submitMutation.mutate({ answers })}
-            onCancel={() => setConfirmOpen(false)}
+            confirmLoading={submitMutation.isPending}
+            confirmDisabled={submitMutation.isPending}
+            onConfirm={() => {
+              if (!submitMutation.isPending) submitMutation.mutate({ answers });
+            }}
+            onCancel={() => {
+              if (!submitMutation.isPending) setConfirmOpen(false);
+            }}
+            testID="final-submit-confirm-dialog"
+          />
+          <Dialog
+            visible={leaveConfirmOpen}
+            title="Finalden çık"
+            message="Yanıtlarınız cihazda taslak olarak saklanır; sınav gönderilmez."
+            confirmLabel="Taslağı Sakla ve Çık"
+            cancelLabel="Sınava Dön"
+            onConfirm={() => {
+              void persistDraftNow();
+              setLeaveConfirmOpen(false);
+              setPhase('start');
+              setReceipt(null);
+            }}
+            onCancel={() => setLeaveConfirmOpen(false)}
+            testID="final-leave-confirm-dialog"
           />
         </View>
       </SafeKeyboardContainer>

@@ -147,14 +147,36 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
         email: trimmedEmail,
         password,
       });
-      const mfa = repo.getPendingMfa ? await repo.getPendingMfa() : null;
-      if (mfa?.ok && mfa.data) {
-        if (isMountedRef.current) {
-          setMfaFactorId(mfa.data.factorId);
-          setMfaCode('');
-          setMfaError(null);
+      if (repo.getPendingMfa) {
+        let mfa: Awaited<ReturnType<NonNullable<AuthRepository['getPendingMfa']>>> | null = null;
+        try {
+          mfa = await repo.getPendingMfa();
+        } catch (mfaErr) {
+          await repo.signOut?.().catch(() => undefined);
+          setAuthState('UNAUTHENTICATED');
+          const safeMsg =
+            mfaErr && typeof mfaErr === 'object' && 'safeMessage' in mfaErr
+              ? String((mfaErr as { safeMessage: string }).safeMessage)
+              : 'İki adımlı doğrulama durumu kontrol edilemedi. Lütfen tekrar giriş yapın.';
+          if (isMountedRef.current) setFormError(safeMsg);
+          return;
         }
-        return;
+        if (!mfa.ok) {
+          await repo.signOut?.().catch(() => undefined);
+          setAuthState('UNAUTHENTICATED');
+          if (isMountedRef.current) {
+            setFormError(mfa.error.safeMessage || 'İki adımlı doğrulama durumu kontrol edilemedi. Lütfen tekrar giriş yapın.');
+          }
+          return;
+        }
+        if (mfa.data) {
+          if (isMountedRef.current) {
+            setMfaFactorId(mfa.data.factorId);
+            setMfaCode('');
+            setMfaError(null);
+          }
+          return;
+        }
       }
       await publishAuthenticatedSession(
         session,

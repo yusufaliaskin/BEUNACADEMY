@@ -53,7 +53,9 @@ jobs:
         run: |
           npx expo prebuild --platform android --no-install
           cd android
-          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+          # ABIs come from scripts/android/native-abi-contract.json via plugins/with-gradle-capacity.js
+          # (universal APK, all four ABIs); no single-ABI Gradle override may be passed here (V19-47).
+          ./gradlew assembleRelease
       - name: Generate update manifest
         env:
           ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
@@ -61,7 +63,10 @@ jobs:
       - name: Verify signature
         run: |
           BT=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -1)
-          "$BT/apksigner" verify --print-certs artifacts/release/BEUN-Academy.apk
+          APK_NAME=$(node -p "require('./artifacts/release/update-manifest.json').apkFileName")
+          test -f "artifacts/release/$APK_NAME" || (echo "Missing versioned APK $APK_NAME" && exit 1)
+          echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
+          "$BT/apksigner" verify --print-certs "artifacts/release/$APK_NAME"
       - name: Verify release contract
         run: |
           node -e "const m=require('./artifacts/release/update-manifest.json'); if(m.packageName!=='dev.beun.academy'){throw new Error('unexpected package '+m.packageName)}; if(!m.signingCertSha256){throw new Error('missing signing fingerprint')}; if(m.channel!=='stable'){throw new Error('unexpected channel')}; console.log('manifest contract ok', m.versionName, m.versionCode);"
@@ -71,7 +76,7 @@ jobs:
         run: |
           VERSION=$(node -p "require('./artifacts/release/update-manifest.json').versionName")
           if [ "${{ inputs.publish }}" = "true" ]; then
-            gh release create "v$VERSION"               "artifacts/release/BEUN-Academy.apk"               artifacts/release/update-manifest.json               artifacts/release/SHA256SUMS.txt               --title "BEÜN Academy $VERSION"               --notes-file "${{ inputs.release_notes_file }}"               --latest
+            gh release create "v$VERSION"               "artifacts/release/$APK_NAME"               artifacts/release/update-manifest.json               artifacts/release/SHA256SUMS.txt               --title "BEÜN Academy $VERSION"               --notes-file "${{ inputs.release_notes_file }}"               --latest
           else
-            gh release create "v$VERSION"               "artifacts/release/BEUN-Academy.apk"               artifacts/release/update-manifest.json               artifacts/release/SHA256SUMS.txt               --title "BEÜN Academy $VERSION (DRAFT)"               --notes-file "${{ inputs.release_notes_file }}"               --draft
+            gh release create "v$VERSION"               "artifacts/release/$APK_NAME"               artifacts/release/update-manifest.json               artifacts/release/SHA256SUMS.txt               --title "BEÜN Academy $VERSION (DRAFT)"               --notes-file "${{ inputs.release_notes_file }}"               --draft
           fi

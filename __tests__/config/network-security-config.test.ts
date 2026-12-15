@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -68,6 +69,83 @@ describe('Android network security config (defence-in-depth hardening)', () => {
     // The dangerous inversion must not be present in any form.
     expect(src).not.toMatch(/writeResource\(\s*root,\s*'main',\s*DEBUG_NETWORK_XML\s*\)/);
     expect(src).not.toMatch(/writeResource\(\s*root,\s*'debug',\s*RELEASE_NETWORK_XML\s*\)/);
+  });
+
+  it('executes the dangerous mod to write RELEASE_NETWORK_XML to main and DEBUG_NETWORK_XML to debug', async () => {
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'beun-netsec-'));
+    try {
+      const configured = plugin({ name: 'BEÜN Academy', slug: 'beun-academy' });
+      const dangerousMod = configured.mods?.android?.dangerous;
+      expect(typeof dangerousMod).toBe('function');
+
+      await dangerousMod({
+        ...configured,
+        modRequest: {
+          platformProjectRoot: tmpRoot,
+          projectRoot: tmpRoot,
+          modName: 'dangerous',
+          platform: 'android',
+          introspect: false,
+        },
+        modResults: {},
+      });
+
+      const mainXmlPath = path.join(tmpRoot, 'app', 'src', 'main', 'res', 'xml', 'network_security_config.xml');
+      const debugXmlPath = path.join(tmpRoot, 'app', 'src', 'debug', 'res', 'xml', 'network_security_config.xml');
+      expect(fs.existsSync(mainXmlPath)).toBe(true);
+      expect(fs.existsSync(debugXmlPath)).toBe(true);
+
+      const mainXml = fs.readFileSync(mainXmlPath, 'utf8');
+      const debugXml = fs.readFileSync(debugXmlPath, 'utf8');
+      expect(mainXml).toBe(plugin.RELEASE_NETWORK_XML);
+      expect(mainXml).toMatch(/<base-config cleartextTrafficPermitted="false"/);
+      expect(mainXml).not.toContain('cleartextTrafficPermitted="true"');
+
+      expect(debugXml).toBe(plugin.DEBUG_NETWORK_XML);
+      expect(debugXml).toContain('cleartextTrafficPermitted="true"');
+    } finally {
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('executes the manifest mod to attach @xml/network_security_config without clobbering an explicit attribute', async () => {
+    const configured = plugin({ name: 'BEÜN Academy', slug: 'beun-academy' });
+    const manifestMod = configured.mods?.android?.manifest;
+    expect(typeof manifestMod).toBe('function');
+
+    const freshManifest = { manifest: { application: [{ $: {} as Record<string, string> }] } };
+    const updated = await manifestMod({
+      ...configured,
+      modRequest: {
+        platformProjectRoot: ROOT,
+        projectRoot: ROOT,
+        modName: 'manifest',
+        platform: 'android',
+        introspect: false,
+      },
+      modResults: freshManifest,
+    });
+    expect(updated.modResults.manifest.application[0].$['android:networkSecurityConfig']).toBe(
+      '@xml/network_security_config',
+    );
+
+    const preconfiguredManifest = {
+      manifest: { application: [{ $: { 'android:networkSecurityConfig': '@xml/custom_override' } }] },
+    };
+    const preserved = await manifestMod({
+      ...configured,
+      modRequest: {
+        platformProjectRoot: ROOT,
+        projectRoot: ROOT,
+        modName: 'manifest',
+        platform: 'android',
+        introspect: false,
+      },
+      modResults: preconfiguredManifest,
+    });
+    expect(preserved.modResults.manifest.application[0].$['android:networkSecurityConfig']).toBe(
+      '@xml/custom_override',
+    );
   });
 
   it('does not opt the app config itself into cleartext traffic', () => {

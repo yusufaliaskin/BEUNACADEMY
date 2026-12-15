@@ -14,7 +14,7 @@ import { useAuthGate } from '@/providers/AuthGateContext';
 import { useTheme } from '@/providers/ThemeProvider';
 import { persistThemePreference } from '@/providers/themePreferenceStorage';
 import { SPACING } from '@/design-system/tokens';
-import { Card, Divider, ErrorState, Header, ListRow, Screen, Segment, Switch, Text } from '@/design-system/primitives';
+import { Card, Divider, ErrorState, Header, ListRow, Screen, Segment, Skeleton, Switch, Text } from '@/design-system/primitives';
 import { SettingsIconBadge } from './SettingsIconBadge';
 
 export type PreferenceSection = 'appearance' | 'accessibility' | 'notifications' | 'learning';
@@ -80,6 +80,12 @@ export function PreferenceSectionScreen({
           message={preferencesQuery.error.safeMessage}
           onRetry={() => void preferencesQuery.refetch()}
         />
+      ) : !prefs ? (
+        <Card style={styles.card} testID={`settings-${section}-loading`}>
+          <Skeleton height={48} />
+          <Skeleton height={48} />
+          <Skeleton height={48} />
+        </Card>
       ) : prefs ? (
         <>
           {section === 'appearance' ? (

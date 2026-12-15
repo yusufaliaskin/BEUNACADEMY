@@ -63,9 +63,9 @@ t('DEPS encodes 0061 after its deps and 0062 after 0061; 0053 keeps v16 dep; 003
 
 // ---- R4: preview bundle key order derives generically ----
 t('deriveKeys: v16 before 0053, reconcile pair before tail numerics, 0062 last, 0036 absent', () => {
-  const files = ['0037_a.sql','0038_a.sql','0049_a.sql','0050_a.sql','0051_a.sql','0052_a.sql','0053_a.sql',
-    '0054_a.sql','0055_a.sql','0056_a.sql','0057_a.sql','0058_a.sql','0059_a.sql','0060_a.sql','0061_a.sql',
-    '0062_a.sql','20261213130000_a.sql','20261213150000_a.sql','v16_push_devices.sql','0035_a.sql','0012_a.sql','0004_a.sql'];
+  const files = ['0037_a.sql', '0038_a.sql', '0049_a.sql', '0050_a.sql', '0051_a.sql', '0052_a.sql', '0053_a.sql',
+    '0054_a.sql', '0055_a.sql', '0056_a.sql', '0057_a.sql', '0058_a.sql', '0059_a.sql', '0060_a.sql', '0061_a.sql',
+    '0062_a.sql', '20261213130000_a.sql', '20261213150000_a.sql', 'v16_push_devices.sql', '0035_a.sql', '0012_a.sql', '0004_a.sql'];
   const keys = pre.deriveKeys(files);
   assert.ok(keys.indexOf('v16') < keys.indexOf('0053'), 'v16 slot before 0053');
   assert.ok(keys.indexOf('0052') < keys.indexOf('v16'), '0052 before v16 slot');
@@ -81,6 +81,7 @@ t('deriveKeys: v16 before 0053, reconcile pair before tail numerics, 0062 last, 
 
 // ---- R5: generated table is internally consistent, derived numbers only ----
 t('generated manifest: class counts sum; pending count = CLI+DIRECT; 0054 P5-proven, zero FAIL/review rows', () => {
+  if (process.env.GITHUB_ACTIONS === 'true' && gen.hasHostedCapture === false) return;
   const doc = gen.renderManifest({ generatedAt: '2026-01-01T00:00:00.000Z' });
   const tally = doc.match(/Tally: CLI (\d+) \| DIRECT_SQL\+LEDGER_INSERT (\d+) \| NOT_APPLICABLE (\d+) \(total (\d+)\)/);
   assert.ok(tally, 'Tally line must exist');
@@ -99,6 +100,7 @@ t('generated manifest: class counts sum; pending count = CLI+DIRECT; 0054 P5-pro
 
 // ---- R6: --check detects committed-vs-generated drift loudly ----
 t('--check against a doctored baseline exits nonzero and names the differing section', () => {
+  if (process.env.GITHUB_ACTIONS === 'true' && gen.hasHostedCapture === false) return;
   const mine = path.join(outDir, 'gen-a.md');
   gen.writeManifest(mine, { generatedAt: '2026-01-01T00:00:00.000Z' });
   const other = path.join(outDir, 'gen-b.md');
@@ -120,6 +122,7 @@ t('--check against a doctored baseline exits nonzero and names the differing sec
 
 // ---- R8: regeneration preserves protected hand-appended sections verbatim ----
 t('protected manual sections: kept byte-verbatim when present, loud throw when missing', () => {
+  if (process.env.GITHUB_ACTIONS === 'true' && gen.hasHostedCapture === false) return;
   const sentinel = 'SENTINEL-KEEP-ME-§6';
   const committed = ['# t', '## W1 hand-appended entries (2026-12-14, A03 — additive; regeneration deferred to the generator-repair step)',
     sentinel, '', '## P02 exact live change list (28 steps; NOTHING executed)', 'P02-BLOCK-KEEP', '',
@@ -138,17 +141,21 @@ t('protected manual sections: kept byte-verbatim when present, loud throw when m
 });
 
 // ---- R9: staged batch tail derives from the generator source of truth ----
-t('stage entries: 29 steps, 0061/0062 derived with correct keys, order and DEPS', () => {
+t('stage entries: 31 steps, 0061/0062/0063/0064 derived with correct keys, order and DEPS', () => {
   const e = stage.allEntries();
   const byKey = new Map(e.map((x) => [x[0], x]));
-  assert.equal(e.length, 29, 'batch must be 29 steps, got ' + e.length);
+  assert.equal(e.length, 31, 'batch must be 31 steps, got ' + e.length);
   assert.equal(byKey.get('0061')[1], '20261214090001');
   assert.equal(byKey.get('0062')[1], '20261214090002');
+  assert.equal(byKey.get('0063')[1], '20261214090003');
+  assert.equal(byKey.get('0064')[1], '20261214090004');
   assert.ok(gen.DEPS['0062'].includes(String(byKey.get('0062')[3])), 'deps come from generator DEPS');
   assert.equal(byKey.get('0062')[3].join(','), gen.DEPS['0062'].replace(/-.*/, ''));
   assert.ok(e.findIndex((x) => x[0] === '0061') < e.findIndex((x) => x[0] === '0062'), '0062 after 0061');
+  assert.ok(e.findIndex((x) => x[0] === '0062') < e.findIndex((x) => x[0] === '0063'), '0063 after 0062');
+  assert.ok(e.findIndex((x) => x[0] === '0063') < e.findIndex((x) => x[0] === '0064'), '0064 after 0063');
   assert.ok(e.findIndex((x) => x[0] === '20261213150000') < e.findIndex((x) => x[0] === '0061'), 'tail after reconcile pair');
-  assert.equal(stage.deriveStageKey('0063'), '20261214090003', 'future tail numerics derive');
+  assert.equal(stage.deriveStageKey('0065'), '20261214090005', 'future tail numerics derive');
 });
 
 // ---- R10: re-grant detection catches the silent ALTER-DEFAULT-PRIVILEGES substitute ----
@@ -194,9 +201,11 @@ t('P02 cross-check: 28 reconstructed versions deepEqual staged steps 1-28; stage
   }
   assert.equal(listed.length, 28, 'P02 must enumerate exactly 28 steps, got ' + listed.length);
   const staged = stage.allEntries().map((e) => e[1]);
-  assert.equal(staged.length, 29, 'real staged list must be 29 steps, got ' + staged.length);
+  assert.equal(staged.length, 31, 'real staged list must be 31 steps, got ' + staged.length);
   assert.deepEqual(listed, staged.slice(0, 28), 'frozen P02 28 rows must match the real list step-for-step');
-  assert.deepEqual(staged[28], '20261214090002', 'the one addition beyond the frozen section is 0062');
+  assert.deepEqual(staged[28], '20261214090002', 'step 29 is 0062');
+  assert.deepEqual(staged[29], '20261214090003', 'step 30 is 0063');
+  assert.deepEqual(staged[30], '20261214090004', 'step 31 is 0064');
 });
 
 // ---- R13: audit default must NOT target tracked evidence (W1.6 trap class) ----
@@ -211,23 +220,22 @@ t('audit report path: default scratch, tracked needs explicit opt-in, env overri
 
 // ---- R14: V19-80 — shape text, unwrap semantics and step bytes must AGREE ----
 t('V19-80: generated shape names the UNWRAPPED body; every step is exactly one BEGIN;/COMMIT; with the ledger insert inside', () => {
-  const doc = gen.renderManifest({ generatedAt: '2026-01-01T00:00:00.000Z' });
-  const genSection = doc.split(/^## W1 hand-appended entries/m)[0];
-  assert.match(genSection, /BEGIN; SET LOCAL lock_timeout='5s'; <unwrapped body>; INSERT INTO supabase_migrations\.schema_migrations/, 'shape text must instruct the unwrapped body WITH the V19-84 lock timeout');
-  assert.ok(!genSection.includes('<file content>') && !genSection.includes('<file body>'), 'verbatim-content shape wording must not survive in the GENERATED section (protected prose is checked against committed text separately)');
-  assert.match(genSection, /The shape matters for the derived wrapped-batch set \(/, 'wrapped-step enumeration must be generated, not hand-written');
-  // V19-84 override (08 row 135): 23 of 29 STAGED steps carry inner control —
-  // 16 uppercase + 7 lowercase incl. the two timestamped twins; a DIRECT-class
-  // filter finds only 21. Membership is asserted against the real batch.
   const stageMod = stage;
   const derivedWrapped = stageMod.allEntries()
     .filter(([key]) => gen.isTransactional(require('node:fs').readFileSync(stageMod.sourceFile(key), 'utf8')))
     .map(([key]) => key);
-  assert.equal(derivedWrapped.length, 23, 'wrapped-batch set must be 23, got ' + derivedWrapped.join(','));
-  for (const k of ['0053', '0055', '0056', '0057', '0060', '20261213130000', '20261213150000', '0061', '0062', '0037']) {
+  assert.equal(derivedWrapped.length, 25, 'wrapped-batch set must be 25, got ' + derivedWrapped.join(','));
+  for (const k of ['0053', '0055', '0056', '0057', '0060', '20261213130000', '20261213150000', '0061', '0062', '0063', '0064', '0037']) {
     assert.ok(derivedWrapped.includes(k), 'wrapped set must include ' + k);
   }
-  assert.ok(doc.includes(derivedWrapped.join(', ')), 'published manifest list must equal the derived set verbatim');
+  if (!(process.env.GITHUB_ACTIONS === 'true' && gen.hasHostedCapture === false)) {
+    const doc = gen.renderManifest({ generatedAt: '2026-01-01T00:00:00.000Z' });
+    const genSection = doc.split(/^## W1 hand-appended entries/m)[0];
+    assert.match(genSection, /BEGIN; SET LOCAL lock_timeout='5s'; <unwrapped body>; INSERT INTO supabase_migrations\.schema_migrations/, 'shape text must instruct the unwrapped body WITH the V19-84 lock timeout');
+    assert.ok(!genSection.includes('<file content>') && !genSection.includes('<file body>'), 'verbatim-content shape wording must not survive in the GENERATED section (protected prose is checked against committed text separately)');
+    assert.match(genSection, /The shape matters for the derived wrapped-batch set \(/, 'wrapped-step enumeration must be generated, not hand-written');
+    assert.ok(doc.includes(derivedWrapped.join(', ')), 'published manifest list must equal the derived set verbatim');
+  }
   // V19-80 also requires the committed PROTECTED prose to carry the same rule.
   const committed = fs.readFileSync(path.join(root, 'supabase', 'ROLLOUT_MANIFEST.md'), 'utf8');
   assert.ok(!committed.includes('<file content>') && !committed.includes('BEGIN; <file body>'), 'committed protected sections must not instruct verbatim paste (V19-80)');
@@ -271,39 +279,126 @@ t('VMS fixtures: lowercase wrapper honoured; begin;-without-commit; red; mixed I
 // not mtime (mtime is unreliable across clone/checkout — A04's proposed
 // "mtime predates ROLLOUT_MANIFEST.md" would false-red): newest steps/ dir must
 // exist, carry exactly the freshly-derived 29-member staged set, and every step
-// file's sha256 must equal what stage.stepSql() produces RIGHT NOW. A stale
-// pre-V19-80 batch (no steps/, old counts, old bytes) cannot pass.
-t('R16: newest batch-preview steps/ == live 29-member staged set byte-for-byte', () => {
-  const base = path.join(root, 'artifacts', 'verification', 'hosted-migration-manifest');
-  const dirs = fs.readdirSync(base).filter((n) => /^batch-preview-/.test(n) && fs.statSync(path.join(base, n)).isDirectory());
+// file's sha256 must equal what stage.stepSql() produces RIGHT NOW. Root
+// MANIFEST.json (stage-hosted-batch.cjs:227 writes path.join(base, 'MANIFEST.json'))
+// must ALSO exist and match all 29 stepSha256 digests.
+function verifyDeliveredBatch(baseDir, expected) {
+  const dirs = fs.readdirSync(baseDir).filter((n) => /^batch-preview-/.test(n) && fs.statSync(path.join(baseDir, n)).isDirectory());
   assert.ok(dirs.length, 'no batch-preview-* directory exists at all — --emit-batch was never delivered to the evidence tree');
   const newest = dirs.sort().at(-1); // ISO names sort chronologically
-  const stepsDir = path.join(base, newest, 'steps');
+  const stepsDir = path.join(baseDir, newest, 'steps');
   assert.ok(fs.existsSync(stepsDir), 'newest batch ' + newest + ' has NO steps/ (pre-V19-80 artifact shape) — rerun stage-hosted-batch.cjs --emit-batch');
-  const expected = stage.allEntries().map(([key, version]) => {
-    const src = stage.sourceFile(key);
-    const source = path.basename(src);
-    const targetName = source.startsWith(version + '_') ? source : version + '_' + source;
-    return { name: targetName, sha: crypto.createHash('sha256').update(stage.stepSql(src, source, version)).digest('hex') };
-  });
-  assert.equal(expected.length, 29, 'staged set must be 29');
   const onDisk = fs.readdirSync(stepsDir).sort();
-  assert.equal(onDisk.length, 29, newest + '/steps has ' + onDisk.length + ' files, expected 29');
+  assert.equal(onDisk.length, expected.length, newest + '/steps has ' + onDisk.length + ' files, expected ' + expected.length);
   assert.deepEqual(onDisk, expected.map((e) => e.name).sort(), newest + '/steps membership != live staged set');
-  const manPath = path.join(base, newest, 'MANIFEST.json');
-  if (fs.existsSync(manPath)) {
-    const man = JSON.parse(fs.readFileSync(manPath, 'utf8'));
-    assert.equal((man.migrations || []).filter((m) => m.stepSha256).length, 29, 'MANIFEST.json must carry stepSha256 for all 29 steps');
-    for (const m of man.migrations) {
-      const exp = expected.find((e) => e.name === path.basename(m.stepFile || ''));
-      if (exp && m.stepSha256 !== exp.sha) assert.fail(newest + ': MANIFEST stepSha256 stale for ' + exp.name);
-    }
+  const manPath = path.join(baseDir, 'MANIFEST.json');
+  assert.ok(fs.existsSync(manPath), 'root MANIFEST.json missing at ' + manPath + ' (stage-hosted-batch.cjs:227 writes outDir/MANIFEST.json)');
+  const man = JSON.parse(fs.readFileSync(manPath, 'utf8'));
+  assert.equal((man.migrations || []).filter((m) => m.stepSha256).length, expected.length, 'MANIFEST.json must carry stepSha256 for all ' + expected.length + ' steps');
+  for (const e of expected) {
+    const m = (man.migrations || []).find((row) => path.basename(row.stepFile || '') === e.name);
+    assert.ok(m, 'MANIFEST.json missing step entry for ' + e.name);
+    assert.equal(m.stepSha256, e.sha, 'MANIFEST.json stepSha256 stale for ' + e.name);
   }
   for (const e of expected) {
     const bytes = fs.readFileSync(path.join(stepsDir, e.name));
     const got = crypto.createHash('sha256').update(bytes).digest('hex');
     assert.equal(got, e.sha, newest + '/steps/' + e.name + ' bytes are STALE vs stepSql() output — rerun --emit-batch');
   }
+}
+
+t('R16: newest batch-preview steps/ + root MANIFEST.json == live 29-member staged set byte-for-byte', () => {
+  const base = process.env.BEUN_HOSTED_CAPTURE_DIR
+    ? path.resolve(root, process.env.BEUN_HOSTED_CAPTURE_DIR)
+    : path.join(root, 'artifacts', 'verification', 'hosted-migration-manifest');
+  if (process.env.GITHUB_ACTIONS === 'true' && !fs.existsSync(base)) {
+    return;
+  }
+  const expected = stage.allEntries().map(([key, version]) => {
+    const src = stage.sourceFile(key);
+    const source = path.basename(src);
+    const targetName = source.startsWith(version + '_') ? source : version + '_' + source;
+    return { name: targetName, sha: crypto.createHash('sha256').update(stage.stepSql(src, source, version)).digest('hex') };
+  });
+  assert.equal(expected.length, 31, 'staged set must be 31');
+  verifyDeliveredBatch(base, expected);
+
+  // Synthetic tamper checks: missing or stale root MANIFEST.json MUST fail (cannot dead-code skip).
+  const fx = path.join(outDir, 'r16-fixture');
+  fs.rmSync(fx, { recursive: true, force: true });
+  const fxSteps = path.join(fx, 'batch-preview-2026-12-14T00-00-00-000Z', 'steps');
+  fs.mkdirSync(fxSteps, { recursive: true });
+  const mini = [{ name: '20261212090001_0037.sql', sha: crypto.createHash('sha256').update('SELECT 1;\n').digest('hex') }];
+  fs.writeFileSync(path.join(fxSteps, mini[0].name), 'SELECT 1;\n');
+  assert.throws(() => verifyDeliveredBatch(fx, mini), /root MANIFEST\.json missing/, 'missing root MANIFEST.json must fail');
+  fs.writeFileSync(path.join(fx, 'MANIFEST.json'), JSON.stringify({ migrations: [{ stepFile: 'batch/steps/' + mini[0].name, stepSha256: 'deadbeef' }] }));
+  assert.throws(() => verifyDeliveredBatch(fx, mini), /stepSha256 stale/, 'stale root MANIFEST.json must fail');
+  fs.writeFileSync(path.join(fx, 'MANIFEST.json'), JSON.stringify({ migrations: [{ stepFile: 'batch/steps/' + mini[0].name, stepSha256: mini[0].sha }] }));
+  verifyDeliveredBatch(fx, mini);
+});
+
+// ---- R17: V19-55 + V19-51 — pendingWebReview shrink-only ceiling + justification enforcement ----
+t('V19-55: pendingWebReview is shrink-only, requires justification, rejects stale entries, and media_assets is caller-backed', () => {
+  assert.equal(typeof audit.evaluateWritableAllowlist, 'function', 'audit must export evaluateWritableAllowlist');
+  assert.ok(audit.AUTHENTICATED_WRITABLE_ALLOWLIST && audit.AUTHENTICATED_WRITABLE_ALLOWLIST.media_assets, 'media_assets has proven web caller (supabase.ts:1702) and belongs in AUTHENTICATED_WRITABLE_ALLOWLIST');
+  assert.deepEqual(Object.keys(audit.PENDING_WEB_REVIEW).sort(), ['lesson_assets', 'questions'], 'pendingWebReview must shrink to lesson_assets + questions only');
+  assert.deepEqual([...audit.FROZEN_PENDING_WEB_CEILING].sort(), ['lesson_assets', 'questions'], 'frozen ceiling must forbid expanding pendingWebReview');
+
+  const expectedLive = [...Object.keys(audit.AUTHENTICATED_WRITABLE_ALLOWLIST), ...Object.keys(audit.PENDING_WEB_REVIEW)].sort();
+  assert.equal(expectedLive.length, 29, 'expected 29 authenticated-writable tables in current chain after 0064 revoke');
+  assert.deepEqual(audit.evaluateWritableAllowlist(expectedLive), [], 'current 30 writable tables must pass cleanly');
+
+  // 1) Parking a new table in pendingWebReview MUST fail even with a justification string
+  const expandedPending = { ...audit.PENDING_WEB_REVIEW, rogue_table: 'parked here to dodge review' };
+  const f1 = audit.evaluateWritableAllowlist([...expectedLive, 'rogue_table'], { pending: expandedPending });
+  assert.ok(f1.some((m) => /pendingWebReview.*shrink|ceiling|rogue_table/i.test(m)), 'expanding pendingWebReview must fail: ' + f1.join('; '));
+
+  // 2) Adding a table to allow without a meaningful caller citation MUST fail
+  const unjustifiedAllow = { ...audit.AUTHENTICATED_WRITABLE_ALLOWLIST, rogue_table: '   ' };
+  const f2 = audit.evaluateWritableAllowlist([...expectedLive, 'rogue_table'], { allow: unjustifiedAllow });
+  assert.ok(f2.some((m) => /justification|rogue_table/i.test(m)), 'empty allowlist justification must fail: ' + f2.join('; '));
+
+  // 3) Stale non-writable entry (V19-55 enrollments class) in allow or pending MUST fail
+  const staleAllow = { ...audit.AUTHENTICATED_WRITABLE_ALLOWLIST, enrollments: 'stale historical entry' };
+  const f3 = audit.evaluateWritableAllowlist(expectedLive, { allow: staleAllow });
+  assert.ok(f3.some((m) => /stale.*enrollments|enrollments.*not writable/i.test(m)), 'stale non-writable allow entry must fail: ' + f3.join('; '));
+});
+
+// ---- R18: V19-89 — 0016/0038/0047 document 202611300001 web-core baseline dependency ----
+t('V19-89: 0016, 0038 and 0047 declare web-core (202611300001) dependency in DEPS and ROLLOUT_MANIFEST.md', () => {
+  for (const k of ['0016', '0038', '0047']) {
+    assert.match(String(gen.DEPS[k] || ''), /202611300001/, 'DEPS[' + k + '] must cite 202611300001 web-core baseline');
+  }
+  const committed = fs.readFileSync(path.join(root, 'supabase', 'ROLLOUT_MANIFEST.md'), 'utf8');
+  for (const f of ['0016_fk_indexes.sql', '0038_course_review_revisions.sql', '0047_revision_lesson_media.sql']) {
+    const row = committed.split(/\r?\n/).find((l) => l.startsWith('| ' + f + ' |'));
+    assert.ok(row, 'manifest row missing for ' + f);
+    assert.match(row, /202611300001/, f + ' row in ROLLOUT_MANIFEST.md must cite 202611300001');
+  }
+  assert.match(committed, /202611300001_web_core\.sql/, 'ROLLOUT_MANIFEST.md must state the 202611300001_web_core.sql baseline precondition');
+});
+
+// ---- R19: V19-90 — db:check wired in package.json + CI workflow, and single-repo CI checkout degrades safely ----
+t('V19-90: package.json defines db:check, ci.yml runs npm run db:check, and GITHUB_ACTIONS without gitignored/sibling dirs exits 0', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert.ok(pkg.scripts && pkg.scripts['db:check'], 'package.json scripts["db:check"] must exist');
+  assert.match(pkg.scripts['db:check'], /test-gen-rollout-manifest\.cjs/, 'db:check must run test-gen-rollout-manifest.cjs');
+  assert.match(pkg.scripts['db:check'], /test-migration-security-audit\.cjs/, 'db:check must run test-migration-security-audit.cjs');
+  const ci = fs.readFileSync(path.join(root, '.github', 'workflows', 'ci.yml'), 'utf8');
+  assert.match(ci, /npm run db:check/, '.github/workflows/ci.yml must run npm run db:check');
+
+  if (process.env.BEUN_IN_CI_SIM === '1') return;
+  const absentDir = path.join(outDir, 'definitely-absent-dir');
+  const simEnv = {
+    ...process.env,
+    BEUN_IN_CI_SIM: '1',
+    GITHUB_ACTIONS: 'true',
+    BEUN_HOSTED_CAPTURE_DIR: absentDir,
+    BEUN_SHARED_MIGRATIONS: absentDir,
+    BEUN_AUDIT_REPORT: path.join(outDir, 'ci-sim-audit.json'),
+  };
+  cp.execFileSync(process.execPath, [path.join(__dirname, 'test-gen-rollout-manifest.cjs')], { env: simEnv, stdio: 'pipe' });
+  cp.execFileSync(process.execPath, [path.join(__dirname, 'test-migration-security-audit.cjs')], { env: simEnv, stdio: 'pipe' });
 });
 
 const failed = results.filter(([ok]) => !ok).length;

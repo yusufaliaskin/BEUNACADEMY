@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseClient } from '@/services/supabase/client';
+import { AppError } from '@/contracts/errors';
 
 export interface PrivacyPreferences {
   readonly analyticsOptIn: boolean;
@@ -62,12 +63,20 @@ export async function createPrivacyRequest(
   if (error) throw error;
 }
 
+function exportIncomplete(table: string, causeCode?: string): AppError {
+  return new AppError({
+    code: 'UNKNOWN', messageKey: 'privacy.exportIncomplete',
+    safeMessage: 'Verileriniz eksiksiz okunamadı; dışa aktarma oluşturulmadı. Lütfen tekrar deneyin.',
+    retryable: true, causeCode, details: { table },
+  });
+}
+
 async function readTable(table: string, userId: string, column = 'profile_id'): Promise<unknown[]> {
   const result = getSupabaseClient();
-  if (!result.ok) return [];
+  if (!result.ok) throw exportIncomplete(table, 'SUPABASE_UNAVAILABLE');
   const scoped = result.data as unknown as SupabaseClient;
   const { data, error } = await scoped.from(table).select('*').eq(column, userId);
-  if (error) return [];
+  if (error) throw exportIncomplete(table, typeof error.code === 'string' ? error.code : undefined);
   return (data ?? []) as unknown[];
 }
 

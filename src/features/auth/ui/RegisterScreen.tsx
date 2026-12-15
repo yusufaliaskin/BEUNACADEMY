@@ -368,6 +368,19 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
           />
           {legalDocsQuery.isLoading ? (
             <ActivityIndicator size="small" />
+          ) : legalDocsQuery.isError ? (
+            <View style={styles.legalLinks}>
+              <Text variant="caption" tone="danger" accessibilityRole="alert">
+                Yasal belgeler yüklenemedi.
+              </Text>
+              <Button
+                label="Tekrar Dene"
+                variant="secondary"
+                size="sm"
+                onPress={() => void legalDocsQuery.refetch()}
+                testID="register-legal-retry"
+              />
+            </View>
           ) : legalDocsQuery.data && legalDocsQuery.data.length > 0 ? (
             <View style={styles.legalLinks}>
               {legalDocsQuery.data.map((doc) => (

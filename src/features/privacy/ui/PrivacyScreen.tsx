@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { getLanguage, translateText } from '@/localization/languageStore';
 import { useRouter } from 'expo-router';
+import { isAppError } from '@/contracts/errors';
 import { safeBack } from '@/design-system/navigation/safeBack';
 import { SPACING } from '@/design-system/tokens';
 import { Badge, Button, Card, Divider, ErrorState, Header, Screen, Skeleton, Switch, Text } from '@/design-system/primitives';
@@ -75,8 +76,8 @@ export function PrivacyScreen() {
       await createPrivacyRequest(userId, type);
       setRequests(await listPrivacyRequests(userId));
       if (type !== 'export') setMessage('Talebiniz alındı.');
-    } catch {
-      setError('Talep oluşturulamadı.');
+    } catch (cause) {
+      setError(isAppError(cause) ? cause.safeMessage : 'Talep oluşturulamadı.');
     } finally {
       setBusy(false);
     }
@@ -130,7 +131,7 @@ export function PrivacyScreen() {
             <Button label="Kişisel Veri Erişim Talebi" variant="secondary" size="lg" fullWidth loading={busy} onPress={() => void runRequest('access')} />
             <Button label="Hesap Silme Talebi" variant="danger" size="lg" fullWidth loading={busy} onPress={() => { setDeleteError(null); setDeleteOpen(true); }} />
             {Platform.OS === 'web' ? <Text variant="caption" tone="muted">Dışa aktarma tarayıcıda indirilir.</Text> : null}
-            {error ? <Text variant="caption" tone="danger">{error}</Text> : null}
+            {error ? <Text variant="caption" tone="danger" accessibilityRole="alert">{error}</Text> : null}
             {message ? <Text variant="caption" tone="success">{message}</Text> : null}
           </Card>
           <Card style={styles.card}>

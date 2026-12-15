@@ -950,12 +950,13 @@ export class SupabaseAuthRepository implements AuthRepository {
   }
 
   async deleteAccount(input: DeleteAccountInput): Promise<Result<void>> {
-    if (!input.confirmationPhrase.trim()) {
+    const normalizedPhrase = input.confirmationPhrase.trim().replace(/[İı]/g, 'I').toUpperCase();
+    if (normalizedPhrase !== 'HESABIMI SIL') {
       return err(
         new AppError({
           code: 'VALIDATION',
           messageKey: 'auth.deleteConfirmationRequired',
-          safeMessage: 'Hesap silme işlemi için onay ifadesi gereklidir.',
+          safeMessage: 'Hesap silme işlemi için onay ifadesi olarak HESABIMI SIL yazın.',
           causeCode: 'DELETE_ACCOUNT_VALIDATION',
         }),
       );
@@ -1006,6 +1007,30 @@ export class SupabaseAuthRepository implements AuthRepository {
           }),
         );
       }
+    }
+
+    const { data: existingPending, error: pendingLookupError } = await clientRes.data
+      .from('privacy_requests')
+      .select('id, status')
+      .eq('user_id', sessionData.session.user.id)
+      .eq('request_type', 'deletion')
+      .in('status', ['pending', 'in_review'])
+      .limit(1);
+    if (pendingLookupError) {
+      const mapped = mapSupabaseError(pendingLookupError);
+      logSafeError(mapped);
+      return err(mapped);
+    }
+    if (Array.isArray(existingPending) && existingPending.length > 0) {
+      return err(
+        new AppError({
+          code: 'CONFLICT',
+          messageKey: 'auth.deleteRequestAlreadyPending',
+          safeMessage: 'Zaten bekleyen bir hesap silme talebiniz bulunuyor.',
+          retryable: false,
+          causeCode: 'DELETE_ACCOUNT_PENDING_EXISTS',
+        }),
+      );
     }
 
     const { error: requestError } = await clientRes.data

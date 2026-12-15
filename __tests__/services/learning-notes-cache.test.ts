@@ -9,15 +9,22 @@ import { getSupabaseClient } from '@/services/supabase/client';
 jest.mock('@/services/supabase/client', () => ({ getSupabaseClient: jest.fn() }));
 
 const row = { id: 'note-1', body: 'Original', revision: 1, updated_at: '2026-12-07' };
-const read = jest.fn<Promise<{ data: (typeof row)[]; error: null }>, []>();
+const read = jest.fn<Promise<{ data: (typeof row & { lesson_id?: string })[]; error: null }>, []>();
 const write = jest.fn();
+const rpc = jest.fn();
 const from = jest.fn();
 
 beforeEach(() => {
   jest.resetAllMocks();
   scope.transitionAccount('user-a');
-  read.mockResolvedValue({ data: [row], error: null });
+  read.mockResolvedValue({ data: [{ ...row, lesson_id: 'lesson-1' }], error: null });
   write.mockResolvedValue({ data: row, error: null });
+  rpc.mockImplementation(async (fn: string, args: Record<string, unknown>) => {
+    if (fn === 'api_save_learning_note_v2') {
+      return { data: { ...row, body: args.p_body, revision: args.p_expected_revision ? Number(args.p_expected_revision) + 1 : 1 }, error: null };
+    }
+    return { data: { deleted: true, revision: 3 }, error: null };
+  });
   from.mockImplementation(() => {
     const query = {
       select: () => query,
@@ -33,7 +40,7 @@ beforeEach(() => {
     };
     return query;
   });
-  (getSupabaseClient as jest.Mock).mockReturnValue({ ok: true, data: { from } });
+  (getSupabaseClient as jest.Mock).mockReturnValue({ ok: true, data: { from, rpc } });
 });
 
 afterEach(() => {
@@ -91,8 +98,9 @@ it('invalidates the cached lookup after create, update and delete', async () => 
   await saveLessonNote({ ...input, body: 'Updated', existing: created });
   await expect(getLessonNote(input.userId, input.lessonId)).resolves.toMatchObject({ body: 'Updated', revision: 2 });
 
+  read.mockResolvedValueOnce({ data: [{ ...row, lesson_id: 'lesson-1', revision: 2 }], error: null });
   read.mockResolvedValueOnce({ data: [], error: null });
   await deleteLessonNote(input.userId, created.id);
   await expect(getLessonNote(input.userId, input.lessonId)).resolves.toBeNull();
-  expect(read).toHaveBeenCalledTimes(4);
+  expect(read).toHaveBeenCalledTimes(5);
 });

@@ -22,6 +22,9 @@ export interface DialogProps {
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
+  confirmLoading?: boolean;
+  confirmDisabled?: boolean;
+  errorMessage?: string | null;
   onConfirm: () => void;
   onCancel: () => void;
   testID?: string;
@@ -34,6 +37,9 @@ export function Dialog({
   confirmLabel = TR_STRINGS.common.confirm,
   cancelLabel = TR_STRINGS.common.cancel,
   destructive = false,
+  confirmLoading = false,
+  confirmDisabled = false,
+  errorMessage = null,
   onConfirm,
   onCancel,
   testID,
@@ -98,13 +104,34 @@ export function Dialog({
             <Text variant="body" tone="secondary">
               {message}
             </Text>
+            {errorMessage ? (
+              <Text
+                variant="caption"
+                tone="danger"
+                accessibilityRole="alert"
+                testID={testID ? `${testID}-error` : undefined}
+              >
+                {errorMessage}
+              </Text>
+            ) : null}
             <View style={styles.actions}>
-              <Button label={cancelLabel} variant="secondary" size="md" onPress={onCancel} />
+              <Button
+                label={cancelLabel}
+                variant="secondary"
+                size="md"
+                onPress={onCancel}
+                testID={testID ? `${testID}-cancel` : undefined}
+              />
               <Button
                 label={confirmLabel}
                 variant={destructive ? 'danger' : 'primary'}
                 size="md"
-                onPress={onConfirm}
+                loading={confirmLoading}
+                disabled={confirmDisabled || confirmLoading}
+                onPress={() => {
+                  if (!confirmDisabled && !confirmLoading) onConfirm();
+                }}
+                testID={testID ? `${testID}-confirm` : undefined}
               />
             </View>
           </ScrollView>

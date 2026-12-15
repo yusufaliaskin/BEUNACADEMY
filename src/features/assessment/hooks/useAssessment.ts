@@ -79,12 +79,25 @@ export function useQuizAttempt(
 
   const [snapshot, setSnapshot] = useState<AttemptSnapshot | null>(null);
   const [restoredKey, setRestoredKey] = useState<string | null>(null);
+  const [draftBannerState, setDraftBannerState] = useState<'write_failed' | 'quarantined' | null>(null);
   const snapshotRef = useRef<AttemptSnapshot | null>(null);
   const submittingGuardRef = useRef<boolean>(false);
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const schedulePollRef = useRef<(attemptNumber: number) => void>(() => {});
 
   const currentKey = accountId && quiz ? `${accountId}::${quiz.quiz.id}::${quiz.quiz.version}` : null;
+
+  const persistDraft = useCallback(async (snap: AttemptSnapshot): Promise<Result<unknown>> => {
+    const draftRes = await repo.saveDraft(snapshotToDraft(snap));
+    setDraftBannerState(draftRes.ok ? null : 'write_failed');
+    return draftRes;
+  }, [repo]);
+
+  const retryDraftSave = useCallback(async () => {
+    const current = snapshotRef.current;
+    if (!current) return;
+    await persistDraft(current);
+  }, [persistDraft]);
 
   const updateSnapshot = useCallback((next: AttemptSnapshot | null) => {
     snapshotRef.current = next;
@@ -112,6 +125,13 @@ export function useQuizAttempt(
 
     void repo.loadDraft(quiz.quiz.id, quiz.quiz.version).then((res) => {
       if (!active) return;
+      setDraftBannerState(
+        res.ok
+          ? null
+          : res.error.causeCode === 'DRAFT_QUARANTINED'
+            ? 'quarantined'
+            : 'write_failed',
+      );
       const restored = createAttemptSnapshot({
         accountId,
         quiz,
@@ -134,10 +154,10 @@ export function useQuizAttempt(
       const res = setAttemptAnswer(current, quiz, questionId, answer);
       if (!res.ok) return res;
       updateSnapshot(res.data);
-      await repo.saveDraft(snapshotToDraft(res.data));
+      await persistDraft(res.data);
       return res;
     },
-    [quiz, repo, updateSnapshot],
+    [persistDraft, quiz, updateSnapshot],
   );
 
   const clearAnswer = useCallback(
@@ -147,10 +167,10 @@ export function useQuizAttempt(
       const res = clearAttemptAnswer(current, quiz, questionId);
       if (!res.ok) return res;
       updateSnapshot(res.data);
-      await repo.saveDraft(snapshotToDraft(res.data));
+      await persistDraft(res.data);
       return res;
     },
-    [quiz, repo, updateSnapshot],
+    [persistDraft, quiz, updateSnapshot],
   );
 
   const checkReceiptOnce = useCallback(async (): Promise<AttemptSnapshot | null> => {
@@ -168,11 +188,11 @@ export function useQuizAttempt(
       }
       const rejected = applySubmitFailure(current, verifiedRes.error);
       updateSnapshot(rejected);
-      await repo.saveDraft(snapshotToDraft(rejected));
+      await persistDraft(rejected);
       return rejected;
     }
     return null;
-  }, [options, repo, updateSnapshot]);
+  }, [options, persistDraft, repo, updateSnapshot]);
 
   const schedulePoll = useCallback(
     (attemptNumber: number) => {
@@ -202,7 +222,7 @@ export function useQuizAttempt(
           } else {
             const nextSnap = applySubmitFailure(latest, replayRes.error);
             updateSnapshot(nextSnap);
-            await repo.saveDraft(snapshotToDraft(nextSnap));
+            await persistDraft(nextSnap);
           }
         })();
       }, pollIntervalMs);
@@ -211,6 +231,7 @@ export function useQuizAttempt(
       checkReceiptOnce,
       maxPollAttempts,
       options,
+      persistDraft,
       pollIntervalMs,
       repo,
       stopPolling,
@@ -243,7 +264,7 @@ export function useQuizAttempt(
       }
 
       updateSnapshot(lockRes.data.snapshot);
-      await repo.saveDraft(snapshotToDraft(lockRes.data.snapshot));
+      await persistDraft(lockRes.data.snapshot);
 
       const submitRes = await repo.submitQuiz(lockRes.data.submission);
       if (submitRes.ok) {
@@ -257,20 +278,20 @@ export function useQuizAttempt(
           }
           const rej = applySubmitFailure(lockRes.data.snapshot, verifiedRes.error);
           updateSnapshot(rej);
-          await repo.saveDraft(snapshotToDraft(rej));
+          await persistDraft(rej);
           return { ok: true, data: rej };
         }
 
         const pendingSnap = applyPendingRemote(lockRes.data.snapshot);
         updateSnapshot(pendingSnap);
-        await repo.saveDraft(snapshotToDraft(pendingSnap));
+        await persistDraft(pendingSnap);
         schedulePoll(1);
         return { ok: true, data: pendingSnap };
       }
 
       const failedSnap = applySubmitFailure(lockRes.data.snapshot, submitRes.error);
       updateSnapshot(failedSnap);
-      await repo.saveDraft(snapshotToDraft(failedSnap));
+      await persistDraft(failedSnap);
       if (failedSnap.state === 'PENDING_REMOTE') {
         schedulePoll(1);
       }
@@ -278,7 +299,7 @@ export function useQuizAttempt(
     } finally {
       submittingGuardRef.current = false;
     }
-  }, [options, quiz, repo, schedulePoll, updateSnapshot]);
+  }, [options, persistDraft, quiz, repo, schedulePoll, updateSnapshot]);
 
   const resetForNewAttempt = useCallback(
     async (newClientAttemptId?: ClientAttemptId): Promise<Result<AttemptSnapshot> | null> => {
@@ -288,10 +309,10 @@ export function useQuizAttempt(
       const nextRes = startNewAttempt(current, quiz, newClientAttemptId);
       if (!nextRes.ok) return nextRes;
       updateSnapshot(nextRes.data);
-      await repo.saveDraft(snapshotToDraft(nextRes.data));
+      await persistDraft(nextRes.data);
       return nextRes;
     },
-    [quiz, repo, stopPolling, updateSnapshot],
+    [persistDraft, quiz, stopPolling, updateSnapshot],
   );
 
   const activeSnapshot =
@@ -308,6 +329,9 @@ export function useQuizAttempt(
   return {
     snapshot: activeSnapshot,
     isRestoring,
+    draftWriteFailed: draftBannerState === 'write_failed',
+    draftBannerState,
+    retryDraftSave,
     setAnswer,
     clearAnswer,
     submit,

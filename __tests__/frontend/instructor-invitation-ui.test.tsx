@@ -676,3 +676,88 @@ test('blocks a second press on the row being toggled without freezing its neighb
   gate.release(gate.value);
   await waitFor(() => expect(buttonByLabel(suspendLabel('Fatma Aksoy')).props.accessibilityState).toEqual({ disabled: false, busy: false }));
 });
+
+/* ── V19-05 + A01-NEW-01: revoke & toggleStatus error feedback + Dialog guard ─ */
+
+test('shows actionable error feedback when toggleStatus fails', async () => {
+  const fake = buildRepo({
+    rpc: async (fn) => {
+      if (fn === 'admin_list_instructors') {
+        return {
+          data: [
+            { id: 'p-1', email: 'mehmet@beun.edu.tr', first_name: 'Mehmet', last_name: 'Kaya', role: 'instructor', account_status: 'active', course_count: 1 },
+          ],
+          error: null,
+        };
+      }
+      if (fn === 'admin_set_account_status') {
+        return { data: null, error: { code: '42501', message: 'permission denied' } };
+      }
+      return { data: [], error: null };
+    },
+  });
+  await renderScreen(fake.repo);
+
+  await fireEvent.press(await waitFor(() => buttonByLabel(suspendLabel('Mehmet Kaya'))));
+  const errorBanner = await waitFor(() => screen.getByTestId('instructor-action-error'));
+  expect(errorBanner.props.accessibilityRole).toBe('alert');
+});
+
+test('keeps revoke dialog open with error feedback on failure and guards duplicate confirm presses while pending', async () => {
+  const gate = deferred({ data: null, error: { code: '42501', message: 'permission denied' } });
+  const fake = buildRepo({
+    rpc: async (fn) => {
+      if (fn === 'admin_list_instructors') {
+        return {
+          data: [
+            { id: 'p-1', email: 'mehmet@beun.edu.tr', first_name: 'Mehmet', last_name: 'Kaya', role: 'instructor', account_status: 'active', course_count: 1 },
+          ],
+          error: null,
+        };
+      }
+      if (fn === 'admin_revoke_instructor') {
+        return gate.promise;
+      }
+      return { data: [], error: null };
+    },
+  });
+  await renderScreen(fake.repo);
+
+  await fireEvent.press(await waitFor(() => buttonByLabel('Mehmet Kaya eğitmen yetkisini kaldır')));
+  const confirmBtn = await waitFor(() => screen.getByTestId('instructor-revoke-dialog-confirm'));
+
+  await fireEvent.press(confirmBtn);
+  await fireEvent.press(confirmBtn);
+  expect(fake.rpc.mock.calls.filter((call) => call[0] === 'admin_revoke_instructor')).toHaveLength(1);
+
+  gate.release(gate.value);
+  await waitFor(() => expect(screen.getByTestId('instructor-revoke-dialog-error')).toBeTruthy());
+  expect(screen.getByTestId('instructor-revoke-dialog')).toBeTruthy();
+});
+
+test('V19-04/05 distinguishes pending-reconciliation delivery fields and exposes reconcile action', async () => {
+  const fake = buildRepo({
+    invitations: async () => ({
+      data: [
+        {
+          id: 'inv-del-1',
+          email: 'zeynep@beun.edu.tr',
+          first_name: 'Zeynep',
+          last_name: 'Kaya',
+          title: null,
+          status: 'pending',
+          expires_at: '2099-01-01T00:00:00.000Z',
+          created_at: '2026-12-10T10:00:00Z',
+          delivery_id: 'del-1',
+          delivery_requested_at: '2026-12-10T10:01:00Z',
+          auth_user_id: null,
+        },
+      ],
+      error: null,
+    }),
+  });
+  await renderScreen(fake.repo);
+
+  await waitFor(() => expect(screen.getByText(/Teslimat doğrulama bekliyor/)).toBeTruthy());
+  expect(screen.getByTestId('instructor-reconcile-inv-del-1')).toBeTruthy();
+});

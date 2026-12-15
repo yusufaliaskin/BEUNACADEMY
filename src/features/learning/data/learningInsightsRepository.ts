@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseClient } from '@/services/supabase/client';
+import { AppError } from '@/contracts/errors';
 
 export interface HistoryItem {
   readonly lessonId: string;
@@ -66,11 +67,17 @@ export async function getLearningHistory(userId: string): Promise<HistoryItem[]>
   });
 }
 
+function statsUnavailable(table: string, causeCode?: string): AppError {
+  return new AppError({
+    code: 'UNKNOWN', messageKey: 'learning.statsUnavailable',
+    safeMessage: 'İstatistikler şu anda yüklenemedi. Lütfen tekrar deneyin.',
+    retryable: true, causeCode, details: { table },
+  });
+}
+
 export async function getLearningStats(userId: string): Promise<LearningStats> {
   const c = client();
-  if (!c) {
-    return { enrolledCourses: 0, activeCourses: 0, completedCourses: 0, averagePercent: 0, completedLessons: 0, inProgressLessons: 0, quizAttempts: 0, finalAttempts: 0 };
-  }
+  if (!c) throw statsUnavailable('client', 'SUPABASE_UNAVAILABLE');
   const [enrollments, courseProgress, lessonProgress, quizAttempts, finalAttempts] = await Promise.all([
     c.from('enrollments').select('id', { count: 'exact', head: true }).eq('profile_id', userId),
     c.from('course_progress').select('percent,completed_at').eq('profile_id', userId),
@@ -78,8 +85,13 @@ export async function getLearningStats(userId: string): Promise<LearningStats> {
     c.from('quiz_attempts').select('id', { count: 'exact', head: true }).eq('profile_id', userId),
     c.from('final_attempts').select('id', { count: 'exact', head: true }).eq('profile_id', userId),
   ]);
-  if (courseProgress.error) throw courseProgress.error;
-  if (lessonProgress.error) throw lessonProgress.error;
+  const checks: readonly (readonly [string, { error: { code?: string } | null }])[] = [
+    ['enrollments', enrollments], ['course_progress', courseProgress], ['lesson_progress', lessonProgress],
+    ['quiz_attempts', quizAttempts], ['final_attempts', finalAttempts],
+  ];
+  for (const [table, result] of checks) {
+    if (result.error) throw statsUnavailable(table, typeof result.error.code === 'string' ? result.error.code : undefined);
+  }
   const progressRows = (courseProgress.data ?? []) as { percent: number; completed_at: string | null }[];
   const lessonRows = (lessonProgress.data ?? []) as { status: string }[];
   const completedCourses = progressRows.filter((row) => Boolean(row.completed_at)).length;

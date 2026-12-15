@@ -43,15 +43,67 @@ type StudioRpcDatabase = { public: {
   Views: Record<never, never>;
   Functions: {
     api_publish_course: { Args: { p_course: string }; Returns: { revision: number; publishedAt: string } };
-    api_restore_course: { Args: { p_course: string; p_revision: number }; Returns: unknown };
+    api_restore_course_v2: { Args: { p_course_id: string; p_source_revision: number; p_expected_course_version: number; p_operation_id: string }; Returns: unknown };
+    api_create_announcement_v2: { Args: { p_title: string; p_body: string; p_audience: string; p_published: boolean; p_operation_id: string }; Returns: unknown };
+    api_save_learning_path_v2: {
+      Args: {
+        p_path_id: string | null; p_slug: string; p_title: string; p_subtitle: string; p_description: string;
+        p_level: string; p_published: boolean; p_purpose: string | null; p_audience: string | null;
+        p_prerequisites: unknown; p_skills: unknown; p_next_steps: string | null; p_course_ids: readonly string[];
+        p_expected_updated_at: string | null; p_operation_id: string;
+      };
+      Returns: unknown;
+    };
+    api_save_course_final_v2: {
+      Args: {
+        p_course_id: string; p_title: string; p_description: string | null; p_pass_percent: number;
+        p_time_limit_seconds: number | null; p_questions: unknown; p_expected_course_version: number; p_operation_id: string;
+      };
+      Returns: unknown;
+    };
+    api_set_course_final_published_v2: {
+      Args: { p_course_id: string; p_published: boolean; p_expected_course_version: number; p_operation_id: string };
+      Returns: unknown;
+    };
     api_studio_students: { Args: Record<never, never>; Returns: unknown };
     api_studio_quiz_detail: { Args: { p_quiz_id: string }; Returns: unknown };
     api_save_quiz_questions: { Args: { p_quiz: string; p_questions: unknown }; Returns: unknown };
-    api_save_lesson_blocks: { Args: { p_lesson_id: string; p_blocks: unknown; p_expected_version?: number; p_title?: string }; Returns: number };
+    api_save_lesson_blocks_v2: {
+      Args: { p_lesson_id: string; p_blocks: unknown; p_expected_version: number; p_operation_id: string; p_title?: string };
+      Returns: { count?: number; blocks_version?: number };
+    };
     api_reorder_course_modules: { Args: { p_course_id: string; p_module_ids: unknown }; Returns: undefined };
     api_reorder_module_lessons: { Args: { p_module_id: string; p_lesson_ids: unknown }; Returns: undefined };
   };
 } };
+
+function throwStudioRpcError(error: unknown, pendingKey: string, pendingMessage: string): never {
+  const candidate = error && typeof error === 'object' ? (error as { code?: unknown; message?: unknown }) : {};
+  const code = typeof candidate.code === 'string' ? candidate.code : '';
+  const message = typeof candidate.message === 'string' ? candidate.message : '';
+  if (code === 'PGRST202' || code === '42883' || (/does not exist|could not find/i.test(message) && /api_/i.test(message))) {
+    throw new AppError({ code: 'PENDING', messageKey: pendingKey, safeMessage: pendingMessage, retryable: true });
+  }
+  if (code === '40001') {
+    throw new AppError({
+      code: 'CONFLICT',
+      messageKey: 'studio.staleVersionConflict',
+      safeMessage: 'İçerik başka bir oturumda güncellendi. Lütfen yenileyip tekrar deneyin.',
+      retryable: false,
+      causeCode: '40001',
+    });
+  }
+  if (code === '55P03') {
+    throw new AppError({
+      code: 'CONFLICT',
+      messageKey: 'studio.lockBusy',
+      safeMessage: 'İçerik şu anda başka bir işlem tarafından güncelleniyor. Lütfen tekrar deneyin.',
+      retryable: true,
+      causeCode: '55P03',
+    });
+  }
+  throw error;
+}
 
 interface LooseCountQuery extends PromiseLike<{ count: number | null; error: unknown }> {
   eq(column: string, value: unknown): LooseCountQuery;
@@ -278,28 +330,39 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     readonly prerequisites?: readonly string[];
     readonly skills?: readonly string[];
     readonly nextSteps?: string;
+    readonly expectedUpdatedAt?: string | null;
+    readonly operationId?: string;
   }): Promise<Result<{ readonly id: string }>> {
     return this.withAdmin(async (client, signal) => {
-      const id = input.pathId ?? `path-${randomUUID()}`;
-      const { error } = await looseRows(client, 'learning_paths').upsert({
-        id, slug: input.slug, title: input.title, subtitle: input.subtitle ?? '',
-        description: input.description ?? '', level: input.level, published: input.published,
-        purpose: input.purpose ?? null, audience: input.audience ?? null,
-        prerequisites_json: input.prerequisites ?? [], skills_json: input.skills ?? [],
-        next_steps: input.nextSteps ?? null,
-      }).abortSignal(signal);
-      if (error) throw error;
-
-      const { error: deleteError } = await looseRows(client, 'learning_path_courses')
-        .delete().eq('path_id', id).abortSignal(signal);
-      if (deleteError) throw deleteError;
-      for (let index = 0; index < input.courseIds.length; index += 1) {
-        const { error: linkError } = await looseRows(client, 'learning_path_courses').insert({
-          path_id: id, course_id: input.courseIds[index]!, position: index + 1,
-        }).abortSignal(signal);
-        if (linkError) throw linkError;
+      let expectedUpdatedAt = input.expectedUpdatedAt;
+      if (input.pathId && expectedUpdatedAt === undefined) {
+        const { data: existingPath, error: pathReadError } = await looseRows(client, 'learning_paths')
+          .select('updated_at').eq('id', input.pathId).abortSignal(signal).maybeSingle();
+        if (pathReadError) throw pathReadError;
+        expectedUpdatedAt = typeof existingPath?.updated_at === 'string' ? existingPath.updated_at : null;
       }
-      return ok({ id });
+      const studio = client as unknown as SupabaseClient<StudioRpcDatabase>;
+      const { data, error } = await studio.rpc('api_save_learning_path_v2', {
+        p_path_id: input.pathId ?? null,
+        p_slug: input.slug,
+        p_title: input.title,
+        p_subtitle: input.subtitle ?? '',
+        p_description: input.description ?? '',
+        p_level: input.level,
+        p_published: input.published,
+        p_purpose: input.purpose ?? null,
+        p_audience: input.audience ?? null,
+        p_prerequisites: input.prerequisites ?? [],
+        p_skills: input.skills ?? [],
+        p_next_steps: input.nextSteps ?? null,
+        p_course_ids: input.courseIds,
+        p_expected_updated_at: expectedUpdatedAt ?? null,
+        p_operation_id: input.operationId?.trim() || randomUUID(),
+      }).abortSignal(signal);
+      if (error) throwStudioRpcError(error, 'studio.pathSavePending', 'Öğrenme yolu kaydetme servisi sunucuda henüz etkin değil.');
+      const saved = (data ?? {}) as { id?: unknown };
+      if (typeof saved.id !== 'string') throw new Error('invalid_learning_path_save_result');
+      return ok({ id: saved.id });
     });
   }
 
@@ -407,6 +470,8 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     readonly passPercent: number;
     readonly timeLimitSeconds: number | null;
     readonly questions: readonly StudioQuizQuestionInput[];
+    readonly expectedCourseVersion?: number;
+    readonly operationId?: string;
   }): Promise<Result<{ readonly finalId: string; readonly questionCount: number }>> {
     if (input.questions.length === 0) {
       return err(new AppError({
@@ -415,49 +480,70 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
       }));
     }
     return this.withAdmin(async (client, signal) => {
-      const { data: existing } = await looseRows(client, 'course_finals').select('id')
-        .eq('course_id', input.courseId).abortSignal(signal).maybeSingle();
-      const finalId = existing?.id ? String(existing.id) : `final-${randomUUID()}`;
-      const { error: upsertError } = await looseRows(client, 'course_finals').upsert({
-        id: finalId, course_id: input.courseId, title: input.title,
-        description: input.description, pass_percent: input.passPercent,
-        time_limit_seconds: input.timeLimitSeconds,
-      }).abortSignal(signal);
-      if (upsertError) throw upsertError;
-
-      const { error: deleteError } = await looseRows(client, 'final_questions')
-        .delete().eq('final_id', finalId).abortSignal(signal);
-      if (deleteError) throw deleteError;
-
-      const mapped = input.questions.map((question, index) => mapQuizQuestion(question, index));
-      for (let index = 0; index < mapped.length; index += 1) {
-        const question = mapped[index]!;
-        const questionId = `fq-${randomUUID()}`;
-        const { error } = await looseRows(client, 'final_questions').insert({
-          id: questionId, final_id: finalId, type: question.type, prompt: question.prompt,
-          payload_json: question.payload as never, explanation: question.explanation,
-          points: question.points, position: index + 1,
-        }).abortSignal(signal);
-        if (error) throw error;
-        if (question.options.length > 0) {
-          const { error: optionError } = await looseRows(client, 'final_answer_options').insert(
-            question.options.map((option) => ({
-              id: `fo-${randomUUID()}`, question_id: questionId, label: option.label,
-              is_correct: option.isCorrect, match_key: option.matchKey, position: option.position,
-            })),
-          ).abortSignal(signal);
-          if (optionError) throw optionError;
-        }
+      let expectedCourseVersion = input.expectedCourseVersion;
+      if (expectedCourseVersion === undefined) {
+        const { data: courseRow, error: courseReadError } = await looseRows(client, 'courses')
+          .select('content_version').eq('id', input.courseId).abortSignal(signal).maybeSingle();
+        if (courseReadError) throw courseReadError;
+        if (!courseRow) return err(notFound('Kurs bulunamadı.'));
+        expectedCourseVersion = Number(courseRow.content_version ?? 1);
       }
-      return ok({ finalId, questionCount: mapped.length });
+      const mapped = input.questions.map((question, index) => mapQuizQuestion(question, index));
+      const studio = client as unknown as SupabaseClient<StudioRpcDatabase>;
+      const { data, error } = await studio.rpc('api_save_course_final_v2', {
+        p_course_id: input.courseId,
+        p_title: input.title,
+        p_description: input.description,
+        p_pass_percent: input.passPercent,
+        p_time_limit_seconds: input.timeLimitSeconds,
+        p_questions: mapped.map((question) => ({
+          type: question.type,
+          prompt: question.prompt,
+          payload: question.payload,
+          explanation: question.explanation,
+          points: question.points,
+          options: question.options,
+        })),
+        p_expected_course_version: expectedCourseVersion,
+        p_operation_id: input.operationId?.trim() || randomUUID(),
+      }).abortSignal(signal);
+      if (error) throwStudioRpcError(error, 'studio.finalSavePending', 'Final kaydetme servisi sunucuda henüz etkin değil.');
+      const res = (data ?? {}) as { final_id?: unknown; question_count?: unknown };
+      if (typeof res.final_id !== 'string') throw new Error('invalid_final_save_result');
+      return ok({ finalId: res.final_id, questionCount: Number(res.question_count ?? mapped.length) });
     });
   }
 
-  async setFinalPublished(finalId: string, published: boolean): Promise<Result<void>> {
+  async setFinalPublished(
+    finalId: string,
+    published: boolean,
+    options?: { readonly courseId?: string; readonly expectedCourseVersion?: number; readonly operationId?: string },
+  ): Promise<Result<void>> {
     return this.withAdmin(async (client, signal) => {
-      const { error } = await looseRows(client, 'course_finals')
-        .upsert({ id: finalId, published }).abortSignal(signal);
-      if (error) throw error;
+      let courseId = options?.courseId;
+      if (!courseId) {
+        const { data: finalRow, error: finalReadError } = await looseRows(client, 'course_finals')
+          .select('course_id').eq('id', finalId).abortSignal(signal).maybeSingle();
+        if (finalReadError) throw finalReadError;
+        if (typeof finalRow?.course_id !== 'string') return err(notFound('Final bulunamadı.'));
+        courseId = finalRow.course_id;
+      }
+      let expectedCourseVersion = options?.expectedCourseVersion;
+      if (expectedCourseVersion === undefined) {
+        const { data: courseRow, error: courseReadError } = await looseRows(client, 'courses')
+          .select('content_version').eq('id', courseId).abortSignal(signal).maybeSingle();
+        if (courseReadError) throw courseReadError;
+        if (!courseRow) return err(notFound('Kurs bulunamadı.'));
+        expectedCourseVersion = Number(courseRow.content_version ?? 1);
+      }
+      const studio = client as unknown as SupabaseClient<StudioRpcDatabase>;
+      const { error } = await studio.rpc('api_set_course_final_published_v2', {
+        p_course_id: courseId,
+        p_published: published,
+        p_expected_course_version: expectedCourseVersion,
+        p_operation_id: options?.operationId?.trim() || randomUUID(),
+      }).abortSignal(signal);
+      if (error) throwStudioRpcError(error, 'studio.finalPublishPending', 'Final yayınlama servisi sunucuda henüz etkin değil.');
       return ok(undefined);
     });
   }
@@ -1112,27 +1198,26 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     readonly body: string;
     readonly audience?: 'all' | 'students' | 'admins';
     readonly published?: boolean;
+    readonly operationId?: string;
   }): Promise<Result<StudioAnnouncement>> {
-    return this.withAdmin(async (client, signal, userId) => {
-      const { data, error } = await looseRows(client, 'announcements')
-        .insert({
-          title: input.title,
-          body: input.body,
-          created_by: userId,
-          audience: input.audience ?? 'all',
-          published: input.published ?? true,
-          publish_at: new Date().toISOString(),
-        })
-        .select('*').abortSignal(signal).maybeSingle();
-      if (error) throw error;
+    return this.withAdmin(async (client, signal) => {
+      const studio = client as unknown as SupabaseClient<StudioRpcDatabase>;
+      const { data, error } = await studio.rpc('api_create_announcement_v2', {
+        p_title: input.title,
+        p_body: input.body,
+        p_audience: input.audience ?? 'all',
+        p_published: input.published ?? true,
+        p_operation_id: input.operationId?.trim() || randomUUID(),
+      }).abortSignal(signal);
+      if (error) throwStudioRpcError(error, 'studio.announcementCreatePending', 'Duyuru oluşturma servisi sunucuda henüz etkin değil.');
       if (!data) return err(notFound('Duyuru oluşturulamadı.'));
       const row = data as {
         id: string; title: string; body: string; audience: StudioAnnouncement['audience'];
-        published: boolean; publish_at: string; created_at: string;
+        published: boolean; publish_at?: string; created_at: string;
       };
       return ok({
         id: row.id, title: row.title, body: row.body, audience: row.audience,
-        published: row.published, publishAt: row.publish_at, createdAt: row.created_at,
+        published: row.published, publishAt: row.publish_at ?? row.created_at, createdAt: row.created_at,
       });
     });
   }
@@ -1223,17 +1308,32 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     });
   }
 
-  async restoreVersion(courseId: string, versionId: string): Promise<Result<CourseSummary>> {
+  async restoreVersion(
+    courseId: string,
+    versionId: string,
+    options?: { readonly expectedCourseVersion?: number; readonly operationId?: string },
+  ): Promise<Result<CourseSummary>> {
     return this.withAdmin(async (client, signal) => {
       const { data: revision, error: readError } = await looseRows(client, 'course_revisions')
         .select('revision').eq('id', versionId).eq('course_id', courseId).abortSignal(signal).maybeSingle();
       if (readError) throw readError;
       if (!revision) return err(notFound('Sürüm bulunamadı.'));
+      let expectedCourseVersion = options?.expectedCourseVersion;
+      if (expectedCourseVersion === undefined) {
+        const { data: courseRow, error: courseReadError } = await looseRows(client, 'courses')
+          .select('content_version').eq('id', courseId).abortSignal(signal).maybeSingle();
+        if (courseReadError) throw courseReadError;
+        if (!courseRow) return err(notFound('Kurs bulunamadı.'));
+        expectedCourseVersion = Number(courseRow.content_version ?? 1);
+      }
       const studio = client as unknown as SupabaseClient<StudioRpcDatabase>;
-      const { error } = await studio.rpc('api_restore_course', {
-        p_course: courseId, p_revision: Number(revision.revision),
+      const { error } = await studio.rpc('api_restore_course_v2', {
+        p_course_id: courseId,
+        p_source_revision: Number(revision.revision),
+        p_expected_course_version: expectedCourseVersion,
+        p_operation_id: options?.operationId?.trim() || randomUUID(),
       }).abortSignal(signal);
-      if (error) throw error;
+      if (error) throwStudioRpcError(error, 'studio.restorePending', 'Sürüm geri yükleme servisi sunucuda henüz etkin değil.');
       const { data, error: courseError } = await client.from('courses')
         .select('*').eq('id', courseId).abortSignal(signal).maybeSingle();
       if (courseError) throw courseError;
@@ -1298,22 +1398,38 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
     });
   }
 
-  async saveLessonBlocks(lessonId: string, blocks: readonly StudioLessonBlock[], expectedVersion?: number, title?: string): Promise<Result<{ readonly blocks: number }>> {
+  async saveLessonBlocks(
+    lessonId: string,
+    blocks: readonly StudioLessonBlock[],
+    expectedVersion?: number,
+    title?: string,
+    operationId?: string,
+  ): Promise<Result<{ readonly blocks: number }>> {
     return this.withAdmin(async (client, signal) => {
+      let resolvedVersion = expectedVersion;
+      if (resolvedVersion === undefined) {
+        const { data: lessonRow, error: lessonReadError } = await looseRows(client, 'lessons')
+          .select('blocks_version').eq('id', lessonId).abortSignal(signal).maybeSingle();
+        if (lessonReadError) throw lessonReadError;
+        if (!lessonRow) return err(notFound('Ders bulunamadı.'));
+        resolvedVersion = Number(lessonRow.blocks_version ?? 1);
+      }
       const studio = client as unknown as SupabaseClient<StudioRpcDatabase>;
-      const { data, error } = await studio.rpc('api_save_lesson_blocks', {
+      const { data, error } = await studio.rpc('api_save_lesson_blocks_v2', {
         p_lesson_id: lessonId,
         p_blocks: blocks.map(({ id, type, payload }) => ({ id: id ?? null, type, payload })),
-        ...(expectedVersion === undefined ? {} : { p_expected_version: expectedVersion }),
+        p_expected_version: resolvedVersion,
+        p_operation_id: operationId?.trim() || randomUUID(),
         ...(title === undefined ? {} : { p_title: title }),
       }).abortSignal(signal);
-      if (error?.code === 'PGRST202') {
-        return err(new AppError({ code: 'PENDING', messageKey: 'studio.lessonSavePending',
-          safeMessage: 'Güvenli ders kaydetme sunucuda henüz etkin değil.' }));
-      }
-      if (error) throw error;
-      if (typeof data !== 'number') throw new Error('invalid_lesson_save_result');
-      return ok({ blocks: data });
+      if (error) throwStudioRpcError(error, 'studio.lessonSavePending', 'Güvenli ders kaydetme sunucuda henüz etkin değil.');
+      const count = typeof data === 'number'
+        ? data
+        : typeof (data as { count?: unknown } | null)?.count === 'number'
+          ? Number((data as { count: number }).count)
+          : null;
+      if (count === null) throw new Error('invalid_lesson_save_result');
+      return ok({ blocks: count });
     });
   }
 

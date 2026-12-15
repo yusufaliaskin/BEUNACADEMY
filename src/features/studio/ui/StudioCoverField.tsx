@@ -1,30 +1,53 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Image, Platform, StyleSheet, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { isAppError } from '@/contracts/errors';
 import { Button, Text } from '@/design-system/primitives';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { useTheme } from '@/providers/ThemeProvider';
-import { uploadCourseCover } from '../data/courseCoverService';
+import { cleanupAbandonedCourseCover, uploadCourseCover } from '../data/courseCoverService';
 
 export interface StudioCoverFieldProps {
   readonly courseId: string;
   readonly coverKey: string | null;
+  readonly savedCoverKey?: string | null;
   readonly disabled?: boolean;
   readonly onUploaded: (coverKey: string, publicUrl: string) => void;
 }
 
 /** Course cover picker shared by Studio course editing surfaces. */
-export function StudioCoverField({ courseId, coverKey, disabled = false, onUploaded }: StudioCoverFieldProps) {
+export function StudioCoverField({ courseId, coverKey, savedCoverKey, disabled = false, onUploaded }: StudioCoverFieldProps) {
   const { colors } = useTheme();
   const [preview, setPreview] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resolvedUrl, setResolvedUrl] = useState<string | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const pendingCoverKeyRef = useRef<string | null>(null);
+  const savedCoverKeyRef = useRef<string | null | undefined>(savedCoverKey);
+
+  useEffect(() => {
+    savedCoverKeyRef.current = savedCoverKey;
+    if (savedCoverKey && pendingCoverKeyRef.current === savedCoverKey) {
+      pendingCoverKeyRef.current = null;
+    }
+  }, [savedCoverKey]);
+
+  useEffect(() => {
+    return () => {
+      const pendingKey = pendingCoverKeyRef.current;
+      if (pendingKey && pendingKey !== savedCoverKeyRef.current) {
+        void cleanupAbandonedCourseCover(pendingKey);
+      }
+    };
+  }, []);
 
   const pickCover = async () => {
     if (pending || disabled) return;
     setError(null);
     setPending(true);
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     try {
       if (Platform.OS !== 'web') {
         const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -43,13 +66,19 @@ export function StudioCoverField({ courseId, coverKey, disabled = false, onUploa
       const asset = selection.assets[0];
       setPreview(asset.uri);
       const uploaded = await uploadCourseCover({
-        courseId, uri: asset.uri, mimeType: asset.mimeType, byteSize: asset.fileSize,
+        courseId, uri: asset.uri, mimeType: asset.mimeType, byteSize: asset.fileSize, signal: controller.signal,
       });
+      const previousPending = pendingCoverKeyRef.current;
+      if (previousPending && previousPending !== uploaded.coverKey) {
+        void cleanupAbandonedCourseCover(previousPending);
+      }
+      pendingCoverKeyRef.current = uploaded.coverKey;
       setResolvedUrl(uploaded.publicUrl);
       onUploaded(uploaded.coverKey, uploaded.publicUrl);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Kapak yüklenemedi.');
+      setError(isAppError(cause) ? cause.safeMessage : cause instanceof Error ? cause.message : 'Kapak yüklenemedi.');
     } finally {
+      abortControllerRef.current = null;
       setPending(false);
       setPreview(null);
     }
@@ -66,6 +95,9 @@ export function StudioCoverField({ courseId, coverKey, disabled = false, onUploa
         )}
       </View>
       <Button label={coverKey ? 'Kapağı değiştir' : 'Kapak seç'} leadingIcon="image" onPress={() => void pickCover()} disabled={disabled || pending} loading={pending} testID="studio-course-cover-pick" />
+      {pending ? (
+        <Button label="İptal Et" variant="ghost" size="sm" onPress={() => abortControllerRef.current?.abort()} testID="studio-course-cover-cancel" />
+      ) : null}
       {error ? <Text variant="caption" tone="danger" accessibilityRole="alert">{error}</Text> : null}
     </View>
   );

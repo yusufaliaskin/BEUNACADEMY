@@ -18,7 +18,8 @@ CREATE SCHEMA IF NOT EXISTS storage;
 
 CREATE TABLE IF NOT EXISTS auth.users (
   id uuid PRIMARY KEY,
-  email text UNIQUE,
+  email text,
+  is_sso_user boolean NOT NULL DEFAULT false,
   email_confirmed_at timestamptz,
   encrypted_password text,
   last_sign_in_at timestamptz,
@@ -27,6 +28,10 @@ CREATE TABLE IF NOT EXISTS auth.users (
   raw_user_meta_data jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_partial_key
+  ON auth.users (email)
+  WHERE (is_sso_user = false);
 
 CREATE OR REPLACE FUNCTION auth.uid()
 RETURNS uuid LANGUAGE sql STABLE AS $$

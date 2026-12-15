@@ -63,6 +63,7 @@ type AnyQuestion = {
 interface EditorProps {
   snapshot: CourseRevisionSnapshot;
   savedLessonIds?: readonly string[];
+  savedCoverKey?: string | null;
   disabled: boolean;
   onChange: (next: CourseRevisionSnapshot) => void;
 }
@@ -107,7 +108,7 @@ function reorderGroup<T>(items: readonly T[], member: (item: T) => boolean, inde
 }
 
 /** Owner-only controls for a draft revision. Every change stays inside the snapshot. */
-export function CourseRevisionEditor({ snapshot, savedLessonIds = [], disabled, onChange }: EditorProps) {
+export function CourseRevisionEditor({ snapshot, savedLessonIds = [], savedCoverKey, disabled, onChange }: EditorProps) {
   const [tab, setTab] = useState<RevisionTab>('course');
   const [lessonId, setLessonId] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
@@ -151,7 +152,7 @@ export function CourseRevisionEditor({ snapshot, savedLessonIds = [], disabled, 
           })}
         </View>
       ) : <Segment options={TABS} value={tab} onChange={setTab} testID="revision-editor-tabs" />}
-      {tab === 'course' && <CourseDetails snapshot={snapshot} disabled={disabled} onChange={onChange} />}
+      {tab === 'course' && <CourseDetails snapshot={snapshot} savedCoverKey={savedCoverKey} disabled={disabled} onChange={onChange} />}
       {tab === 'curriculum' && (
         <CurriculumEditor
           snapshot={snapshot}
@@ -170,7 +171,7 @@ export function CourseRevisionEditor({ snapshot, savedLessonIds = [], disabled, 
   );
 }
 
-function CourseDetails({ snapshot, disabled, onChange }: EditorProps) {
+function CourseDetails({ snapshot, savedCoverKey, disabled, onChange }: EditorProps) {
   const course = snapshot.course;
   const setCourse = (patch: Partial<CourseRevisionSnapshot['course']>) =>
     onChange({ ...snapshot, course: { ...course, ...patch } });
@@ -179,6 +180,7 @@ function CourseDetails({ snapshot, disabled, onChange }: EditorProps) {
       <StudioCoverField
         courseId={course.id}
         coverKey={course.cover_key ?? null}
+        savedCoverKey={savedCoverKey}
         disabled={disabled}
         onUploaded={(coverKey) => setCourse({ cover_key: coverKey })}
       />

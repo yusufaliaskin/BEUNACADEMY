@@ -22,6 +22,7 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
   const repo = services?.learningPaths ?? null;
   const [gateVisible, setGateVisible] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [enrollError, setEnrollError] = useState<string | null>(null);
 
   const query = useQuery<LearningPathDetail, AppError>({
     queryKey: ['account', accountId ?? 'anonymous', 'learning-paths', 'detail', pathId],
@@ -40,13 +41,18 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
       return result.data;
     },
     onSuccess: async () => {
+      setEnrollError(null);
       setMessage('Öğrenme yoluna katıldınız.');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['learning-paths'] }),
+        queryClient.invalidateQueries({ queryKey: ['account', accountId ?? 'anonymous', 'learning-paths'] }),
         queryClient.invalidateQueries({ queryKey: ['account', canAccessPersonalData ? accountId : 'anonymous', 'local', 'enrollments'] }),
       ]);
     },
-    onError: (error: AppError) => setMessage(error.safeMessage),
+    onError: (error: AppError) => {
+      setMessage(null);
+      setEnrollError(error.safeMessage);
+    },
   });
 
   const showPathSkeleton = useDelayedLoading(query.isLoading);
@@ -132,6 +138,7 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
             </Text>
           </View>
         ) : null}
+        {enrollError ? <Text variant="caption" tone="danger" accessibilityRole="alert">{enrollError}</Text> : null}
         {message ? <Text variant="caption" tone="secondary" accessibilityLiveRegion="polite">{message}</Text> : null}
         <Button
           label={
@@ -159,6 +166,11 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
       ) : null}
 
       <Text variant="sectionTitle">Yol Haritası</Text>
+      {path.courseCount > path.courses.length ? (
+        <Text variant="caption" tone="warning" testID="learning-path-partial-notice">
+          Bu öğrenme yolundaki bazı kurslar henüz erişilebilir değil; mevcut kurslara devam edebilirsiniz.
+        </Text>
+      ) : null}
       <View style={styles.roadmapList}>
         {path.courses.map((course, index) => (
           <React.Fragment key={course.id}>

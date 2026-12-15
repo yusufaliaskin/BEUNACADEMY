@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { safeBack } from '@/design-system/navigation/safeBack';
+import { useAuthGate } from '@/providers/AuthGateContext';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppError } from '@/contracts/errors';
 import type { UserRole } from '@/contracts/models';
@@ -49,6 +50,8 @@ const ROLE_FILTERS: readonly { value: UserRole | null; label: string }[] = [
 export function UserManagementScreen({ repo }: UserManagementScreenProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { session } = useAuthGate();
+  const accountId = session?.user.id ?? 'anon';
   const resolvedRepo = useMemo(() => repo ?? new AdminUsersRepository(), [repo]);
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
@@ -57,7 +60,7 @@ export function UserManagementScreen({ repo }: UserManagementScreenProps) {
   const [notice, setNotice] = useState<string | null>(null);
 
   const users = useInfiniteQuery({
-    queryKey: ['studio', 'users', appliedSearch, roleFilter],
+    queryKey: ['account', accountId, 'studio', 'users', appliedSearch, roleFilter],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
       const result = await resolvedRepo.listUsers({
@@ -73,7 +76,7 @@ export function UserManagementScreen({ repo }: UserManagementScreenProps) {
   });
 
   const detail = useQuery<AdminUserDetail, AppError>({
-    queryKey: ['studio', 'user-detail', selected?.id],
+    queryKey: ['account', accountId, 'studio', 'user-detail', selected?.id],
     enabled: Boolean(selected?.id),
     queryFn: async () => {
       const result = await resolvedRepo.getUserDetail(selected!.id);
@@ -83,8 +86,8 @@ export function UserManagementScreen({ repo }: UserManagementScreenProps) {
   });
 
   const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ['studio', 'users'] });
-    void queryClient.invalidateQueries({ queryKey: ['studio', 'user-detail', selected?.id] });
+    void queryClient.invalidateQueries({ queryKey: ['account', accountId, 'studio', 'users'] });
+    void queryClient.invalidateQueries({ queryKey: ['account', accountId, 'studio', 'user-detail', selected?.id] });
   };
 
   const setStatus = useMutation<boolean, AppError, AccountStatus>({
@@ -94,7 +97,8 @@ export function UserManagementScreen({ repo }: UserManagementScreenProps) {
       if (!result.ok) throw result.error;
       return result.data;
     },
-    onSuccess: () => {
+    onSuccess: (_data, status) => {
+      setSelected((prev) => (prev ? { ...prev, accountStatus: status } : prev));
       setNotice('Hesap durumu güncellendi.');
       refresh();
     },
@@ -109,6 +113,9 @@ export function UserManagementScreen({ repo }: UserManagementScreenProps) {
       return result.data;
     },
     onSuccess: (outcome) => {
+      if (outcome === 'promoted') {
+        setSelected((prev) => (prev ? { ...prev, role: 'instructor' } : prev));
+      }
       setNotice(outcome === 'promoted' ? 'Kullanıcı eğitmen olarak yetkilendirildi.' : 'Rol değiştirilemedi.');
       refresh();
     },
@@ -123,6 +130,7 @@ export function UserManagementScreen({ repo }: UserManagementScreenProps) {
       return result.data;
     },
     onSuccess: () => {
+      setSelected((prev) => (prev ? { ...prev, role: 'user' } : prev));
       setNotice('Eğitmen yetkisi kaldırıldı; eğitimler korunur.');
       refresh();
     },
@@ -167,7 +175,7 @@ export function UserManagementScreen({ repo }: UserManagementScreenProps) {
             <Skeleton height={64} />
             <Skeleton height={64} />
           </>
-        ) : users.error ? (
+        ) : users.error && rows.length === 0 ? (
           <ErrorState message={(users.error as AppError).safeMessage ?? 'Kullanıcılar yüklenemedi.'} onRetry={() => void users.refetch()} />
         ) : rows.length === 0 ? (
           <EmptyState title="Kullanıcı bulunamadı" description="Arama veya filtreleri değiştirin." icon="people-outline" />
@@ -191,6 +199,20 @@ export function UserManagementScreen({ repo }: UserManagementScreenProps) {
             />
           ))
         )}
+        {users.error && rows.length > 0 ? (
+          <View style={styles.inlineError}>
+            <Text variant="caption" tone="danger" accessibilityRole="alert">
+              {(users.error as AppError).safeMessage ?? 'Sonraki sayfa yüklenemedi.'}
+            </Text>
+            <Button
+              label="Tekrar dene"
+              variant="secondary"
+              size="sm"
+              onPress={() => void users.fetchNextPage()}
+              testID="admin-users-next-page-retry"
+            />
+          </View>
+        ) : null}
         {users.hasNextPage ? (
           <Button
             label="Daha fazla yükle"
@@ -213,6 +235,20 @@ export function UserManagementScreen({ repo }: UserManagementScreenProps) {
           <Text variant="cardTitle">{selected?.displayName ?? 'İsimsiz hesap'}</Text>
           <Text variant="caption" tone="secondary">{selected?.email ?? 'E-posta gizli'}</Text>
           {detail.isLoading ? <Skeleton height={80} /> : null}
+          {detail.error ? (
+            <View style={styles.inlineError}>
+              <Text variant="caption" tone="danger" accessibilityRole="alert">
+                {(detail.error as AppError).safeMessage ?? 'Kullanıcı detayı yüklenemedi.'}
+              </Text>
+              <Button
+                label="Tekrar dene"
+                variant="secondary"
+                size="sm"
+                onPress={() => void detail.refetch()}
+                testID="admin-user-detail-retry"
+              />
+            </View>
+          ) : null}
           {detail.data ? (
             <View style={styles.statsGrid}>
               <Stat label="Eğitim" value={detail.data.enrollments} />
@@ -282,6 +318,7 @@ const styles = StyleSheet.create({
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   badges: { alignItems: 'flex-end', gap: SPACING.xs },
   detailStack: { gap: SPACING.md },
+  inlineError: { gap: SPACING.xs, alignItems: 'flex-start' },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.lg },
   stat: { minWidth: 96, gap: SPACING.xs },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },

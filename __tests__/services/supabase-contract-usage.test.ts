@@ -58,8 +58,17 @@ const EXPECTED_RPCS = [
   'api_submit_course_revision_draft',
   'api_review_course_revision',
   'api_publish_course_revision',
-  'api_restore_course',
-  'api_save_lesson_blocks',
+  // Reviewed 2026-12-15 (DB1-MIGRATION-0063). Declared by 0063_db1_atomic_contracts_and_cas.sql
+  // and independently attested by A04 (#44): SECURITY DEFINER, SET search_path = pg_catalog, public, pg_temp,
+  // REVOKE ALL FROM PUBLIC/anon, GRANT EXECUTE TO authenticated, advisory-locked + idempotent + CAS.
+  'api_save_learning_note_v2',
+  'api_delete_learning_note_v2',
+  'api_restore_course_v2',
+  'api_create_announcement_v2',
+  'api_save_learning_path_v2',
+  'api_save_course_final_v2',
+  'api_set_course_final_published_v2',
+  'api_save_lesson_blocks_v2',
   'api_save_video_position',
   'api_start_lesson',
   'api_save_quiz_questions',
@@ -126,8 +135,126 @@ const EXPECTED_TABLES = [
   'v_course_catalog',
 ] as const;
 
+interface PreregisteredRpcProvenance {
+  readonly migration: string;
+  readonly reason: string;
+}
+
 /** RPCs approved in the pending migration batch before the client wires them. */
-const PREREGISTERED_RPCS = new Set<string>(['api_submit_support_request']);
+const PREREGISTERED_RPCS: ReadonlyMap<string, PreregisteredRpcProvenance> = new Map([
+  [
+    'api_submit_support_request',
+    {
+      migration: '0055_support_request_idempotency.sql',
+      reason: 'Approved in the pending migration batch (0055) before client repository wiring.',
+    },
+  ],
+]);
+
+/**
+ * RPCs owned exclusively by the shared web baseline (`../BEUN Academy Web/supabase/migrations`).
+ * When the sibling web repository is present (or `BEUN_SHARED_MIGRATIONS` is set), every entry
+ * below is verified directly against the SQL files on disk; in standalone single-repo CI checkouts
+ * this explicit provenance table prevents silent drift while still failing closed on any other RPC.
+ */
+const WEB_BASELINE_RPC_PROVENANCE: Readonly<Record<string, readonly string[]>> = {
+  api_quiz_start: ['202612010001_web_api.sql'],
+  // api_restore_course replaced by 0063 api_restore_course_v2 in API2-RPC-1.
+  api_studio_students: ['202612010001_web_api.sql'],
+  complete_lesson_self: ['202611300001_web_core.sql', '202612010002_web_hardening_and_parity.sql'],
+};
+
+const LOCAL_MIGRATIONS_DIR = path.join(ROOT, 'supabase', 'migrations');
+const WEB_MIGRATIONS_DIR =
+  process.env.BEUN_SHARED_MIGRATIONS || path.resolve(ROOT, '../BEUN Academy Web/supabase/migrations');
+
+function extractDeclaredSqlFunctions(sql: string): string[] {
+  const withoutComments = sql
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/--[^\n]*/g, ' ');
+  const pattern = /create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?"?([A-Za-z0-9_]+)"?\s*\(/gi;
+  const names = new Set<string>();
+  for (const match of withoutComments.matchAll(pattern)) {
+    const fnName = match[1]?.toLowerCase();
+    if (fnName) names.add(fnName);
+  }
+  return [...names];
+}
+
+function collectDeclaredSqlFunctions(dir: string): Map<string, string[]> {
+  const byFunction = new Map<string, Set<string>>();
+  if (!fs.existsSync(dir)) return new Map();
+
+  const walk = (current: string) => {
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+        continue;
+      }
+      if (!entry.name.toLowerCase().endsWith('.sql')) continue;
+      const rel = path.relative(dir, full).replace(/\\/g, '/');
+      const sql = fs.readFileSync(full, 'utf8');
+      for (const fnName of extractDeclaredSqlFunctions(sql)) {
+        let files = byFunction.get(fnName);
+        if (!files) {
+          files = new Set<string>();
+          byFunction.set(fnName, files);
+        }
+        files.add(rel);
+      }
+    }
+  };
+
+  walk(dir);
+  const result = new Map<string, string[]>();
+  for (const [fnName, files] of byFunction.entries()) {
+    result.set(fnName, [...files].sort());
+  }
+  return result;
+}
+
+function findUnbackedExpectedRpcs(
+  expectedRpcs: readonly string[],
+  localDeclarations: ReadonlyMap<string, readonly string[]>,
+  webDeclarations: ReadonlyMap<string, readonly string[]> | null,
+  webProvenance: Readonly<Record<string, readonly string[]>>,
+  preregistered: ReadonlyMap<string, PreregisteredRpcProvenance>,
+): string[] {
+  const unbacked: string[] = [];
+  for (const rpc of expectedRpcs) {
+    const prereg = preregistered.get(rpc);
+    if (prereg && (!prereg.reason.trim() || !prereg.migration.trim())) {
+      unbacked.push(`${rpc} (invalid PREREGISTERED_RPCS provenance)`);
+      continue;
+    }
+
+    const localFiles = localDeclarations.get(rpc) ?? [];
+    if (localFiles.length > 0) {
+      if (prereg && !localFiles.includes(prereg.migration)) {
+        unbacked.push(`${rpc} (PREREGISTERED_RPCS migration mismatch: expected ${prereg.migration})`);
+      }
+      continue;
+    }
+
+    const expectedWebFiles = webProvenance[rpc];
+    if (webDeclarations !== null) {
+      const actualWebFiles = webDeclarations.get(rpc) ?? [];
+      if (actualWebFiles.length > 0 && expectedWebFiles && expectedWebFiles.length > 0) {
+        continue;
+      }
+      unbacked.push(rpc);
+      continue;
+    }
+
+    if (expectedWebFiles && expectedWebFiles.length > 0) {
+      continue;
+    }
+
+    unbacked.push(rpc);
+  }
+  return unbacked;
+}
 
 function collect(pattern: RegExp): string[] {
   const found = new Set<string>();
@@ -155,8 +282,67 @@ function collect(pattern: RegExp): string[] {
 describe('Supabase contract usage (S3 preparation)', () => {
   it('uses only the reviewed RPC surface', () => {
     const used = collect(/\.(?:rpc|request)\(\s*['"]((?:api_|admin_|accept_|enroll_|complete_|record_|register_|instructor_|is_|revoke_)[A-Za-z0-9_]+)['"]|(?:^|[^.])rpc\([^)]*\)\(\s*['"]((?:api_|admin_|accept_|enroll_|complete_|record_|register_|instructor_|is_|revoke_)[A-Za-z0-9_]+)['"]/g);
-    const usedOrPreregistered = [...new Set([...used, ...PREREGISTERED_RPCS])].sort();
+    const usedOrPreregistered = [...new Set([...used, ...PREREGISTERED_RPCS.keys()])].sort();
     expect(usedOrPreregistered).toEqual([...EXPECTED_RPCS].sort());
+  });
+
+  it('declares every EXPECTED_RPCS entry in local or web-baseline SQL migrations with verified provenance (V19-77)', () => {
+    const localDeclarations = collectDeclaredSqlFunctions(LOCAL_MIGRATIONS_DIR);
+    const webDirExists = fs.existsSync(WEB_MIGRATIONS_DIR);
+    const webDeclarations = webDirExists ? collectDeclaredSqlFunctions(WEB_MIGRATIONS_DIR) : null;
+
+    const unbacked = findUnbackedExpectedRpcs(
+      EXPECTED_RPCS,
+      localDeclarations,
+      webDeclarations,
+      WEB_BASELINE_RPC_PROVENANCE,
+      PREREGISTERED_RPCS,
+    );
+    expect(unbacked).toEqual([]);
+
+    // No web-only provenance exemption may remain if a migration in this repo already declares the RPC,
+    // and when the web repo is present every listed web provenance file must genuinely declare the RPC.
+    for (const [rpc, expectedFiles] of Object.entries(WEB_BASELINE_RPC_PROVENANCE)) {
+      expect(EXPECTED_RPCS).toContain(rpc);
+      expect(expectedFiles.length).toBeGreaterThan(0);
+      expect(localDeclarations.has(rpc)).toBe(false);
+      if (webDeclarations !== null) {
+        expect(webDeclarations.get(rpc)).toEqual([...expectedFiles].sort());
+      }
+    }
+  });
+
+  it('fails closed when a declaring migration is removed or SQL comments out a function (V19-77)', () => {
+    const localDeclarations = collectDeclaredSqlFunctions(LOCAL_MIGRATIONS_DIR);
+    const mutatedLocal = new Map(localDeclarations);
+    mutatedLocal.delete('admin_reconcile_instructor_invitation_delivery');
+
+    const unbackedAfterRemoval = findUnbackedExpectedRpcs(
+      EXPECTED_RPCS,
+      mutatedLocal,
+      new Map(Object.entries(WEB_BASELINE_RPC_PROVENANCE).map(([k, v]) => [k, [...v]])),
+      WEB_BASELINE_RPC_PROVENANCE,
+      PREREGISTERED_RPCS,
+    );
+    expect(unbackedAfterRemoval).toEqual(['admin_reconcile_instructor_invitation_delivery']);
+
+    const badPreregistered = new Map<string, PreregisteredRpcProvenance>([
+      ['api_submit_support_request', { migration: '', reason: '' }],
+    ]);
+    const unbackedBadProvenance = findUnbackedExpectedRpcs(
+      EXPECTED_RPCS,
+      localDeclarations,
+      new Map(Object.entries(WEB_BASELINE_RPC_PROVENANCE).map(([k, v]) => [k, [...v]])),
+      WEB_BASELINE_RPC_PROVENANCE,
+      badPreregistered,
+    );
+    expect(unbackedBadProvenance).toContain('api_submit_support_request (invalid PREREGISTERED_RPCS provenance)');
+
+    const commentedOutSql = [
+      '-- CREATE OR REPLACE FUNCTION public.commented_line_rpc(p_id uuid) RETURNS void',
+      '/* CREATE FUNCTION public.commented_block_rpc() RETURNS boolean */',
+    ].join('\n');
+    expect(extractDeclaredSqlFunctions(commentedOutSql)).toEqual([]);
   });
 
   it('uses only the reviewed table surface', () => {

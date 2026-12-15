@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
+import type { DurableDraftStore } from '@/lib/offline';
+import { migrateLegacyAssessmentDraftToSqlite } from '@/features/offline/data/offlineSyncService';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type {
   CanonicalQuizSubmission,
@@ -68,44 +70,113 @@ function webLocalStorage(): Storage | null {
   }
 }
 
-async function readDraftJson(key: string): Promise<unknown | null> {
+function draftStorageError(
+  messageKey: string,
+  safeMessage: string,
+  causeCode: string,
+): AppError {
+  return new AppError({
+    code: 'UNKNOWN',
+    messageKey,
+    safeMessage,
+    retryable: true,
+    causeCode,
+  });
+}
+
+function loadSecureStore(): typeof import('expo-secure-store') {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('expo-secure-store') as typeof import('expo-secure-store');
+}
+
+async function readDraftJson(key: string): Promise<Result<unknown | null>> {
   if (Platform.OS === 'web') {
-    const raw = webLocalStorage()?.getItem(key);
-    return raw ? safeJsonParse(raw) : null;
+    try {
+      const raw = webLocalStorage()?.getItem(key) ?? null;
+      return ok(raw ? safeJsonParse(raw) : null);
+    } catch {
+      return err(
+        draftStorageError(
+          'assessment.draftReadFailed',
+          'Yerel sınav taslağı okunamadı.',
+          'DRAFT_READ_FAILED',
+        ),
+      );
+    }
   }
   try {
-    const SecureStore = await import('expo-secure-store');
+    const SecureStore = loadSecureStore();
     const raw = await SecureStore.getItemAsync(key);
-    return raw ? safeJsonParse(raw) : null;
+    return ok(raw ? safeJsonParse(raw) : null);
   } catch {
-    return null;
+    return err(
+      draftStorageError(
+        'assessment.draftReadFailed',
+        'Yerel sınav taslağı okunamadı.',
+        'DRAFT_READ_FAILED',
+      ),
+    );
   }
 }
 
-async function writeDraftJson(key: string, value: unknown): Promise<void> {
+async function writeDraftJson(key: string, value: unknown): Promise<Result<void>> {
   const serialized = JSON.stringify(value);
   if (Platform.OS === 'web') {
-    webLocalStorage()?.setItem(key, serialized);
-    return;
+    try {
+      webLocalStorage()?.setItem(key, serialized);
+      return ok(undefined);
+    } catch {
+      return err(
+        draftStorageError(
+          'assessment.draftNotPersisted',
+          'Sınav taslağı yerel depolamaya kaydedilemedi.',
+          'DRAFT_NOT_PERSISTED',
+        ),
+      );
+    }
   }
   try {
-    const SecureStore = await import('expo-secure-store');
+    const SecureStore = loadSecureStore();
     await SecureStore.setItemAsync(key, serialized);
+    return ok(undefined);
   } catch {
-    // Draft write failure is non-fatal; the in-memory fallback still works for this session.
+    return err(
+      draftStorageError(
+        'assessment.draftNotPersisted',
+        'Sınav taslağı yerel depolamaya kaydedilemedi.',
+        'DRAFT_NOT_PERSISTED',
+      ),
+    );
   }
 }
 
-async function removeDraftKey(key: string): Promise<void> {
+async function removeDraftKey(key: string): Promise<Result<void>> {
   if (Platform.OS === 'web') {
-    webLocalStorage()?.removeItem(key);
-    return;
+    try {
+      webLocalStorage()?.removeItem(key);
+      return ok(undefined);
+    } catch {
+      return err(
+        draftStorageError(
+          'assessment.draftClearFailed',
+          'Yerel sınav taslağı temizlenemedi.',
+          'DRAFT_CLEAR_FAILED',
+        ),
+      );
+    }
   }
   try {
-    const SecureStore = await import('expo-secure-store');
+    const SecureStore = loadSecureStore();
     await SecureStore.deleteItemAsync(key);
+    return ok(undefined);
   } catch {
-    // Non-fatal.
+    return err(
+      draftStorageError(
+        'assessment.draftClearFailed',
+        'Yerel sınav taslağı temizlenemedi.',
+        'DRAFT_CLEAR_FAILED',
+      ),
+    );
   }
 }
 
@@ -127,14 +198,120 @@ function isQuizDraft(value: unknown): value is QuizDraft {
     && record.answers !== undefined;
 }
 
+export interface SqliteQuizDraftPortOptions {
+  readonly getDraftStore: () => Promise<DurableDraftStore>;
+  readonly draftType?: 'quiz' | 'final';
+}
+
+function sqliteDraftEntityId(quizId: QuizId, quizVersion: number): string {
+  return `${quizId}:v${quizVersion}`;
+}
+
 /**
- * Persistent draft port: localStorage on web, SecureStore on native.
- * Survives app restarts so learners don't lose in-progress quiz answers.
+ * OFF3 durable SQLite draft port with one-time idempotent migration from legacy SecureStore/localStorage.
+ * Preserves account isolation (never deletes other accounts' drafts) and surfaces write/quarantine errors.
  */
-export function createPersistentQuizDraftPort(): QuizDraftPort {
+export function createSqliteQuizDraftPort(options: SqliteQuizDraftPortOptions): QuizDraftPort {
+  const draftType = options.draftType ?? 'quiz';
   return {
     async loadDraft(accountId, quizId, quizVersion) {
-      const parsed = await readDraftJson(draftStorageKey(accountId, quizId, quizVersion));
+      const entityId = sqliteDraftEntityId(quizId, quizVersion);
+      const legacyKey = draftStorageKey(accountId, quizId, quizVersion);
+      try {
+        const draftStore = await options.getDraftStore();
+        await migrateLegacyAssessmentDraftToSqlite({
+          draftStore,
+          accountId,
+          draftType,
+          entityId,
+          readLegacyJson: async () => {
+            const legacyRes = await readDraftJson(legacyKey);
+            return legacyRes.ok && isQuizDraft(legacyRes.data) ? legacyRes.data : null;
+          },
+          removeLegacyKey: async () => {
+            await removeDraftKey(legacyKey);
+          },
+        });
+        const loaded = await draftStore.loadDraft(accountId, draftType, entityId);
+        if (loaded.status === 'missing') return ok(null);
+        if (loaded.status === 'quarantined') {
+          return err(
+            draftStorageError(
+              'assessment.draftQuarantined',
+              'Bozuk veya uyumsuz sınav taslağı güvenli biçimde karantinaya alındı.',
+              'DRAFT_QUARANTINED',
+            ),
+          );
+        }
+        const parsed = loaded.draft.payload;
+        if (!isQuizDraft(parsed)) return ok(null);
+        if (parsed.accountId !== accountId || parsed.quizId !== quizId || parsed.quizVersion !== quizVersion) {
+          return ok(null);
+        }
+        return ok(parsed);
+      } catch {
+        return err(
+          draftStorageError(
+            'assessment.draftReadFailed',
+            'Yerel sınav taslağı okunamadı.',
+            'DRAFT_READ_FAILED',
+          ),
+        );
+      }
+    },
+    async saveDraft(draft) {
+      try {
+        const draftStore = await options.getDraftStore();
+        await draftStore.saveDraft({
+          accountId: draft.accountId,
+          draftType,
+          entityId: sqliteDraftEntityId(draft.quizId, draft.quizVersion),
+          schemaVersion: 1,
+          payload: draft,
+        });
+        return ok(draft);
+      } catch {
+        return err(
+          draftStorageError(
+            'assessment.draftNotPersisted',
+            'Sınav taslağı yerel depolamaya kaydedilemedi.',
+            'DRAFT_NOT_PERSISTED',
+          ),
+        );
+      }
+    },
+    async clearDraft(accountId, quizId, quizVersion) {
+      try {
+        const draftStore = await options.getDraftStore();
+        await draftStore.deleteDraft(accountId, draftType, sqliteDraftEntityId(quizId, quizVersion));
+        await removeDraftKey(draftStorageKey(accountId, quizId, quizVersion));
+        return ok(undefined);
+      } catch {
+        return err(
+          draftStorageError(
+            'assessment.draftClearFailed',
+            'Yerel sınav taslağı temizlenemedi.',
+            'DRAFT_CLEAR_FAILED',
+          ),
+        );
+      }
+    },
+  };
+}
+
+/**
+ * Persistent draft port: uses OFF3 durable SQLite when `getDraftStore` is provided (native),
+ * falling back to SecureStore/localStorage when omitted (web or legacy unit tests).
+ */
+export function createPersistentQuizDraftPort(options?: SqliteQuizDraftPortOptions): QuizDraftPort {
+  if (options?.getDraftStore) {
+    return createSqliteQuizDraftPort(options);
+  }
+  return {
+    async loadDraft(accountId, quizId, quizVersion) {
+      const readRes = await readDraftJson(draftStorageKey(accountId, quizId, quizVersion));
+      if (!readRes.ok) return readRes;
+      const parsed = readRes.data;
       if (!isQuizDraft(parsed)) return ok(null);
       if (parsed.accountId !== accountId || parsed.quizId !== quizId || parsed.quizVersion !== quizVersion) {
         return ok(null);
@@ -142,12 +319,12 @@ export function createPersistentQuizDraftPort(): QuizDraftPort {
       return ok(parsed);
     },
     async saveDraft(draft) {
-      await writeDraftJson(draftStorageKey(draft.accountId, draft.quizId, draft.quizVersion), draft);
+      const writeRes = await writeDraftJson(draftStorageKey(draft.accountId, draft.quizId, draft.quizVersion), draft);
+      if (!writeRes.ok) return writeRes;
       return ok(draft);
     },
     async clearDraft(accountId, quizId, quizVersion) {
-      await removeDraftKey(draftStorageKey(accountId, quizId, quizVersion));
-      return ok(undefined);
+      return removeDraftKey(draftStorageKey(accountId, quizId, quizVersion));
     },
   };
 }

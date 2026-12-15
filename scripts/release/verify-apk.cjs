@@ -11,7 +11,9 @@ const { releaseSigningIsNonDebug, classifySigning } = require('./signing-verific
 const { parseNativeAbis } = require('./apk-badging.cjs');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const APK = process.argv[2] ?? path.join(ROOT, 'android', 'app', 'build', 'outputs', 'apk', 'internal', 'app-internal.apk');
+const verifyOnly = process.argv.includes('--verify-only');
+const positionalApk = process.argv.slice(2).find((arg) => !arg.startsWith('--'));
+const APK = positionalApk ?? path.join(ROOT, 'android', 'app', 'build', 'outputs', 'apk', 'internal', 'app-internal.apk');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const SDK = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
 if (!SDK) throw new Error('ANDROID_HOME/ANDROID_SDK_ROOT is required.');
@@ -130,17 +132,29 @@ if (failed.length) {
 
 const releaseOverride = process.env.BEUN_RELEASE_OUTPUT_DIR;
 const verificationOverride = process.env.BEUN_VERIFICATION_OUTPUT_DIR;
-const releaseDir = releaseOverride ? path.resolve(ROOT, releaseOverride) : path.join(ROOT, 'artifacts', 'release');
+const defaultReleaseDir = path.join(ROOT, 'artifacts', 'release');
+const releaseDir = releaseOverride ? path.resolve(ROOT, releaseOverride) : defaultReleaseDir;
 const verificationDir = verificationOverride ? path.resolve(ROOT, verificationOverride) : path.join(ROOT, 'artifacts', 'verification');
-if ((releaseOverride && fs.existsSync(releaseDir)) || (verificationOverride && fs.existsSync(verificationDir))) {
-  throw new Error('Custom release and verification output directories must be fresh.');
+const isDebugOrQaArtifact = !signingClass.productionSigningVerified || packageName.endsWith('.qa');
+
+if (!verifyOnly && isDebugOrQaArtifact && path.resolve(releaseDir) === path.resolve(defaultReleaseDir)) {
+  throw new Error('REFUSE_DEBUG_QA_TO_RELEASE_DIR: debug-signed or QA APKs cannot be written to artifacts/release; pass --verify-only or BEUN_RELEASE_OUTPUT_DIR.');
 }
-fs.mkdirSync(releaseDir, { recursive: true });
-fs.mkdirSync(verificationDir, { recursive: true });
-const target = path.join(releaseDir, 'BEUN-Academy.apk');
-fs.copyFileSync(APK, target);
+
+let target = APK;
+if (!verifyOnly) {
+  if ((releaseOverride && fs.existsSync(releaseDir)) || (verificationOverride && fs.existsSync(verificationDir))) {
+    throw new Error('Custom release and verification output directories must be fresh.');
+  }
+  fs.mkdirSync(releaseDir, { recursive: true });
+  fs.mkdirSync(verificationDir, { recursive: true });
+  target = path.join(releaseDir, 'BEUN-Academy.apk');
+  fs.copyFileSync(APK, target);
+}
 const hash = sha256(target);
-fs.writeFileSync(path.join(releaseDir, 'SHA256SUMS.txt'), `${hash} *BEUN-Academy.apk\n`);
+if (!verifyOnly) {
+  fs.writeFileSync(path.join(releaseDir, 'SHA256SUMS.txt'), `${hash} *BEUN-Academy.apk\n`);
+}
 
 const result = {
   product: 'BEUN Academy',
@@ -165,25 +179,27 @@ const result = {
   checks,
   tools: { buildTools: latest },
 };
-fs.writeFileSync(path.join(verificationDir, 'verification.json'), `${JSON.stringify(result, null, 2)}\n`);
-fs.writeFileSync(
-  path.join(verificationDir, 'report.md'),
-  [
-    '# APK verification',
-    '',
-    `- Product: ${result.product}`,
-    `- Version: ${versionName} (versionCode ${versionCode})`,
-    `- Package: ${packageName}${result.internalTestPackage ? ' (internal test)' : ''}`,
-    `- Label: ${label}`,
-    `- Size: ${result.sizeBytes} bytes`,
-    `- SHA-256: ${hash}`,
-    `- Signing cert: ${signingCertSha256}`,
-    `- Artifact kind: ${signingClass.artifactKind}`,
-    `- Signing verdict: ${signingClass.label}`,
-    `- minSdk/targetSdk: ${minSdk}/${targetSdk}`,
-    `- ABIs: ${abis.join(', ')}`,
-    `- Checks: ${Object.entries(checks).map(([k, v]) => `${k}=${v}`).join(', ')}`,
-    '',
-  ].join('\n'),
-);
+if (!verifyOnly) {
+  fs.writeFileSync(path.join(verificationDir, 'verification.json'), `${JSON.stringify(result, null, 2)}\n`);
+  fs.writeFileSync(
+    path.join(verificationDir, 'report.md'),
+    [
+      '# APK verification',
+      '',
+      `- Product: ${result.product}`,
+      `- Version: ${versionName} (versionCode ${versionCode})`,
+      `- Package: ${packageName}${result.internalTestPackage ? ' (internal test)' : ''}`,
+      `- Label: ${label}`,
+      `- Size: ${result.sizeBytes} bytes`,
+      `- SHA-256: ${hash}`,
+      `- Signing cert: ${signingCertSha256}`,
+      `- Artifact kind: ${signingClass.artifactKind}`,
+      `- Signing verdict: ${signingClass.label}`,
+      `- minSdk/targetSdk: ${minSdk}/${targetSdk}`,
+      `- ABIs: ${abis.join(', ')}`,
+      `- Checks: ${Object.entries(checks).map(([k, v]) => `${k}=${v}`).join(', ')}`,
+      '',
+    ].join('\n'),
+  );
+}
 console.log(JSON.stringify(result, null, 2));

@@ -62,6 +62,33 @@ export function AuthCallbackScreen({ authRepo, callbackUrl }: AuthCallbackScreen
           setRecoveryUrl(resolvedUrl);
           return;
         }
+        if (repo.getPendingMfa) {
+          let mfa: Awaited<ReturnType<NonNullable<AuthRepository['getPendingMfa']>>> | null = null;
+          try {
+            mfa = await repo.getPendingMfa();
+          } catch (mfaErr) {
+            await repo.signOut?.().catch(() => undefined);
+            if (attemptedUrlRef.current !== resolvedUrl) return;
+            const safeMsg =
+              mfaErr && typeof mfaErr === 'object' && 'safeMessage' in mfaErr
+                ? String((mfaErr as { safeMessage: string }).safeMessage)
+                : 'İki adımlı doğrulama durumu kontrol edilemedi.';
+            setErrorText(safeMsg);
+            return;
+          }
+          if (!mfa.ok) {
+            await repo.signOut?.().catch(() => undefined);
+            if (attemptedUrlRef.current !== resolvedUrl) return;
+            setErrorText(mfa.error.safeMessage || 'İki adımlı doğrulama durumu kontrol edilemedi.');
+            return;
+          }
+          if (mfa.data) {
+            await repo.signOut?.().catch(() => undefined);
+            if (attemptedUrlRef.current !== resolvedUrl) return;
+            setErrorText('İki adımlı doğrulama gerekli. Lütfen giriş ekranından devam edin.');
+            return;
+          }
+        }
         await publishAuthenticatedSession(
           session,
           setSessionState,
@@ -78,7 +105,7 @@ export function AuthCallbackScreen({ authRepo, callbackUrl }: AuthCallbackScreen
             : 'Doğrulama bağlantısının süresi dolmuş veya geçersiz.';
         setErrorText(safeMessage);
       });
-  }, [exchangeMutation, resolvedUrl, router, setSessionState, setRestoreError, appServices]);
+  }, [exchangeMutation, repo, resolvedUrl, router, setSessionState, setRestoreError, appServices]);
 
   if (recoveryUrl && recoveryUrl === resolvedUrl) {
     return <ResetPasswordScreen authRepo={repo} linkRecovery instructorInvite={instructorInvite} />;

@@ -26,6 +26,7 @@ import {
   Header,
   ListRow,
   Screen,
+  Skeleton,
   Text,
 } from '@/design-system/primitives';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
@@ -111,15 +112,37 @@ export function SettingsScreen({
         <View style={styles.accountHeader}>
           <UserAvatar accountId={accountId} profileRepo={pRepo} size={56} testID="settings-avatar" />
           <View style={styles.accountHeaderText}>
-            <View style={styles.accountTitleRow}>
-              <Text variant="sectionTitle" numberOfLines={1} style={styles.flexShrink} testID="settings-account-name">
-                {profileQuery.data?.displayName ?? profileQuery.data?.username ?? 'Kullanıcı'}
-              </Text>
-              {profileQuery.data?.role === 'admin' ? <Badge label="Yönetici" tone="accent" /> : null}
-            </View>
-            <Text variant="caption" tone="secondary" numberOfLines={1} testID="settings-account-email">
-              {session?.user.email ?? 'E-posta yok'}
-            </Text>
+            {profileQuery.isLoading && !profileQuery.data ? (
+              <View style={styles.profileLoading} testID="settings-profile-loading">
+                <Skeleton height={20} width={140} />
+                <Skeleton height={14} width={180} />
+              </View>
+            ) : profileQuery.isError && !profileQuery.data ? (
+              <View style={styles.profileError}>
+                <Text variant="caption" tone="danger" accessibilityRole="alert">
+                  {profileQuery.error.safeMessage}
+                </Text>
+                <Button
+                  label="Tekrar Dene"
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => void profileQuery.refetch()}
+                  testID="settings-profile-retry"
+                />
+              </View>
+            ) : (
+              <>
+                <View style={styles.accountTitleRow}>
+                  <Text variant="sectionTitle" numberOfLines={1} style={styles.flexShrink} testID="settings-account-name">
+                    {profileQuery.data?.displayName ?? profileQuery.data?.username ?? session?.user.email ?? 'Kullanıcı'}
+                  </Text>
+                  {profileQuery.data?.role === 'admin' ? <Badge label="Yönetici" tone="accent" /> : null}
+                </View>
+                <Text variant="caption" tone="secondary" numberOfLines={1} testID="settings-account-email">
+                  {session?.user.email ?? 'E-posta yok'}
+                </Text>
+              </>
+            )}
           </View>
         </View>
         <Divider />
@@ -326,6 +349,8 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.md,
   },
   accountHeaderText: { flex: 1, minWidth: 0, gap: SPACING.xs },
+  profileLoading: { gap: SPACING.xs },
+  profileError: { gap: SPACING.xs, alignItems: 'flex-start' },
   accountTitleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, flexWrap: 'wrap' },
   flexShrink: { flexShrink: 1 },
   sectionLabel: { marginTop: SPACING.sm, letterSpacing: 0.8 },

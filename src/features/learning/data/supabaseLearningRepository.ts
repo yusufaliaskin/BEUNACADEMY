@@ -34,6 +34,34 @@ function mapEnrollmentRow(row: SharedEnrollmentRow): Enrollment {
   };
 }
 
+function isMissingStartLessonRpc(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const candidate = error as { code?: unknown; message?: unknown };
+  if (candidate.code === 'PGRST202' || candidate.code === '42883') return true;
+  const message = typeof candidate.message === 'string' ? candidate.message : '';
+  return /api_start_lesson/i.test(message) && /(could not find|does not exist|not exist)/i.test(message);
+}
+
+function buildLocalOnlyLessonProgress(
+  userId: string,
+  lessonId: LessonId,
+  now: string,
+): LessonProgress {
+  return {
+    id: `${userId}:${lessonId}`,
+    profileId: userId as never,
+    lessonId,
+    courseId: '' as never,
+    status: 'in_progress',
+    progressPercent: 0,
+    positionSeconds: 0,
+    revision: 0,
+    startedAt: now as never,
+    completedAt: null,
+    localOnly: true,
+  };
+}
+
 export class SupabaseLearningRepository implements LearningRepository {
   private readonly injectedClient?: SupabaseClient<Database>;
   private readonly accountScope: AccountScopeManager;
@@ -210,43 +238,56 @@ export class SupabaseLearningRepository implements LearningRepository {
     if (!userRes.ok) return userRes;
 
     // 0050 api_start_lesson persists in_progress + started_at server-side.
-    // When the RPC is not yet deployed the call fails with a schema error;
-    // fall back to a local-only marker so the UI still unblocks.
+    // Fall back to an explicit localOnly marker ONLY when the RPC itself is not yet deployed
+    // (`PGRST202` / `42883`); auth, enrollment, permission, and network errors must fail loudly.
     try {
       const { data, error } = await (clientRes.data as unknown as {
         rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
       }).rpc('api_start_lesson', { p_lesson: input.lessonId });
-      if (!error && data && typeof data === 'object') {
-        const row = data as Record<string, unknown>;
-        return ok({
-          id: String(row.id ?? `${userRes.data}:${input.lessonId}`),
-          profileId: userRes.data as never,
-          lessonId: input.lessonId,
-          courseId: String(row.courseId ?? '') as never,
-          status: (row.status === 'completed' ? 'completed' : 'in_progress') as LessonProgress['status'],
-          progressPercent: Number(row.progressPercent ?? 0),
-          positionSeconds: Number(row.positionSeconds ?? 0),
-          revision: Number(row.revision ?? 1),
-          startedAt: (row.startedAt ?? this.now()) as never,
-          completedAt: (row.completedAt ?? null) as never,
-        });
-      }
-    } catch {
-      // RPC unavailable (pre-0050 hosted): fall through to the local marker.
-    }
 
-    return ok({
-      id: `${userRes.data}:${input.lessonId}`,
-      profileId: userRes.data as never,
-      lessonId: input.lessonId,
-      courseId: '' as never,
-      status: 'in_progress',
-      progressPercent: 0,
-      positionSeconds: 0,
-      revision: 0,
-      startedAt: this.now() as never,
-      completedAt: null,
-    });
+      if (error) {
+        if (isMissingStartLessonRpc(error)) {
+          return ok(buildLocalOnlyLessonProgress(userRes.data, input.lessonId, this.now()));
+        }
+        const mapped = mapSupabaseError(error);
+        logSafeError(mapped);
+        return err(mapped);
+      }
+
+      if (!data || typeof data !== 'object') {
+        const invalid = new AppError({
+          code: 'UNKNOWN',
+          messageKey: 'learning.lessonStartFailed',
+          safeMessage: 'Ders başlatma bilgisi alınamadı.',
+          retryable: true,
+          causeCode: 'INVALID_LESSON_START_RESPONSE',
+        });
+        logSafeError(invalid);
+        return err(invalid);
+      }
+
+      const row = data as Record<string, unknown>;
+      return ok({
+        id: String(row.id ?? `${userRes.data}:${input.lessonId}`),
+        profileId: userRes.data as never,
+        lessonId: input.lessonId,
+        courseId: String(row.courseId ?? '') as never,
+        status: (row.status === 'completed' ? 'completed' : 'in_progress') as LessonProgress['status'],
+        progressPercent: Number(row.progressPercent ?? 0),
+        positionSeconds: Number(row.positionSeconds ?? 0),
+        revision: Number(row.revision ?? 1),
+        startedAt: (row.startedAt ?? this.now()) as never,
+        completedAt: (row.completedAt ?? null) as never,
+        localOnly: false,
+      });
+    } catch (caught) {
+      if (isMissingStartLessonRpc(caught)) {
+        return ok(buildLocalOnlyLessonProgress(userRes.data, input.lessonId, this.now()));
+      }
+      const mapped = mapSupabaseError(caught);
+      logSafeError(mapped);
+      return err(mapped);
+    }
   }
 
   async completeLesson(input: {

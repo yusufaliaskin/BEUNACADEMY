@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { ok } from '@/contracts/errors';
+import { AppError, err, ok } from '@/contracts/errors';
 import type { AuthSession, UserProfile } from '@/contracts/models';
 import type { AuthRepository } from '@/contracts/repositories';
 import { ThemeProvider } from '@/providers/ThemeProvider';
@@ -241,5 +241,40 @@ describe('V15 Auth, Account, Profile & Settings UI remediation', () => {
     );
 
     expect(screen.queryByTestId('protected-scene-boundary')).toBeNull();
+  });
+
+  test('V19-30 SettingsScreen renders loading state instead of Kullanıcı while profile is unresolved', async () => {
+    const profileRepo = {
+      getProfile: jest.fn(() => new Promise(() => {})),
+    } as never;
+
+    await renderWithProviders(
+      <SettingsScreen profileRepo={profileRepo} accountId="user-1" />,
+    );
+
+    expect(screen.getByTestId('settings-profile-loading')).toBeTruthy();
+    expect(screen.queryByText('Kullanıcı')).toBeNull();
+  });
+
+  test('V19-30 SettingsScreen renders accessible error and retry when profile query fails', async () => {
+    const getProfile = jest
+      .fn()
+      .mockResolvedValueOnce(
+        err(new AppError({ code: 'NETWORK', messageKey: 'net', safeMessage: 'Profil yüklenemedi.', retryable: true })),
+      )
+      .mockResolvedValueOnce(ok(baseProfile));
+    const profileRepo = { getProfile } as never;
+
+    await renderWithProviders(
+      <SettingsScreen profileRepo={profileRepo} accountId="user-1" />,
+    );
+
+    await waitFor(() => expect(screen.getByText('Profil yüklenemedi.')).toBeTruthy());
+    expect(screen.getByText('Profil yüklenemedi.').props.accessibilityRole).toBe('alert');
+    expect(screen.queryByText('Kullanıcı')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('settings-profile-retry'));
+    await waitFor(() => expect(screen.getByText('Ayşe Yılmaz')).toBeTruthy());
+    expect(getProfile).toHaveBeenCalledTimes(2);
   });
 });

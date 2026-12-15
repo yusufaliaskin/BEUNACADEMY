@@ -6,6 +6,8 @@ const BACKUP_RULES = `<?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
   <exclude domain="sharedpref" path="SecureStore" />
   <exclude domain="sharedpref" path="beun_widgets" />
+  <exclude domain="database" path="." />
+  <exclude domain="file" path="SQLite/" />
 </full-backup-content>
 `;
 
@@ -14,10 +16,14 @@ const EXTRACTION_RULES = `<?xml version="1.0" encoding="utf-8"?>
   <cloud-backup>
     <exclude domain="sharedpref" path="SecureStore" />
     <exclude domain="sharedpref" path="beun_widgets" />
+    <exclude domain="database" path="." />
+    <exclude domain="file" path="SQLite/" />
   </cloud-backup>
   <device-transfer>
     <exclude domain="sharedpref" path="SecureStore" />
     <exclude domain="sharedpref" path="beun_widgets" />
+    <exclude domain="database" path="." />
+    <exclude domain="file" path="SQLite/" />
   </device-transfer>
 </data-extraction-rules>
 `;

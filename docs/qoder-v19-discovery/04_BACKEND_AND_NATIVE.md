@@ -463,19 +463,19 @@ this `04` / `14`, no git, no nested agents. Project ref masked as `<ref>` throug
 ### Item 1 — Edge Functions
 
 **Exactly one function exists** in the tree: `supabase/functions/admin-invite-instructor/` (3 files:
-`index.ts` 199 L, `delivery.ts` 52 L, `validation.ts` 104 L). `find supabase/functions -maxdepth 1 -type d`
+`index.ts` 198 L, `delivery.ts` 51 L, `validation.ts` 104 L). `find supabase/functions -maxdepth 1 -type d`
 returned no others; `EDGE_FUNCTIONS.md:11` "No other function exists under `supabase/functions/`". No
 `supabase/config.toml` → platform default `verify_jwt = true` applies (`EDGE_FUNCTIONS.md:54`).
 
 | function | trigger | auth posture | secrets read (L) | deploy-idempotent? | live-vs-pending | blocking |
 |---|---|---|---|---|---|---|
-| `admin-invite-instructor` | **HTTP**, not a DB trigger. `Deno.serve(handler)` `index.ts:188`; only POST/OPTIONS, else 405 `:45-47` | Bearer **user JWT** verified via `userClient.auth.getUser(token)` `index.ts:62-71`; missing/invalid → 401. Admin enforced **server-side** by `admin_begin_instructor_invitation_delivery` (42501→403) `:100-107`. **Privilege split:** `begin` (`:101-104`) and `reconcile` (`:175`) run on `userClient` — the admin's own Bearer JWT, which is exactly why the DB's role check can yield 42501→403 at `:105`; `finish` (`:148`) and `release` (`:157`) run on `admin`, the service-role client built at **`:97`**. So the two paths that must bypass RLS use the service role, and the two that must prove *who* acted use the caller's token. No `config.toml` ⇒ `verify_jwt=true` also applies (`EDGE_FUNCTIONS.md:54`) | **5 env names read / 4 hard-gated at 503 / 3 operator-set.** Gate `:53` is literally `if (!url || !anonKey || !serviceKey || !redirectTo)` — only `SUPABASE_URL :49`, `SUPABASE_ANON_KEY :50`, `SUPABASE_SERVICE_ROLE_KEY :51`, `APP_AUTH_REDIRECT_URL :52`. `APP_WEB_ORIGINS` (`:35`) is **NOT** in the gate: read with `?? ''`, so unset yields `allowedOrigins=['']`; the `if (origin)` guard at `:42` skips it for native callers (no `Origin` header), while every browser caller hits **403 `origin_forbidden` at `:43` with no configuration error surfaced anywhere** — the one hosted-config mistake this function cannot report about itself | **Yes by slug** — `functions deploy admin-invite-instructor` (`EDGE_FUNCTIONS.md:50`); rollback = redeploy prior version, **disable ≠ rollback** (`EDGE_FUNCTIONS.md:96-97`) | **PENDING / not-deployed.** `EDGE_FUNCTIONS.md:56` (2026-12-12, worker self-report): "`supabase functions list` → zero functions deployed". `BACKEND.md:174` re-records deploy state as **not verifiable** without a Management-API token; `ARCHITECTURE.md:63`, `PROJECT_STATUS.md:390` "prepared but **not deployed**". **UNVERIFIED as of today** — the only same-day live evidence (Turn 2, this session) is the **SQL side** (delivery columns + reconcile RPC absent), orthogonal to whether the function slug is deployed. | **Yes** — sole instructor-email delivery path. `resendInvitation` invokes it (`instructorAdminRepository.ts:337`, **native** `functions.invoke` → carries no `Origin`, so the `APP_WEB_ORIGINS` gate asymmetry does NOT hit the shipped mobile caller; it would hit a browser/QA-web probe, which lives outside this repo); `admin_create_instructor_invitation` only stores a row, does **not** send. |
+| `admin-invite-instructor` | **HTTP**, not a DB trigger. `Deno.serve(async (request) => … handleRequest(request))` `index.ts:188-198`; only POST/OPTIONS, else 405 `:46-47` | Bearer **user JWT** verified via `userClient.auth.getUser(token)` `index.ts:57-68`; missing/invalid → 401. Admin enforced **server-side** by `admin_begin_instructor_invitation_delivery` (42501→403) `:100-106`. **Privilege split:** `begin` (`:101-104`) and `reconcile` (`:175-177`) run on `userClient` — the admin's own Bearer JWT, which is exactly why the DB's `public.is_admin()` check can yield 42501→403 at `:105`; `finish` (`:148`) and `release` (`:157`) run on `admin`, the service-role client built at **`:97`**. All four RPCs are `SECURITY DEFINER`, so the split is enforced by `EXECUTE` grants rather than table RLS: `finish` (`0037:594-603`) and `release` (`0057:96-99`) are `REVOKE`d from `PUBLIC, anon, authenticated` and `GRANT`ed exclusively to `service_role` (so no client JWT can spoof provider completion or release a delivery lease), while `begin` (`0037:599-602`, updated by `0058:5-47`) and `reconcile` (`0061`) are `GRANT`ed to `authenticated` to prove *who* acted. No `config.toml` ⇒ `verify_jwt=true` also applies (`EDGE_FUNCTIONS.md:54`) | **5 env names read / 4 hard-gated at 503 / 3 operator-set.** Gate `:53` is literally `if (!url || !anonKey || !serviceKey || !redirectTo)` — only `SUPABASE_URL :49`, `SUPABASE_ANON_KEY :50`, `SUPABASE_SERVICE_ROLE_KEY :51`, `APP_AUTH_REDIRECT_URL :52`. `APP_WEB_ORIGINS` (`:35`) is **NOT** in the gate: read with `?? ''`, so unset yields `allowedOrigins=['']`; the `if (origin)` guard at `:42` skips it for native callers (no `Origin` header), while every browser caller hits **403 `origin_forbidden` at `:43` with no configuration error surfaced anywhere** — the one hosted-config mistake this function cannot report about itself | **Yes by slug** — `functions deploy admin-invite-instructor` (`EDGE_FUNCTIONS.md:50`); rollback = redeploy prior version, **disable ≠ rollback** (`EDGE_FUNCTIONS.md:96-97`) | **PENDING / not-deployed.** `EDGE_FUNCTIONS.md:56` (2026-12-12, worker self-report): "`supabase functions list` → zero functions deployed". `BACKEND.md:174` re-records deploy state as **not verifiable** without a Management-API token; `ARCHITECTURE.md:63`, `PROJECT_STATUS.md:390` "prepared but **not deployed**". **UNVERIFIED as of today** — the only same-day live evidence (Turn 2, this session) is the **SQL side** (delivery columns + reconcile RPC absent), orthogonal to whether the function slug is deployed. | **Yes** — sole instructor-email delivery path. `resendInvitation` invokes it (`instructorAdminRepository.ts:337`, **native** `functions.invoke` → carries no `Origin`, so the `APP_WEB_ORIGINS` gate asymmetry does NOT hit the shipped mobile caller; it would hit a browser/QA-web probe, which lives outside this repo); `admin_create_instructor_invitation` only stores a row, does **not** send. |
 
 Feature-dependency on the function: instructor invitation **delivery** only. The function is inert until the
-batch is applied because it calls `admin_begin_instructor_invitation_delivery` (`:101-102`),
+batch is applied because it calls `admin_begin_instructor_invitation_delivery` (`:101-104`),
 `finish_instructor_invitation_delivery` (`:148`), `release_instructor_invitation_delivery` (`:157`) and
 `admin_reconcile_instructor_invitation_delivery` (`:175`) — note **only** begin/reconcile carry the `admin_`
-prefix — which arrive with steps 0037/0057/0061. `EDGE_FUNCTIONS.md:57-60`: "migration `0057` … must be
+prefix — which arrive with steps 0037/0057/0058/0061 (`0058:22` adds the `invite_delivery_unconfirmed` lock branch handled at `:108`). `EDGE_FUNCTIONS.md:57-60`: "migration `0057` … must be
 applied before deploy".
 
 ### Item 2 — Secrets (names only)
@@ -519,8 +519,8 @@ because it treats the key as injected. **Set all three.**
 
 | setting | where read/needed | value needed | what breaks if wrong | live-vs-pending | same decision? |
 |---|---|---|---|---|---|
-| `APP_WEB_ORIGINS` | `index.ts:35-43` (CORS allowlist; `:39` allow-origin) | comma-separated approved web origins | web/browser invite call from an unlisted `Origin` → 403 `origin_forbidden` `:42`. **Mobile native path unaffected** (no `Origin` header) | UNVERIFIED | no — independent of the redirect URL |
-| `APP_AUTH_REDIRECT_URL` | `index.ts:52` → `redirectTo` in `inviteUserByEmail` `:135` | auth callback URL GoTrue accepts | empty → 503 `:53`; if not on the hosted **redirect allowlist**, GoTrue rejects the `redirectTo` → invite send fails | UNVERIFIED (`BACKEND.md:169`) | **YES — decide with the Auth redirect allowlist and the channel deep-link scheme** |
+| `APP_WEB_ORIGINS` | `index.ts:35-45` (CORS allowlist; `:44` allow-origin, `:39` `Vary: Origin`) | comma-separated approved web origins | web/browser invite call from an unlisted `Origin` → 403 `origin_forbidden` `:43`. **Mobile native path unaffected** (no `Origin` header) | UNVERIFIED | no — independent of the redirect URL |
+| `APP_AUTH_REDIRECT_URL` | `index.ts:52` → `redirectTo` in `inviteUserByEmail` `:134` | auth callback URL GoTrue accepts | empty → 503 `:53`; if not on the hosted **redirect allowlist**, GoTrue rejects the `redirectTo` → invite send fails | UNVERIFIED (`BACKEND.md:169`) | **YES — decide with the Auth redirect allowlist and the channel deep-link scheme** |
 | Hosted Auth **Site URL + redirect allowlist** | not readable from SQL — `auth.instances = 0 rows` (`BACKEND.md:169`) | must include the invite `redirectTo` value | "Cold-start deep-link sign-in, password recovery, e-mail verification, the invitation `redirectTo`" all depend on it (`BACKEND.md:169`) | UNVERIFIED (Dashboard-only) | same decision |
 
 **Per-channel deep-link scheme — CONFIRMED from source** (`src/services/auth/pkce.ts:8-12`): `AUTH_SCHEME`
@@ -538,8 +538,8 @@ allowlist entry) is **channel-specific** — QA needs the `beunacademy-qa` callb
 | SMTP sender **absent** — "no config readable, no credential" | `BACKEND.md:173` | worker-self-report (prior read-only probe) |
 | **Blocking, not a nicety**: "Without it `inviteUserByEmail` fails and, after the P04 fix, only a definitive 4xx releases the claim" | `BACKEND.md:173` | documented assertion |
 | **GoTrue invite transaction is tied to the mail send** (user creation + audit + sendInvite share one transaction) | `validation.ts:70-77` + `index.ts:126-129` — **these are ONE source**: both are in-repo comments authored together; memory `a57b2dec` was itself recorded from that same comment, so it is NOT independent corroboration and is deliberately excluded here | **documented-assertion** — an in-repo comment only. The upstream GoTrue `internal/api/invite.go` / `internal/api/mail.go` behaviour it cites was **NOT fetched/verified** this session; no independent source exists in this wave. **Proposed (not performed) later read-only check:** fetch those two files at the hosted GoTrue tag (see memory `3aef5482` lower-bound method) to confirm the one-transaction rollback — zero-network by design for this pass, so left as a follow-up |
-| Failure-mode state machine: only `definitive`/`deferred` attempt a claim release; 408/5xx/transport keep it locked | `delivery.ts:28-35`; `validation.ts:81-89` | VERIFIED (repo) **for the branching logic only** — but the 4xx/429/5xx→verdict *mapping* inherits the single un-fetched upstream premise above; in particular 429→`deferred`="provably-no-send" is asserted, not verified, so `deferred`'s release path rests on the same coupling. Read as **one** upstream-assumption-backed classification, not three independently verified facts |
-| `finish_instructor_invitation_delivery` runs ONLY on the success branch | `index.ts:147-155`; `delivery.ts:36-40` | VERIFIED (repo) |
+| Failure-mode state machine: only `definitive`/`deferred` attempt a claim release; 408/5xx/transport keep it locked | `delivery.ts:35-44`; `validation.ts:81-89` | VERIFIED (repo) **for the branching logic only** — but the 4xx/429/5xx→verdict *mapping* inherits the single un-fetched upstream premise above; in particular 429→`deferred`="provably-no-send" is asserted, not verified, so `deferred`'s release path rests on the same coupling. Read as **one** upstream-assumption-backed classification, not three independently verified facts |
+| `finish_instructor_invitation_delivery` runs ONLY on the success branch | `index.ts:147-155`; `delivery.ts:45-50` | VERIFIED (repo) |
 | Docs record mail as an unmet external dependency | `SECURITY.md:68`, `PROJECT_STATUS.md:169`, `BACKEND.md:259` | documented |
 
 **Resolution of the load-bearing sub-question — "does a failed mail send roll back the row the invite RPC
@@ -548,7 +548,7 @@ wrote, and does `finish_instructor_invitation_delivery` record the failure eithe
 - **Two distinct rows, two distinct transactions.** (a) The **claim** on `instructor_invitations`
   (`delivery_id`, `delivery_requested_at`), written by `admin_begin_instructor_invitation_delivery`, is a
   SEPARATE committed SQL write from the send. A failed mail send does **NOT** roll it back — it stays
-  claimed. `delivery.ts:28-35` releases it (via `release_instructor_invitation_delivery` `index.ts:156-163`)
+  claimed. `delivery.ts:35-44` releases it (via `release_instructor_invitation_delivery` `index.ts:156-163`)
   **only** when the provider verdict is `definitive` (4xx) or `deferred` (429); an `uncertain` verdict
   (408/5xx/transport, `validation.ts:81-89`) leaves the claim **locked** for a later reconcile.
 - (b) The **`auth.users`** row that `inviteUserByEmail` creates *is* rolled back — but by **GoTrue's own**
@@ -558,13 +558,15 @@ wrote, and does `finish_instructor_invitation_delivery` record the failure eithe
   may deliver later; `uncertain` means the user may or may not exist and the DB cannot assume either way.
 - **`finish_instructor_invitation_delivery` does NOT record a failure.** It is invoked ONLY inside
   the `link` success callback (`index.ts:147-155`), which `deliverInvitation` reaches only after a userId
-  was returned (`delivery.ts:36-40`). On send failure the finish path never runs — the outcome is instead
-  `invite_released` (definitive→409) / `invite_deferred` (429) / `invite_delivery_unconfirmed` (locked→409)
+  was returned (`delivery.ts:45-50`). On send failure the finish path never runs — the outcome is instead
+  `invite_released` (definitive→409 `invite_rejected`) / `invite_deferred` (429 `invite_rate_limited`) /
+  `invite_release_failed` or `invite_delivery_unconfirmed` (both→409 `invite_delivery_unconfirmed`)
   (`index.ts:165-168`). So a delivery failure is recorded by **release** (or left as a locked claim for
-  reconcile), **not** by finish. **Why this needs 0061:** the two writes that could record the outcome —
+  reconcile), **not** by finish. **Why this needs 0061:** the two writes that record a provider send/refusal —
   `finish_instructor_invitation_delivery` and `release_instructor_invitation_delivery` — run on the
-  **service-role** `admin` client (`:97`, bypassing RLS because GoTrue delivery is a provider act, not the
-  admin's own row), whereas the authoritative lift of an *uncertain* locked claim runs on `userClient` via
+  **service-role** `admin` client (`:97`, required because `0037:594-603` and `0057:96-99` `REVOKE` execute
+  from `authenticated` and `GRANT EXECUTE` exclusively to `service_role`, preventing any caller JWT from
+  spoofing provider completion or releasing a lease directly), whereas the authoritative lift of an *uncertain* locked claim runs on `userClient` via
   `admin_reconcile_instructor_invitation_delivery` (`:175`), the one path that must prove the caller's admin
   role. That split is why `admin_reconcile_...` is granted only to `authenticated` and re-checks the role in
   the DB (`0061`; `instructorAdminRepository.ts:267-303`).
@@ -591,7 +593,7 @@ are independent.
 Dependencies established from source:
 
 - **Batch must precede the function being useful** — CONFIRMED. The begin/finish/release/reconcile RPCs are
-  defined only by batch steps 0037/0057/0061 (`index.ts:101,148,157,175`; `EDGE_FUNCTIONS.md:57-60`);
+  defined only by batch steps 0037/0057/0058/0061 (`index.ts:101,108,148,157,175`; `EDGE_FUNCTIONS.md:57-60`);
   the Turn-2 live probe confirmed those columns/RPC are absent on hosted today → without the batch the
   function 503s at `index.ts:106`.
 - **Secrets before the function is usable** — CONFIRMED; the 4 gate vars (`url`/`anonKey`/`serviceKey`/
@@ -627,9 +629,9 @@ Management-API token (`BACKEND.md:168,174`) or a Dashboard read, out of scope fo
 
 - **CONFIRMED (repo `file:line`):** single HTTP edge function + 5 env names read / 4 hard-gated at 503 /
   3 operator-set; `APP_WEB_ORIGINS` silent-403 asymmetry (`index.ts:35,42-43`); JWT+RPC server-side authz;
-  service-role vs caller-token privilege split (`:97,101-104,175` vs `:148,157`); deploy-by-slug idempotency;
-  `finish_instructor_invitation_delivery` runs only on success (`index.ts:147-155`); failed send keeps the DB
-  claim locked unless 4xx/429 (`delivery.ts:28-35`); per-channel scheme→redirect coupling (`pkce.ts:8-12`);
+  `service_role`-only `EXECUTE` grants vs caller-JWT `authenticated` grants (`:97,148,157` via `0037:594-603`/`0057:96-99` vs `:101-104,175` via `0037:599-602`/`0058`/`0061`); deploy-by-slug idempotency;
+  `finish_instructor_invitation_delivery` runs only on success (`index.ts:147-155`, `delivery.ts:45-50`); failed send keeps the DB
+  claim locked unless 4xx/429 (`delivery.ts:35-44`); per-channel scheme→redirect coupling (`pkce.ts:8-12`);
   function depends on batch RPCs.
 - **DOCUMENTED-ASSERTION (single in-repo comment; NOT verified against upstream source, and NOT independently corroborated):** the
   GoTrue invite transaction is tied to the mail send — `validation.ts:70-77` and `index.ts:126-129` are the

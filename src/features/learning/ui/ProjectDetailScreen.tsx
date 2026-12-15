@@ -77,7 +77,17 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
     return <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} testID="project-detail-screen">{header}<Skeleton height={140} radius={RADIUS.card} /><Skeleton height={220} radius={RADIUS.card} /></Screen>;
   }
   if (query.error || !project) {
-    return <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} testID="project-detail-screen">{header}<ErrorState message={query.error?.safeMessage ?? 'Proje açılamadı.'} onRetry={() => void query.refetch()} /></Screen>;
+    const isNotFound = !query.error || query.error.code === 'NOT_FOUND';
+    return (
+      <Screen scroll maxWidth="reading" safeBottomInset={safeBottomInset} testID="project-detail-screen">
+        {header}
+        <ErrorState
+          title={isNotFound ? 'Proje bulunamadı' : 'Proje yüklenemedi'}
+          message={query.error?.safeMessage ?? 'Proje açılamadı.'}
+          onRetry={isNotFound ? undefined : () => void query.refetch()}
+        />
+      </Screen>
+    );
   }
 
   const checked = checkedOverride && checkedOverride.projectId === project.id

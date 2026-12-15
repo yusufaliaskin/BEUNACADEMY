@@ -5,6 +5,7 @@ import { getContentUriAsync } from 'expo-file-system/legacy';
 import type { UpdateCandidate } from '../data/githubReleaseRepository';
 import { isInAppApkUpdateSupported } from '@/config/distribution';
 import { verifyApkFileBeforeInstall } from '../../../../modules/beun-apk-inspector/src';
+import { ApkUpdateError, classifyApkUpdateError } from '../domain/updateErrors';
 
 export interface DownloadController {
   readonly promise: Promise<{ fileUri: string }>;
@@ -21,15 +22,20 @@ export interface DownloadPolicy {
 
 const DEFAULT_POLICY: DownloadPolicy = { timeoutMs: 30_000, retries: 1, retryDelayMs: 2_000 };
 /** Integrity failures are never retried: a corrupt or unverifiable APK is a hard stop. */
-const RETRYABLE = new Set(['DOWNLOAD_FAILED', 'DOWNLOAD_TIMEOUT']);
+const RETRYABLE = new Set(['DOWNLOAD_FAILED', 'DOWNLOAD_TIMEOUT', 'NETWORK']);
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+function classifyDownloadFailure(error: unknown) {
+  const code = classifyApkUpdateError(error, 'DOWNLOAD_FAILED');
+  return code === 'INSTALL_FAILED' || code === 'INSTALL_PERMISSION_REQUIRED' || code === 'NETWORK' ? 'DOWNLOAD_FAILED' : code;
+}
 
 export function startApkDownload(
   candidate: UpdateCandidate,
   onProgress: (received: number, total: number) => void,
   policy: Partial<DownloadPolicy> = {},
 ): DownloadController {
-  if (!isInAppApkUpdateSupported()) throw new Error('APK_UPDATE_UNAVAILABLE');
+  if (!isInAppApkUpdateSupported()) throw new ApkUpdateError('APK_UPDATE_UNAVAILABLE');
   const { timeoutMs, retries, retryDelayMs } = { ...DEFAULT_POLICY, ...policy };
   const directory = new Directory(Paths.cache, 'updates');
   if (!directory.exists) directory.create({ intermediates: true, idempotent: true });
@@ -39,7 +45,7 @@ export function startApkDownload(
   let active: { pause: () => Promise<unknown>; reject: (error: Error) => void } | null = null;
 
   const runAttempt = () => new Promise<{ fileUri: string }>((resolve, reject) => {
-    if (cancelled) { reject(new Error('DOWNLOAD_CANCELLED')); return; }
+    if (cancelled) { reject(new ApkUpdateError('DOWNLOAD_CANCELLED')); return; }
     if (file.exists) {
       try { file.delete(); } catch { /* a leftover partial file is replaced below */ }
     }
@@ -59,41 +65,41 @@ export function startApkDownload(
     const settle = (settleDown: () => void) => { stopWatchdog(); active = null; settleDown(); };
     function stall() {
       void Promise.resolve(task.pauseAsync()).catch(() => undefined);
-      settle(() => reject(new Error('DOWNLOAD_TIMEOUT')));
+      settle(() => reject(new ApkUpdateError('DOWNLOAD_TIMEOUT')));
     }
     active = { pause: () => Promise.resolve(task.pauseAsync()), reject: (error) => settle(() => reject(error)) };
     timer = setTimeout(stall, timeoutMs);
     task.downloadAsync()
       .then(async (downloaded) => {
-        if (!downloaded) { settle(() => reject(new Error('DOWNLOAD_CANCELLED'))); return; }
+        if (!downloaded) { settle(() => reject(new ApkUpdateError('DOWNLOAD_CANCELLED'))); return; }
         let verified = false;
         try {
           verified = await verifyApkFileBeforeInstall(
             downloaded.uri, candidate.manifest.sha256, candidate.manifest.sizeBytes);
         } catch (error) {
-          settle(() => reject(error instanceof Error ? error : new Error('APK_INTEGRITY_UNAVAILABLE')));
+          settle(() => reject(new ApkUpdateError(classifyApkUpdateError(error, 'APK_INTEGRITY_UNAVAILABLE'))));
           return;
         }
         if (!verified) {
           try { downloaded.delete(); } catch { /* best effort */ }
-          settle(() => reject(new Error('CHECKSUM_MISMATCH')));
+          settle(() => reject(new ApkUpdateError('CHECKSUM_MISMATCH')));
           return;
         }
         settle(() => resolve({ fileUri: downloaded.uri }));
       })
-      .catch(() => settle(() => reject(new Error('DOWNLOAD_FAILED'))));
+      .catch((error: unknown) => settle(() => reject(new ApkUpdateError(classifyDownloadFailure(error)))));
   });
 
   const promise = (async () => {
-    let lastError = new Error('DOWNLOAD_FAILED');
+    let lastError = new ApkUpdateError('DOWNLOAD_FAILED');
     for (let attempt = 0; attempt <= retries; attempt += 1) {
-      if (cancelled) throw new Error('DOWNLOAD_CANCELLED');
+      if (cancelled) throw new ApkUpdateError('DOWNLOAD_CANCELLED');
       try {
         return await runAttempt();
       } catch (error) {
-        const message = error instanceof Error ? error.message : 'DOWNLOAD_FAILED';
-        lastError = new Error(message);
-        if (!RETRYABLE.has(message) || attempt === retries) throw lastError;
+        const code = classifyApkUpdateError(error, 'DOWNLOAD_FAILED');
+        lastError = new ApkUpdateError(code);
+        if (!RETRYABLE.has(code) || attempt === retries) throw lastError;
         await delay(retryDelayMs);
       }
     }
@@ -107,7 +113,7 @@ export function startApkDownload(
       const current = active;
       if (current) {
         await current.pause().catch(() => undefined);
-        current.reject(new Error('DOWNLOAD_CANCELLED'));
+        current.reject(new ApkUpdateError('DOWNLOAD_CANCELLED'));
       }
       try {
         if (file.exists) file.delete();
@@ -119,16 +125,21 @@ export function startApkDownload(
 }
 
 export async function openApkInstaller(fileUri: string): Promise<void> {
-  if (!isInAppApkUpdateSupported()) throw new Error('APK_UPDATE_UNAVAILABLE');
+  if (!isInAppApkUpdateSupported()) throw new ApkUpdateError('APK_UPDATE_UNAVAILABLE');
   if (Platform.OS !== 'android') {
-    throw new Error('INSTALL_UNSUPPORTED_PLATFORM');
+    throw new ApkUpdateError('UNSUPPORTED_PLATFORM');
   }
-  const contentUri = await getContentUriAsync(fileUri);
-  await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
-    data: contentUri,
-    type: 'application/vnd.android.package-archive',
-    flags: 1,
-  });
+  try {
+    const contentUri = await getContentUriAsync(fileUri);
+    await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
+      data: contentUri,
+      type: 'application/vnd.android.package-archive',
+      flags: 1,
+    });
+  } catch (error) {
+    // Only genuine permission signals may surface as INSTALL_PERMISSION_REQUIRED.
+    throw new ApkUpdateError(classifyApkUpdateError(error, 'INSTALL_FAILED'));
+  }
 }
 
 export async function cleanupDownloadedApk(fileName: string): Promise<void> {

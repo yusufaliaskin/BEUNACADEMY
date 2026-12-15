@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
+import { isAppError } from '@/contracts/errors';
 import type { ThemePreference, UserId, UserRole } from '@/contracts/models';
 import { canAccessStudio } from '@/features/auth/domain/permissions';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
@@ -438,6 +439,20 @@ export function ProfileScreen({
       {showMenu && accountId ? (
         <Card style={styles.card} testID="profile-learning-summary">
           <Text variant="sectionTitle">Öğrenim Özeti</Text>
+          {summaryQuery.isError ? (
+            <View style={styles.summaryError}>
+              <Text variant="caption" tone="danger" accessibilityRole="alert">
+                {isAppError(summaryQuery.error) ? summaryQuery.error.safeMessage : 'İstatistikler yüklenemedi.'}
+              </Text>
+              <Button
+                label="Tekrar dene"
+                variant="secondary"
+                size="sm"
+                onPress={() => void summaryQuery.refetch()}
+                testID="profile-summary-retry"
+              />
+            </View>
+          ) : null}
           <View style={styles.summaryRows}>
             {summaryRows.map((row, rowIndex) => (
               <View key={`summary-row-${rowIndex}`} style={styles.summaryRow}>
@@ -641,6 +656,7 @@ const styles = StyleSheet.create({
   summaryRows: {
     gap: SPACING.sm,
   },
+  summaryError: { gap: SPACING.xs, alignItems: 'flex-start' },
   summaryRow: {
     flexDirection: 'row',
     gap: SPACING.sm,

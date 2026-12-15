@@ -366,6 +366,8 @@ export interface LessonProgress {
   readonly revision: number;
   readonly startedAt: IsoUtcTimestamp | null;
   readonly completedAt: IsoUtcTimestamp | null;
+  /** True only when the server RPC is not yet deployed (`PGRST202`/`42883`) and a local-only marker is returned. */
+  readonly localOnly?: boolean;
 }
 
 export interface CourseProgress {

@@ -1,7 +1,12 @@
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
+import { AccessibilityInfo, Platform } from 'react-native';
 
 /** Captures the opener before RN Web's passive focus trap moves focus and restores after dismissal. */
-export function useModalReturnFocus(visible: boolean, returnFocusTarget?: () => boolean): () => void {
+export function useModalReturnFocus(
+  visible: boolean,
+  returnFocusTarget?: () => boolean,
+  nativeOpenerRef?: RefObject<unknown>,
+): () => void {
   const openerRef = useRef<HTMLElement | null>(null);
   const capturedRef = useRef(false);
 
@@ -16,6 +21,14 @@ export function useModalReturnFocus(visible: boolean, returnFocusTarget?: () => 
     const opener = openerRef.current;
     openerRef.current = null;
     capturedRef.current = false;
+    if (Platform.OS !== 'web') {
+      if (returnFocusTarget?.()) return;
+      const host = nativeOpenerRef?.current;
+      if (host && typeof AccessibilityInfo.sendAccessibilityEvent === 'function') {
+        AccessibilityInfo.sendAccessibilityEvent(host as never, 'focus');
+      }
+      return;
+    }
     if (typeof document === 'undefined') return;
     const restore = () => {
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
@@ -24,5 +37,5 @@ export function useModalReturnFocus(visible: boolean, returnFocusTarget?: () => 
     };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(restore));
     else setTimeout(restore, 0);
-  }, [returnFocusTarget]);
+  }, [nativeOpenerRef, returnFocusTarget]);
 }

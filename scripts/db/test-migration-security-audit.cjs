@@ -97,7 +97,10 @@ function check(name, fn) {
   });
 }
 
-const sharedFiles = fs.readdirSync(sharedDir).filter((n) => /^\d{12}_.*\.sql$/.test(n)).sort();
+const hasSharedDir = fs.existsSync(sharedDir);
+const sharedFiles = hasSharedDir
+  ? fs.readdirSync(sharedDir).filter((n) => /^\d{12}_.*\.sql$/.test(n)).sort()
+  : [];
 const ordered = [
   /^00(?:1[2-9]|2\d|3[0-5])_.*\.sql$/,
   /^00(?:3[7-9]|4\d|5\d|6\d)_.*\.sql$/,
@@ -141,7 +144,99 @@ async function asRole(db, role, callback, accountId) {
   });
 }
 
+const AUTHENTICATED_WRITABLE_ALLOWLIST = {
+  // student own-row DML, policy-gated to auth.uid()
+  profiles: '0004/0035 own-row profile policy; mobile supabaseProfileRepository.ts',
+  user_settings: '0021 own-row settings policy; mobile supabaseProfileRepository.ts',
+  user_legal_acceptances: '0021 own-row legal acceptance; mobile legalRepository.ts',
+  user_privacy_preferences: '0021 own-row privacy preferences; mobile privacyRepository.ts',
+  privacy_requests: '0021 own-row privacy requests; mobile privacyRepository.ts',
+  support_requests: '0021 own-row support requests; mobile supportRepository.ts',
+  course_bookmarks: '202611300001 own-row bookmarks; mobile/web bookmark repositories',
+  lesson_bookmarks: '0022 own-row lesson bookmarks; mobile lessonBookmarksRepository.ts',
+  lesson_highlights: '0024 own-row lesson highlights; mobile lessonHighlightsRepository.ts',
+  study_plans: '0023 own-row study plans; mobile studyPlanRepository.ts',
+  learning_notes: '0003/202611300001 own-row notes; mobile/web note repositories',
+  notification_reads: '202611300001 own-row notification reads; mobile/web notification repositories',
+  search_history: '0003/202612010002 own-row search history; mobile/web search repositories',
+  content_reports: '0015 own-row content reports; mobile contentReportRepository.ts',
+  // studio direct DML deferred until SECURITY DEFINER RPC equivalents exist (0062 header)
+  courses: '0062 deferred studio direct DML; supabaseStudioRepository.ts',
+  course_modules: '0062 deferred studio direct DML; supabaseStudioRepository.ts',
+  lessons: '0062 deferred studio direct DML; supabaseStudioRepository.ts',
+  categories: '0062 deferred studio direct DML; supabaseStudioRepository.ts',
+  mini_projects: '0062 deferred studio direct DML; supabaseStudioRepository.ts',
+  learning_paths: '0062 deferred studio direct DML; supabaseStudioRepository.ts',
+  learning_path_courses: '0062 deferred studio direct DML; supabaseStudioRepository.ts',
+  course_finals: '0062 deferred studio direct DML; supabaseStudioRepository.ts',
+  final_questions: '0062 deferred studio direct DML; supabaseStudioRepository.ts',
+  announcements: '0062 deferred studio direct DML; supabaseStudioRepository.ts:1118',
+  lesson_blocks: '0062 deferred studio direct DML; supabaseStudioRepository.ts',
+  quizzes: '0062 deferred studio direct DML; supabaseStudioRepository.ts',
+  media_assets: 'web-only, admin-RLS; BEUN Academy Web/src/lib/providers/supabase.ts:1702 studio media_assets caller',
+};
+
+const PENDING_WEB_REVIEW = {
+  lesson_assets: 'web-baseline grant; pending sibling web caller audit before revoke or allow',
+  questions: 'web-baseline grant; pending sibling web/studio countRows caller audit before revoke or allow',
+};
+
+const FROZEN_PENDING_WEB_CEILING = new Set(['lesson_assets', 'questions']);
+
+function evaluateWritableAllowlist(writableTableNames, opts = {}) {
+  const allow = opts.allow || AUTHENTICATED_WRITABLE_ALLOWLIST;
+  const pending = opts.pending || PENDING_WEB_REVIEW;
+  const liveSet = new Set(writableTableNames);
+  const errors = [];
+
+  for (const t of Object.keys(pending)) {
+    if (!FROZEN_PENDING_WEB_CEILING.has(t)) {
+      errors.push('pendingWebReview may only shrink; exceeds frozen ceiling: ' + t);
+    }
+    if (typeof pending[t] !== 'string' || !pending[t].trim()) {
+      errors.push('missing justification for pendingWebReview entry: ' + t);
+    }
+    if (!liveSet.has(t)) {
+      errors.push('stale pendingWebReview entry (not writable in current chain): ' + t);
+    }
+  }
+
+  for (const t of Object.keys(allow)) {
+    if (typeof allow[t] !== 'string' || !allow[t].trim()) {
+      errors.push('missing justification for allowlist entry: ' + t);
+    }
+    if (!liveSet.has(t)) {
+      errors.push('stale allowlist entry (not writable in current chain): ' + t);
+    }
+  }
+
+  for (const t of writableTableNames) {
+    if (!Object.prototype.hasOwnProperty.call(allow, t) && !Object.prototype.hasOwnProperty.call(pending, t)) {
+      errors.push('authenticated-writable table outside allowlist: ' + t);
+    }
+  }
+
+  return errors;
+}
+
 async function main() {
+  if (!hasSharedDir) {
+    if (process.env.GITHUB_ACTIONS === 'true') {
+      await check('0062 re-grant scan: no later migration restores authenticated/PUBLIC DML on the eight revoked tables', async () => {
+        const findings = regrantFindings();
+        report.facts.regrantFindings = findings;
+        assert.deepEqual(findings, [], 'silent re-grant detected: ' + findings.join(' ; '));
+      });
+      report.checks = results;
+      report.status = 'PASS';
+      report.facts.skippedReplay = 'shared web migrations absent in single-repo CI';
+      fs.mkdirSync(path.dirname(reportFile), { recursive: true });
+      fs.writeFileSync(reportFile, JSON.stringify(report, null, 2));
+      console.log('SKIP PGlite replay (single-repo CI without sibling web migrations) — PASS ' + results.length + ' static check(s)');
+      return;
+    }
+    throw new Error('shared migrations directory missing: ' + sharedDir);
+  }
   if (force0062Red) {
     // Red toggle (V19-54): prove the 0062 guard set can be forced red by a
     // third party without editing this script — no replay, no database.
@@ -267,7 +362,7 @@ async function main() {
     };
 
     const bootstrapOnly = new Set(['user_preferences', 'user_levels']);
-    const policyExempt = new Set(['push_devices']);
+    const policyExempt = new Set(['push_devices', 'operation_idempotency']);
     const hostedArtifact = path.join(outDir, 'hosted-2026-12-12', '02-tables.json');
     if (fs.existsSync(hostedArtifact)) {
       const hostedPublic = JSON.parse(fs.readFileSync(hostedArtifact, 'utf8'))
@@ -596,17 +691,11 @@ async function main() {
           'contact_messages: authenticated DML must be revoked');
         assert.equal(by.contact_messages.anon_i, false, 'contact_messages anon INSERT must be revoked');
       }
-      for (const t of ['final_attempts', 'mini_project_progress', 'notifications']) {
+      for (const t of ['final_attempts', 'mini_project_progress', 'notifications', 'final_answer_options']) {
         const r = by[t];
         assert.ok(r, 'table missing from replay: ' + t);
-        assert.equal(r.s, true, t + ': client SELECT must survive 0062');
-        assert.equal(Boolean(r.i || r.u || r.d), false, t + ': authenticated write survives 0062');
-      }
-      // Deliberate divergence (A02 14_*.md §4/§5): final_answer_options is NOT answer_options.
-      const fao = by.final_answer_options;
-      assert.ok(fao, 'final_answer_options missing');
-      for (const [verb, key] of [['INSERT', 'i'], ['UPDATE', 'u'], ['DELETE', 'd'], ['SELECT', 's']]) {
-        assert.equal(fao[key], true, 'final_answer_options ' + verb + ' must stay granted for studio until the RPC layer exists');
+        assert.equal(r.s, true, t + ': client SELECT must survive 0062/0064');
+        assert.equal(Boolean(r.i || r.u || r.d), false, t + ': authenticated write survives 0062/0064');
       }
     });
 
@@ -638,37 +727,64 @@ async function main() {
       // Any future migration that hands authenticated direct write DML to a table not listed
       // here fails this guard. Entries need a mobile caller (docs/qoder-v19-discovery/14_*.md §1)
       // or an explicit pending-RPC deferral (§5). Removing an entry without retiring the grant fails too.
-      const allow = new Set([
-        // student own-row DML, policy-gated to auth.uid()
-        'profiles', 'user_settings', 'user_legal_acceptances', 'user_privacy_preferences',
-        'privacy_requests', 'support_requests', 'course_bookmarks', 'lesson_bookmarks',
-        'lesson_highlights', 'study_plans', 'learning_notes', 'notification_reads',
-        'search_history', 'content_reports',
-        // studio direct DML deferred until SECURITY DEFINER RPC equivalents exist (0062 header)
-        'courses', 'course_modules', 'lessons', 'categories', 'mini_projects', 'learning_paths',
-        'learning_path_courses', 'course_finals', 'final_questions', 'final_answer_options',
-        'announcements', 'lesson_blocks', 'quizzes',
-      ]);
-      // Web-baseline grants carried by the shared repo's own migrations, NOT part of the A02/0062
-      // scope. Zero MOBILE direct-DML callers (full looseRows()/from() grep, 2026-12-14), but the
-      // sibling web studio is a plausible consumer; revoking from here is unproven-safe and out of
-      // this wave's file ownership. W1.1 must probe the web repo, then move each table to `allow`
-      // (caller found) or revoke it in a follow-up migration. This set may only shrink.
-      const pendingWebReview = new Set(['questions', 'lesson_assets', 'media_assets']);
       const rows = (await db.query(`select c.relname as name from pg_class c join pg_namespace n on n.oid=c.relnamespace
         where n.nspname='public' and c.relkind='r'
           and (has_table_privilege('authenticated', c.oid, 'INSERT')
             or has_table_privilege('authenticated', c.oid, 'UPDATE')
             or has_table_privilege('authenticated', c.oid, 'DELETE')) order by 1`)).rows;
-      const violators = rows.map((r) => r.name).filter((t) => !allow.has(t) && !pendingWebReview.has(t));
-      report.facts.authenticatedWritable = rows.map((r) => r.name);
-      assert.deepEqual(violators, [], 'authenticated-writable tables outside allowlist: ' + violators.join(','));
+      const liveNames = rows.map((r) => r.name);
+      report.facts.authenticatedWritable = liveNames;
+      const errors = evaluateWritableAllowlist(liveNames);
+      assert.deepEqual(errors, [], errors.join('; '));
     });
 
     await check('0062 re-grant scan: no later migration restores authenticated/PUBLIC DML on the eight revoked tables', async () => {
       const findings = regrantFindings();
       report.facts.regrantFindings = findings;
       assert.deepEqual(findings, [], 'silent re-grant detected: ' + findings.join(' ; '));
+    });
+
+    await check('0063 atomic RPCs are SECURITY DEFINER, search_path-pinned, and operation_idempotency is RLS-locked', async () => {
+      const expected0063Rpcs = [
+        'api_save_learning_note_v2',
+        'api_delete_learning_note_v2',
+        'api_restore_course_v2',
+        'api_create_announcement_v2',
+        'api_save_learning_path_v2',
+        'api_save_course_final_v2',
+        'api_set_course_final_published_v2',
+        'api_save_lesson_blocks_v2',
+        'enroll_course_self',
+        'api_quiz_submit',
+        'api_practice_submit',
+        'api_final_submit',
+        'api_final_result',
+      ];
+      const procs = (await db.query(`select p.proname as name, p.prosecdef, p.proconfig,
+          has_function_privilege('authenticated', p.oid, 'EXECUTE') as auth_exec,
+          has_function_privilege('anon', p.oid, 'EXECUTE') as anon_exec,
+          has_function_privilege('public', p.oid, 'EXECUTE') as pub_exec
+        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.proname = any($1::text[])`, [expected0063Rpcs])).rows;
+      for (const name of expected0063Rpcs) {
+        const row = procs.find((r) => r.name === name);
+        assert.ok(row, 'missing 0063 routine: ' + name);
+        assert.equal(row.prosecdef, true, name + ' must be SECURITY DEFINER');
+        assert.ok((row.proconfig || []).some((c) => /search_path=pg_catalog/i.test(c)), name + ' must pin search_path');
+        assert.equal(row.auth_exec, true, name + ' must grant EXECUTE to authenticated');
+        assert.equal(row.anon_exec, false, name + ' must revoke EXECUTE from anon');
+        assert.equal(row.pub_exec, false, name + ' must revoke EXECUTE from PUBLIC');
+      }
+      const oi = (await db.query(`select c.relrowsecurity as rls,
+          (select count(*)::int from pg_policies where schemaname = 'public' and tablename = 'operation_idempotency') as policies,
+          has_table_privilege('anon', c.oid, 'SELECT') as anon_s,
+          has_table_privilege('authenticated', c.oid, 'SELECT') as auth_s,
+          has_table_privilege('authenticated', c.oid, 'INSERT') as auth_i
+        from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public' and c.relname = 'operation_idempotency'`)).rows[0];
+      assert.equal(oi.rls, true, 'operation_idempotency must have RLS enabled');
+      assert.equal(oi.policies, 0, 'operation_idempotency must have zero client policies');
+      assert.equal(oi.anon_s || oi.auth_s || oi.auth_i, false, 'operation_idempotency must revoke all client privileges');
     });
 
     report.checks = results;
@@ -690,4 +806,14 @@ if (require.main === module) main().catch((error) => {
   process.exit(1);
 });
 
-module.exports = { regrantFindings, REVOKED_0062_TABLES, resolveReportPath, TRACKED_REPORT, SCRATCH_REPORT };
+module.exports = {
+  regrantFindings,
+  REVOKED_0062_TABLES,
+  resolveReportPath,
+  TRACKED_REPORT,
+  SCRATCH_REPORT,
+  AUTHENTICATED_WRITABLE_ALLOWLIST,
+  PENDING_WEB_REVIEW,
+  FROZEN_PENDING_WEB_CEILING,
+  evaluateWritableAllowlist,
+};

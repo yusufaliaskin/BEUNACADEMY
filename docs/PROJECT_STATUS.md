@@ -1,5 +1,18 @@
 # Project Status
 
+## 2026-12-15 Architecture Commission Implementation Checkpoint (`24da047`, dirty=103)
+
+- **Status summary**: `LOCAL_IMPLEMENTATION_ACCEPTED` (`QA5-LOCAL` accepted at #73; `REL6-QA-APK` built at #75, pending `QA5-FINAL`), `NOT_RUN_DEVICE`, `BLOCKED_EXTERNAL` (`HOST7A` hosted Supabase, `HOST7B` production signing/publication, destructive cleanup approval).
+- **Database & OFF3**:
+  - Added `0063_db1_atomic_contracts_and_cas.sql` (Notes v2, Restore v2, Announcement v2, Learning Path v2, Course Final v2 + Final Publish v2, Lesson Blocks v2, `operation_idempotency` RLS lock, submit/enroll hardening, `DB-SEM-10` immutable `review_snapshot_json`) and `0064_revoke_final_answer_options_dml.sql` (31 staged rollout steps in `supabase/ROLLOUT_MANIFEST.md`).
+  - Installed `expo-sqlite ~58.0.19`, configured `app.config.ts` & `plugins/with-secure-store-backup.js` SQLite backup exclusions, and implemented `src/lib/offline/` (migrations, account-scoped durable drafts, 5-op allowlisted outbox, single-flight `syncRunner`) wired into `supabaseAssessmentRepository.ts` & `appServices.ts`.
+- **Frontend, Backend & Sibling Web**:
+  - Completed `UI2-LOCAL-1/2`, `UI2-INTEGRATION-1/2`, `UI4-SWEEP-1/2`, `OFF3-UI-PRIMITIVES-1`, `OFF3-UI-WIRING-1`, `UI-I18N-FINAL-SYNC` (0 missing translations), `API2-LOCAL-1/2`, `API2-RPC-1/2` (mobile + sibling web `0063` wiring), and `INFRA-WEB-CLOUDFLARE-1`.
+- **Local Verification Gates**:
+  - Mobile `tsc --noEmit` EXIT `0`, `npm run lint` EXIT `0` (`0` errors), Jest `167/167` suites (`1000` passed / `2` skipped) EXIT `0`, all 7 DB/PG 17.12 gates EXIT `0`.
+  - Sibling Web `typecheck` EXIT `0`, `vitest run` `7/7` (`85/85`) EXIT `0`, `npm run build` EXIT `0` (`0` `.apk` in `dist/`).
+  - Isolated 4-ABI QA APK: `artifacts/qa-20261215/android-qa/BEUN-Academy-QA.apk` (`107,590,952` B, SHA-256 `cc654375425316837cf274e22800b89c5ab497930c9a589b0c5c00db9c596c56`); all protected prior APKs untouched.
+
 ## 2026-12-14 V14.2 final implementation checkpoint (local, single-agent execution)
 
 Head was `d04fc09`; efficient tier only; no hosted write, no device, no paid service, no

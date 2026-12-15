@@ -385,6 +385,7 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
             <StudioCoverField
               courseId={courseId}
               coverKey={courseCoverKey}
+              savedCoverKey={course.coverKey ?? null}
               disabled={busy}
               onUploaded={setCourseCoverKey}
             />

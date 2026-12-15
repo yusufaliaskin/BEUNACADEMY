@@ -23,7 +23,7 @@ describe('English translation coverage', () => {
     const missing = new Set<string>();
     for (const file of walk(ROOT)) {
       const source = fs.readFileSync(file, 'utf8');
-      for (const match of source.matchAll(/(?:label|title|description|placeholder|helperText|message)\s*[=:]\s*["']([^"'\n]{1,160})["']/g)) {
+      for (const match of source.matchAll(/(?:label|title|description|placeholder|helperText|message|safeMessage)\s*[=:]\s*["']([^"'\n]{1,200})["']/g)) {
         const value = match[1]!.trim();
         if (turkish(value) && !(value in EN_STRINGS) && !EXEMPT.has(value)) missing.add(value);
       }

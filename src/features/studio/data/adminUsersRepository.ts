@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { err, ok, type Result } from '@/contracts/errors';
+import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type { Database } from '@/data/supabase/database.types';
 import type { UserRole } from '@/contracts/models';
 import { normalizeRole } from '@/features/auth/domain/accountValidation';
@@ -68,7 +68,18 @@ export class AdminUsersRepository {
       p_offset: input.offset ?? 0,
     });
     if (error) return err(mapSupabaseError(error));
-    const rows = Array.isArray(data) ? data : [];
+    if (!Array.isArray(data)) {
+      return err(
+        new AppError({
+          code: 'UNKNOWN',
+          messageKey: 'studio.userListInvalid',
+          safeMessage: 'Kullanıcı listesi okunamadı.',
+          retryable: true,
+          causeCode: 'INVALID_USER_LIST_PAYLOAD',
+        }),
+      );
+    }
+    const rows = data;
     return ok(rows.map((raw) => {
       const row = raw as Record<string, unknown>;
       return {
@@ -92,7 +103,18 @@ export class AdminUsersRepository {
     if (error) return err(mapSupabaseError(error));
     if (!data || typeof data !== 'object') return err(mapSupabaseError({ code: 'NOT_FOUND' }));
     const payload = data as Record<string, unknown>;
-    const profile = (payload.profile ?? {}) as Record<string, unknown>;
+    if (!payload.profile || typeof payload.profile !== 'object') {
+      return err(
+        new AppError({
+          code: 'NOT_FOUND',
+          messageKey: 'studio.userNotFound',
+          safeMessage: 'Kullanıcı bulunamadı.',
+          retryable: false,
+          causeCode: 'USER_PROFILE_MISSING',
+        }),
+      );
+    }
+    const profile = payload.profile as Record<string, unknown>;
     return ok({
       id: String(profile.id ?? profileId),
       email: typeof payload.email === 'string' ? payload.email : null,

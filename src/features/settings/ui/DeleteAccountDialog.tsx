@@ -42,7 +42,7 @@ export function DeleteAccountDialog({
 
   const canConfirm =
     (!passwordRequired || password.trim().length > 0) &&
-    phrase.trim().toUpperCase() === DELETE_CONFIRMATION_PHRASE &&
+    phrase.trim().replace(/[İı]/g, 'I').toUpperCase() === DELETE_CONFIRMATION_PHRASE &&
     !loading;
 
   return (

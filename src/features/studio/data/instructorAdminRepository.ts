@@ -95,6 +95,9 @@ function toEntry(row: Record<string, unknown>): InstructorDirectoryEntry {
   };
 }
 
+const INVITATION_BASE_COLUMNS = 'id,email,first_name,last_name,title,status,expires_at,created_at';
+const INVITATION_DELIVERY_COLUMNS = 'delivery_id,delivery_requested_at,auth_user_id';
+
 function toInvitation(row: Record<string, unknown>): InstructorInvitationEntry {
   const expiresAt = typeof row.expires_at === 'string' ? row.expires_at : '';
   const status = row.status === 'accepted' || row.status === 'revoked' || row.status === 'expired'
@@ -157,10 +160,15 @@ export class InstructorAdminRepository {  constructor(private readonly clientOve
   async listInvitations(): Promise<Result<readonly InstructorInvitationEntry[]>> {
     const client = this.resolveClient();
     if (!client.ok) return client;
-    const { data, error } = await (client.data as LooseClient)
-      .from('instructor_invitations')
-      .select('id,email,first_name,last_name,title,status,expires_at,created_at')
+    const table = (client.data as LooseClient).from('instructor_invitations');
+    let { data, error } = await table
+      .select(`${INVITATION_BASE_COLUMNS},${INVITATION_DELIVERY_COLUMNS}`)
       .order('created_at', { ascending: false });
+    // Hosted databases without 0037 lack the delivery columns (V19-59): degrade ONLY on
+    // undefined_column; the delivery fields are then null and resend stays fail-closed.
+    if ((error as { code?: string } | null)?.code === '42703') {
+      ({ data, error } = await table.select(INVITATION_BASE_COLUMNS).order('created_at', { ascending: false }));
+    }
     if (error) return err(mapSupabaseError(error));
     return ok(Array.isArray(data) ? data.map((row) => toInvitation(row as Record<string, unknown>)) : []);
   }

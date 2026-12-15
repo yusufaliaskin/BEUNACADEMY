@@ -3,7 +3,7 @@ import { AppError, err, ok, type Result } from '@/contracts/errors';
 const SAFE_ROUTE_PATTERNS: readonly RegExp[] = [
   /^\/\(tabs\)\/(home|explore|my-learning|saved|search)$/,
   /^\/course\/[A-Za-z0-9_-]{1,120}$/,
-  /^\/(notifications|calendar|profile)$/,
+  /^\/(notifications|settings\/calendar|profile)$/,
 ];
 
 /**

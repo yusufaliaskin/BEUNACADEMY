@@ -134,7 +134,7 @@ try {
     $apkPath = Join-Path $repositoryRoot 'android/app/build/outputs/apk/internal/app-internal.apk'
     $env:BEUN_ABI_CONTRACT = $abiContractPath
     try {
-        & node (Join-Path $repositoryRoot 'scripts/release/verify-apk.cjs') $apkPath
+        & node (Join-Path $repositoryRoot 'scripts/release/verify-apk.cjs') $apkPath --verify-only
         if ($LASTEXITCODE -ne 0) { throw "Canonical APK verification failed (exit $LASTEXITCODE)." }
         if ($OutputDirectory -and $OutputDirectory -ne 'artifacts/release') {
             & (Join-Path $PSScriptRoot 'verify-internal-qa.ps1') -OutputDirectory $OutputDirectory `

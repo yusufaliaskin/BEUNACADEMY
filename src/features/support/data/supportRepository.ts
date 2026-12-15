@@ -105,8 +105,8 @@ function mapSupportSubmitError(raw: unknown): AppError {
 
 /**
  * Transitional branch: migration 0055 (`api_submit_support_request`) ships with the
- * pending hosted batch. Until it is applied, PostgREST answers PGRST202/42883 and the
- * legacy direct insert keeps submission working, without the server-side idempotency key.
+ * pending hosted batch. Until it is applied, PostgREST answers PGRST202/42883 and
+ * submission fails closed (PENDING); there is no keyless direct-insert fallback.
  */
 function isSupportRpcMissing(error: PostgrestLikeError): boolean {
   if (error.code === 'PGRST202' || error.code === '42883') return true;
@@ -196,15 +196,13 @@ export async function createSupportRequest(
     throw mapSupportSubmitError(error);
   }
 
-  // Transitional legacy path (see isSupportRpcMissing): the hosted batch without 0055
-  // rejects the RPC, so fall back to the pre-idempotency direct insert once more.
-  const legacy = await c
-    .from('support_requests')
-    .insert({ user_id: userId, category: input.category, subject: input.subject.trim(), description: input.description.trim() })
-    .select('*')
-    .single();
-  if (legacy.error) throw mapSupportSubmitError(legacy.error);
-  return mapRow(legacy.data);
+  // A02-NEW-06: fail closed. A keyless direct insert could duplicate a request when a
+  // response is lost after the insert and the user retries.
+  throw new AppError({
+    code: 'PENDING', messageKey: 'support.submitUnavailable',
+    safeMessage: 'Destek talebi servisi henüz etkin değil. Lütfen daha sonra tekrar deneyin.',
+    retryable: true, causeCode: 'SUPPORT_RPC_UNAVAILABLE',
+  });
 }
 
 export async function listAllSupportRequests(): Promise<SupportRequest[]> {

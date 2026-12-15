@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInLeft, FadeInRight, FadeOutLeft, FadeOutRight } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { safeBack } from '@/design-system/navigation/safeBack';
+import { DraftPersistenceBanner } from '@/features/offline/ui/DraftPersistenceBanner';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type {
@@ -472,6 +473,14 @@ export function QuizScreen({
               },
               isLocked,
             )}
+
+            {attempt.draftBannerState ? (
+              <DraftPersistenceBanner
+                state={attempt.draftBannerState}
+                onRetrySave={attempt.draftBannerState === 'write_failed' ? () => void attempt.retryDraftSave() : undefined}
+                testID="quiz-draft-persistence-banner"
+              />
+            ) : null}
 
             {validationError ? (
               <Text variant="caption" tone="danger" accessibilityRole="alert" testID="quiz-validation-error">

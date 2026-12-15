@@ -5,6 +5,7 @@ import { File, Paths } from 'expo-file-system';
 import type { UpdateCandidate } from '../data/githubReleaseRepository';
 import { fetchLatestStableRelease } from '../data/githubReleaseRepository';
 import { isNewerVersionCode } from '../domain/version';
+import { classifyApkUpdateError, describeApkUpdateError } from '../domain/updateErrors';
 import { evaluateUpdateGate, isSigningCertificateTrusted } from '../domain/releaseManifest';
 import { openApkInstaller, startApkDownload } from '../services/apkUpdateService';
 import { inspectApkBeforeInstall, verifyApkFileBeforeInstall } from '../../../../modules/beun-apk-inspector/src';
@@ -221,18 +222,12 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
       await controller.promise;
       setPhase('READY_TO_INSTALL');
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : 'UNKNOWN';
-      if (message === 'DOWNLOAD_CANCELLED') {
+      const code = classifyApkUpdateError(caught, 'DOWNLOAD_FAILED');
+      if (code === 'DOWNLOAD_CANCELLED') {
         setPhase('CANCELLED');
         return;
       }
-      if (message === 'CHECKSUM_MISMATCH') {
-        setError('İndirilen dosyanın SHA-256 özeti doğrulanamadı. Kurulum engellendi.');
-      } else if (message === 'SIZE_MISMATCH') {
-        setError('İndirilen dosya boyutu doğrulanamadı. Kurulum engellendi.');
-      } else {
-        setError('Güncelleme indirilemedi. Bağlantınızı kontrol edip tekrar deneyin.');
-      }
+      setError(describeApkUpdateError(code === 'INSTALL_FAILED' ? 'DOWNLOAD_FAILED' : code));
       setPhase('ERROR');
     } finally {
       controllerRef.current = null;
@@ -289,14 +284,10 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
       await openApkInstaller(file.uri);
       setPhase('READY_TO_INSTALL');
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : '';
-      if (message === 'APK_INSPECTOR_UNAVAILABLE' || message === 'APK_INTEGRITY_UNAVAILABLE') {
-        setPhase('ERROR');
-        setError('APK güvenlik doğrulaması bu ortamda kullanılamıyor; kurulum engellendi.');
-        return;
-      }
-      setPhase('INSTALL_PERMISSION_REQUIRED');
-      setError('Kurulum için Android ayarlarından bu kaynağa "bilinmeyen uygulama yükleme" izni vermeniz gerekir.');
+      const code = classifyApkUpdateError(caught, 'INSTALL_FAILED');
+      // Only a genuine permission signal may ask for the unknown-sources permission.
+      setPhase(code === 'INSTALL_PERMISSION_REQUIRED' ? 'INSTALL_PERMISSION_REQUIRED' : 'ERROR');
+      setError(describeApkUpdateError(code));
     }
   }, [candidate]);
 

@@ -138,6 +138,7 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
   const [inviteBio, setInviteBio] = useState('');
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<InstructorDirectoryEntry | null>(null);
+  const [revokeError, setRevokeError] = useState<string | null>(null);
   const [editTarget, setEditTarget] = useState<InstructorDirectoryEntry | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editExpertise, setEditExpertise] = useState('');
@@ -291,9 +292,11 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
       return result.data;
     },
     onSuccess: () => {
+      setRevokeError(null);
       setRevokeTarget(null);
       refresh();
     },
+    onError: (error) => setRevokeError(error.safeMessage),
   });
 
   const toggleStatus = useMutation<boolean, AppError, InstructorDirectoryEntry>({
@@ -306,6 +309,7 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
       return result.data;
     },
     onSuccess: refresh,
+    onError: (error) => reportProblem({ tone: 'danger', text: error.safeMessage }),
   });
 
   const saveInstructor = useMutation<boolean, AppError, void>({
@@ -546,11 +550,17 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
             const lockedReason = lockedInvitations[entry.id];
             const rowAction = inviteActions[entry.id];
             const coolingOff = reconcileCooloff[entry.id] === true;
+            const deliveryHint = entry.authUserId
+              ? 'Hesap bağlandı'
+              : (entry.deliveryId || entry.deliveryRequestedAt)
+                ? 'Teslimat doğrulama bekliyor'
+                : null;
+            const hasPendingDelivery = entry.deliveryId !== null || entry.deliveryRequestedAt !== null;
             return (
               <ListRow
                 key={entry.id}
                 title={`${entry.firstName} ${entry.lastName}`}
-                subtitle={`${entry.email} · ${INVITATION_LABELS[entry.status]}`}
+                subtitle={deliveryHint ? `${entry.email} · ${INVITATION_LABELS[entry.status]} · ${deliveryHint}` : `${entry.email} · ${INVITATION_LABELS[entry.status]}`}
                 trailing={entry.status === 'pending' ? (
                   <View style={styles.inviteActions}>
                     <Button
@@ -566,7 +576,7 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
                       }}
                       accessibilityLabel={`${entry.firstName} ${entry.lastName} davetini yeniden gönder`}
                     />
-                    {lockedReason === undefined ? null : (
+                    {(lockedReason === undefined && !hasPendingDelivery) ? null : (
                       // Only a locked row needs this: it is the row whose send is closed and whose outcome
                       // is unknown. Unlocked rows keep two actions so the pending list stays readable.
                       <Button
@@ -667,7 +677,10 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
                     label="Yetkiyi kaldır"
                     variant="ghost"
                     size="sm"
-                    onPress={() => setRevokeTarget(entry)}
+                    onPress={() => {
+                      setRevokeError(null);
+                      setRevokeTarget(entry);
+                    }}
                     accessibilityLabel={`${entry.firstName} ${entry.lastName} eğitmen yetkisini kaldır`}
                   />
                 </View>
@@ -743,9 +756,20 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
         message={`${revokeTarget?.displayName ?? 'Bu kullanıcı'} kullanıcı paneline döner. Hazırladığı eğitimler ve sahiplik kaydı korunur; eğitimleri yönetici yeniden atayabilir.`}
         confirmLabel="Yetkiyi kaldır"
         destructive
-        onCancel={() => setRevokeTarget(null)}
+        confirmLoading={revoke.isPending}
+        confirmDisabled={revoke.isPending}
+        errorMessage={revokeError}
+        onCancel={() => {
+          if (!revoke.isPending) {
+            setRevokeError(null);
+            setRevokeTarget(null);
+          }
+        }}
         onConfirm={() => {
-          if (revokeTarget) revoke.mutate(revokeTarget.id);
+          if (revokeTarget && !revoke.isPending) {
+            setRevokeError(null);
+            revoke.mutate(revokeTarget.id);
+          }
         }}
         testID="instructor-revoke-dialog"
       />

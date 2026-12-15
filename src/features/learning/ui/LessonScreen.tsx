@@ -13,6 +13,7 @@ import { LessonHighlightsPanel } from '@/features/learning/ui/LessonHighlightsPa
 import { LessonNotesPanel } from '@/features/learning/ui/LessonNotesPanel';
 import { LessonReportPanel } from '@/features/learning/ui/LessonReportPanel';
 import { LessonToolbar } from '@/features/learning/ui/LessonToolbar';
+import { SyncStatusBanner } from '@/features/offline/ui/SyncStatusBanner';
 import { LessonFooter } from '@/features/learning/ui/LessonFooter';
 import { useLessonDetail } from '@/features/courses/hooks/useCatalog';
 import { sanitizeMediaUri } from '@/features/learning/domain/lessonContent';
@@ -162,6 +163,7 @@ function LessonScreenContent({
   const markStartedMutation = useMarkLessonStarted(resolvedLearningRepo, accountId);
   const completeLessonMutation = useCompleteLesson(resolvedLearningRepo, accountId, effectiveCourseId);
   const [startedLocally, setStartedLocally] = useState(false);
+  const [startedLocalOnly, setStartedLocalOnly] = useState(false);
   const [completedLocally, setCompletedLocally] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState<string | null>(null);
 
@@ -216,7 +218,10 @@ function LessonScreenContent({
         operationId: createLearningOpId('lesson-start'),
       },
       {
-        onSuccess: () => setStartedLocally(true),
+        onSuccess: (progress) => {
+          setStartedLocally(true);
+          setStartedLocalOnly(Boolean(progress.localOnly));
+        },
         onError: (err) => setSnackbarMessage(err.safeMessage || TR_STRINGS.common.errorFallback),
       },
     );
@@ -463,6 +468,7 @@ function LessonScreenContent({
               onPress={handleStartOrResume}
             />
           ) : null}
+          {startedLocalOnly ? <SyncStatusBanner state="local_saved" testID="lesson-local-only-banner" /> : null}
         </Card>
 
         <LessonToolbar

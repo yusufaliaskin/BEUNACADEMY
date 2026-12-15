@@ -75,7 +75,7 @@ test('submits through the idempotency RPC with the stable request key', async ()
   });
 });
 
-test('falls back to the legacy direct insert while the RPC is missing on hosted', async () => {
+test('fails closed with a PENDING AppError and never direct-inserts while the RPC is missing on hosted', async () => {
   rpc.mockResolvedValue({
     data: null,
     error: {
@@ -85,15 +85,19 @@ test('falls back to the legacy direct insert while the RPC is missing on hosted'
   });
   single.mockResolvedValue({ data: legacyRow, error: null });
 
-  const result = await createSupportRequest('user-1', input, requestKey);
-
-  expect(insert).toHaveBeenCalledWith({
-    user_id: 'user-1',
-    category: 'technical',
-    subject: 'Konu başlığı',
-    description: 'Bu bir açıklama metnidir.',
+  await expect(createSupportRequest('user-1', input, requestKey)).rejects.toMatchObject({
+    name: 'AppError',
+    code: 'PENDING',
+    messageKey: 'support.submitUnavailable',
+    retryable: true,
   });
-  expect(result.id).toBe(legacyRow.id);
+  expect(insert).not.toHaveBeenCalled();
+});
+
+test('also fails closed on 42883 without a direct insert', async () => {
+  rpc.mockResolvedValue({ data: null, error: { code: '42883', message: 'function does not exist' } });
+  await expect(createSupportRequest('user-1', input, requestKey)).rejects.toMatchObject({ code: 'PENDING' });
+  expect(insert).not.toHaveBeenCalled();
 });
 
 test('surfaces SUPPORT_REQUEST_KEY_CONFLICT as a typed, non-retryable conflict', async () => {

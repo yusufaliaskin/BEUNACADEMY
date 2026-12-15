@@ -206,7 +206,7 @@ export function CourseRevisionScreen({ accountId, courseId, revision, admin, onB
             <Text variant="label">{statusLabels[draft.status]}</Text>
             {draft.reviewNote && <Text tone="secondary">{draft.reviewNote}</Text>}
             {editing ? (
-              <CourseRevisionEditor snapshot={snapshot} savedLessonIds={draft.snapshot.lessons.map((lesson) => lesson.id)}
+              <CourseRevisionEditor snapshot={snapshot} savedLessonIds={draft.snapshot.lessons.map((lesson) => lesson.id)} savedCoverKey={draft.snapshot.course.cover_key ?? null}
                 disabled={!editable} onChange={setPendingSnapshot} />
             ) : (
               <>

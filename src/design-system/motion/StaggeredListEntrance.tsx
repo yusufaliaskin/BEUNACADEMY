@@ -6,7 +6,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { createTimingConfig, getReducedMotionDuration } from './springs';
+import { createTimingConfig } from './springs';
 import { useMotionConfig } from './useMotionConfig';
 
 export interface StaggeredListEntranceProps {
@@ -34,24 +34,23 @@ export function StaggeredListEntrance({
   testID,
 }: StaggeredListEntranceProps) {
   const { reduceMotion } = useMotionConfig();
-  const opacity = useSharedValue(0);
+  const opacity = useSharedValue(reduceMotion ? 1 : 0);
   const translateY = useSharedValue(reduceMotion ? 0 : 8);
   const hasAnimatedRef = useRef(false);
 
   useEffect(() => {
     if (hasAnimatedRef.current) return;
-    hasAnimatedRef.current = true;
-
-    const cappedDelay = Math.min(index, MAX_STAGGER_ITEMS) * staggerMs;
 
     if (reduceMotion) {
-      const timer = setTimeout(() => {
-        opacity.value = withTiming(1, { duration: getReducedMotionDuration('contentReveal') });
-      }, cappedDelay);
-      return () => clearTimeout(timer);
+      hasAnimatedRef.current = true;
+      opacity.value = 1;
+      translateY.value = 0;
+      return;
     }
 
+    const cappedDelay = Math.min(index, MAX_STAGGER_ITEMS) * staggerMs;
     const timer = setTimeout(() => {
+      hasAnimatedRef.current = true;
       const timing = createTimingConfig('contentReveal', 'decelerate');
       opacity.value = withTiming(1, timing);
       translateY.value = withTiming(0, timing);

@@ -19,3 +19,38 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test -- --runInBand
+
+  db-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect DB-relevant changes
+        id: db_paths
+        shell: bash
+        run: |
+          BASE_SHA="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "supabase/")
+          else
+            CHANGED=$(git diff --name-only "$BASE_SHA" HEAD 2>/dev/null || echo "supabase/")
+          fi
+          if echo "$CHANGED" | grep -qE '^(supabase/|scripts/db/|package\.json$|\.github/workflows/ci\.yml$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.db_paths.outputs.run == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        if: steps.db_paths.outputs.run == 'true'
+      # CI-1: In single-repo GitHub Actions without sibling web migrations, db:check
+      # executes static 0062 re-grant and manifest/VMS checks (full PGlite/PG17
+      # replay runs locally when ../BEUN Academy Web/supabase/migrations is present).
+      - run: npm run db:check
+        if: steps.db_paths.outputs.run == 'true'

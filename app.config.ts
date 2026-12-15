@@ -159,6 +159,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     }],
     'expo-font',
     'expo-secure-store',
+    'expo-sqlite',
     './plugins/with-secure-store-backup.js',
     ['expo-image-picker', {
       photosPermission: 'Profil fotoğrafınızı seçmek için galeri erişimi kullanılır.',

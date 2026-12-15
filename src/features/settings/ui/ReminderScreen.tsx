@@ -114,8 +114,8 @@ export function ReminderScreen({ accountId }: { accountId?: UserId | null }) {
                 />
               ))}
             </View>
-            {update.error ? <Text variant="caption" tone="danger">{update.error.safeMessage}</Text> : null}
-            {message ? <Text variant="caption" tone={message.includes('kaydedildi') ? 'success' : 'danger'}>{message}</Text> : null}
+            {update.error ? <Text variant="caption" tone="danger" accessibilityRole="alert">{update.error.safeMessage}</Text> : null}
+            {message ? <Text variant="caption" tone={message.includes('kaydedildi') ? 'success' : 'danger'} accessibilityRole={message.includes('kaydedildi') ? undefined : 'alert'}>{message}</Text> : null}
             <Button label="Kaydet" variant="primary" size="lg" fullWidth loading={update.isPending} disabled={update.isPending} onPress={save} />
             <Text variant="caption" tone="muted">
               Tercih hesabınızda saklanır. Cihazda yerel bildirim zamanlaması için native bildirim modülü gerekir.

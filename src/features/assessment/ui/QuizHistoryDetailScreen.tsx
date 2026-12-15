@@ -45,13 +45,14 @@ export function QuizHistoryDetailScreen({ attemptId, quizId, courseId, lessonId,
   }
 
   if (query.error || !query.data) {
+    const isNotFound = !query.error || (query.error as { code?: string }).code === 'NOT_FOUND';
     return (
       <Screen maxWidth="quiz" testID="quiz-history-detail-error">
         <Header title="Sınav Sonucu" centerTitle showBack onBack={() => safeBack(router, '/quiz-history')} />
         <ErrorState
-          title="Sonuç bulunamadı"
+          title={isNotFound ? 'Sonuç bulunamadı' : 'Sonuç yüklenemedi'}
           message={(query.error as { safeMessage?: string } | null)?.safeMessage ?? query.error?.message ?? 'Bu deneme kaydına ulaşılamadı.'}
-          onRetry={() => void query.refetch()}
+          onRetry={isNotFound ? undefined : () => void query.refetch()}
         />
       </Screen>
     );

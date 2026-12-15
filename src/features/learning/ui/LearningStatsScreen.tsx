@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { isAppError } from '@/contracts/errors';
 import { safeBack } from '@/design-system/navigation/safeBack';
 import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
@@ -52,7 +53,7 @@ export function LearningStatsScreen() {
         setStudy(studyValue);
         setMinutesByDay(daily as Record<string, number>);
       })
-      .catch(() => { if (active) setError('İstatistikler yüklenemedi.'); })
+      .catch((cause) => { if (active) setError(isAppError(cause) ? cause.safeMessage : 'İstatistikler yüklenemedi.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [userId, reloadKey]);

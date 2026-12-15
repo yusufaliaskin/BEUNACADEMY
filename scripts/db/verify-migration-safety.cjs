@@ -16,6 +16,9 @@
  *   - policies only call helpers defined here or in any prior migration
  *     (allowlist derived from supabase/migrations/**, V19-80 acceptance item 3;
  *     the stale hard-coded list is gone)
+ *     the stale hard-coded list is gone; cross-repo table ownership such as
+ *     web-core-owned public.course_revisions in 202611300001_web_core.sql is
+ *     out of scope by design for this single-file linter — V19-89)
  * It is NOT a substitute for a dry run on an isolated Postgres. For that, use
  * scripts/db/test-restore-parity.cjs (PGlite replay plus hosted parity gates) and
  * scripts/db/replay-to-real-pg.cjs (portable PostgreSQL 17.12 cluster, physical
@@ -23,7 +26,6 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const gen = require('./gen-rollout-manifest.cjs'); // shared CI rule (V19-78); require is side-effect-free
 const pre = require('./prepare-atomic-preview.cjs'); // dollar/quote-aware top-level splitter
 
 const root = path.resolve(__dirname, '../..');
@@ -109,7 +111,7 @@ function preciseReRunIssues(lower) {
     if (loopGuard && lower[m.index - 1] === "'") continue; // dynamic EXECUTE under pg_policies loop guard
     const window = lower.slice(Math.max(0, m.index - 320), m.index);
     if (!new RegExp(`pg_policies[\\s\\S]{0,240}${n}\\b`).test(window) &&
-        !new RegExp(`policyname\\s*=\\s*'${n}'`).test(window)) { out.push('unpaired CREATE POLICY: ' + n); break; }
+      !new RegExp(`policyname\\s*=\\s*'${n}'`).test(window)) { out.push('unpaired CREATE POLICY: ' + n); break; }
   }
   if (/add\s+constraint/.test(lower) && !/pg_constraint|to_regclass|if\s+not\s+exists/.test(lower)) out.push('ADD CONSTRAINT without a catalog guard');
   if (/create\s+view\b/.test(lower) && !/create\s+or\s+replace\s+view/.test(lower) && !/to_regclass|if\s+not\s+exists/.test(lower)) out.push('bare CREATE VIEW without a catalog guard');
@@ -192,6 +194,13 @@ for (const f of fs.readdirSync(migDir)) {
 // kept in the record: no migration creates course_revisions (it predates the
 // chain — hosted-only drift, same class as 20261213150000 backfills). The linter
 // only claims "unknown FUNCTION", never "unknown object".
+// V19-81 + V19-89: `REFERENCES public.t(col)` is a TABLE FK clause, not a
+// function call — the naive `public\.([a-z_]+)\(` scan flagged 0047's
+// `REFERENCES public.course_revisions(id)` as an unknown helper. Note (V19-89):
+// public.course_revisions is created in the sibling web-core baseline
+// (`../BEUN Academy Web/supabase/migrations/202611300001_web_core.sql:371`),
+// not hosted-only drift. This linter only claims "unknown FUNCTION", never
+// cross-repo table existence.
 const referenced = new Set(
   [...strippedExec.matchAll(/(\bREFERENCES\s+)?public\.([a-z_]+)\(/gi)]
     .filter((m) => !m[1])
@@ -215,7 +224,7 @@ for (const fn of definedFunctions) {
 const rlsTables = [...sql.matchAll(/CREATE POLICY [a-z_]+ ON public\.([a-z_]+)/g)].map((m) => m[1]);
 for (const table of new Set(rlsTables)) {
   if (!new RegExp(`ALTER TABLE public\\.${table} ENABLE ROW LEVEL SECURITY;`).test(sql) &&
-      !/known: prior migrations/.test('')) {
+    !/known: prior migrations/.test('')) {
     notes.push(`note: policy added on ${table}; confirm RLS was enabled by a prior migration`);
   }
 }

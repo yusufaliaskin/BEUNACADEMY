@@ -1,7 +1,14 @@
+import { AppState, Platform } from 'react-native';
 import { QueryClient } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from '@/config/env';
-import { AppError } from '@/contracts/errors';
+import { AppError, ok } from '@/contracts/errors';
+import { createExpoSqliteAdapter } from '@/lib/offline';
+import {
+  createLazyOfflineSyncRuntime,
+  type OfflineSyncRuntime,
+} from '@/features/offline/data/offlineSyncService';
+import { bumpSupabaseTransportEpoch, getSupabaseClient } from '@/services/supabase/client';
 import type {
   AuthSession,
   DeviceTokenRegistration,
@@ -32,7 +39,6 @@ import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfi
 import type { StudioAdminRepository } from '@/features/studio/data/studioAdminRepository';
 import { SupabaseStudioRepository } from '@/features/studio/data/supabaseStudioRepository';
 import { AccountScopeManager } from '@/services/auth/accountScope';
-import { bumpSupabaseTransportEpoch } from '@/services/supabase/client';
 import { generateCorrelationId, mapSupabaseError } from '@/services/supabase/errorMapper';
 
 export interface StructuredLogEntry {
@@ -157,6 +163,7 @@ export interface AppServices {
   readonly profile: SupabaseProfileRepository;
   readonly studio: StudioAdminRepository;
   readonly draftPort: QuizDraftPort;
+  readonly getOfflineRuntime: () => Promise<OfflineSyncRuntime>;
 
   transitionAccount(nextAccountId: UserId | null): Promise<void>;
   signInWithPassword(input: SignInInput): Promise<{ readonly ok: true; readonly data: AuthSession } | { readonly ok: false; readonly error: unknown }>;
@@ -213,7 +220,16 @@ export function createAppServices(options: CreateAppServicesOptions = {}): AppSe
   const contentReports = new SupabaseContentReportsRepository({ client: options.client });
   const quizHistory = new SupabaseQuizHistoryRepository({ client: options.client, accountScope });
 
-  const draftPort: QuizDraftPort = createPersistentQuizDraftPort();
+  const lazyOffline = createLazyOfflineSyncRuntime({
+    adapterFactory: () => createExpoSqliteAdapter(),
+    getClient: () => (options.client ? ok(options.client) : getSupabaseClient()),
+    getActiveAccountId: () => accountScope.getAccountId(),
+  });
+  const draftPort: QuizDraftPort = createPersistentQuizDraftPort(
+    Platform.OS === 'web'
+      ? undefined
+      : { getDraftStore: async () => (await lazyOffline.getRuntime()).draftStore },
+  );
   const assessment = new SupabaseAssessmentRepository({
     client: options.client,
     accountScope,
@@ -255,9 +271,21 @@ export function createAppServices(options: CreateAppServicesOptions = {}): AppSe
 
   // Register on AccountScopeManager so direct transitions from SupabaseAuthRepository
   // atomically bump the transport epoch and evict private non-account queries too.
-  const unsubscribeTransition = accountScope.onTransition((_nextAccountId, targetClient) => {
+  const unsubscribeTransition = accountScope.onTransition((nextAccountId, targetClient) => {
     evictPrivateNonAccountQueries(targetClient ?? queryClient);
+    if (nextAccountId && Platform.OS !== 'web') {
+      void lazyOffline.getRuntime().then((rt) => rt.syncRunner.drainOnce('enqueue')).catch(() => undefined);
+    }
   });
+
+  // Event-driven foreground drain only — zero permanent polling timers or wake locks.
+  const appStateSubscription = Platform.OS === 'web' || typeof AppState?.addEventListener !== 'function'
+    ? null
+    : AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active' && accountScope.getAccountId()) {
+        void lazyOffline.getRuntime().then((rt) => rt.syncRunner.drainOnce('foreground')).catch(() => undefined);
+      }
+    });
 
   return {
     accountScope,
@@ -278,6 +306,7 @@ export function createAppServices(options: CreateAppServicesOptions = {}): AppSe
     profile,
     studio,
     draftPort,
+    getOfflineRuntime: lazyOffline.getRuntime,
     async transitionAccount(nextAccountId) {
       accountScope.transitionAccount(nextAccountId, queryClient);
       clearLessonCourseContextCache();
@@ -289,7 +318,9 @@ export function createAppServices(options: CreateAppServicesOptions = {}): AppSe
       await notifications.registerDeviceToken(registration);
     },
     async dispose() {
+      appStateSubscription?.remove();
       unsubscribeTransition();
+      await lazyOffline.close();
       void queryClient.cancelQueries();
       queryClient.clear();
       clearLessonCourseContextCache();

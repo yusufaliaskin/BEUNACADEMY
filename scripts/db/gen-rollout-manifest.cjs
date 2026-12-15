@@ -22,7 +22,9 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '../..');
 const migDir = path.join(root, 'supabase', 'migrations');
-const base = path.join(root, 'artifacts', 'verification', 'hosted-migration-manifest');
+const base = process.env.BEUN_HOSTED_CAPTURE_DIR
+  ? path.resolve(root, process.env.BEUN_HOSTED_CAPTURE_DIR)
+  : path.join(root, 'artifacts', 'verification', 'hosted-migration-manifest');
 const read = (p) => fs.readFileSync(p, 'utf8');
 const readJson = (p) => JSON.parse(read(p));
 
@@ -31,18 +33,23 @@ const strip = (sql) => sql.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) 
 // what runs at top level; DDL inside bodies lives behind EXECUTE existence guards
 const stripBodies = (s) => s.replace(/\$\$[\s\S]*?\$\$/g, '/*b*/').replace(/\$([a-z_0-9]+)\$[\s\S]*?\$\1\$/g, '/*b*/');
 
-// ---- hosted object sets (2026-12-12 capture) ----
+// ---- hosted object sets (2026-12-12 capture; gitignored in single-repo CI checkouts) ----
 const H = path.join(base, 'hosted-2026-12-12');
-const hosted = {
+const hasHostedCapture = fs.existsSync(H) && fs.existsSync(path.join(base, 'hosted-ledger-map.json'));
+const hosted = hasHostedCapture ? {
   tables: new Set(readJson(path.join(H, '02-tables.json')).map((x) => x.name)),
   routines: new Set(readJson(path.join(H, '03-routines.json')).map((x) => x.name)),
   policies: new Set(readJson(path.join(H, '04-policies.json')).map((x) => x.tablename + '.' + x.policyname)),
   views: new Set(readJson(path.join(H, '10-views.json')).map((x) => x.name)),
   indexes: new Set([...readJson(path.join(H, '15-fk-indexes.json')), ...readJson(path.join(H, '20-v14f-indexes.json'))].map((x) => x.indexname)),
   triggers: new Set([...readJson(path.join(H, '16-triggers.json')), ...readJson(path.join(H, '18-storage-triggers.json'))].map((x) => x.tgname)),
+} : {
+  tables: new Set(), routines: new Set(), policies: new Set(), views: new Set(), indexes: new Set(), triggers: new Set(),
 };
 
-const ledger = new Map(readJson(path.join(base, 'hosted-ledger-map.json')).rows.map((r) => [r.localFile, r.version]));
+const ledger = hasHostedCapture
+  ? new Map(readJson(path.join(base, 'hosted-ledger-map.json')).rows.map((r) => [r.localFile, r.version]))
+  : new Map();
 
 // ---- per-file object extraction + idempotency + destructiveness ----
 // V19-66 (A04, 2026-12-14): the old case-sensitive test published 0061/0062 as
@@ -136,12 +143,13 @@ function deployPath(r) {
 }
 
 const DEPS = {
-  '0037': '0035', '0038': '0035,0037', '0039': '0035,0038', '0040': '0038', '0041': '0038',
+  '0016': 'web-core (202611300001)',
+  '0037': '0035', '0038': 'web-core (202611300001),0035,0037', '0039': '0035,0038', '0040': '0038', '0041': '0038',
   '0042': '0041', '0043': '0039', '0044': '0038,0041', '0045': '0044', '0046': '0045',
-  '0047': '0039,0045', '0048': '0046', '0049': '0035', '0050': '0035', '0051': '0015',
+  '0047': 'web-core (202611300001),0039,0045', '0048': '0046', '0049': '0035', '0050': '0035', '0051': '0015',
   '0052': '0014', '0053': '0035-0052,v16', '0054': '0035,0037,0038', '0055': '0021,0037',
   '0056': 'storage,0035,0053', '0057': '0035,0037', '0058': '0037,0057', '0059': '0049,0052,0053',
-  '0060': '0035,0053', '0061': '0037,0057,0058', '0062': '0061,0015', 'v16_push_devices.sql': 'auth.users',
+  '0060': '0035,0053', '0061': '0037,0057,0058', '0062': '0061,0015', '0063': '0003,0006,0015,0030,0034,0040,0045,0049,0062', '0064': '0015,0035,0051,0062,0063', 'v16_push_devices.sql': 'auth.users',
   '20261213120000_v16_push_device_registry.sql': '0037 (replaces legacy v16 slot; content-independent)',
   '20261213130000_reconcile_0035_role_architecture.sql': '0035 objects only',
   '20261213150000_hosted_only_parity_backfill.sql': 'web baseline + 0035 is_admin; hosted no-op',
@@ -171,6 +179,8 @@ function deriveStageKey(ver) {
 const STAGE_NOTES = {
   '0061': ['authoritative reconciliation of locked invitation delivery claims', 'One SECURITY DEFINER RPC + its EXECUTE grant; reads auth.users evidence, no data rewrite, rollback is one REVOKE.'],
   '0062': ['least-privilege direct-DML revoke (additive hardening)', 'REVOKE-only; contact_messages guarded by to_regclass; final_answer_options deliberately untouched; rollback = documented GRANT block.'],
+  '0063': ['DB1 atomic RPC contracts, CAS, idempotency & submit hardening', 'Additive columns + SECURITY DEFINER v2 RPCs + operation_idempotency RLS lock; preserves 0001..0062 history; rollback = REVOKE EXECUTE.'],
+  '0064': ['revoke direct write DML on final_answer_options', 'REVOKE-only (INSERT/UPDATE/DELETE revoked; SELECT kept for getFinalEditor under admin/owner RLS); rollback = GRANT.'],
 };
 // Hand-appended narrative sections the approval package depends on. The
 // generator copies each VERBATIM from the committed manifest (structural
@@ -211,6 +221,8 @@ const MODES = {
   '0060_security_definer_contract_hardening.sql': 'BATCH after 0056-0059 (privileges only)',
   '0061_invite_delivery_reconciliation.sql': 'BATCH after 20261213130000/150000 (staged key 20261214090001; invite-delivery reconcile RPC + authenticated EXECUTE; deps 0037,0057,0058). A04 audit hardened in-place (0061 applied nowhere): F2 status<>pending->not_pending (mirrors 0057), F1 NULL-or-in-flight delivery_requested_at->reconcile_too_soon, F4 email match filtered is_sso_user=false ORDER BY created_at DESC,id LIMIT 1, F3 delivered only when delivery_requested_at<=invited_at; F5 lower(email) seq-scan documented as accepted inherited cost (no index on Supabase-managed auth.users)',
   '0062_least_privilege_direct_dml.sql': 'BATCH after 0061, last (staged key 20261214090002; additive least-privilege REVOKE only; contact_messages to_regclass-guarded; final_answer_options deliberately untouched)',
+  '0063_db1_atomic_contracts_and_cas.sql': 'BATCH after 0062, last (staged key 20261214090003; additive atomic v2 RPCs, CAS, operation_idempotency RLS lock, submit/enroll hardening)',
+  '0064_revoke_final_answer_options_dml.sql': 'BATCH after 0063, last (staged key 20261214090004; revokes INSERT/UPDATE/DELETE on final_answer_options after API2-RPC-1; SELECT retained for getFinalEditor RLS)',
 };
 
 // ---- mode cascade: every pending step resolves to a BATCH/FAIL/repair mode;
@@ -231,6 +243,9 @@ function modeFor(r) {
 }
 
 function collectRows() {
+  if (!hasHostedCapture) {
+    throw new Error('hosted catalog capture absent at ' + base + ' — refusing to fabricate rollout classification without hosted-2026-12-12/ and hosted-ledger-map.json');
+  }
   const files = fs.readdirSync(migDir).filter((f) => f.endsWith('.sql')).sort();
   const rows = files.map((f) => ({ f, ...analyze(f), ledger: ledger.get(f) || null }));
   for (const r of rows) r.deploy = deployPath(r);
@@ -261,6 +276,8 @@ function renderManifest(opts = {}) {
   L.push('## Per-migration rollout table');
   L.push('');
   L.push('Columns: applied-hosted = object evidence vs 2026-12-12 capture (not filename). ledger = hosted `schema_migrations` version mapped to this file. deploy path = see legend below. mode = rollout action.');
+  L.push('');
+  L.push('Precondition (V19-89): the mobile chain from `0012+` presupposes the shared web-core baseline (`../BEUN Academy Web/supabase/migrations/202611300001_web_core.sql` + `202611300002` / `202612010001` / `202612010002`), which creates `public.course_revisions` (`202611300001:371`, referenced by `0016`, `0038`, `0047`, `0054`) and enables RLS on five shared tables; a mobile-only replay without web-core fails at `0016_fk_indexes.sql:14` with `42P01`.');
   L.push('');
   L.push('| file | objects | applied-hosted | ledger | depends-on | idempotent | destructive | tx | deploy path | mode |');
   L.push('|---|---|---|---|---|---|---|---|---|---|');
@@ -412,7 +429,7 @@ function checkDrift(a, b) {
 // this module, and renderManifest now lazily requires stage back (V19-84 batch
 // membership). If main ran before module.exports existed, stage would capture a
 // partially-initialised gen (deriveStageKey undefined) on the direct CLI path.
-module.exports = { analyze, deployPath, modeFor, collectRows, renderManifest, writeManifest, checkDrift, compareTexts, loudStatus, isTransactional, PENDING_NUMERIC_RE, DEPS, MODES, UNPROVEN, deriveStageKey, STAGE_NOTES, PROTECTED_MANUAL, extractProtected };
+module.exports = { analyze, deployPath, modeFor, collectRows, renderManifest, writeManifest, checkDrift, compareTexts, loudStatus, isTransactional, PENDING_NUMERIC_RE, DEPS, MODES, UNPROVEN, deriveStageKey, STAGE_NOTES, PROTECTED_MANUAL, extractProtected, hasHostedCapture };
 
 if (require.main === module) {
   const argv = process.argv.slice(2);
