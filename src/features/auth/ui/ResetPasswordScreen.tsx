@@ -12,6 +12,9 @@ import { useTheme } from '@/providers/ThemeProvider';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { authCallbackUrl } from '@/services/auth/pkce';
 import { AuthLayout, AuthNotice } from './AuthLayout';
+import { TurnstileWidget } from '@/features/auth/components/TurnstileWidget';
+import { useTurnstileCaptcha } from '@/features/auth/components/useTurnstileCaptcha';
+import { TURNSTILE_MESSAGES } from '@/features/auth/components/TurnstileWidget.types';
 import {
   Button,
   CodeInput,
@@ -47,6 +50,7 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false, instructor
   );
   const resetMutation = useResetPassword(repo);
   const signOutMutation = useSignOut(repo);
+  const captcha = useTurnstileCaptcha();
   const { signOutLocal } = useAuthGate();
   const supportsCodeRecovery =
     typeof repo.beginPasswordRecovery === 'function' && typeof repo.completePasswordRecovery === 'function';
@@ -79,15 +83,25 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false, instructor
       setErrorMsg('Lütfen e-posta adresinizi girin.');
       return;
     }
+    if (captcha.enabled && !captcha.token) {
+      setErrorMsg(TURNSTILE_MESSAGES.required);
+      return;
+    }
 
     submitLockRef.current = true;
     try {
-      await resetMutation.mutateAsync({ email: trimmedEmail, redirectUrl: resetRedirectUrl() });
+      await resetMutation.mutateAsync({
+        email: trimmedEmail,
+        redirectUrl: resetRedirectUrl(),
+        ...(captcha.token ? { captchaToken: captcha.token } : {}),
+      });
       setNotice(
         'Sıfırlama bağlantısı gönderildi. Gelen kutunuzu kontrol edin; ' +
         'birkaç dakika görünmezse gereksiz (spam) klasörünü de kontrol edin.',
       );
     } catch (error) {
+      // The challenge is single use: a failed attempt must solve a new one.
+      captcha.reset();
       setErrorMsg(
         safeMessage(
           error,
@@ -251,6 +265,19 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false, instructor
             textContentType="emailAddress"
             reserveMessageSpace
           /> : null}
+
+          {captcha.enabled && step === 'request' && !supportsCodeRecovery ? (
+            <TurnstileWidget
+              action="reset_password"
+              siteKey={captcha.siteKey}
+              resetKey={captcha.resetKey}
+              error={captcha.error}
+              onToken={captcha.handleToken}
+              onExpire={captcha.handleExpire}
+              onError={captcha.handleError}
+              testID="reset-password-turnstile"
+            />
+          ) : null}
 
           {step === 'complete' && !passwordUpdated ? (
             <>

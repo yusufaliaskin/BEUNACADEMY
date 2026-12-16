@@ -18,6 +18,9 @@ import { useTheme } from '@/providers/ThemeProvider';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { SocialAuthButtons } from './SocialAuthButtons';
 import { AuthLayout, AuthNotice } from './AuthLayout';
+import { TurnstileWidget } from '@/features/auth/components/TurnstileWidget';
+import { useTurnstileCaptcha } from '@/features/auth/components/useTurnstileCaptcha';
+import { TURNSTILE_MESSAGES } from '@/features/auth/components/TurnstileWidget.types';
 import { acceptLegalDocuments, listPublishedLegalDocuments, markPendingLegalAcceptance } from '@/features/legal/data/legalRepository';
 import { validatePersonName, type PersonNameErrors } from '@/features/auth/domain/accountValidation';
 import { resolveWorkspaceRoute } from '@/features/auth/domain/permissions';
@@ -62,6 +65,7 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
     [authRepo, appServices, resolvedPolicy],
   );
   const signUpMutation = useSignUp(repo);
+  const captcha = useTurnstileCaptcha();
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -157,6 +161,10 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
       setConfirmPasswordError('Parolalar eşleşmiyor.');
       return;
     }
+    if (captcha.enabled && !captcha.token) {
+      setFormError(TURNSTILE_MESSAGES.required);
+      return;
+    }
 
     submitLockRef.current = true;
     try {
@@ -166,6 +174,7 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
         email: email.trim(),
         password,
         acceptTerms,
+        ...(captcha.token ? { captchaToken: captcha.token } : {}),
       });
 
       void (async () => {
@@ -188,6 +197,8 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
         router.push({ pathname: '/(auth)/verify-email', params: { email: email.trim() } });
       }
     } catch (error) {
+      // The challenge is single use: a failed attempt must solve a new one.
+      captcha.reset();
       const safeMessage =
         error && typeof error === 'object' && 'safeMessage' in error
           ? String((error as { safeMessage: string }).safeMessage)
@@ -367,7 +378,11 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
             onChange={setAcceptTerms}
           />
           {legalDocsQuery.isLoading ? (
-            <ActivityIndicator size="small" />
+            <ActivityIndicator
+              size="small"
+              accessibilityLabel="Yasal belgeler yükleniyor"
+              testID="register-legal-loading"
+            />
           ) : legalDocsQuery.isError ? (
             <View style={styles.legalLinks}>
               <Text variant="caption" tone="danger" accessibilityRole="alert">
@@ -398,6 +413,19 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
                 </Pressable>
               ))}
             </View>
+          ) : null}
+
+          {captcha.enabled ? (
+            <TurnstileWidget
+              action="register"
+              siteKey={captcha.siteKey}
+              resetKey={captcha.resetKey}
+              error={captcha.error}
+              onToken={captcha.handleToken}
+              onExpire={captcha.handleExpire}
+              onError={captcha.handleError}
+              testID="register-turnstile"
+            />
           ) : null}
 
           {formError ? <AuthNotice message={formError} /> : null}

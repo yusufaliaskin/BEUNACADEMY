@@ -15,6 +15,9 @@ import { markOnboardingCompleted } from '@/features/onboarding/onboardingStorage
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { SocialAuthButtons } from './SocialAuthButtons';
 import { AuthLayout, AuthNotice } from './AuthLayout';
+import { TurnstileWidget } from '@/features/auth/components/TurnstileWidget';
+import { useTurnstileCaptcha } from '@/features/auth/components/useTurnstileCaptcha';
+import { TURNSTILE_MESSAGES } from '@/features/auth/components/TurnstileWidget.types';
 import {
   BottomSheet,
   Button,
@@ -36,6 +39,7 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
   const appServices = useOptionalAppServices();
   const repo = useMemo(() => authRepo ?? appServices?.auth ?? new SupabaseAuthRepository(), [authRepo, appServices]);
   const signInMutation = useSignIn(repo);
+  const captcha = useTurnstileCaptcha();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -138,6 +142,10 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
       setFormError('E-posta ve parola alanları zorunludur.');
       return;
     }
+    if (captcha.enabled && !captcha.token) {
+      setFormError(TURNSTILE_MESSAGES.required);
+      return;
+    }
 
     submitLockRef.current = true;
     setSubmitting(true);
@@ -146,6 +154,7 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
       const session = await signInMutation.mutateAsync({
         email: trimmedEmail,
         password,
+        ...(captcha.token ? { captchaToken: captcha.token } : {}),
       });
       if (repo.getPendingMfa) {
         let mfa: Awaited<ReturnType<NonNullable<AuthRepository['getPendingMfa']>>> | null = null;
@@ -170,6 +179,9 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
           return;
         }
         if (mfa.data) {
+          // The sign-in request already consumed the challenge token; a fresh
+          // challenge is issued for the next step.
+          captcha.reset();
           if (isMountedRef.current) {
             setMfaFactorId(mfa.data.factorId);
             setMfaCode('');
@@ -188,6 +200,8 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
       router.replace(await destinationAfterAuth(session.role));
     } catch (error) {
       setAuthState('UNAUTHENTICATED');
+      // The challenge is single use: a failed attempt must solve a new one.
+      captcha.reset();
       const safeMessage =
         error && typeof error === 'object' && 'safeMessage' in error
           ? String((error as { safeMessage: string }).safeMessage)
@@ -289,6 +303,19 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
             </Text>
           </Pressable>
         </View>
+
+        {captcha.enabled ? (
+          <TurnstileWidget
+            action="login"
+            siteKey={captcha.siteKey}
+            resetKey={captcha.resetKey}
+            error={captcha.error}
+            onToken={captcha.handleToken}
+            onExpire={captcha.handleExpire}
+            onError={captcha.handleError}
+            testID="login-turnstile"
+          />
+        ) : null}
 
         {formError ? <AuthNotice message={formError} /> : null}
 

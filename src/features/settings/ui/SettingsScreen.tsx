@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { safeBack } from '@/design-system/navigation/safeBack';
-import type { UserId } from '@/contracts/models';
+import type { DeleteAccountInput, UserId } from '@/contracts/models';
 import type { AuthRepository } from '@/contracts/repositories';
 import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
 import { useSignOut } from '@/features/auth/hooks/useAuth';
@@ -82,10 +82,7 @@ export function SettingsScreen({
     setSignOutDialogVisible(true);
   };
 
-  const handleDeleteAccountConfirm = async (input: {
-    readonly reauthTokenOrPassword: string;
-    readonly confirmationPhrase: string;
-  }) => {
+  const handleDeleteAccountConfirm = async (input: DeleteAccountInput) => {
     setDeleteLoading(true);
     setDeleteError(null);
     const result = await aRepo.deleteAccount(input);

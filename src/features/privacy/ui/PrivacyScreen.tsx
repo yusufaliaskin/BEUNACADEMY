@@ -3,6 +3,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { getLanguage, translateText } from '@/localization/languageStore';
 import { useRouter } from 'expo-router';
 import { isAppError } from '@/contracts/errors';
+import type { DeleteAccountInput } from '@/contracts/models';
 import { safeBack } from '@/design-system/navigation/safeBack';
 import { SPACING } from '@/design-system/tokens';
 import { Badge, Button, Card, Divider, ErrorState, Header, Screen, Skeleton, Switch, Text } from '@/design-system/primitives';
@@ -83,7 +84,7 @@ export function PrivacyScreen() {
     }
   };
 
-  const confirmDeletion = async (input: { reauthTokenOrPassword: string; confirmationPhrase: string }) => {
+  const confirmDeletion = async (input: DeleteAccountInput) => {
     if (!userId) return;
     setDeleteLoading(true);
     setDeleteError(null);

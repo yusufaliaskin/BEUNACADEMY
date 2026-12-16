@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import type { DeleteAccountInput } from '@/contracts/models';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useLanguage } from '@/localization/languageStore';
 import { TR_STRINGS } from '@/localization';
@@ -12,6 +13,9 @@ import {
   Text,
   TextField,
 } from '@/design-system/primitives';
+import { TurnstileWidget } from '@/features/auth/components/TurnstileWidget';
+import { useTurnstileCaptcha } from '@/features/auth/components/useTurnstileCaptcha';
+import { TURNSTILE_MESSAGES } from '@/features/auth/components/TurnstileWidget.types';
 
 export const DELETE_CONFIRMATION_PHRASE = 'HESABIMI SIL';
 
@@ -20,10 +24,7 @@ export interface DeleteAccountDialogProps {
   readonly loading?: boolean;
   readonly errorMessage?: string | null;
   readonly passwordRequired?: boolean;
-  readonly onConfirm: (input: {
-    readonly reauthTokenOrPassword: string;
-    readonly confirmationPhrase: string;
-  }) => void;
+  readonly onConfirm: (input: DeleteAccountInput) => void;
   readonly onCancel: () => void;
 }
 
@@ -39,10 +40,22 @@ export function DeleteAccountDialog({
   const language = useLanguage();
   const [password, setPassword] = useState('');
   const [phrase, setPhrase] = useState('');
+  const captcha = useTurnstileCaptcha();
+
+  // A failed deletion request invalidates the single-use challenge token, so a
+  // fresh challenge is required before the next attempt.
+  const previousErrorRef = useRef<string | null>(errorMessage ?? null);
+  useEffect(() => {
+    const current = errorMessage ?? null;
+    const previous = previousErrorRef.current;
+    previousErrorRef.current = current;
+    if (current && current !== previous) captcha.reset();
+  }, [errorMessage, captcha]);
 
   const canConfirm =
     (!passwordRequired || password.trim().length > 0) &&
     phrase.trim().replace(/[İı]/g, 'I').toUpperCase() === DELETE_CONFIRMATION_PHRASE &&
+    (!captcha.enabled || Boolean(captcha.token)) &&
     !loading;
 
   return (
@@ -97,6 +110,26 @@ export function DeleteAccountDialog({
         reserveMessageSpace
       />
 
+      {captcha.enabled ? (
+        <>
+          <TurnstileWidget
+            action="delete_account"
+            siteKey={captcha.siteKey}
+            resetKey={captcha.resetKey}
+            error={captcha.error}
+            onToken={captcha.handleToken}
+            onExpire={captcha.handleExpire}
+            onError={captcha.handleError}
+            testID="delete-account-turnstile"
+          />
+          {!captcha.token && !captcha.error ? (
+            <Text variant="caption" tone="secondary" testID="delete-account-captcha-hint">
+              {TURNSTILE_MESSAGES.required}
+            </Text>
+          ) : null}
+        </>
+      ) : null}
+
       {errorMessage ? (
         <Text variant="caption" tone="danger" accessibilityRole="alert">
           {errorMessage}
@@ -120,6 +153,7 @@ export function DeleteAccountDialog({
             onConfirm({
               reauthTokenOrPassword: passwordRequired ? password : '',
               confirmationPhrase: phrase.trim(),
+              ...(captcha.token ? { captchaToken: captcha.token } : {}),
             })
           }
         />

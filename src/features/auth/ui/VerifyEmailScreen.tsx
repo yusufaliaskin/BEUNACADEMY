@@ -10,6 +10,9 @@ import { useTheme } from '@/providers/ThemeProvider';
 import { useLanguage } from '@/localization/languageStore';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import { AuthLayout, AuthNotice } from './AuthLayout';
+import { TurnstileWidget } from '@/features/auth/components/TurnstileWidget';
+import { useTurnstileCaptcha } from '@/features/auth/components/useTurnstileCaptcha';
+import { TURNSTILE_MESSAGES } from '@/features/auth/components/TurnstileWidget.types';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -28,6 +31,7 @@ export function VerifyEmailScreen({ email, authRepo }: { email: string; authRepo
     [authRepo, services],
   );
   const canResend = typeof repo.resendVerificationEmail === 'function';
+  const captcha = useTurnstileCaptcha();
   const [cooldown, setCooldown] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -45,8 +49,17 @@ export function VerifyEmailScreen({ email, authRepo }: { email: string; authRepo
     setFailed(false);
     setMessage(null);
     try {
-      const result = await repo.resendVerificationEmail(email);
+      if (captcha.enabled && !captcha.token) {
+        setFailed(true);
+        setMessage(TURNSTILE_MESSAGES.required);
+        return;
+      }
+      const result = captcha.token
+        ? await repo.resendVerificationEmail(email, { captchaToken: captcha.token })
+        : await repo.resendVerificationEmail(email);
       if (!result.ok) {
+        // The challenge is single use: a failed attempt must solve a new one.
+        captcha.reset();
         setFailed(true);
         setMessage(result.error.safeMessage);
         return;
@@ -90,6 +103,19 @@ export function VerifyEmailScreen({ email, authRepo }: { email: string; authRepo
           />
         ) : null}
       </View>
+
+      {canResend && captcha.enabled ? (
+        <TurnstileWidget
+          action="register"
+          siteKey={captcha.siteKey}
+          resetKey={captcha.resetKey}
+          error={captcha.error}
+          onToken={captcha.handleToken}
+          onExpire={captcha.handleExpire}
+          onError={captcha.handleError}
+          testID="verify-email-turnstile"
+        />
+      ) : null}
 
       {canResend ? (
         <Button

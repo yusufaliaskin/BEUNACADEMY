@@ -1661,4 +1661,11 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   "Final yayınlama servisi sunucuda henüz etkin değil.": "Final assessment publishing service is not active on the server yet.",
   "Duyuru oluşturma servisi sunucuda henüz etkin değil.": "Announcement creation service is not active on the server yet.",
   "Sürüm geri yükleme servisi sunucuda henüz etkin değil.": "Revision restore service is not active on the server yet.",
+  "Güvenlik doğrulaması": "Security verification",
+  "Güvenlik doğrulaması yükleniyor…": "Loading security verification…",
+  "Güvenlik doğrulaması tamamlanamadı. Lütfen tekrar deneyin.": "Security verification could not be completed. Please try again.",
+  "Güvenlik doğrulaması yüklenemedi. İnternet bağlantınızı kontrol edin.": "Security verification could not be loaded. Check your internet connection.",
+  "Güvenlik doğrulamasını tamamlayın.": "Complete the security verification.",
+  "Yasal belgeler yükleniyor": "Loading legal documents",
+  "Hesap silme talebi için iki adımlı doğrulama (MFA) gerekli.": "Two-step verification (MFA) is required for account deletion requests.",
 };
