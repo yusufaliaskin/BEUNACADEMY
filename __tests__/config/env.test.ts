@@ -1,10 +1,16 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import {
+  buildEnvSnapshot,
   classifySupabasePublicKey,
   isPrivilegedSupabaseKey,
   isSecureSupabaseUrl,
   isSupabaseConfigured,
+  isTurnstileCaptchaExpected,
+  isTurnstileConfigured,
   parseEnv,
   resolveSupabasePublicConfig,
+  turnstileSiteKeyStatus,
 } from '@/config/env';
 
 function base64Url(input: string): string {
@@ -190,5 +196,120 @@ describe('derived configuration flags', () => {
         EXPO_PUBLIC_SUPABASE_ANON_KEY: 'sb_secret_FAKE',
       }),
     ).toBeNull();
+  });
+});
+
+describe('V24 Turnstile public site key', () => {
+  const base = {
+    EXPO_PUBLIC_SUPABASE_URL: SHARED_URL,
+    EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_value',
+  };
+
+  it('accepts a trimmed public site key and exposes turnstileSiteKey', () => {
+    const parsed = parseEnv({ ...base, EXPO_PUBLIC_TURNSTILE_SITE_KEY: '  0x4AAAAAAApublic  ' });
+    expect(parsed.EXPO_PUBLIC_TURNSTILE_SITE_KEY).toBe('0x4AAAAAAApublic');
+    expect(parsed.turnstileSiteKey).toBe('0x4AAAAAAApublic');
+  });
+
+  it('treats a blank site key as absent', () => {
+    const parsed = parseEnv({ ...base, EXPO_PUBLIC_TURNSTILE_SITE_KEY: '   ' });
+    expect(parsed.EXPO_PUBLIC_TURNSTILE_SITE_KEY).toBeUndefined();
+    expect(parsed.turnstileSiteKey).toBeUndefined();
+  });
+
+  it('derives isTurnstileConfigured from the public site key only', () => {
+    expect(isTurnstileConfigured({ turnstileSiteKey: '0x4AAAAAAApublic' })).toBe(true);
+    expect(isTurnstileConfigured({ turnstileSiteKey: '   ' })).toBe(false);
+    expect(isTurnstileConfigured({})).toBe(false);
+  });
+
+  it('never reads or exposes a Turnstile secret key variable client-side', () => {
+    const envSource = fs.readFileSync(path.join(__dirname, '../../src/config/env.ts'), 'utf8');
+    expect(envSource).not.toMatch(/TURNSTILE_SECRET|CLOUDFLARE_SECRET/i);
+
+    const example = fs.readFileSync(path.join(__dirname, '../../.env.example'), 'utf8');
+    const keys = example
+      .split(/\r?\n/)
+      .filter((line) => /^[A-Z0-9_]+=/.test(line))
+      .map((line) => line.split('=')[0]!);
+    expect(keys.length).toBeGreaterThan(0);
+    expect(keys).toContain('EXPO_PUBLIC_TURNSTILE_SITE_KEY');
+    for (const key of keys) expect(key.startsWith('EXPO_PUBLIC_')).toBe(true);
+
+    const parsed = parseEnv({
+      ...base,
+      TURNSTILE_SECRET_KEY: 'should-not-be-read',
+      EXPO_PUBLIC_TURNSTILE_SECRET_KEY: 'should-not-be-read',
+    } as Record<string, string>);
+    expect(Object.keys(parsed).filter((key) => /secret/i.test(key))).toEqual([]);
+    expect(JSON.stringify(parsed)).not.toContain('should-not-be-read');
+  });
+});
+
+describe('V24 Turnstile site key shape is validated once, in src/config/env', () => {
+  const base = {
+    EXPO_PUBLIC_SUPABASE_URL: SHARED_URL,
+    EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_value',
+  };
+  /** Cloudflare's documented always-passing / always-failing test site keys are 24 chars. */
+  const CF_TEST_KEY = '1x00000000000000000000AA';
+
+  it('classifies unset, valid and malformed raw values', () => {
+    expect(turnstileSiteKeyStatus(undefined)).toBe('unset');
+    expect(turnstileSiteKeyStatus('')).toBe('unset');
+    expect(turnstileSiteKeyStatus('   ')).toBe('unset');
+    expect(turnstileSiteKeyStatus('  0x4AAAAAAApublic  ')).toBe('valid');
+    expect(turnstileSiteKeyStatus(CF_TEST_KEY)).toBe('valid');
+    expect(turnstileSiteKeyStatus('0x4AAAAA</script><svg onload=x>')).toBe('invalid');
+    expect(turnstileSiteKeyStatus('bad key with spaces')).toBe('invalid');
+    expect(turnstileSiteKeyStatus('短键值短键值短键值')).toBe('invalid');
+    expect(turnstileSiteKeyStatus('short')).toBe('invalid');
+    expect(turnstileSiteKeyStatus('x'.repeat(33))).toBe('invalid');
+  });
+
+  it('rejects a malformed key loudly at strict parse time', () => {
+    expect(() =>
+      parseEnv({ ...base, EXPO_PUBLIC_TURNSTILE_SITE_KEY: '0x4AAAAA</script>' }),
+    ).toThrow(/EXPO_PUBLIC_TURNSTILE_SITE_KEY/);
+    expect(parseEnv({ ...base, EXPO_PUBLIC_TURNSTILE_SITE_KEY: CF_TEST_KEY }).turnstileSiteKey).toBe(
+      CF_TEST_KEY,
+    );
+  });
+
+  it('keeps the rest of the runtime env usable but records an invalid key instead of silently disabling', () => {
+    const snapshot = buildEnvSnapshot({
+      ...base,
+      EXPO_PUBLIC_TURNSTILE_SITE_KEY: '0x4AAAAA</script><script>alert(1)</script>',
+    });
+    expect(snapshot.turnstileSiteKey).toBeUndefined();
+    expect(snapshot.EXPO_PUBLIC_TURNSTILE_SITE_KEY).toBeUndefined();
+    expect(snapshot.turnstileSiteKeyStatus).toBe('invalid');
+    expect(snapshot.EXPO_PUBLIC_SUPABASE_URL).toBe(SHARED_URL);
+    expect(resolveSupabasePublicConfig(snapshot)).not.toBeNull();
+
+    expect(buildEnvSnapshot(base).turnstileSiteKeyStatus).toBe('unset');
+    expect(buildEnvSnapshot({ ...base, EXPO_PUBLIC_TURNSTILE_SITE_KEY: CF_TEST_KEY })
+      .turnstileSiteKeyStatus).toBe('valid');
+  });
+
+  it('never echoes the offending key value through the startup diagnostic', () => {
+    const warn = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      buildEnvSnapshot({ ...base, EXPO_PUBLIC_TURNSTILE_SITE_KEY: 'broken0x4KEY!' });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]?.[0])).toMatch(/TURNSTILE/i);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('broken0x4KEY');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('treats a malformed key as captcha-expected so fallbacks fail closed', () => {
+    expect(isTurnstileCaptchaExpected({})).toBe(false);
+    expect(isTurnstileCaptchaExpected({ turnstileSiteKeyStatus: 'unset' })).toBe(false);
+    expect(isTurnstileCaptchaExpected({ turnstileSiteKey: CF_TEST_KEY })).toBe(true);
+    expect(isTurnstileCaptchaExpected({ turnstileSiteKeyStatus: 'invalid' })).toBe(true);
+    // A blank key stays dormant: the widget is not rendered and nothing is enforced.
+    expect(isTurnstileCaptchaExpected({ turnstileSiteKey: '   ', turnstileSiteKeyStatus: 'unset' })).toBe(false);
   });
 });

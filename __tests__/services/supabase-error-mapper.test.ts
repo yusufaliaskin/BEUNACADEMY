@@ -1,5 +1,6 @@
 import { AppError } from '@/contracts/errors';
 import {
+  describeEdgeFunctionError,
   generateCorrelationId,
   logSafeError,
   mapSupabaseError,
@@ -181,6 +182,95 @@ describe('normalizeAuthError', () => {
     );
 
     expect(error.causeCode).toBe('PKCE_INVALID');
+  });
+});
+
+describe('V24 CAPTCHA failure mapping', () => {
+  const captchaError = {
+    code: 'captcha_failed',
+    status: 400,
+    message: 'captcha protection: request disallowed (captcha_failed)',
+  };
+
+  it.each(['signIn', 'signUp', 'resetPassword', 'resendVerification', 'exchange'] as const)(
+    'maps CAPTCHA failures in %s context to auth.captchaFailed',
+    (context) => {
+      const error = normalizeAuthError(captchaError, context);
+      expect(error.code).toBe('VALIDATION');
+      expect(error.messageKey).toBe('auth.captchaFailed');
+      expect(error.causeCode).toBe('CAPTCHA_FAILED');
+      expect(error.retryable).toBe(true);
+      expect(error.safeMessage).toBe('Doğrulama başlatılamadı.');
+      expect(error.safeMessage).not.toMatch(/captcha_failed|disallowed/i);
+    },
+  );
+
+  it('maps HTTP 400 CAPTCHA protection messages in mapSupabaseError', () => {
+    for (const message of [
+      'captcha protection: request disallowed (timeout-or-duplicate)',
+      'Captcha verification process failed',
+      'turnstile verification failed',
+    ]) {
+      const error = mapSupabaseError({ status: 400, message });
+      expect(error.code).toBe('VALIDATION');
+      expect(error.messageKey).toBe('auth.captchaFailed');
+      expect(error.causeCode).toBe('CAPTCHA_FAILED');
+      expect(error.safeMessage).toBe('Doğrulama başlatılamadı.');
+    }
+  });
+
+  it('maps an Edge Function CAPTCHA machine code without a message', () => {
+    const error = mapSupabaseError({ code: 'CAPTCHA_REQUIRED', status: 422 });
+    expect(error.messageKey).toBe('auth.captchaFailed');
+    expect(error.retryable).toBe(true);
+  });
+
+  it('maps HTTP 422 to VALIDATION instead of UNKNOWN', () => {
+    const error = mapSupabaseError({ status: 422 });
+    expect(error.code).toBe('VALIDATION');
+    expect(error.messageKey).toBe('error.validation');
+    expect(error.retryable).toBe(false);
+    expect(error.causeCode).toBe('422');
+  });
+});
+
+describe('describeEdgeFunctionError', () => {
+  it('reads the whitelisted machine code and status from the unread response body', async () => {
+    const failure = await describeEdgeFunctionError({
+      name: 'FunctionsHttpError',
+      message: 'Edge Function returned a non-2xx status code',
+      context: {
+        status: 422,
+        json: async () => ({ error: { code: 'CAPTCHA_REQUIRED', message: 'Güvenlik doğrulaması gerekli.' } }),
+      },
+    });
+    expect(failure).toEqual({ status: 422, code: 'CAPTCHA_REQUIRED' });
+  });
+
+  it('never returns server message text', async () => {
+    const failure = await describeEdgeFunctionError({
+      context: {
+        status: 401,
+        json: async () => ({ error: { code: 'INVALID_PASSWORD', message: 'user student@beun.edu.tr hunter2' } }),
+      },
+    });
+    expect(failure).toEqual({ status: 401, code: 'INVALID_PASSWORD' });
+    expect(JSON.stringify(failure)).not.toMatch(/hunter2|beun\.edu\.tr/);
+  });
+
+  it('rejects non-code shapes and unreadable or consumed bodies', async () => {
+    expect(await describeEdgeFunctionError({
+      context: { status: 401, json: async () => ({ error: { code: 'tok_secret_material_abcdef' } }) },
+    })).toEqual({ status: 401 });
+    expect(await describeEdgeFunctionError({
+      context: { status: 500, json: async () => { throw new Error('consumed'); } },
+    })).toEqual({ status: 500 });
+    expect(await describeEdgeFunctionError({ context: { status: 403 } })).toEqual({ status: 403 });
+    expect(await describeEdgeFunctionError(null)).toEqual({});
+    expect(await describeEdgeFunctionError({ code: 'noSuchColumn', status: 400 })).toEqual({
+      status: 400,
+      code: 'noSuchColumn',
+    });
   });
 });
 
