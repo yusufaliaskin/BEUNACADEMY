@@ -2,31 +2,29 @@
 // Aligns mobile & web on the KVKK-compliant privacy_requests lifecycle:
 //   - JWT verified at gateway (verify_jwt = true) and in code (own account only, zero IDOR)
 //   - Normalized confirmation phrase ("HESABIMI SIL" / "HESABIMI SİL")
+//   - Explicit Cloudflare Turnstile contract: server-side siteverify when
+//     TURNSTILE_SECRET_KEY is deployed, fail closed, documented 'off' mode
 //   - Password re-authentication for email identities + AAL2 MFA check when enrolled
 //   - Idempotent duplicate protection (409 ACCOUNT_DELETE_PENDING on active pending/in_review)
 //   - Creates privacy_requests row via caller JWT (least privilege) + writes audit_logs via service_role
 // eslint-disable-next-line import/no-unresolved -- Deno resolves the pinned URL import.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import {
+  buildCorsHeaders,
+  decideTurnstileCaptcha,
+  evaluateTurnstileSiteverify,
   formatAccountDeleteLog,
   hasEmailIdentity,
   MAX_ACCOUNT_DELETE_BODY_BYTES,
   parseAccountDeleteRequest,
   parseAllowedOrigins,
+  parseTurnstileAllowedHostnames,
   requiresMfaStepUp,
+  resolveTurnstileCaptchaMode,
+  shouldRejectUnconfiguredOrigin,
+  TURNSTILE_SITEVERIFY_URL,
+  type TurnstileSiteverifyPayload,
 } from './validation.ts';
-
-function buildCorsHeaders(allowedOrigin: string | null): Record<string, string> {
-  const headers: Record<string, string> = {
-    'Vary': 'Origin',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  };
-  if (allowedOrigin) {
-    headers['Access-Control-Allow-Origin'] = allowedOrigin;
-  }
-  return headers;
-}
 
 function jsonResponse(status: number, body: unknown, corsHeaders: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
@@ -62,19 +60,47 @@ async function readBoundedBody(request: Request, maxBytes: number): Promise<stri
   }
 }
 
+function firstForwardedIp(header: string | null): string | null {
+  const first = header?.split(',')[0]?.trim();
+  return first && first.length <= 45 ? first : null;
+}
+
+/**
+ * Server-side Turnstile verification. The secret only ever travels to
+ * Cloudflare's siteverify endpoint; neither the secret nor the raw token is
+ * logged or echoed. A transport failure throws so the caller fails closed.
+ */
+async function verifyTurnstileToken(
+  token: string,
+  secret: string,
+  remoteIp: string | null,
+): Promise<TurnstileSiteverifyPayload> {
+  const form = new URLSearchParams({ secret, response: token });
+  if (remoteIp) form.set('remoteip', remoteIp);
+  const response = await fetch(TURNSTILE_SITEVERIFY_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: form.toString(),
+  });
+  if (!response.ok) throw new Error('SITEVERIFY_HTTP_ERROR');
+  return (await response.json()) as TurnstileSiteverifyPayload;
+}
+
 async function handleRequest(request: Request): Promise<Response> {
   const rawOrigins = Deno.env.get('APP_WEB_ORIGINS') ?? Deno.env.get('APP_ORIGIN') ?? '';
   const allowedOrigins = parseAllowedOrigins(rawOrigins);
   const requestOrigin = request.headers.get('Origin')?.trim().replace(/\/+$/, '') ?? '';
   const source: 'web' | 'mobile' = requestOrigin ? 'web' : 'mobile';
 
-  if (allowedOrigins.length === 0) {
-    const cors = buildCorsHeaders(null);
-    if (request.method === 'OPTIONS') return new Response(null, { status: 403, headers: cors });
+  // A02-D7 fix: an unset origin allowlist is only a misconfiguration for
+  // browser (Origin-carrying) callers. Origin-less native calls proceed and are
+  // gated by JWT + body validation + captcha contract below; a foreign Origin
+  // is still rejected (403) once an allowlist exists.
+  if (shouldRejectUnconfiguredOrigin(allowedOrigins, requestOrigin)) {
     return jsonResponse(
       503,
       { error: { code: 'CONFIGURATION_ERROR', message: 'Servis yapılandırması eksik.' } },
-      cors,
+      buildCorsHeaders(null),
     );
   }
 
@@ -141,6 +167,58 @@ async function handleRequest(request: Request): Promise<Response> {
     return jsonResponse(400, { error: { code: 'INVALID_BODY', message: 'Geçersiz istek gövdesi.' } }, cors);
   }
 
+  // Explicit CAPTCHA contract (server-controlled config only). Runs before the
+  // password re-auth so the GoTrue password endpoint cannot be hammered
+  // without a human challenge once the owner deploys the secret.
+  const turnstileSecret = Deno.env.get('TURNSTILE_SECRET_KEY')?.trim() ?? '';
+  const turnstileAllowedHosts = parseTurnstileAllowedHostnames(
+    Deno.env.get('TURNSTILE_ALLOWED_HOSTNAMES') ?? '',
+  );
+  const captchaMode = resolveTurnstileCaptchaMode(
+    turnstileSecret.length > 0,
+    turnstileAllowedHosts.length > 0,
+  );
+  const captchaDecision = decideTurnstileCaptcha(captchaMode, parsed.captchaToken);
+  if (captchaDecision.kind === 'reject') {
+    console.warn(formatAccountDeleteLog({ outcome: 'captcha_rejected', source }));
+    return jsonResponse(
+      422,
+      { error: { code: 'CAPTCHA_REQUIRED', message: 'Güvenlik doğrulaması gerekli. Lütfen tekrar deneyin.' } },
+      cors,
+    );
+  }
+  if (captchaMode !== 'off' && parsed.captchaToken) {
+    let siteverifyPayload: TurnstileSiteverifyPayload;
+    try {
+      siteverifyPayload = await verifyTurnstileToken(
+        parsed.captchaToken,
+        turnstileSecret,
+        firstForwardedIp(request.headers.get('x-forwarded-for')),
+      );
+    } catch {
+      // Fail closed without leaking why: no secret/token material in logs.
+      console.error(formatAccountDeleteLog({ outcome: 'captcha_verify_unavailable', source }));
+      return jsonResponse(
+        503,
+        { error: { code: 'CAPTCHA_UNAVAILABLE', message: 'Güvenlik doğrulaması şu anda yapılamıyor. Lütfen daha sonra tekrar deneyin.' } },
+        cors,
+      );
+    }
+    const captchaVerdict = evaluateTurnstileSiteverify(siteverifyPayload, turnstileAllowedHosts);
+    if (captchaVerdict.kind === 'reject') {
+      console.warn(formatAccountDeleteLog({
+        outcome: 'captcha_rejected',
+        source,
+        errorCodes: captchaVerdict.errorCodes,
+      }));
+      return jsonResponse(
+        401,
+        { error: { code: 'CAPTCHA_FAILED', message: 'Güvenlik doğrulaması başarısız. Lütfen tekrar deneyin.' } },
+        cors,
+      );
+    }
+  }
+
   const authOptions = { persistSession: false, autoRefreshToken: false };
   const userClient = createClient(url, anonKey, {
     global: { headers: { Authorization: `Bearer ${token}` } },
@@ -159,10 +237,14 @@ async function handleRequest(request: Request): Promise<Response> {
       return jsonResponse(422, { error: { code: 'PASSWORD_REQUIRED', message: 'Parola gerekli.' } }, cors);
     }
     const verifier = createClient(url, anonKey, { auth: authOptions });
+    // A02-D5 fix: the Turnstile token is redeemed exactly ONCE, by siteverify
+    // above (the function's own documented verification path). GoTrue captcha
+    // protection, if the owner enables it, covers the client's direct
+    // auth.endpoints only; re-presenting an already-spent token here would
+    // fail every email-identity re-auth with timeout-or-duplicate.
     const { error: passwordError } = await verifier.auth.signInWithPassword({
       email: user.email,
       password: parsed.password,
-      options: parsed.captchaToken ? { captchaToken: parsed.captchaToken } : undefined,
     });
     if (passwordError) {
       console.warn(formatAccountDeleteLog({ outcome: 'reauth_failed', userId: user.id, source }));
@@ -233,25 +315,48 @@ async function handleRequest(request: Request): Promise<Response> {
     );
   }
 
-  const { data: inserted, error: insertError } = await userClient
-    .from('privacy_requests')
-    .insert({
-      user_id: user.id,
-      request_type: 'deletion',
-      status: 'pending',
-      details: emailIdentity
-        ? 'Reauthenticated account deletion request.'
-        : 'OAuth account deletion request pending authorized-team identity verification.',
-    })
-    .select('id')
-    .single();
+  // A02-D1 fix: direct client INSERT of deletion rows is closed by migration
+  // 0067 (guard trigger + tightened policy). The canonical write goes through
+  // the service_role-only SECURITY DEFINER RPC, which dedupes atomically; the
+  // user_id passed is the Edge-verified JWT subject, never client input.
+  const admin = createClient(url, serviceKey, { auth: authOptions });
+  const details = emailIdentity
+    ? 'Reauthenticated account deletion request.'
+    : 'OAuth account deletion request pending authorized-team identity verification.';
+  const { data: requestId, error: rpcError } = await admin.rpc('file_deletion_request', {
+    p_user_id: user.id,
+    p_details: details,
+  });
 
-  if (insertError || !inserted?.id) {
+  if (rpcError || typeof requestId !== 'string' || !requestId) {
+    const rpcMessage = String(rpcError?.message ?? '');
+    if (rpcMessage.includes('deletion_request_pending')) {
+      console.info(formatAccountDeleteLog({ outcome: 'duplicate_pending', userId: user.id, source }));
+      return jsonResponse(
+        409,
+        {
+          error: {
+            code: 'ACCOUNT_DELETE_PENDING',
+            message: 'Zaten bekleyen bir hesap silme talebiniz bulunuyor.',
+          },
+        },
+        cors,
+      );
+    }
+    if (rpcMessage.includes('deletion_requests_require_edge_function')) {
+      // 0067 not applied yet while the function already uses the RPC route.
+      console.error(formatAccountDeleteLog({ outcome: 'rpc_unavailable', userId: user.id, source }));
+      return jsonResponse(
+        503,
+        { error: { code: 'CONFIGURATION_ERROR', message: 'Servis yapılandırması eksik.' } },
+        cors,
+      );
+    }
     console.error(formatAccountDeleteLog({
       outcome: 'request_insert_failed',
       userId: user.id,
       source,
-      errorCode: insertError?.code,
+      errorCode: rpcError?.code,
     }));
     return jsonResponse(
       500,
@@ -262,7 +367,6 @@ async function handleRequest(request: Request): Promise<Response> {
 
   // Audit log via service_role (requires additive GRANT INSERT ON public.audit_logs TO service_role).
   // Never swallow errors silently: log failure class without PII.
-  const admin = createClient(url, serviceKey, { auth: authOptions });
   const { error: auditError } = await admin.from('audit_logs').insert({
     actor_id: user.id,
     action: 'auth.delete_account_requested',
@@ -270,7 +374,7 @@ async function handleRequest(request: Request): Promise<Response> {
     target_id: user.id,
     result: 'success',
     meta_json: {
-      requestId: inserted.id,
+      requestId,
       source,
       hasEmailIdentity: emailIdentity,
     },
@@ -280,7 +384,7 @@ async function handleRequest(request: Request): Promise<Response> {
     console.error(formatAccountDeleteLog({
       outcome: 'audit_insert_failed',
       userId: user.id,
-      requestId: inserted.id,
+      requestId,
       source,
       errorCode: auditError.code,
     }));
@@ -288,7 +392,7 @@ async function handleRequest(request: Request): Promise<Response> {
     console.info(formatAccountDeleteLog({
       outcome: 'requested',
       userId: user.id,
-      requestId: inserted.id,
+      requestId,
       source,
     }));
   }
@@ -299,7 +403,7 @@ async function handleRequest(request: Request): Promise<Response> {
       ok: true,
       mode: 'privacy_request',
       status: 'pending',
-      requestId: inserted.id,
+      requestId,
     },
     cors,
   );
