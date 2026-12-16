@@ -58,6 +58,7 @@ export interface AuthCallbackSession extends AuthSession {
 export interface SignInInput {
   readonly email: string;
   readonly password: string;
+  readonly captchaToken?: string;
 }
 
 export interface SignUpInput {
@@ -66,6 +67,7 @@ export interface SignUpInput {
   readonly firstName: string;
   readonly lastName: string;
   readonly acceptTerms: boolean;
+  readonly captchaToken?: string;
 }
 
 export interface SignUpOutcome {
@@ -78,6 +80,7 @@ export type AuthProviderId = 'google' | 'apple';
 export interface PasswordResetInput {
   readonly email: string;
   readonly redirectUrl: string;
+  readonly captchaToken?: string;
 }
 
 /**
@@ -93,6 +96,7 @@ export interface PasswordRecoveryStart {
 export interface DeleteAccountInput {
   readonly reauthTokenOrPassword: string;
   readonly confirmationPhrase: string;
+  readonly captchaToken?: string;
 }
 
 export interface UserProfile {

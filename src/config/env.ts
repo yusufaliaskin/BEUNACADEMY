@@ -125,6 +125,25 @@ const trimmedOptionalString = z.preprocess((value) => {
   return trimmed.length > 0 ? trimmed : undefined;
 }, z.string().min(1).optional());
 
+/**
+ * Cloudflare Turnstile site keys are short alphanumeric strings (production keys
+ * are 20 characters, the documented always-pass/always-fail test keys are 24).
+ * The widget serializes the value into an inline `<script>` document, so anything
+ * outside this alphabet is a configuration error rather than something to escape
+ * and render. This is the single authority for the shape; widget code must not
+ * re-derive it from `process.env`.
+ */
+const TURNSTILE_SITE_KEY_SHAPE = /^[A-Za-z0-9_-]{16,32}$/;
+
+export type TurnstileSiteKeyStatus = 'unset' | 'valid' | 'invalid';
+
+/** Classifies a raw (untrimmed) public site key without ever returning its value. */
+export function turnstileSiteKeyStatus(raw: string | undefined | null): TurnstileSiteKeyStatus {
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  if (!value) return 'unset';
+  return TURNSTILE_SITE_KEY_SHAPE.test(value) ? 'valid' : 'invalid';
+}
+
 const publicClientKeySchema = trimmedOptionalString.refine(
   (key) => !isPrivilegedSupabaseKey(key),
   {
@@ -144,6 +163,13 @@ const envSchema = z
     EXPO_PUBLIC_AUTH_POLICY: z
       .enum(['open_registration', 'university_restricted'])
       .default('open_registration'),
+    EXPO_PUBLIC_TURNSTILE_SITE_KEY: trimmedOptionalString.refine(
+      (key) => key === undefined || key === null || turnstileSiteKeyStatus(key) === 'valid',
+      {
+        message:
+          'EXPO_PUBLIC_TURNSTILE_SITE_KEY must be a Cloudflare Turnstile site key: 16-32 characters using A-Z, a-z, 0-9, "_" or "-".',
+      },
+    ),
   })
   .superRefine((value, ctx) => {
     const url = value.EXPO_PUBLIC_SUPABASE_URL;
@@ -157,7 +183,10 @@ const envSchema = z
     }
   });
 
-export type AppEnv = z.infer<typeof envSchema>;
+export type AppEnv = z.infer<typeof envSchema> & {
+  readonly turnstileSiteKey?: string;
+  readonly turnstileSiteKeyStatus?: TurnstileSiteKeyStatus;
+};
 
 /**
  * Normalizes raw values: trims whitespace and applies the publishable → anon key
@@ -174,6 +203,7 @@ function toSchemaInput(raw: Record<string, string | undefined>) {
     EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
       raw.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || undefined,
     EXPO_PUBLIC_AUTH_POLICY: raw.EXPO_PUBLIC_AUTH_POLICY?.trim() || undefined,
+    EXPO_PUBLIC_TURNSTILE_SITE_KEY: raw.EXPO_PUBLIC_TURNSTILE_SITE_KEY?.trim() || undefined,
   };
 }
 
@@ -183,7 +213,12 @@ function toSchemaInput(raw: Record<string, string | undefined>) {
  * Throws for malformed or privileged values so misconfiguration fails loudly.
  */
 export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
-  return envSchema.parse(toSchemaInput(raw));
+  const parsed = envSchema.parse(toSchemaInput(raw));
+  return {
+    ...parsed,
+    turnstileSiteKey: parsed.EXPO_PUBLIC_TURNSTILE_SITE_KEY,
+    turnstileSiteKeyStatus: turnstileSiteKeyStatus(raw.EXPO_PUBLIC_TURNSTILE_SITE_KEY),
+  };
 }
 
 function readProcessEnv(): Record<string, string | undefined> {
@@ -193,6 +228,7 @@ function readProcessEnv(): Record<string, string | undefined> {
     EXPO_PUBLIC_SUPABASE_ANON_KEY: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
     EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     EXPO_PUBLIC_AUTH_POLICY: process.env.EXPO_PUBLIC_AUTH_POLICY,
+    EXPO_PUBLIC_TURNSTILE_SITE_KEY: process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY,
   };
 }
 
@@ -203,11 +239,37 @@ function readProcessEnv(): Record<string, string | undefined> {
  * environment when validation fails (privileged key, insecure URL, malformed
  * value). This prevents a secret from ever being used and lets the client layer
  * surface a typed AppError instead of crashing at import time.
+ *
+ * A malformed Turnstile site key is the one case that must not stay silent: an
+ * invalid key would otherwise look identical to "CAPTCHA not deployed", so the
+ * client sends no token while a `required` backend rejects every deletion. The
+ * key is dropped, the rest of the config stays usable, the status is recorded as
+ * `invalid`, and the problem is reported once at import.
  */
-function createRuntimeEnv(): AppEnv {
-  const source = readProcessEnv();
-  const parsed = envSchema.safeParse(toSchemaInput(source));
-  if (parsed.success) return parsed.data;
+export function buildEnvSnapshot(source: Record<string, string | undefined>): AppEnv {
+  const keyStatus = turnstileSiteKeyStatus(source.EXPO_PUBLIC_TURNSTILE_SITE_KEY);
+  const schemaInput =
+    keyStatus === 'invalid'
+      ? { ...toSchemaInput(source), EXPO_PUBLIC_TURNSTILE_SITE_KEY: undefined }
+      : toSchemaInput(source);
+
+  if (keyStatus === 'invalid') {
+    // Never interpolate the value: it is public, but it is also attacker-influenced
+    // config text and belongs in a build log, not a runtime one.
+    console.error(
+      'ENV_CONFIGURATION_INVALID: EXPO_PUBLIC_TURNSTILE_SITE_KEY is malformed and was ignored. '
+        + 'CAPTCHA-dependent flows (account deletion) fail closed until a valid site key is built in.',
+    );
+  }
+
+  const parsed = envSchema.safeParse(schemaInput);
+  if (parsed.success) {
+    return {
+      ...parsed.data,
+      turnstileSiteKey: parsed.data.EXPO_PUBLIC_TURNSTILE_SITE_KEY,
+      turnstileSiteKeyStatus: keyStatus,
+    };
+  }
 
   const appEnv = envSchema.shape.EXPO_PUBLIC_APP_ENV.safeParse(source.EXPO_PUBLIC_APP_ENV);
   return {
@@ -216,10 +278,35 @@ function createRuntimeEnv(): AppEnv {
     EXPO_PUBLIC_SUPABASE_ANON_KEY: undefined,
     EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: undefined,
     EXPO_PUBLIC_AUTH_POLICY: 'open_registration',
+    EXPO_PUBLIC_TURNSTILE_SITE_KEY: undefined,
+    turnstileSiteKey: undefined,
+    turnstileSiteKeyStatus: keyStatus,
   };
 }
 
-export const env: AppEnv = createRuntimeEnv();
+export const env: AppEnv = buildEnvSnapshot(readProcessEnv());
+
+/**
+ * True only when a shape-valid public site key survived validation, i.e. the
+ * widget can actually render. Use `isTurnstileCaptchaExpected` for security
+ * decisions; this one answers "can the challenge be shown", not "is it required".
+ */
+export function isTurnstileConfigured(source: Pick<AppEnv, 'turnstileSiteKey'> = env): boolean {
+  return Boolean(source.turnstileSiteKey?.trim());
+}
+
+/**
+ * True when the build INTENDS a CAPTCHA: a valid site key, or a malformed one that
+ * was refused above. Fallback paths that file a deletion request without a server
+ * challenge use this instead of `isTurnstileConfigured`, so a broken site key can
+ * never quietly downgrade the flow to the unchallenged legacy path.
+ */
+export function isTurnstileCaptchaExpected(
+  source: Pick<AppEnv, 'turnstileSiteKey' | 'turnstileSiteKeyStatus'> = env,
+): boolean {
+  if ((source.turnstileSiteKeyStatus ?? 'unset') !== 'unset') return true;
+  return Boolean(source.turnstileSiteKey?.trim());
+}
 
 export interface SupabasePublicConfig {
   readonly url: string;

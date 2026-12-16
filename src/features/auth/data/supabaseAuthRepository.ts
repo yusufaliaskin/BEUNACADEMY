@@ -2,7 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
-import { env, resolveSupabasePublicConfig } from '@/config/env';
+import { env, isTurnstileCaptchaExpected, resolveSupabasePublicConfig } from '@/config/env';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type {
   AccessPolicyMode,
@@ -31,6 +31,7 @@ import {
 import { revokePushRegistration } from '@/services/device/pushRegistration';
 import { clearWidgetsForSignedOut } from '@/services/device/widgetSync';
 import {
+  describeEdgeFunctionError,
   generateCorrelationId,
   logSafeError,
   mapSupabaseError,
@@ -284,22 +285,28 @@ export class SupabaseAuthRepository implements AuthRepository {
       return existing;
     }
 
-    const promise = this.performSignIn(email, input.password).finally(() => {
+    const promise = this.performSignIn(email, input.password, input.captchaToken).finally(() => {
       this.inFlightSignIns.delete(email);
     });
     this.inFlightSignIns.set(email, promise);
     return promise;
   }
 
-  private async performSignIn(email: string, password: string): Promise<Result<AuthSession>> {
+  private async performSignIn(
+    email: string,
+    password: string,
+    captchaToken?: string,
+  ): Promise<Result<AuthSession>> {
     const clientRes = this.resolveClient();
     if (!clientRes.ok) return clientRes;
 
     const correlationId = generateCorrelationId();
+    const trimmedCaptcha = captchaToken?.trim();
     try {
       const { data, error } = await clientRes.data.auth.signInWithPassword({
         email,
         password,
+        ...(trimmedCaptcha ? { options: { captchaToken: trimmedCaptcha } } : {}),
       });
 
       if (error || !data.session) {
@@ -336,7 +343,10 @@ export class SupabaseAuthRepository implements AuthRepository {
     }
   }
 
-  async resendVerificationEmail(email: string): Promise<Result<void>> {
+  async resendVerificationEmail(
+    email: string,
+    options?: { readonly captchaToken?: string },
+  ): Promise<Result<void>> {
     const clientRes = this.resolveClient();
     if (!clientRes.ok) return clientRes;
     const normalizedEmail = email.trim().toLowerCase();
@@ -347,11 +357,15 @@ export class SupabaseAuthRepository implements AuthRepository {
         safeMessage: 'Doğrulama e-postası için adres gerekli.',
       }));
     }
+    const trimmedCaptcha = options?.captchaToken?.trim();
     try {
       const { error } = await clientRes.data.auth.resend({
         type: 'signup',
         email: normalizedEmail,
-        options: { emailRedirectTo: authCallbackUrl(getBrowserOrigin()) },
+        options: {
+          emailRedirectTo: authCallbackUrl(getBrowserOrigin()),
+          ...(trimmedCaptcha ? { captchaToken: trimmedCaptcha } : {}),
+        },
       });
       if (error) {
         const normalized = normalizeAuthError(error, 'resendVerification');
@@ -443,6 +457,7 @@ export class SupabaseAuthRepository implements AuthRepository {
 
     this.signUpInFlight = true;
     const correlationId = generateCorrelationId();
+    const trimmedCaptcha = input.captchaToken?.trim();
     try {
       const { data, error } = await clientRes.data.auth.signUp({
         email,
@@ -454,6 +469,7 @@ export class SupabaseAuthRepository implements AuthRepository {
             last_name: name.lastName,
           },
           emailRedirectTo: authCallbackUrl(getBrowserOrigin()),
+          ...(trimmedCaptcha ? { captchaToken: trimmedCaptcha } : {}),
         },
       });
 
@@ -601,15 +617,21 @@ export class SupabaseAuthRepository implements AuthRepository {
     if (!clientRes.ok) return clientRes;
 
     const correlationId = generateCorrelationId();
+    const trimmedCaptcha = input.captchaToken?.trim();
     try {
       const { error } = await clientRes.data.auth.resetPasswordForEmail(email, {
         redirectTo: redirectValidation.data,
+        ...(trimmedCaptcha ? { captchaToken: trimmedCaptcha } : {}),
       });
 
       if (error) {
         const normalized = normalizeAuthError(error, 'resetPassword', correlationId);
         logSafeError(normalized);
-        if (normalized.code === 'RATE_LIMIT' || normalized.code === 'NETWORK') {
+        if (
+          normalized.code === 'RATE_LIMIT' ||
+          normalized.code === 'NETWORK' ||
+          normalized.causeCode === 'CAPTCHA_FAILED'
+        ) {
           return err(normalized);
         }
         // Normalize non-rate-limit errors to avoid account enumeration
@@ -968,6 +990,68 @@ export class SupabaseAuthRepository implements AuthRepository {
 
     const clientRes = this.resolveClient();
     if (!clientRes.ok) return clientRes;
+
+    // Canonical server-side path: the account-delete Edge Function validates the
+    // body keys `confirmation`, `password` and `captchaToken` (see
+    // supabase/functions/account-delete/validation.ts). Clients without the
+    // functions API (legacy mocks / offline harness) fall through to the direct path.
+    const functionsApi = (clientRes.data as unknown as {
+      functions?: {
+        invoke?: (
+          name: string,
+          options: { body: Record<string, string> },
+        ) => Promise<{ error: unknown }>;
+      };
+    }).functions;
+    if (functionsApi && typeof functionsApi.invoke === 'function') {
+      // The Edge Function only rejects an absent token when it is deployed in
+      // `required` mode, so a build that intends a challenge must not delegate that
+      // decision to server configuration. Refuse before any request leaves the device.
+      if (!input.captchaToken?.trim() && isTurnstileCaptchaExpected(env)) {
+        const captchaRequired = new AppError({
+          code: 'VALIDATION',
+          messageKey: 'auth.captchaFailed',
+          safeMessage: 'Doğrulama başlatılamadı.',
+          retryable: true,
+          causeCode: 'CAPTCHA_REQUIRED',
+        });
+        logSafeError(captchaRequired);
+        return err(captchaRequired);
+      }
+      const body: Record<string, string> = { confirmation: input.confirmationPhrase.trim() };
+      if (input.reauthTokenOrPassword.trim()) body.password = input.reauthTokenOrPassword;
+      const trimmedCaptcha = input.captchaToken?.trim();
+      if (trimmedCaptcha) body.captchaToken = trimmedCaptcha;
+      const correlationId = generateCorrelationId();
+      try {
+        const { error } = await functionsApi.invoke('account-delete', { body });
+        if (error) {
+          const failure = await describeEdgeFunctionError(error);
+          const mapped = mapSupabaseError({ status: failure.status, code: failure.code }, correlationId);
+          logSafeError(mapped);
+          return err(mapped);
+        }
+        return ok(undefined);
+      } catch (caught) {
+        const mapped = mapSupabaseError(caught, correlationId);
+        logSafeError(mapped);
+        return err(mapped);
+      }
+    }
+
+    // Compatibility path for clients without the functions API. It cannot verify a
+    // Turnstile token, so it must never stand in for the Edge Function when the
+    // deployment expects one: fail closed instead of filing an ungated request.
+    if (!input.captchaToken?.trim() && isTurnstileCaptchaExpected(env)) {
+      const edgeUnavailable = new AppError({
+        code: 'UNKNOWN',
+        messageKey: 'error.unknown',
+        safeMessage: 'Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.',
+        causeCode: 'DELETE_ACCOUNT_EDGE_UNAVAILABLE',
+      });
+      logSafeError(edgeUnavailable);
+      return err(edgeUnavailable);
+    }
 
     const { data: sessionData } = await clientRes.data.auth.getSession();
     if (!sessionData.session) {

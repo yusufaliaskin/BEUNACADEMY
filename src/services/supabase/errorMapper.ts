@@ -108,6 +108,69 @@ function toSafeCauseCode(raw: string | undefined): string | null {
   return SAFE_CAUSE_CODE_PATTERN.test(raw) ? raw : null;
 }
 
+/** Edge Function machine codes are SCREAMING_SNAKE; anything else is untrusted text. */
+const EDGE_MACHINE_CODE_PATTERN = /^[A-Z0-9_]{1,48}$/;
+
+/**
+ * Reads the non-PII failure descriptor of an Edge Function invocation error: the
+ * HTTP status plus the server's machine `error.code` (e.g. `CAPTCHA_REQUIRED`),
+ * which `supabase-js` leaves in the unread response held on `context`. Only the
+ * code is taken and it must look like a code; the server-authored message text is
+ * never read, so upstream bodies cannot reach logs or UI. A consumed or non-JSON
+ * body simply yields the status.
+ */
+export async function describeEdgeFunctionError(
+  raw: unknown,
+): Promise<{ readonly status?: number; readonly code?: string }> {
+  const { status, code } = extractRawFields(raw);
+  if (!raw || typeof raw !== 'object' || !('context' in raw)) return { status, code };
+  const context = (raw as { context?: unknown }).context;
+  if (!context || typeof context !== 'object') return { status, code };
+  const response = context as { status?: unknown; json?: unknown };
+  const contextStatus = typeof response.status === 'number' ? response.status : status;
+  if (code || typeof response.json !== 'function') return { status: contextStatus, code };
+  try {
+    const body = (await (response.json as () => Promise<unknown>)()) as { error?: { code?: unknown } };
+    const edgeCode = typeof body?.error?.code === 'string' ? body.error.code : '';
+    return {
+      status: contextStatus,
+      code: EDGE_MACHINE_CODE_PATTERN.test(edgeCode) ? edgeCode : undefined,
+    };
+  } catch {
+    return { status: contextStatus };
+  }
+}
+
+/**
+ * Detects Supabase Auth / Turnstile CAPTCHA rejection responses (AuthApiError
+ * `captcha_failed`, an Edge Function `CAPTCHA_*` code, HTTP 400 "captcha protection"
+ * or Turnstile failures) so they surface a dedicated retryable message instead of
+ * generic credential or session errors.
+ */
+function isCaptchaFailure(rawCode: string | undefined, message: string | undefined): boolean {
+  const code = (rawCode ?? '').toLowerCase();
+  if (code === 'captcha_failed' || code.includes('captcha') || code.includes('turnstile')) return true;
+  const lower = (message ?? '').toLowerCase();
+  return (
+    lower.includes('captcha_failed') ||
+    lower.includes('captcha protection') ||
+    lower.includes('captcha verification') ||
+    lower.includes('captcha') ||
+    lower.includes('turnstile')
+  );
+}
+
+function captchaFailure(correlationId: string): AppError {
+  return new AppError({
+    code: 'VALIDATION',
+    messageKey: 'auth.captchaFailed',
+    safeMessage: 'Doğrulama başlatılamadı.',
+    retryable: true,
+    correlationId,
+    causeCode: 'CAPTCHA_FAILED',
+  });
+}
+
 function resolveCodeFromMessage(message: string | undefined): AppErrorCode | null {
   if (!message) return null;
   const lower = message.toLowerCase();
@@ -156,6 +219,12 @@ export function mapSupabaseError(
   }
 
   const { code: rawCode, status, message, name } = extractRawFields(raw);
+
+  // CAPTCHA checks run before timeout/abort heuristics: GoTrue reports challenge
+  // failures as HTTP 400 messages such as "(timeout-or-duplicate)".
+  if (isCaptchaFailure(rawCode, message)) {
+    return captchaFailure(correlationId);
+  }
 
   if (
     name === 'AbortError' ||
@@ -206,6 +275,8 @@ export function mapSupabaseError(
     mappedCode = 'NOT_FOUND';
   } else if (status === 409) {
     mappedCode = 'CONFLICT';
+  } else if (status === 422) {
+    mappedCode = 'VALIDATION';
   } else if (status !== undefined && status >= 500) {
     mappedCode = 'UNKNOWN';
   } else {
@@ -247,6 +318,10 @@ export function normalizeAuthError(
 
   const { code: rawCode, status, message, name } = extractRawFields(raw);
   const lower = (message ?? '').toLowerCase();
+
+  if (isCaptchaFailure(rawCode, message)) {
+    return captchaFailure(correlationId);
+  }
 
   if (
     name === 'StorageError' ||
@@ -308,10 +383,17 @@ export function normalizeAuthError(
   }
 
   if (context === 'exchange') {
+    const isExpiredOrConsumed =
+      rawCode === 'otp_expired' ||
+      lower.includes('expired') ||
+      lower.includes('already been used') ||
+      lower.includes('invalid or has expired');
     return new AppError({
       code: 'AUTH_REQUIRED',
       messageKey: 'auth.callbackInvalid',
-      safeMessage: 'Doğrulama bağlantısı geçersiz veya süresi dolmuş.',
+      safeMessage: isExpiredOrConsumed
+        ? 'Doğrulama bağlantısının süresi dolmuş veya daha önce kullanılmış. Güvenlik taraması bağlantıyı önceden tüketmiş olabilir; lütfen yeni bir bağlantı isteyin.'
+        : 'Doğrulama bağlantısı geçersiz veya süresi dolmuş.',
       retryable: false,
       correlationId,
       causeCode: toSafeCauseCode(rawCode) ?? 'PKCE_INVALID',

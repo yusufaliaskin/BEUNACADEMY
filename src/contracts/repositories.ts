@@ -86,7 +86,10 @@ export interface AuthRepository {
   signInWithProvider?(provider: AuthProviderId): Promise<Result<AuthSession | null>>;
   signUp(input: SignUpInput): Promise<Result<SignUpOutcome>>;
   /** Supabase resends the signup confirmation email; unsupported providers omit it. */
-  resendVerificationEmail?(email: string): Promise<Result<void>>;
+  resendVerificationEmail?(
+    email: string,
+    options?: { readonly captchaToken?: string },
+  ): Promise<Result<void>>;
   requestPasswordReset(input: PasswordResetInput): Promise<Result<void>>;
   /** Code-based recovery (local authority). Absent implementations use the link flow above. */
   beginPasswordRecovery?(email: string): Promise<Result<PasswordRecoveryStart>>;

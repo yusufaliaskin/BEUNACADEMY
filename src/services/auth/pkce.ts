@@ -26,6 +26,57 @@ export interface PkceCallbackPayload {
   readonly expiresAtUnixSeconds: number | null;
 }
 
+/** Only these Supabase auth callback params may be forwarded to the Expo `/callback` route. */
+export const AUTH_CALLBACK_PARAM_KEYS = [
+  'code',
+  'token_hash',
+  'type',
+  'error',
+  'error_description',
+  'state',
+  'expires_at',
+  'exp',
+] as const;
+
+const AUTH_CALLBACK_PARAM_KEY_SET: ReadonlySet<string> = new Set(AUTH_CALLBACK_PARAM_KEYS);
+
+/**
+ * Extracts allowlisted auth params from the query and hash of an already validated
+ * callback URL. Unknown params (e.g. `next`, `redirect`) are dropped so they can
+ * never act as an open-redirect vector; a duplicated allowlisted key is removed
+ * entirely instead of picking a winner; unparseable input returns null so callers
+ * fail safely.
+ */
+export function extractAuthCallbackParams(callbackUrl: string): URLSearchParams | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(callbackUrl);
+  } catch {
+    return null;
+  }
+  const seen = new Map<string, string[]>();
+  const collect = (source: URLSearchParams) => {
+    source.forEach((value, key) => {
+      if (!AUTH_CALLBACK_PARAM_KEY_SET.has(key)) return;
+      const values = seen.get(key) ?? [];
+      values.push(value);
+      seen.set(key, values);
+    });
+  };
+  collect(parsed.searchParams);
+  if (parsed.hash && parsed.hash.length > 1) {
+    collect(new URLSearchParams(parsed.hash.slice(1)));
+  }
+  const sanitized = new URLSearchParams();
+  for (const key of AUTH_CALLBACK_PARAM_KEYS) {
+    const values = seen.get(key);
+    if (values && values.length === 1 && values[0] !== undefined) {
+      sanitized.set(key, values[0]);
+    }
+  }
+  return sanitized;
+}
+
 /**
  * Tracks exchanged PKCE authorization codes in memory to prevent replay attacks.
  */
@@ -159,7 +210,7 @@ export function validatePkceCallback(
         code: 'AUTH_REQUIRED',
         messageKey: 'auth.callbackDenied',
         safeMessage: 'Oturum doğrulama isteği reddedildi veya süresi doldu.',
-        causeCode: errorParam,
+        causeCode: /^[A-Za-z0-9._-]{1,64}$/.test(errorParam) ? errorParam : 'AUTH_CALLBACK_ERROR',
       }),
     );
   }
