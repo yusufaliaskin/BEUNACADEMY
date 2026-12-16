@@ -219,11 +219,174 @@ export function decideTurnstileCaptcha(
   return { kind: 'pass', reason: 'verified' };
 }
 
+/**
+ * A03-W4 — reconciliation with GoTrue's own hosted CAPTCHA protection.
+ *
+ * Verified from primary sources (not memory):
+ *  - GoTrue v2.199.0 wraps `POST /token` in `verifyCaptcha`
+ *    (internal/api/middleware.go:288-308) and `grant_type=password` is NOT in the
+ *    ignored-route list, so with `security.captcha.enabled=true` the Edge's
+ *    user-credential re-auth (`verifier.auth.signInWithPassword`) is refused
+ *    unless it carries a fresh Turnstile token.
+ *  - `verifyCaptcha` is skipped when the caller presents admin credentials
+ *    (middleware.go:254-257 -> auth.go:187-232 -> requireAdmin auth.go:79-93,
+ *    default JWT.AdminRoles ["service_role","supabase_admin"],
+ *    internal/conf/configuration.go:1168-1170).
+ *  - A missing/expired/already-spent token answers HTTP 400 with
+ *    error_code "captcha_failed" and msg "captcha protection: request disallowed
+ *    (...)" (internal/api/apierrors/apierrors.go:48-66, apierrors/errorcode.go:51).
+ *  - Cloudflare tokens are single-use (network convergence aside), so the token
+ *    this Edge already redeemed at siteverify can NEVER be handed to GoTrue.
+ *
+ * Consequence: the same token has two possible consumers. The design gives it to
+ * exactly ONE (the Edge's siteverify gate) and, only when that verification
+ * succeeded for THIS request, falls back to a service-role re-auth, which is the
+ * documented admin exemption rather than a bypass of the bot check for callers
+ * that never proved they solved a challenge.
+ */
+export const GOTRUE_CAPTCHA_ERROR_CODE = 'captcha_failed';
+export const GOTRUE_CAPTCHA_MESSAGE_PREFIX = 'captcha protection:';
+
+/** The only fields ever sent to GoTrue's token endpoint from this Edge. */
+export const GOTRUE_REAUTH_BODY_KEYS = ['email', 'password'] as const;
+
+export type GoTrueReauthOutcome = 'ok' | 'invalid_credentials' | 'captcha_blocked' | 'transport_error';
+
+export type ReauthFallback =
+  | 'proceed'
+  | 'invalid_credentials'
+  | 'admin_exempt'
+  | 'blocked_missing_captcha'
+  | 'transport_unavailable';
+
+function readErrorField(error: object, keys: readonly string[]): string {
+  const record = error as Record<string, unknown>;
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return '';
+}
+
+/**
+ * Classifies a GoTrue re-auth failure WITHOUT ever inspecting credential values.
+ * Unknown or transport-shaped failures are reported as 'transport_error' on
+ * purpose: the user must not be told "wrong password" when the real cause is an
+ * unavailable or unrecognised auth response.
+ */
+export function classifyGoTrueReauthError(error: unknown): GoTrueReauthOutcome {
+  if (!error) return 'ok';
+  const isObject = typeof error === 'object';
+  const message = isObject ? readErrorField(error as object, ['message', 'error_description', 'msg']) : String(error);
+  const lower = message.toLowerCase();
+  const code = isObject ? readErrorField(error as object, ['code', 'error_code']).toLowerCase() : '';
+  const name = isObject ? readErrorField(error as object, ['name']) : (error instanceof Error ? error.name : '');
+  const status = isObject ? (error as Record<string, unknown>).status : undefined;
+
+  if (code === GOTRUE_CAPTCHA_ERROR_CODE || lower.startsWith(GOTRUE_CAPTCHA_MESSAGE_PREFIX)
+      || lower.includes(GOTRUE_CAPTCHA_MESSAGE_PREFIX)) {
+    return 'captcha_blocked';
+  }
+  if (typeof status === 'number' && status >= 500) return 'transport_error';
+  if (
+    name === 'AuthRetryableFetchError' || name === 'FetchError' || name === 'AbortError'
+    || name === 'TypeError' || name === 'NetworkError'
+    || /failed to fetch|fetch failed|networkerror|network request failed|timed out|timeout|etimedout|enotfound|econnrefused|econnreset|socket hang up|aborted|rate limit/.test(lower)
+  ) {
+    return 'transport_error';
+  }
+  if (code === 'invalid_credentials' || code === 'invalid_grant'
+      || /invalid login credentials|invalid credentials|wrong password/.test(lower)) {
+    return 'invalid_credentials';
+  }
+  // Anything else stays fail-closed and unlabelled as a password problem.
+  return 'transport_error';
+}
+
+/**
+ * Decides what to do after a GoTrue re-auth failure. The service-role exemption
+ * is granted only when THIS request already proved a Turnstile token at
+ * siteverify; a token-less caller must not have GoTrue's bot protection silently
+ * defeated on its behalf.
+ */
+export function decideReauthFallback(input: {
+  readonly outcome: GoTrueReauthOutcome;
+  readonly captchaTokenVerified: boolean;
+}): ReauthFallback {
+  switch (input.outcome) {
+    case 'ok':
+      return 'proceed';
+    case 'transport_error':
+      return 'transport_unavailable';
+    case 'invalid_credentials':
+      return 'invalid_credentials';
+    case 'captcha_blocked':
+      return input.captchaTokenVerified ? 'admin_exempt' : 'blocked_missing_captcha';
+    default:
+      return 'transport_unavailable';
+  }
+}
+
+export interface AdminReauthRequest {
+  readonly url: string;
+  readonly headers: Record<string, string>;
+  readonly body: string;
+}
+
+/**
+ * Builds the password grant that GoTrue exempts from CAPTCHA because it carries
+ * admin credentials. Deliberately pure and separately testable so the invariant
+ * "no captcha field, no token reuse, credentials only in headers" is pinned.
+ * Throws on a missing target so a misconfigured deployment fails closed instead
+ * of producing a malformed request.
+ */
+export function buildAdminReauthRequest(input: {
+  readonly supabaseUrl: string;
+  readonly serviceKey: string;
+  readonly email: string;
+  readonly password: string;
+}): AdminReauthRequest {
+  const base = (input.supabaseUrl ?? '').trim().replace(/\/+$/, '');
+  const key = (input.serviceKey ?? '').trim();
+  if (!base || !key) throw new Error('admin_reauth_target_missing');
+  return {
+    url: `${base}/auth/v1/token?grant_type=password`,
+    headers: {
+      authorization: `Bearer ${key}`,
+      apikey: key,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ email: input.email, password: input.password }),
+  };
+}
+
+/**
+ * A03-W4: classifies a `file_deletion_request` RPC failure into one of four
+ * operator-visible shapes, WITHOUT ever returning or logging the message body.
+ * The corrected deploy order (Edge first, 0067 second) produces 'function_missing'
+ * in the interim window; that is a retryable configuration state, not a 500.
+ */
+export type AccountDeleteRpcFailure = 'pending' | 'function_missing' | 'guard_blocked' | 'unknown';
+
+export function classifyRpcFailure(error: unknown): AccountDeleteRpcFailure {
+  if (!error || typeof error !== 'object') return 'unknown';
+  const record = error as Record<string, unknown>;
+  const message = typeof record.message === 'string' ? record.message.toLowerCase() : '';
+  const code = typeof record.code === 'string' ? record.code.toLowerCase() : '';
+  if (message.includes('deletion_request_pending')) return 'pending';
+  if (code === 'pgrst202' || message.includes('could not find the function')) return 'function_missing';
+  if (code === '42501' || message.includes('deletion_requests_require_edge_function')) return 'guard_blocked';
+  return 'unknown';
+}
+
 export type AccountDeleteLogOutcome =
   | 'requested'
   | 'duplicate_pending'
   | 'mfa_required'
   | 'reauth_failed'
+  | 'reauth_captcha_blocked'
+  | 'reauth_admin_exempt'
+  | 'reauth_unavailable'
   | 'captcha_rejected'
   | 'captcha_verify_unavailable'
   | 'rpc_unavailable'

@@ -4,16 +4,29 @@
 //   - Normalized confirmation phrase ("HESABIMI SIL" / "HESABIMI SİL")
 //   - Explicit Cloudflare Turnstile contract: server-side siteverify when
 //     TURNSTILE_SECRET_KEY is deployed, fail closed, documented 'off' mode
+//   - A03-W4: exactly ONE consumer of the single-use token (this siteverify gate).
+//     If GoTrue's own hosted CAPTCHA is enabled and rejects the password re-auth,
+//     the request is retried once with admin credentials (GoTrue exempts
+//     requireAdminCredentials from verifyCaptcha) and ONLY because this request
+//     already verified a Turnstile token; otherwise it fails closed with
+//     REAUTH_CAPTCHA_REQUIRED instead of silently defeating the bot check.
 //   - Password re-authentication for email identities + AAL2 MFA check when enrolled
 //   - Idempotent duplicate protection (409 ACCOUNT_DELETE_PENDING on active pending/in_review)
-//   - Creates privacy_requests row via caller JWT (least privilege) + writes audit_logs via service_role
+//   - Creates the privacy_requests row only through the 0067 SECURITY DEFINER RPC
+//     file_deletion_request (service_role) + writes audit_logs via service_role;
+//     direct client inserts are closed by the 0067 guard trigger
 // eslint-disable-next-line import/no-unresolved -- Deno resolves the pinned URL import.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import {
+  buildAdminReauthRequest,
   buildCorsHeaders,
+  classifyGoTrueReauthError,
+  classifyRpcFailure,
+  decideReauthFallback,
   decideTurnstileCaptcha,
   evaluateTurnstileSiteverify,
   formatAccountDeleteLog,
+  type GoTrueReauthOutcome,
   hasEmailIdentity,
   MAX_ACCOUNT_DELETE_BODY_BYTES,
   parseAccountDeleteRequest,
@@ -84,6 +97,56 @@ async function verifyTurnstileToken(
   });
   if (!response.ok) throw new Error('SITEVERIFY_HTTP_ERROR');
   return (await response.json()) as TurnstileSiteverifyPayload;
+}
+
+/**
+ * A03-W4: one password grant carrying admin credentials, which GoTrue's
+ * `verifyCaptcha` middleware explicitly exempts. Never receives the Turnstile
+ * token; the password is written only into the request body and never logged.
+ * Returns the classified GoTrue outcome plus the authenticated user id, or
+ * 'transport_error' for any unreadable/failed transport.
+ */
+async function postAdminReauth(
+  supabaseUrl: string,
+  serviceKey: string,
+  email: string,
+  password: string,
+): Promise<{ outcome: GoTrueReauthOutcome; userId: string | null }> {
+  let request: ReturnType<typeof buildAdminReauthRequest>;
+  try {
+    request = buildAdminReauthRequest({ supabaseUrl, serviceKey, email, password });
+  } catch {
+    return { outcome: 'transport_error', userId: null };
+  }
+  let response: Response;
+  try {
+    response = await fetch(request.url, {
+      method: 'POST',
+      headers: request.headers,
+      body: request.body,
+    });
+  } catch {
+    return { outcome: 'transport_error', userId: null };
+  }
+  let payload: Record<string, unknown>;
+  try {
+    payload = (await response.json()) as Record<string, unknown>;
+  } catch {
+    return { outcome: 'transport_error', userId: null };
+  }
+  if (response.ok) {
+    const user = (payload.user ?? payload) as Record<string, unknown> | undefined;
+    const userId = typeof user?.id === 'string' ? user.id : null;
+    return userId ? { outcome: 'ok', userId } : { outcome: 'transport_error', userId: null };
+  }
+  return {
+    outcome: classifyGoTrueReauthError({
+      status: response.status,
+      code: typeof payload.error_code === 'string' ? payload.error_code : undefined,
+      message: typeof payload.msg === 'string' ? payload.msg : undefined,
+    }),
+    userId: null,
+  };
 }
 
 async function handleRequest(request: Request): Promise<Response> {
@@ -187,6 +250,7 @@ async function handleRequest(request: Request): Promise<Response> {
       cors,
     );
   }
+  let captchaTokenVerified = false;
   if (captchaMode !== 'off' && parsed.captchaToken) {
     let siteverifyPayload: TurnstileSiteverifyPayload;
     try {
@@ -217,6 +281,9 @@ async function handleRequest(request: Request): Promise<Response> {
         cors,
       );
     }
+    // The token has now been spent at Cloudflare. Remember only the boolean: it
+    // authorises the admin-credential re-auth fallback below and nothing else.
+    captchaTokenVerified = captchaVerdict.reason === 'verified';
   }
 
   const authOptions = { persistSession: false, autoRefreshToken: false };
@@ -237,22 +304,99 @@ async function handleRequest(request: Request): Promise<Response> {
       return jsonResponse(422, { error: { code: 'PASSWORD_REQUIRED', message: 'Parola gerekli.' } }, cors);
     }
     const verifier = createClient(url, anonKey, { auth: authOptions });
-    // A02-D5 fix: the Turnstile token is redeemed exactly ONCE, by siteverify
-    // above (the function's own documented verification path). GoTrue captcha
-    // protection, if the owner enables it, covers the client's direct
-    // auth.endpoints only; re-presenting an already-spent token here would
-    // fail every email-identity re-auth with timeout-or-duplicate.
+    // A02-D5 + A03-W4: the Turnstile token is redeemed exactly ONCE, by siteverify
+    // above. Nothing captcha-related is ever attached to the GoTrue grant; if the
+    // owner enables GoTrue's own hosted CAPTCHA, the anon-key grant below is
+    // refused with error_code "captcha_failed" and this request falls back to a
+    // single admin-credential grant (documented exemption) only when a token was
+    // verified here. Without a verified token it fails closed and visibly.
     const { error: passwordError } = await verifier.auth.signInWithPassword({
       email: user.email,
       password: parsed.password,
     });
-    if (passwordError) {
-      console.warn(formatAccountDeleteLog({ outcome: 'reauth_failed', userId: user.id, source }));
-      return jsonResponse(
-        401,
-        { error: { code: 'INVALID_PASSWORD', message: 'Parola doğrulanamadı.' } },
-        cors,
-      );
+    const reauthOutcome = classifyGoTrueReauthError(passwordError);
+    if (reauthOutcome !== 'ok') {
+      const fallback = decideReauthFallback({ outcome: reauthOutcome, captchaTokenVerified });
+      if (fallback === 'admin_exempt') {
+        const adminReauth = await postAdminReauth(url, serviceKey, user.email, parsed.password);
+        if (adminReauth.outcome === 'ok' && adminReauth.userId === user.id) {
+          console.warn(formatAccountDeleteLog({
+            outcome: 'reauth_admin_exempt',
+            userId: user.id,
+            source,
+          }));
+        } else if (adminReauth.outcome === 'invalid_credentials') {
+          console.warn(formatAccountDeleteLog({
+            outcome: 'reauth_failed',
+            userId: user.id,
+            source,
+          }));
+          return jsonResponse(
+            401,
+            { error: { code: 'INVALID_PASSWORD', message: 'Parola doğrulanamadı.' } },
+            cors,
+          );
+        } else {
+          console.error(formatAccountDeleteLog({
+            outcome: 'reauth_unavailable',
+            userId: user.id,
+            source,
+            errorCode: adminReauth.outcome,
+          }));
+          return jsonResponse(
+            503,
+            {
+              error: {
+                code: 'REAUTH_UNAVAILABLE',
+                message: 'Kimlik doğrulama servisi şu anda yanıt vermiyor. Lütfen daha sonra tekrar deneyin.',
+              },
+            },
+            cors,
+          );
+        }
+      } else if (fallback === 'blocked_missing_captcha') {
+        // Hosted CAPTCHA is on but this request brought no verified token: refuse
+        // instead of using the service-role exemption as a silent bypass.
+        console.error(formatAccountDeleteLog({
+          outcome: 'reauth_captcha_blocked',
+          userId: user.id,
+          source,
+        }));
+        return jsonResponse(
+          503,
+          {
+            error: {
+              code: 'REAUTH_CAPTCHA_REQUIRED',
+              message: 'Kimlik doğrulama için güvenlik doğrulaması gerekli. Uygulamayı güncelleyip tekrar deneyin.',
+            },
+          },
+          cors,
+        );
+      } else if (fallback === 'transport_unavailable') {
+        console.error(formatAccountDeleteLog({
+          outcome: 'reauth_unavailable',
+          userId: user.id,
+          source,
+          errorCode: reauthOutcome,
+        }));
+        return jsonResponse(
+          503,
+          {
+            error: {
+              code: 'REAUTH_UNAVAILABLE',
+              message: 'Kimlik doğrulama servisi şu anda yanıt vermiyor. Lütfen daha sonra tekrar deneyin.',
+            },
+          },
+          cors,
+        );
+      } else {
+        console.warn(formatAccountDeleteLog({ outcome: 'reauth_failed', userId: user.id, source }));
+        return jsonResponse(
+          401,
+          { error: { code: 'INVALID_PASSWORD', message: 'Parola doğrulanamadı.' } },
+          cors,
+        );
+      }
     }
   }
 
@@ -329,8 +473,8 @@ async function handleRequest(request: Request): Promise<Response> {
   });
 
   if (rpcError || typeof requestId !== 'string' || !requestId) {
-    const rpcMessage = String(rpcError?.message ?? '');
-    if (rpcMessage.includes('deletion_request_pending')) {
+    const rpcFailure = classifyRpcFailure(rpcError);
+    if (rpcFailure === 'pending') {
       console.info(formatAccountDeleteLog({ outcome: 'duplicate_pending', userId: user.id, source }));
       return jsonResponse(
         409,
@@ -343,9 +487,17 @@ async function handleRequest(request: Request): Promise<Response> {
         cors,
       );
     }
-    if (rpcMessage.includes('deletion_requests_require_edge_function')) {
-      // 0067 not applied yet while the function already uses the RPC route.
-      console.error(formatAccountDeleteLog({ outcome: 'rpc_unavailable', userId: user.id, source }));
+    if (rpcFailure === 'function_missing' || rpcFailure === 'guard_blocked') {
+      // 0067 not applied yet while the function already uses the RPC route (the
+      // corrected deploy order leaves this window open by design), or an
+      // invoker-rights variant tripped the direct-insert guard. Retryable
+      // configuration state, never a user-facing "silent failure".
+      console.error(formatAccountDeleteLog({
+        outcome: 'rpc_unavailable',
+        userId: user.id,
+        source,
+        errorCode: rpcFailure,
+      }));
       return jsonResponse(
         503,
         { error: { code: 'CONFIGURATION_ERROR', message: 'Servis yapılandırması eksik.' } },
@@ -356,7 +508,7 @@ async function handleRequest(request: Request): Promise<Response> {
       outcome: 'request_insert_failed',
       userId: user.id,
       source,
-      errorCode: rpcError?.code,
+      errorCode: rpcFailure,
     }));
     return jsonResponse(
       500,

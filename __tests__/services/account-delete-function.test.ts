@@ -1,9 +1,18 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 import {
+  buildAdminReauthRequest,
   buildCorsHeaders,
+  classifyGoTrueReauthError,
+  classifyRpcFailure,
+  decideReauthFallback,
   DELETE_CONFIRMATION_PHRASE,
   decideTurnstileCaptcha,
   evaluateTurnstileSiteverify,
   formatAccountDeleteLog,
+  GOTRUE_CAPTCHA_ERROR_CODE,
+  GOTRUE_REAUTH_BODY_KEYS,
   hasEmailIdentity,
   isDeletionConfirmationValid,
   normalizeDeletionConfirmation,
@@ -180,5 +189,199 @@ describe('account-delete edge function validation', () => {
       kind: 'reject',
       reason: 'token_invalid',
     });
+  });
+});
+
+/**
+ * A03-W4: the Edge's own siteverify gate and GoTrue's hosted CAPTCHA protection
+ * are two consumers of one single-use Turnstile token. GoTrue v2.199.0 wraps
+ * POST /token and does NOT exempt grant_type=password
+ * (internal/api/middleware.go:288-308), it skips enforcement only for admin
+ * credentials (middleware.go:254-257 -> auth.go:187-232 + requireAdmin
+ * auth.go:79-93 with default JWT.AdminRoles ["service_role","supabase_admin"],
+ * internal/conf/configuration.go:1168-1170), and it answers a missing token with
+ * HTTP 400 / error_code "captcha_failed" / msg "captcha protection: request
+ * disallowed (...)" (internal/api/apierrors/apierrors.go:48-66,
+ * apierrors/errorcode.go:51). These cases pin the fail-closed reconciliation.
+ */
+describe('account-delete GoTrue captcha reconciliation (A03-W4)', () => {
+  const captchaError = {
+    name: 'AuthApiError',
+    status: 400,
+    code: GOTRUE_CAPTCHA_ERROR_CODE,
+    message: 'captcha protection: request disallowed (no captcha_token found)',
+  };
+  const wrongPasswordError = {
+    name: 'AuthApiError',
+    status: 400,
+    code: 'invalid_credentials',
+    message: 'Invalid login credentials',
+  };
+
+  it('classifies a GoTrue captcha rejection apart from a credential failure', () => {
+    expect(classifyGoTrueReauthError(captchaError)).toBe('captcha_blocked');
+    // Message-only transport of the same signal must not depend on `code`.
+    expect(classifyGoTrueReauthError({ message: 'captcha protection: request disallowed (bad-request)' }))
+      .toBe('captcha_blocked');
+    expect(classifyGoTrueReauthError(wrongPasswordError)).toBe('invalid_credentials');
+    expect(classifyGoTrueReauthError('Invalid login credentials')).toBe('invalid_credentials');
+    expect(classifyGoTrueReauthError(null)).toBe('ok');
+    expect(classifyGoTrueReauthError(undefined)).toBe('ok');
+  });
+
+  it('treats an unreachable GoTrue as a transport failure, never as a wrong password', () => {
+    expect(classifyGoTrueReauthError({ name: 'AuthRetryableFetchError', message: 'Failed to fetch' }))
+      .toBe('transport_error');
+    expect(classifyGoTrueReauthError(new TypeError('fetch failed'))).toBe('transport_error');
+    expect(classifyGoTrueReauthError({ message: 'request to auth/token timed out' })).toBe('transport_error');
+    // Unrecognised shapes must not be reported to the user as "wrong password".
+    expect(classifyGoTrueReauthError({ message: 'something unexpected' })).toBe('transport_error');
+    expect(classifyGoTrueReauthError({ status: 502 })).toBe('transport_error');
+  });
+
+  it('grants the admin re-auth exemption only to a token this request verified', () => {
+    expect(decideReauthFallback({ outcome: 'ok', captchaTokenVerified: false })).toBe('proceed');
+    expect(decideReauthFallback({ outcome: 'invalid_credentials', captchaTokenVerified: true }))
+      .toBe('invalid_credentials');
+    expect(decideReauthFallback({ outcome: 'transport_error', captchaTokenVerified: true }))
+      .toBe('transport_unavailable');
+    expect(decideReauthFallback({ outcome: 'captcha_blocked', captchaTokenVerified: true }))
+      .toBe('admin_exempt');
+    expect(decideReauthFallback({ outcome: 'captcha_blocked', captchaTokenVerified: false }))
+      .toBe('blocked_missing_captcha');
+  });
+
+  it('fails closed for token-less legacy clients when hosted captcha is enforced', () => {
+    // vc9-shaped / captcha-less callers: the pre-network 'pass' means only that a
+    // missing token is tolerated in 'enforce-if-token' mode. No token reaches
+    // siteverify, so the Edge's verified-flag formula stays false and the
+    // service-role exemption must NOT silently defeat GoTrue's bot protection.
+    const legacy = decideTurnstileCaptcha('enforce-if-token', null);
+    expect(legacy).toEqual({ kind: 'pass', reason: 'optional_absent' });
+    const captchaTokenVerified = legacy.kind === 'pass' && legacy.reason === 'verified';
+    expect(captchaTokenVerified).toBe(false);
+    expect(decideReauthFallback({ outcome: 'captcha_blocked', captchaTokenVerified }))
+      .toBe('blocked_missing_captcha');
+    // Contrast: a token that actually cleared siteverify does authorise the exemption.
+    const solved = evaluateTurnstileSiteverify({ success: true, hostname: 'beun.academy' }, ['beun.academy']);
+    expect(decideReauthFallback({
+      outcome: 'captcha_blocked',
+      captchaTokenVerified: solved.kind === 'pass' && solved.reason === 'verified',
+    })).toBe('admin_exempt');
+  });
+
+  it('builds a service-role re-auth request that carries no captcha token', () => {
+    const request = buildAdminReauthRequest({
+      supabaseUrl: 'https://uyallpcykygkdcezpgym.supabase.co/',
+      serviceKey: 'service-role-jwt-placeholder',
+      email: 'user@example.test',
+      password: 'hunter2-not-logged',
+    });
+    expect(request.url).toBe('https://uyallpcykygkdcezpgym.supabase.co/auth/v1/token?grant_type=password');
+    expect(request.headers.authorization).toBe('Bearer service-role-jwt-placeholder');
+    expect(request.headers.apikey).toBe('service-role-jwt-placeholder');
+    expect(request.headers['content-type']).toBe('application/json');
+    expect(Object.keys(JSON.parse(request.body)).sort()).toEqual([...GOTRUE_REAUTH_BODY_KEYS].sort());
+    expect(request.body).not.toMatch(/captcha/i);
+    // The exemption is the credential header, never a re-spent token.
+    expect(JSON.stringify(request)).not.toContain('gotrue_meta_security');
+  });
+
+  it('never forwards a spent Turnstile token to GoTrue on any re-auth path', () => {
+    const spentToken = 'XXXX.DUMMY.TOKEN.XXXX';
+    const request = buildAdminReauthRequest({
+      supabaseUrl: 'https://uyallpcykygkdcezpgym.supabase.co',
+      serviceKey: 'k',
+      email: 'a@b.test',
+      password: spentToken,
+    });
+    expect(request.headers.authorization).not.toContain(spentToken);
+    expect(request.headers.apikey).not.toContain(spentToken);
+    expect(request.url).not.toContain(spentToken);
+    expect(GOTRUE_REAUTH_BODY_KEYS).not.toContain('gotrue_meta_security');
+  });
+
+  it('rejects the Cloudflare test-secret hostname so a staging key cannot clear a production allowlist', () => {
+    // Documented behaviour: a test secret key always validates and always reports
+    // hostname "example.com". With TURNSTILE_ALLOWED_HOSTNAMES set, that payload
+    // must be rejected instead of silently passing.
+    expect(evaluateTurnstileSiteverify({ success: true, hostname: 'example.com' }, ['beun.academy'])).toEqual({
+      kind: 'reject',
+      reason: 'hostname_not_allowed',
+    });
+    expect(evaluateTurnstileSiteverify({ success: true, hostname: 'example.com' }, ['beun.academy', 'example.com']))
+      .toEqual({ kind: 'pass', reason: 'verified' });
+  });
+
+  it('keeps the new re-auth outcome labels PII-free', () => {
+    for (const outcome of ['reauth_captcha_blocked', 'reauth_admin_exempt', 'reauth_unavailable'] as const) {
+      const line = formatAccountDeleteLog({ outcome, userId: 'u-9', source: 'mobile' });
+      const parsed = JSON.parse(line);
+      expect(parsed.fn).toBe('account-delete');
+      expect(parsed.outcome).toBe(outcome);
+      expect(line).not.toMatch(/hunter2|password|token|secret/i);
+    }
+  });
+
+  it('wires the exemption in the handler from the siteverify verdict only', () => {
+    // index.ts is Deno-only (Deno.env / https: imports) so it cannot be imported
+    // here. This pins the two wiring invariants the decision functions cannot
+    // express on their own: the exemption flag comes from the POST-network
+    // verdict, and no captcha material ever reaches the auth endpoint.
+    const src = fs.readFileSync(
+      path.join(process.cwd(), 'supabase/functions/account-delete/index.ts'),
+      'utf8',
+    );
+    const assigns = [...src.matchAll(/\bcaptchaTokenVerified\s*=\s*([^;]+);/g)]
+      .map((match) => match[1]?.trim() ?? '');
+    expect(assigns).toEqual(['false', "captchaVerdict.reason === 'verified'"]);
+    expect(assigns.filter((value) => value.includes('captchaDecision'))).toEqual([]);
+    expect(src).toMatch(/decideReauthFallback\([\s\S]{0,160}captchaTokenVerified/);
+    // One redemption site for the token: the siteverify helper (declaration + call).
+    expect(src.match(/verifyTurnstileToken\(/g)).toHaveLength(2);
+    expect(src.match(/signInWithPassword\(/g)).toHaveLength(1);
+    expect(src).toContain('buildAdminReauthRequest');
+    // The RPC failure taxonomy is wired, and no raw Postgres message is echoed.
+    expect(src).toMatch(/const rpcFailure = classifyRpcFailure\(rpcError\)/);
+    // No response body may carry a raw backend error object/string.
+    expect(src).not.toMatch(/message:\s*\w*Error/);
+    expect(src).not.toMatch(/gotrue_meta_security/);
+    expect(src).toMatch(/REAUTH_CAPTCHA_REQUIRED/);
+    expect(src).toMatch(/REAUTH_UNAVAILABLE/);
+  });
+});
+
+/**
+ * A03-W4: the RPC write path has three distinct operator-visible failures, and the
+ * interim window created by the corrected deploy order (Edge first, 0067 second)
+ * produces the "function does not exist" shape (PostgREST PGRST202), which must not
+ * be reported as an opaque 500.
+ */
+describe('account-delete RPC failure classification (A03-W4)', () => {
+  it('separates the pending duplicate from an un-deployed RPC', () => {
+    expect(classifyRpcFailure({ message: 'error raising: deletion_request_pending', code: 'P0001' }))
+      .toBe('pending');
+    expect(classifyRpcFailure({
+      message: 'Could not find the function public.file_deletion_request(p_details, p_user_id) in the schema cache',
+      code: 'PGRST202',
+    })).toBe('function_missing');
+    expect(classifyRpcFailure({ message: 'deletion_requests_require_edge_function', code: '42501' }))
+      .toBe('guard_blocked');
+    expect(classifyRpcFailure({ message: 'permission denied for table privacy_requests' })).toBe('unknown');
+    expect(classifyRpcFailure(null)).toBe('unknown');
+    expect(classifyRpcFailure(undefined)).toBe('unknown');
+    expect(classifyRpcFailure({})).toBe('unknown');
+  });
+
+  it('never leaks the message body into the classification result', () => {
+    const secretish = { message: 'connect to hunter2@secret.internal failed', code: '08001' };
+    expect(classifyRpcFailure(secretish)).toBe('unknown');
+    const line = formatAccountDeleteLog({
+      outcome: 'rpc_unavailable',
+      userId: 'u-1',
+      errorCode: classifyRpcFailure(secretish),
+    });
+    expect(line).not.toMatch(/hunter2|secret\.internal|08001/);
+    expect(JSON.parse(line).errorCode).toBe('unknown');
   });
 });
