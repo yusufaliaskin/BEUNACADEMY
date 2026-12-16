@@ -4,6 +4,47 @@
 
 Canonical product version. Tek ürün, tek repository.
 
+### Auth CAPTCHA sertleştirme ve bekletilen 0067 silme koruması (2026-12-16)
+
+- Cloudflare Turnstile uçtan uca bağlandı: widget yeniden yazıldı (tipli site-key çözümlemesi,
+  CSP'li kilitli native WebView, tembel `react-native-webview` yüklemesi, web'de açık render
+  yükleyicisi, enjekte edilen script'ten çıkılamaması için inline HTML'de `<` kaçışı) ve ortak
+  `useTurnstileCaptcha` kancası Giriş, Kayıt, Şifre Sıfırlama, E-posta Doğrulama ile hesap
+  silme diyaloğuna takıldı. `src/config/env.ts` artık `EXPO_PUBLIC_TURNSTILE_SITE_KEY` için tek
+  yetkili kaynak: şekil denetimi `unset`/`valid`/`invalid` ayırıyor, bozuk anahtar değeri
+  yankılamayan bir açılış hatasıyla düşürülüyor; `isTurnstileConfigured` ile
+  `isTurnstileCaptchaExpected` ayrıştırıldı.
+- Token aktarımı **her iki** yolda da fail-closed: Edge Function dalında ve functions-API'si
+  olmayan uyumluluk yolunda. Ölü `SupabaseProfileRepository.deleteAccount` kopyası silindi, tek
+  uygulama kaldı. `errorMapper` Edge Function hata gövdesini çözüyor ve CAPTCHA dalı
+  zaman-aşımı sezgilerinden **önce** geliyor. Auth geri çağırma derin bağlantıları yalnız
+  izinli parametreleri iletiyor; bilinmeyen `next`/`redirect` anahtarı açık yönlendirme
+  oluşturamıyor. Derin bağlantı girişinde kod/token/ham URL hiçbir dalda loglanmıyor.
+- **YAYINA GİRMEDİ — bekletiliyor:** `account-delete` Edge Function yaması deploy edilmedi,
+  `0067_guard_direct_deletion_requests.sql` (ham SHA-256 `9e9532ec…3cb0`, `4820` B, staged adım
+  `20261214090007`) hosted'a uygulanmadı, `TURNSTILE_SECRET_KEY` tanımlı değil ve hosted
+  `security_captcha_enabled` hâlâ `false`. Yani **yayınlanan hiçbir yapımda bot koruması etkin
+  değil**; bu yalnız istemci tarafının hazır olduğunun kaydıdır. Yalnız istemci kapısı deploy
+  edilirse hiçbir şey korunmaz, yalnız `0067` uygulanırsa her silme isteği başarısız olur —
+  dördü tek atomik adımda koşulmalı.
+- `0067` (additif, idempotent, başlığında ROLLBACK bloğu) `privacy_requests` üzerindeki doğrudan
+  PostgREST açığını kapatıyor: BEFORE INSERT tetikleyicisi `anon`/`authenticated`/`service_role`
+  için `request_type='deletion'` satırlarını reddediyor, `file_deletion_request()` sabit
+  `search_path` ile SECURITY DEFINER RPC'ye dönüştürülüyor ve EXECUTE yetkisi `PUBLIC`'ten de
+  alınıyor — PostgreSQL'in varsayılan fonksiyon ACL'i örtük bir PUBLIC yetkisi bıraktığı için
+  yalnız `anon`'u geri almak bunu sıyırmıyor (PGlite üzerinde ölçüldü).
+- Kapılar `7aedea1` üzerinde: tam Jest **178 suite / 1138 test** exit `0`, `tsc --noEmit` exit
+  `0`, `npx eslint .` exit `0` ve **0 uyarı**, `db:check` exit `0` (`0067` dahil), gerçek
+  PostgreSQL 17.12 rehearsal exit `0`, manifest self-test `19/19`, migration güvenlik denetimi
+  `22/22`. Test paketi tamamen eklemeli: hiçbir test silinmedi veya zayıflatılmadı.
+- **Bu oturaktan doğrulanamayan:** fiziksel Android/iOS davranışı (tüm dalga boyunca `0` ADB
+  cihaz — her native madde `PENDING`), hosted CAPTCHA'nın canlı uygulaması, üretim Turnstile
+  alan adı izin listesi, gerçek gelen kutusundan kurtarma/davet kullanımı, imzalı release APK
+  davranışı. Gerçek tarayıcıda widget mount olup gönderimi çözülene kadar blokluyor
+  (Chromium/Firefox/WebKit), ancak Cloudflare'ın **test** widget'ı `cf-turnstile-response`
+  üretmediği için auth POST'u gerçek yakalı istemle değil Jest ile kanıtlandı; auth uçlarında
+  CAPTCHA'yı etkinleştirmeden önce üretim site-key'i ile gerçek cihazda doğrulayın.
+
 ### V14.2 final implementasyon dalgası (2026-12-14)
 
 - Font düzeltmesinden sonra dört ABI'li internal QA APK'sı yeniden derlendi ve **ölçüldü**:
