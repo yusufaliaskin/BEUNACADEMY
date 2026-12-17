@@ -47,6 +47,29 @@ Sürüm senkronu ve üretim release hattı düzeltmeleri (V24 yerel onaylı tur)
   hosted `0067` + `account-delete` Edge deploy ve CAPTCHA etkinleştirme sahibi onayı bekliyor
   (bkz. `0.1.2` bölümü); `git push`, tag ve GitHub release bu turda **yapılmadı**.
 
+### V25 görsel-inceleme araç zinciri (2026-12-17, yalnız geliştirici araç/test — ürün sürümü değişmedi)
+
+Yalnız developer-facing hat; `0.1.3` / `versionCode 10` ürün sürümünü ve kullanıcıya görünen hiçbir
+şeyi değiştirmez (`cb55f7e..3f7536f` = `src/`, `supabase/`, `app.config.ts`, `package.json` `0`
+değişiklik). Yerel commit'ler, push yok.
+
+- **Eklenen araçlar:** `scripts/android/v25-device-capture.mjs` (tekil screencap),
+  `scripts/android/v25-campaign-runner.mjs` (`--params` JSON, DRY-RUN, VIEW intent QA paketinine sabit,
+  `--help`), `scripts/android/v25-contact-sheet.cjs` (kontakt sayfası üreticisi),
+  `scripts/release/v25-package-visual-review.cjs` (harici görsel-inceleme ZIP hattı + gömülü sızıntı
+  kapısı), `scripts/v25/v25-personal-screen.cjs` (kişisel-kare ad filtresi modülü).
+- **Sızıntı/hiyerlileme kapısı:** cihaz seri numarası, gerçek e-posta, Supabase proje ref/pooler host ve
+  Windows kullanıcı adı taraması; artık çıplak seri ŞEKLİ de (`device` alanı veya düz metin içinde)
+  yakalanıyor, `<device-serial>`/hibrit placeholder'ler güvenli. `0 PNG` ve `ok:false`/kırpık kare
+  senaryoları reddediliyor (non-zero exit, ZIP yazılmıyor).
+- **Eklenen testler:** `__tests__/scripts/` altında `4` suite — hedefli kapı dalgası boyunca
+  `5 → 24` teste büyüdü (`npx jest __tests__/scripts/` exit `0`).
+- **Gerçek seri numarası izlenen dosyalardan temizlendi:** `git grep` artık `0` eşleşme; fixture'lar
+  `<device-serial>` placeholder kullanıyor. Yayınlanmış geçmişin rewrite'u sahibi kararı olarak açık.
+- **Durum:** araç zinciri `capture→scrub→package` için hazır, ancak `SCREENSHOT_BASELINE_READY: NO`
+  (`0` PNG) ve `EXTERNAL_VISUAL_REVIEW: PENDING_OWNER_RELEASE`. Ayrıntı:
+  `.argon/v25/CONTINUATION_STATE.md` ve `docs/PROJECT_STATUS.md`.
+
 ## [0.1.2] — 2026-12-07
 
 
