@@ -123,11 +123,19 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false, instructor
       setErrorMsg('Lütfen e-posta adresinizi girin.');
       return;
     }
+    // The code-recovery branch is a recovery request like any other: it must not
+    // become a silent exemption from the challenge once an implementation lands.
+    if (captcha.enabled && !captcha.token) {
+      setErrorMsg(TURNSTILE_MESSAGES.required);
+      return;
+    }
 
     submitLockRef.current = true;
     setPending(true);
     try {
-      const result = await repo.beginPasswordRecovery(trimmedEmail);
+      const result = captcha.token
+        ? await repo.beginPasswordRecovery(trimmedEmail, { captchaToken: captcha.token })
+        : await repo.beginPasswordRecovery(trimmedEmail);
       if (!result.ok) {
             if (instructorInvite && result.error.causeCode === 'INVITE_PASSWORD_SET') {
               setInvitePending(true);
@@ -266,7 +274,7 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false, instructor
             reserveMessageSpace
           /> : null}
 
-          {captcha.enabled && step === 'request' && !supportsCodeRecovery ? (
+          {captcha.enabled && step === 'request' ? (
             <TurnstileWidget
               action="reset_password"
               siteKey={captcha.siteKey}

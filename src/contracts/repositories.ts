@@ -92,7 +92,10 @@ export interface AuthRepository {
   ): Promise<Result<void>>;
   requestPasswordReset(input: PasswordResetInput): Promise<Result<void>>;
   /** Code-based recovery (local authority). Absent implementations use the link flow above. */
-  beginPasswordRecovery?(email: string): Promise<Result<PasswordRecoveryStart>>;
+  beginPasswordRecovery?(
+    email: string,
+    options?: { readonly captchaToken?: string },
+  ): Promise<Result<PasswordRecoveryStart>>;
   completePasswordRecovery?(input: {
     readonly email: string;
     readonly code: string;

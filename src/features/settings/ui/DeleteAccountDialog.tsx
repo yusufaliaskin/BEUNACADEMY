@@ -16,6 +16,7 @@ import {
 import { TurnstileWidget } from '@/features/auth/components/TurnstileWidget';
 import { useTurnstileCaptcha } from '@/features/auth/components/useTurnstileCaptcha';
 import { TURNSTILE_MESSAGES } from '@/features/auth/components/TurnstileWidget.types';
+import { ManualDeletionRequestBlock } from '@/features/privacy/ui/ManualDeletionRequestBlock';
 
 export const DELETE_CONFIRMATION_PHRASE = 'HESABIMI SIL';
 
@@ -134,6 +135,14 @@ export function DeleteAccountDialog({
         <Text variant="caption" tone="danger" accessibilityRole="alert">
           {errorMessage}
         </Text>
+      ) : null}
+
+      {/* The in-app request failed: the data subject keeps a manual erasure channel. */}
+      {errorMessage ? (
+        <ManualDeletionRequestBlock
+          testID="delete-account-manual-deletion-channel"
+          variant="inline"
+        />
       ) : null}
 
       <View style={styles.actions}>

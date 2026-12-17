@@ -126,6 +126,20 @@ export const POSTGRES_SQLSTATE_TO_ERROR_CODE: Readonly<Record<string, AppErrorCo
   '40P01': 'CONFLICT',
 };
 
+/**
+ * Machine codes the account-deletion Edge Function returns. They are matched
+ * exactly (SCREAMING_SNAKE) so an upstream body cannot steer the client into
+ * another error class, and each one owns its own retry class:
+ * a re-auth that demands a challenge needs a newer client, an unreachable
+ * auth service is worth another attempt, a misconfiguration is not.
+ */
+export const EDGE_ERROR_CODE_TO_ERROR_CODE = {
+  ACCOUNT_DELETE_FAILED: 'UNKNOWN',
+  CONFIGURATION_ERROR: 'UNKNOWN',
+  REAUTH_CAPTCHA_REQUIRED: 'VALIDATION',
+  REAUTH_UNAVAILABLE: 'NETWORK',
+} as const satisfies Readonly<Record<string, AppErrorCode>>;
+
 export const DOMAIN_TOKEN_TO_ERROR_CODE: Readonly<Record<string, AppErrorCode>> = {
   auth_required: 'AUTH_REQUIRED',
   admin_required: 'FORBIDDEN',

@@ -1,6 +1,7 @@
 import {
   AppError,
   DOMAIN_TOKEN_TO_ERROR_CODE,
+  EDGE_ERROR_CODE_TO_ERROR_CODE,
   POSTGRES_SQLSTATE_TO_ERROR_CODE,
   type AppErrorCode,
 } from '@/contracts/errors';
@@ -171,6 +172,69 @@ function captchaFailure(correlationId: string): AppError {
   });
 }
 
+interface EdgeErrorDescriptor {
+  readonly code: AppErrorCode;
+  readonly messageKey: string;
+  readonly safeMessage: string;
+  readonly retryable: boolean;
+}
+
+/**
+ * Dedicated descriptors for the account-deletion Edge machine codes. Every code
+ * carries its own instruction: an older client is told to update, a temporary
+ * auth-service outage stays retryable, and a server misconfiguration is neither
+ * the user's fault nor worth an endless retry loop.
+ */
+const EDGE_ERROR_DESCRIPTORS: Readonly<Record<string, EdgeErrorDescriptor>> = {
+  REAUTH_CAPTCHA_REQUIRED: {
+    code: EDGE_ERROR_CODE_TO_ERROR_CODE.REAUTH_CAPTCHA_REQUIRED,
+    messageKey: 'auth.reauthCaptchaRequired',
+    safeMessage:
+      'Kimlik doğrulama için güvenlik doğrulaması gerekli. Uygulamayı güncelleyip tekrar deneyin.',
+    retryable: false,
+  },
+  REAUTH_UNAVAILABLE: {
+    code: EDGE_ERROR_CODE_TO_ERROR_CODE.REAUTH_UNAVAILABLE,
+    messageKey: 'auth.reauthUnavailable',
+    safeMessage: 'Kimlik doğrulama servisi şu anda yanıt vermiyor. Lütfen birazdan tekrar deneyin.',
+    retryable: true,
+  },
+  ACCOUNT_DELETE_FAILED: {
+    code: EDGE_ERROR_CODE_TO_ERROR_CODE.ACCOUNT_DELETE_FAILED,
+    messageKey: 'error.accountDeleteFailed',
+    safeMessage: 'Hesap silme talebi oluşturulamadı. Lütfen tekrar deneyin.',
+    retryable: true,
+  },
+  CONFIGURATION_ERROR: {
+    code: EDGE_ERROR_CODE_TO_ERROR_CODE.CONFIGURATION_ERROR,
+    messageKey: 'error.deleteServiceMisconfigured',
+    safeMessage:
+      'Hesap silme servisi şu anda yapılandırılamadı. Lütfen destek kanalından iletişime geçin.',
+    retryable: false,
+  },
+};
+
+/**
+ * Resolves an Edge machine code, either as the server's `code` field or as an
+ * exact token inside the message. Matching stays case-insensitive but token
+ * based, so an unrelated body cannot steer the client into another class.
+ */
+function edgeErrorDescriptor(
+  rawCode: string | undefined,
+  message: string | undefined,
+): EdgeErrorDescriptor | null {
+  if (rawCode) {
+    const direct = EDGE_ERROR_DESCRIPTORS[rawCode];
+    if (direct) return direct;
+  }
+  if (!message) return null;
+  const upper = message.toUpperCase();
+  for (const [code, descriptor] of Object.entries(EDGE_ERROR_DESCRIPTORS)) {
+    if (upper.includes(code)) return descriptor;
+  }
+  return null;
+}
+
 function resolveCodeFromMessage(message: string | undefined): AppErrorCode | null {
   if (!message) return null;
   const lower = message.toLowerCase();
@@ -219,6 +283,21 @@ export function mapSupabaseError(
   }
 
   const { code: rawCode, status, message, name } = extractRawFields(raw);
+
+  // The Edge machine codes are matched before the CAPTCHA heuristics: they carry
+  // their own instruction (update the app, retry later) and `REAUTH_CAPTCHA_REQUIRED`
+  // would otherwise be swallowed by the generic challenge-failure branch.
+  const edgeDescriptor = edgeErrorDescriptor(rawCode, message);
+  if (edgeDescriptor) {
+    return new AppError({
+      code: edgeDescriptor.code,
+      messageKey: edgeDescriptor.messageKey,
+      safeMessage: edgeDescriptor.safeMessage,
+      retryable: edgeDescriptor.retryable,
+      correlationId,
+      causeCode: toSafeCauseCode(rawCode) ?? undefined,
+    });
+  }
 
   // CAPTCHA checks run before timeout/abort heuristics: GoTrue reports challenge
   // failures as HTTP 400 messages such as "(timeout-or-duplicate)".
@@ -318,6 +397,18 @@ export function normalizeAuthError(
 
   const { code: rawCode, status, message, name } = extractRawFields(raw);
   const lower = (message ?? '').toLowerCase();
+
+  const edgeDescriptor = edgeErrorDescriptor(rawCode, message);
+  if (edgeDescriptor) {
+    return new AppError({
+      code: edgeDescriptor.code,
+      messageKey: edgeDescriptor.messageKey,
+      safeMessage: edgeDescriptor.safeMessage,
+      retryable: edgeDescriptor.retryable,
+      correlationId,
+      causeCode: toSafeCauseCode(rawCode) ?? undefined,
+    });
+  }
 
   if (isCaptchaFailure(rawCode, message)) {
     return captchaFailure(correlationId);

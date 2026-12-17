@@ -30,6 +30,7 @@ import {
   Text,
 } from '@/design-system/primitives';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
+import { ManualDeletionRequestBlock } from '@/features/privacy/ui/ManualDeletionRequestBlock';
 import { SettingsIconBadge } from './SettingsIconBadge';
 
 
@@ -294,6 +295,8 @@ export function SettingsScreen({
           </Card>
         </View>
       </View>
+
+      <ManualDeletionRequestBlock testID="settings-manual-deletion-channel" />
 
       {deleteNotice ? <Text variant="caption" tone="success">{deleteNotice}</Text> : null}
       <Button

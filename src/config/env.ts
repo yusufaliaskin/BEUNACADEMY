@@ -170,6 +170,11 @@ const envSchema = z
           'EXPO_PUBLIC_TURNSTILE_SITE_KEY must be a Cloudflare Turnstile site key: 16-32 characters using A-Z, a-z, 0-9, "_" or "-".',
       },
     ),
+    /**
+     * Optional manual erasure channel. It stays empty until the institutional
+     * owner publishes a verified address, and the UI must never invent one.
+     */
+    EXPO_PUBLIC_MANUAL_DELETION_REQUEST_EMAIL: trimmedOptionalString,
   })
   .superRefine((value, ctx) => {
     const url = value.EXPO_PUBLIC_SUPABASE_URL;
@@ -186,6 +191,8 @@ const envSchema = z
 export type AppEnv = z.infer<typeof envSchema> & {
   readonly turnstileSiteKey?: string;
   readonly turnstileSiteKeyStatus?: TurnstileSiteKeyStatus;
+  /** Verified manual erasure address, or undefined when none is published yet. */
+  readonly manualDeletionRequestEmail?: string;
 };
 
 /**
@@ -204,6 +211,8 @@ function toSchemaInput(raw: Record<string, string | undefined>) {
       raw.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || undefined,
     EXPO_PUBLIC_AUTH_POLICY: raw.EXPO_PUBLIC_AUTH_POLICY?.trim() || undefined,
     EXPO_PUBLIC_TURNSTILE_SITE_KEY: raw.EXPO_PUBLIC_TURNSTILE_SITE_KEY?.trim() || undefined,
+    EXPO_PUBLIC_MANUAL_DELETION_REQUEST_EMAIL:
+      raw.EXPO_PUBLIC_MANUAL_DELETION_REQUEST_EMAIL?.trim() || undefined,
   };
 }
 
@@ -229,6 +238,7 @@ function readProcessEnv(): Record<string, string | undefined> {
     EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     EXPO_PUBLIC_AUTH_POLICY: process.env.EXPO_PUBLIC_AUTH_POLICY,
     EXPO_PUBLIC_TURNSTILE_SITE_KEY: process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY,
+    EXPO_PUBLIC_MANUAL_DELETION_REQUEST_EMAIL: process.env.EXPO_PUBLIC_MANUAL_DELETION_REQUEST_EMAIL,
   };
 }
 
@@ -268,6 +278,7 @@ export function buildEnvSnapshot(source: Record<string, string | undefined>): Ap
       ...parsed.data,
       turnstileSiteKey: parsed.data.EXPO_PUBLIC_TURNSTILE_SITE_KEY,
       turnstileSiteKeyStatus: keyStatus,
+      manualDeletionRequestEmail: parsed.data.EXPO_PUBLIC_MANUAL_DELETION_REQUEST_EMAIL,
     };
   }
 
@@ -279,8 +290,10 @@ export function buildEnvSnapshot(source: Record<string, string | undefined>): Ap
     EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: undefined,
     EXPO_PUBLIC_AUTH_POLICY: 'open_registration',
     EXPO_PUBLIC_TURNSTILE_SITE_KEY: undefined,
+    EXPO_PUBLIC_MANUAL_DELETION_REQUEST_EMAIL: undefined,
     turnstileSiteKey: undefined,
     turnstileSiteKeyStatus: keyStatus,
+    manualDeletionRequestEmail: undefined,
   };
 }
 

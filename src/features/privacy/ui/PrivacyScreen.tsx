@@ -11,6 +11,7 @@ import { useAuthGate } from '@/providers/AuthGateContext';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { SupabaseAuthRepository } from '@/features/auth/data/supabaseAuthRepository';
 import { DeleteAccountDialog } from '@/features/settings/ui/DeleteAccountDialog';
+import { ManualDeletionRequestBlock } from './ManualDeletionRequestBlock';
 import {
   createPrivacyRequest, exportAccountData, getPrivacyPreferences, listPrivacyRequests,
   updatePrivacyPreferences, type PrivacyRequest,
@@ -149,6 +150,7 @@ export function PrivacyScreen() {
               </View>
             ))}
           </Card>
+          <ManualDeletionRequestBlock testID="privacy-manual-deletion-channel" />
           <Text variant="caption" tone="muted">
             Aydınlatma metni ile açık rıza ayrı yönetilir; isteğe bağlı izinler varsayılan olarak kapalıdır.
           </Text>
