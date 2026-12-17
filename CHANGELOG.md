@@ -50,9 +50,11 @@ Sürüm senkronu ve üretim release hattı düzeltmeleri (V24 yerel onaylı tur)
 ### V25 görsel-inceleme araç zinciri (2026-12-17, yalnız geliştirici araç/test — ürün sürümü değişmedi)
 
 Yalnız developer-facing hat; `0.1.3` / `versionCode 10` ürün sürümünü ve kullanıcıya görünen hiçbir
-şeyi değiştirmez (ölçüldü: `git diff 3f7536f..08df712 --name-only` → paketleyici script + onun test
-suite'i + bu iki durum dokümanı; **`src/` dosyası yok, count = 0**; `cb55f7e..08df712` boyunca `src/` ve
-`supabase/` `0`-diff, `app.config.ts`/`package.json` dokunulmadı). Yerel commit'ler, push yok.
+şeyi değiştirmez (ölçüldü: `git diff --name-only cb55f7e..6c577a8` → **`13` dosya**: `7` script
+(`scripts/{android,release,v25}/`), `4` suite (`__tests__/scripts/`) ve `2` durum dokümanı;
+**`src/` dosyası yok, count = `0`**, `supabase/` count = `0`, `app.config.ts`/`package.json` count = `0`).
+Dalga boyunca **`0` gerçek ekran görüntüsü ve `0` harici inceleme ZIP'i üretilmedi** — araç zinciri hazır,
+baseline henüz alınmadı. Yerel commit'ler, push yok.
 
 - **Eklenen araçlar:** `scripts/android/v25-device-capture.mjs` (tekil screencap),
   `scripts/android/v25-campaign-runner.mjs` (`--params` JSON, DRY-RUN, VIEW intent QA paketinine sabit,
@@ -66,14 +68,35 @@ suite'i + bu iki durum dokümanı; **`src/` dosyası yok, count = 0**; `cb55f7e.
   harf-önce-rakam-sonra token (ör. `BEUNACADEMY25`) artık geçiyor (A04 W6-4 kabul artık). `ok:false`/kırpık
   kare `3f7536f`'te reddediliyor. **Düzeltme:** önceki "`0 PNG` ... reddediliyor, ZIP yazılmıyor" ifadesi
   `db43f65`'te abartılıydı — paketleyici o an `entryCount 3, appPngCount 0` ile exit 0 ZIP üretiyordu (A04
-  W6-5). Artık `08df712` kodunda `empty-package` ve `missing-stage-dir` **exit 1** reddi olarak doğru;
-  **bağımsız yeniden doğrulama bekleniyor**, "doğrulandı" denmez.
+  W6-5). Artık `08df712` kodunda `empty-package` ve `missing-stage-dir` **exit 1** reddi olarak doğru ve
+  **bağımsızca doğrulandı**: A04 `6a` senaryosunda exit `1` / ZIP yok ölçtü, `5703f22` ve `6c577a8`'de de
+  aynı gerekçeyle sürüyor — gerçek ağaçta `--stage before` hâlâ exit `1` `empty-package` veriyor ve `ZIP`
+  yazılmıyor. `00768ff`'in "bağımsız yeniden doğrulama bekleniyor" kaydı bu satırdan itibaren **geçerli değil**.
 - **Dosya hapsi (08df712, A04 W6-1..W6-3):** `--v25/--idx/--csv/--stagedir/--out` yalnız `artifacts/`
   içine çözümleniyor (dışı → exit 1); kontakt-sayfası muafiyeti klasör adına değil kanonik dizindeki
   SHA-doğrulamalı kardeş manifeste dayanıyor; provenance `bytes`/`sha256` diskle kıyaslanıyor;
   `--min-png` yalnız 1024 tabanını **yükseltebilir**.
+- **Fiziksel hapsi + türetilen side-car denetimi (`5703f22`, A04 W7 → W8-1/W8-2 ve üç side-car açığı):**
+  hapsi artık metinsel değil **fiziksel** — ortak `scripts/v25/v25-path-guard.cjs` her yolu reparse
+  bileşeni olmadığı + `realpath` hedefin içinde kaldığı şeklinde doğruluyor (NTFS junction ile `artifacts/`
+  dışına PNG kaçırma ve `--out` ile ZIP'i ağaç dışına bırakma kanalları kapandı), ve üç araca da
+  uygulandı (paketleyici, kontakt-sayfa üreticisi, cihaz yakalama yardımcısı). Düşürülen kişisel karenin
+  manifest side-car'ı artık paketlenmiyor; "hak edilmiş" kontakt-sayfa manifestesi diskte kare kare
+  yeniden doğrulanıyor; `00-index/export/` altındaki her PNG ya provenance satırına ya maskeleme-variant
+  kuralına hesap vermek zorunda. Yerel scrubber gizlediği serinin düz metin kopyasını taşımıyor — değeri
+  çalışma zamanında paylaşılan şekil öncikatıyla buluyor. **Kaçış düğmesi eklenmedi.**
+- **ZIP hedefi ve ad doğrulaması (`6c577a8`, A04 W8-1/W8-2 → W9):** hedefte önceden var olan ya da **sert
+  bağlantılı** (hard link) ZIP artık `mkdirSync` ve ilk bayttan **önce** reddediliyor — `nlink > 1` ise
+  `zip-target-hardlinked`, değilse `zip-target-exists` (exit `1`); paketleyici kendi oluşturmadığı dosyayı
+  asla silmiyor. `--zip-name` tek doğrulayıcıdan geçiyor: ayırıcı, akış iki noktası (`:hidden`), `<>|?"`,
+  kontrol karakteri ve uç nokta/boşluk yasak — böylece NTFS arşivi alternate data stream'e gizleyip görünen
+  dosyayı `0` bayt bırakamıyor. `v25-secret-shape.cjs` artık artık sınıfı doğru bölümde adlandırıyor.
+  **Sonuç (çalışma şekli değişti):** aynı `--out` dizinine tekrar çalıştırmak exit `1` `zip-target-exists`
+  verir; her koşum **taze** `--out` ister. Otomatik çağıran yok, bu yalnız elle çalıştırmayı etkiler.
 - **Eklenen testler:** `__tests__/scripts/` altında `4` suite — hedefli kapı dalgası boyunca
-  `5 → 8 → 11 → 17 → 24 → 39` teste büyüdü (`08df712` ile `24 → 39`; `npx jest __tests__/scripts/` exit `0`).
+  `5 → 8 → 11 → 17 → 24 → 39 → 57 → 72` teste büyüdü (`08df712` ile `24 → 39`, `5703f22` ile `39 → 57`,
+  `6c577a8` ile `57 → 72`; `jest __tests__/scripts/` exit `0`, `4` suite / `72` test — A04 bağımsız
+  yeniden koşumda da `72/72` ölçtü).
 - **Gerçek seri numarası izlenen dosyalardan temizlendi:** `git grep` artık `0` eşleşme; fixture'lar
   `<device-serial>` placeholder kullanıyor. Yayınlanmış geçmişin rewrite'u sahibi kararı olarak açık.
 - **Durum:** araç zinciri `capture→scrub→package` için hazır, ancak `SCREENSHOT_BASELINE_READY: NO`
