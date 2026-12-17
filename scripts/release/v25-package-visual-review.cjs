@@ -46,6 +46,11 @@ const TEXT_EXT = new Set(['.md', '.txt', '.json', '.jsonl', '.csv']);
 const RAW_EXCLUDE = new Set(['DEVICE-METADATA.json', '_captures.jsonl', 'QA-ACCESS-MATRIX.md', 'logcat-appscan.txt']);
 // Personal-screen filename markers (defense-in-depth; the real files were already deleted).
 const PERSONAL_PNG = /(^|[._/-])(lock|aod|helper-proof|selftest)([._/-]|$)/i;
+// Derived composites (montages of already-provenanced comparison PNGs). They carry a sibling
+// .manifest.json (per-tile SHA-256) instead of a per-capture _captures.jsonl row, so they are
+// exempt from the provenance rule but still personal-filtered and leak-scanned (their manifest
+// ships as text). See EXPORT-SCRUB-LIST.md §1 and scripts/android/v25-contact-sheet.cjs.
+const DERIVED_DIRS = new Set(['05-contact-sheets']);
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
@@ -155,6 +160,8 @@ const include = []; // {abs, entry, text, isPng}
 const violations = [];
 const excludedPersonal = [];
 const skippedRedundant = [];
+const skippedRawMeta = [];
+const derivedPngs = [];
 const notes = [];
 const exportBasenames = new Set();
 for (const abs of walk(exportDir)) exportBasenames.add(path.basename(abs));
@@ -176,6 +183,12 @@ for (const sd of stageDirs) {
     const stem = base.replace(/\.png$/i, '');
     if (/\.png$/i.test(base)) {
       if (PERSONAL_PNG.test(base)) { excludedPersonal.push(rel); continue; }
+      if (DERIVED_DIRS.has(path.basename(sd))) {
+        // Contact sheet / montage: derived composite, no per-capture provenance row required.
+        include.push({ abs, entry: rel, text: false, isPng: true });
+        derivedPngs.push(rel);
+        continue;
+      }
       const screenId = stem.split('__')[0];
       if (redactionScreens.has(screenId)) {
         // REDACTION_REQUIRED: ship only the redacted export variant, never the raw app PNG.
@@ -189,6 +202,10 @@ for (const sd of stageDirs) {
       }
       include.push({ abs, entry: rel, text: false, isPng: true });
     } else if (TEXT_EXT.has(path.extname(base).toLowerCase())) {
+      // A per-stage _captures.jsonl (or other raw index name) is normal working metadata that
+      // the operator leaves beside the PNGs; it is EXCLUDED from the ZIP (the scrubbed export
+      // copy ships instead) rather than treated as a violation.
+      if (RAW_EXCLUDE.has(base)) { skippedRawMeta.push(rel); continue; }
       include.push({ abs, entry: rel, text: true, isPng: false });
     } else {
       notes.push(`skipped non-text/non-png: ${rel}`);
@@ -239,6 +256,7 @@ const manifest = {
   files: files.map((f) => ({ name: f.name, bytes: f.bytes, sha256: f.sha256 })),
   excluded_personal_png: excludedPersonal,
   skipped_raw_pending_redaction: skippedRedundant,
+  skipped_raw_index_metadata: skippedRawMeta,
   redaction_required_screens: [...redactionScreens],
   notes,
 };
@@ -362,6 +380,8 @@ const result = {
   files: files.map((f) => ({ name: f.name, bytes: f.bytes, sha256: f.sha256.slice(0, 16) })),
   excluded_personal_png: excludedPersonal,
   skipped_raw_pending_redaction: skippedRedundant,
+  skipped_raw_index_metadata: skippedRawMeta,
+  derived_contact_sheets: derivedPngs,
   notes,
 };
 if (hasFlag('json')) {
@@ -372,6 +392,8 @@ if (hasFlag('json')) {
   console.log(`  + MANIFEST.json (${manifestBuf.length} B)`);
   for (const e of excludedPersonal) console.log(`  ! personal-name PNG excluded: ${e}`);
   for (const s of skippedRedundant) console.log(`  ~ raw PNG skipped, redacted variant shipped: ${s}`);
+  for (const s of skippedRawMeta) console.log(`  ~ raw capture log excluded (export copy ships instead): ${s}`);
+  for (const s of derivedPngs) console.log(`  * derived contact sheet (provenance-exempt): ${s}`);
   for (const n of notes) console.log(`  ~ ${n}`);
   console.log(`[v25-package] OK ${result.entryCount} entr${result.entryCount === 1 ? 'y' : 'ies'}; app-PNGs=${result.appPngCount}; personal-excluded=${excludedPersonal.length}; leak+provenance scan clean.`);
 }

@@ -31,7 +31,7 @@ const CSV = 'screen_id,route,theme,ui_state,scroll_position,required_role,blocke
   + 'student-course-detail,/courses/x,light,default,top,student,\n'
   + 'student-home,/home,light,default,top,student,"REDACTION_REQUIRED: cover account e-mail cells"\n';
 
-function buildTree(opts: { orphan?: boolean; dropVariant?: boolean } = {}) {
+function buildTree(opts: { orphan?: boolean; dropVariant?: boolean; rawLog?: boolean } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'beun-pkg-'));
   const exp = path.join(dir, '00-index', 'export');
   const before = path.join(dir, '01-before');
@@ -47,6 +47,10 @@ function buildTree(opts: { orphan?: boolean; dropVariant?: boolean } = {}) {
   fs.writeFileSync(path.join(before, 'helper-proof__light.png'), PNG); // personal name -> excluded
   fs.writeFileSync(path.join(before, 'notes.txt'), 'clean evidence\n');
   if (opts.orphan) fs.writeFileSync(path.join(before, 'orphan-no-prov.png'), PNG); // no provenance -> exit 1
+  // A raw per-stage capture log left beside the PNGs (the device-capture default location).
+  // It embeds a real serial, so it must be EXCLUDED outright, not leak-scanned-and-failed.
+  if (opts.rawLog) fs.writeFileSync(path.join(before, '_captures.jsonl'),
+    JSON.stringify({ name: 'student-course-detail__light__default__top', file: 'x/01-before/student-course-detail__light__default__top.png', device: 'R5GL533BN4E' }) + '\n');
   return dir;
 }
 
@@ -54,6 +58,34 @@ function pack(dir: string, zipName = 'out.zip') {
   const out = path.join(dir, 'out');
   const r = spawnSync(process.execPath, [CLI, '--stage', 'before', '--v25', dir, '--out', out, '--zip-name', zipName, '--json'], { cwd: REPO_ROOT, encoding: 'utf8' });
   return { r, zip: path.join(out, zipName) };
+}
+
+function packStage(dir: string, stage: string, zipName = 'out.zip') {
+  const out = path.join(dir, 'out');
+  const r = spawnSync(process.execPath, [CLI, '--stage', stage, '--v25', dir, '--out', out, '--zip-name', zipName, '--json'], { cwd: REPO_ROOT, encoding: 'utf8' });
+  return { r, zip: path.join(out, zipName) };
+}
+
+/**
+ * Tree for the derived-composite exemption: a contact sheet under 05-contact-sheets ships with
+ * no provenance row, but the SAME png under 04-comparisons is still refused (A02 W5).
+ */
+function buildDerivedTree(opts: { alsoInComparisons?: boolean } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'beun-cs-'));
+  const exp = path.join(dir, '00-index', 'export');
+  const sheets = path.join(dir, '05-contact-sheets');
+  const comps = path.join(dir, '04-comparisons');
+  fs.mkdirSync(exp, { recursive: true });
+  fs.mkdirSync(sheets, { recursive: true });
+  fs.writeFileSync(path.join(exp, '_captures.jsonl'), ''); // present but empty: no provenance rows at all
+  fs.writeFileSync(path.join(sheets, 'sheet-comparisons.png'), PNG);
+  fs.writeFileSync(path.join(sheets, 'sheet-comparisons.png.manifest.json'),
+    JSON.stringify({ schema: 'beun-v25-contact-sheet/1', derived: true, tiles: [] }) + '\n');
+  if (opts.alsoInComparisons) {
+    fs.mkdirSync(comps, { recursive: true });
+    fs.writeFileSync(path.join(comps, 'sheet-comparisons.png'), PNG); // non-derived dir -> must be refused
+  }
+  return dir;
 }
 
 test('ships provenanced app PNG + redacted variant, skips redaction-raw, excludes personal + raw metadata', () => {
@@ -97,6 +129,49 @@ test('refuses a REDACTION_REQUIRED screen with no redacted export variant and wr
     const { r, zip } = pack(dir);
     expect(r.status).not.toBe(0);
     expect(r.stderr).toMatch(/missing-redaction/i);
+    expect(fs.existsSync(zip)).toBe(false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('EXCLUDES a raw per-stage _captures.jsonl (with a real serial) instead of failing the leak scan', () => {
+  const dir = buildTree({ rawLog: true });
+  try {
+    const { r, zip } = pack(dir);
+    expect(r.status).toBe(0); // the raw log is skipped, never scanned/shipped, so its serial cannot fail the run
+    const j = JSON.parse(r.stdout);
+    const names = new Set(j.files.map((f: { name: string }) => f.name));
+    expect(names.has('01-before/_captures.jsonl')).toBe(false);
+    expect(j.skipped_raw_index_metadata).toContain('01-before/_captures.jsonl');
+    expect(fs.existsSync(zip)).toBe(true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('derived contact sheet under 05-contact-sheets ships with no provenance row', () => {
+  const dir = buildDerivedTree();
+  try {
+    const { r, zip } = packStage(dir, 'comparisons');
+    expect(r.status).toBe(0);
+    const j = JSON.parse(r.stdout);
+    const names = new Set(j.files.map((f: { name: string }) => f.name));
+    expect(names.has('05-contact-sheets/sheet-comparisons.png')).toBe(true);
+    expect(names.has('05-contact-sheets/sheet-comparisons.png.manifest.json')).toBe(true);
+    expect(j.derived_contact_sheets).toContain('05-contact-sheets/sheet-comparisons.png');
+    expect(fs.existsSync(zip)).toBe(true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the same un-provenanced PNG under 04-comparisons is refused (exemption scoped to 05 only)', () => {
+  const dir = buildDerivedTree({ alsoInComparisons: true });
+  try {
+    const { r, zip } = packStage(dir, 'comparisons');
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/unprovenanced/i);
     expect(fs.existsSync(zip)).toBe(false);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
