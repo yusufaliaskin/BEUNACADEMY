@@ -95,6 +95,42 @@ function safeName(...parts) {
   return parts.map((p) => String(p || '').trim()).join('__').replace(/[^A-Za-z0-9._-]+/g, '-');
 }
 
+const USAGE = [
+  'Usage: node scripts/android/v25-campaign-runner.mjs [options]  (DRY RUN — emits commands, never invokes adb)',
+  '',
+  'Reads a screenshot-index CSV and prints the exact navigate + capture command pairs',
+  'for the V25 campaign. This tool NEVER runs adb or the capture helper; it only emits',
+  'commands for a human to review and run once the device is unlocked.',
+  '',
+  'Options:',
+  '  --csv <path>          index CSV (default artifacts/visual-review/V25/00-index/SCREENSHOT-INDEX.csv)',
+  '  --screen-id <id>      filter rows by screen_id',
+  '  --theme <light|dark>  filter by theme',
+  '  --role <role>         filter by required_role',
+  '  --ui-state <state>    filter by ui_state',
+  '  --scroll <pos>        filter by scroll_position',
+  '  --scheme <scheme>     deep-link scheme (default beunacademy-qa)',
+  '  --pkg <id>            application id (default dev.beun.academy)',
+  '  --serial <sn>         adb -s serial (default $ANDROID_SERIAL or a <SERIAL> placeholder)',
+  '  --out <dir>           capture --dir (default artifacts/visual-review/V25/01-before)',
+  '  --settle <ms>         capture --settle (default 1500)',
+  '  --params <json|file>  fixture values for dynamic route segments ([id], [courseId], ...)',
+  '  --limit <n>           stop after n rows',
+  '  --format <text|json>  output shape (default text)',
+  '  --queue <file>        also write an executable bash queue (review before running)',
+  '  --help, -h            show this help and exit',
+  '',
+  'Navigation pins the QA package: VIEW intents use',
+  '  am start -a android.intent.action.VIEW -d "<scheme>://<path>" -p <pkg>',
+  'and the root route uses  am start -n <pkg>/.MainActivity  (CAPTURE-PLAN §2b).',
+  '',
+].join('\n');
+
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  process.stdout.write(USAGE);
+  process.exit(0);
+}
+
 const csvPath = arg('csv', DEFAULT_CSV);
 const csvAbs = path.isAbsolute(csvPath) ? csvPath : path.join(REPO_ROOT, csvPath);
 if (!fs.existsSync(csvAbs)) {
@@ -148,7 +184,7 @@ for (const r of rows.slice(1)) {
   const name = safeName(rec.screen_id, rec.theme, rec.ui_state, rec.scroll_position);
   const navCmd = isRoot
     ? `adb ${serialFlag}shell am start -n ${pkg}/.MainActivity`
-    : `adb ${serialFlag}shell am start -a android.intent.action.VIEW -d "${url}" ${pkg}`;
+    : `adb ${serialFlag}shell am start -a android.intent.action.VIEW -d "${url}" -p ${pkg}`;
   const capCmd = `node scripts/android/v25-device-capture.mjs --name ${name} --dir ${outDir} --wake --settle ${settle} --pkg ${pkg}${serial === '<SERIAL>' ? '' : ` --serial ${serial}`}`;
   planned.push({ ...rec, deeplink: url, needsParam, navCmd, capCmd, name });
 }
