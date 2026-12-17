@@ -61,7 +61,7 @@ const { isSerialShape, maskSecret } = require('../v25/v25-secret-shape.cjs');
 
 const REPO_ROOT = process.cwd();
 const V25 = path.join('artifacts', 'visual-review', 'V25');
-const STAGE_DIRS = { before: ['01-before'], after: ['03-after'], comparisons: ['04-comparisons', '05-contact-sheets'] };
+const STAGE_DIRS = { before: ['01-before', '05-contact-sheets'], after: ['03-after'], comparisons: ['04-comparisons', '05-contact-sheets'] };
 const TEXT_EXT = new Set(['.md', '.txt', '.json', '.jsonl', '.csv']);
 // Raw originals that must never ship (their scrubbed copies live under export/ instead).
 const RAW_EXCLUDE = new Set(['DEVICE-METADATA.json', '_captures.jsonl', 'QA-ACCESS-MATRIX.md', 'logcat-appscan.txt']);
