@@ -37,6 +37,7 @@ const os = require('node:os');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const crypto = require('node:crypto');
+const { isPersonalFilename } = require('../v25/v25-personal-screen.cjs');
 
 const REPO_ROOT = process.cwd();
 const V25 = path.join('artifacts', 'visual-review', 'V25');
@@ -44,13 +45,15 @@ const STAGE_DIRS = { before: ['01-before'], after: ['03-after'], comparisons: ['
 const TEXT_EXT = new Set(['.md', '.txt', '.json', '.jsonl', '.csv']);
 // Raw originals that must never ship (their scrubbed copies live under export/ instead).
 const RAW_EXCLUDE = new Set(['DEVICE-METADATA.json', '_captures.jsonl', 'QA-ACCESS-MATRIX.md', 'logcat-appscan.txt']);
-// Personal-screen filename markers (defense-in-depth; the real files were already deleted).
-const PERSONAL_PNG = /(^|[._/-])(lock|aod|helper-proof|selftest)([._/-]|$)/i;
+// Personal-device filename markers live in ONE place (scripts/v25/v25-personal-screen.cjs) shared
+// with the producer, so the two cannot drift (W6 fixes the W5-1 P1 blind spot).
 // Derived composites (montages of already-provenanced comparison PNGs). They carry a sibling
 // .manifest.json (per-tile SHA-256) instead of a per-capture _captures.jsonl row, so they are
-// exempt from the provenance rule but still personal-filtered and leak-scanned (their manifest
-// ships as text). See EXPORT-SCRUB-LIST.md §1 and scripts/android/v25-contact-sheet.cjs.
+// exempt from the provenance rule but still personal-filtered, integrity-checked and leak-scanned.
 const DERIVED_DIRS = new Set(['05-contact-sheets']);
+// A packaged PNG must at least carry the PNG signature and be a plausible image, not a 12-byte
+// truncated header. Real screenshots are ~100 KB; 1 KB is a conservative floor that rejects truncation.
+const MIN_PNG_BYTES = Math.max(8, Number(arg('min-png', 1024)) || 1024);
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
@@ -103,14 +106,26 @@ const relFromStage = (abs) => {
 };
 
 // --- provenance + redaction index ------------------------------------------
+// A capture row only grants provenance when the capture tool itself marked the frame healthy:
+// ok===true AND pngMagicOk===true AND sizeOk===true. Rows that failed those checks are recorded
+// separately so a stage PNG matching them becomes an explicit `failed-capture` refusal rather than
+// silently shipping a truncated / flagged-bad screenshot (W6 closes W5-4).
 const provNames = new Set();
 const provFiles = new Set();
+const failedNames = new Set();
+const failedFiles = new Set();
 const provRow = path.join(exportDir, '_captures.jsonl');
 if (fs.existsSync(provRow)) {
   for (const line of fs.readFileSync(provRow, 'utf8').split(/\r?\n/)) {
     if (!line.trim()) continue;
     try {
       const o = JSON.parse(line);
+      const healthy = o.ok === true && o.pngMagicOk === true && o.sizeOk === true;
+      if (!healthy) {
+        if (o.name) failedNames.add(String(o.name));
+        if (o.file) failedFiles.add(path.basename(String(o.file)));
+        continue;
+      }
       if (o.name) provNames.add(String(o.name));
       if (o.file) provFiles.add(path.basename(String(o.file)));
     } catch { /* tolerate a malformed provenance line; absence just means no match */ }
@@ -133,8 +148,16 @@ const localUser = path.basename(os.homedir()).replace(/[.*+?^${}()|[\]\\]/g, '\\
 const denyUser = (arg('deny-user') || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') || localUser;
 const ALLOW_EMAILS = new Set(['test@test.com', 'admin@admin.com']);
 const isAllowedEmail = (m) => ALLOW_EMAILS.has(m.toLowerCase()) || /\.invalid$/i.test(m);
+// W6 (closes W5-3): the old rule needed the literal word "serial" + a `["':=]` delimiter, so a
+// device serial embedded in a `device` field or in plain prose slipped past. This catches the
+// SHAPE: a bare 10-14 char run of [A-Z0-9] that contains both a digit and an uppercase letter
+// (the typical Android/Samsung serial form). Placeholders are safe by construction:
+// `<device-serial>` has no uppercase-alnum run; hyphenated sentinels split below length 10.
+// The allowlist holds ONLY non-identifying placeholders, never a real serial.
+const SERIAL_SHAPE_ALLOW = new Set(['NOTAREALSERIAL', 'PLACEHOLDER0000']);
 const LEAK_RULES = [
   { label: 'device-serial', re: /\bserial\b\s*["':=]+\s*["']?([A-Za-z0-9-]{8,16})\b/gi, ok: (v) => /^</.test(v) },
+  { label: 'device-serial-shape', re: /\b(?=[A-Z0-9]*[0-9])(?=[A-Z0-9]*[A-Z])[A-Z0-9]{10,14}\b/g, ok: (v) => SERIAL_SHAPE_ALLOW.has(v) || /^</.test(v) },
   { label: 'real-email', re: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, ok: (m) => isAllowedEmail(m) },
   { label: 'supabase-ref', re: /\b([a-z0-9]{18,24})\.supabase\.(?:co|in)\b/g, ok: (v) => /^</.test(v) },
   { label: 'supabase-pooler-host', re: /\b[a-z0-9.-]*pooler\.supabase\.com\b/gi, ok: (v) => /^</.test(v) },
@@ -170,7 +193,7 @@ for (const abs of walk(exportDir)) exportBasenames.add(path.basename(abs));
 for (const abs of walk(exportDir)) {
   const base = path.basename(abs);
   const isPng = /\.png$/i.test(base);
-  if (isPng && PERSONAL_PNG.test(base)) { excludedPersonal.push(`00-index/export/${base}`); continue; }
+  if (isPng && isPersonalFilename(base)) { excludedPersonal.push(`00-index/export/${base}`); continue; }
   const entry = `00-index/export/${path.relative(exportDir, abs).split(path.sep).join('/')}`;
   include.push({ abs, entry, text: TEXT_EXT.has(path.extname(base).toLowerCase()), isPng });
 }
@@ -182,7 +205,7 @@ for (const sd of stageDirs) {
     const base = path.basename(abs);
     const stem = base.replace(/\.png$/i, '');
     if (/\.png$/i.test(base)) {
-      if (PERSONAL_PNG.test(base)) { excludedPersonal.push(rel); continue; }
+      if (isPersonalFilename(base)) { excludedPersonal.push(rel); continue; }
       if (DERIVED_DIRS.has(path.basename(sd))) {
         // Contact sheet / montage: derived composite, no per-capture provenance row required.
         include.push({ abs, entry: rel, text: false, isPng: true });
@@ -194,6 +217,10 @@ for (const sd of stageDirs) {
         // REDACTION_REQUIRED: ship only the redacted export variant, never the raw app PNG.
         if (exportBasenames.has(base)) { skippedRedundant.push(`${rel} -> variant under 00-index/export/`); continue; }
         violations.push({ entry: rel, reason: 'missing-redaction: REDACTION_REQUIRED screen has no redacted export variant' });
+        continue;
+      }
+      if (failedNames.has(stem) || failedFiles.has(base)) {
+        violations.push({ entry: rel, reason: 'failed-capture: provenance row is flagged ok:false / pngMagicOk:false / sizeOk:false' });
         continue;
       }
       if (!provNames.has(stem) && !provFiles.has(base)) {
@@ -221,6 +248,23 @@ if (csvPresent && !csvShippedViaExport) {
   include.push({ abs: csvPath, entry: '00-index/SCREENSHOT-INDEX.csv', text: true, isPng: false });
 } else if (!csvPresent) {
   notes.push('index CSV not found; packaged without it');
+}
+
+// --- per-PNG integrity gate (W6, closes W5-4) -------------------------------
+// Every PNG that would enter the ZIP must carry the PNG signature and be a plausible image, not a
+// truncated header. This is defense-in-depth beyond the provenance ok/sizeOk flags: it catches a
+// file that was truncated/corrupted on disk AFTER a healthy capture recorded it. Checked pre-write.
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+for (const f of include) {
+  if (!f.isPng) continue;
+  let size;
+  try { size = fs.statSync(f.abs).size; } catch { violations.push({ entry: f.entry, reason: 'unreadable-png: cannot stat source' }); continue; }
+  if (size < MIN_PNG_BYTES) { violations.push({ entry: f.entry, reason: `truncated-png: ${size} B < min ${MIN_PNG_BYTES} B` }); continue; }
+  const fd = fs.openSync(f.abs, 'r');
+  const head = Buffer.alloc(8);
+  fs.readSync(fd, head, 0, 8, 0);
+  fs.closeSync(fd);
+  if (!head.equals(PNG_MAGIC)) violations.push({ entry: f.entry, reason: 'truncated-png: not a valid PNG signature' });
 }
 
 // --- validate every included text entry for leaks --------------------------

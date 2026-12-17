@@ -33,11 +33,12 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
+const { isPersonalFilename } = require('../v25/v25-personal-screen.cjs');
 
 const REPO_ROOT = process.cwd();
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-// The producer never montages personal/probe frames even if someone drops them in --in.
-const PERSONAL = /(^|[._/-])(lock|aod|helper-proof|selftest)([._/-]|$)/i;
+// Personal/probe frames are dropped by the SHARED matcher (scripts/v25/v25-personal-screen.cjs) so
+// the producer and the packager can never drift on what counts as a personal device screen (W6).
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
@@ -62,11 +63,14 @@ const title = arg('title', '');
 const inDir = path.resolve(REPO_ROOT, inDirRaw);
 const outPath = path.resolve(REPO_ROOT, outRaw);
 if (!fs.existsSync(inDir) || !fs.statSync(inDir).isDirectory()) fail(`--in is not a directory: ${inDirRaw}`);
+// W6: confine BOTH ends to the artifacts tree, so a montage can never be assembled from, nor
+// written outside, the sanctioned evidence area (the packager only ever ships artifacts/-scoped sheets).
+if (!insideArtifacts(inDir)) fail(`--in must resolve inside the artifacts tree: ${inDirRaw}`);
 if (!insideArtifacts(outPath)) fail(`--out must resolve inside the artifacts tree: ${outRaw}`);
 if (/\.png$/i.test(outRaw) === false) fail('--out must end in .png');
 
 const sources = fs.readdirSync(inDir, { withFileTypes: true })
-  .filter((e) => e.isFile() && /\.png$/i.test(e.name) && !PERSONAL.test(e.name))
+  .filter((e) => e.isFile() && /\.png$/i.test(e.name) && !isPersonalFilename(e.name))
   .map((e) => e.name)
   .sort();
 if (sources.length === 0) fail(`no non-personal PNGs found in ${inDirRaw} — nothing to montage`);
