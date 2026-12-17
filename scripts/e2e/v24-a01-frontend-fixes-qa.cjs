@@ -11,7 +11,9 @@
  *  - Only Cloudflare's official "always passes" interactive TEST site key
  *    (1x00000000000000000000AA) is used; no secret key exists anywhere.
  *
- * Usage: node scripts/e2e/v24-a01-frontend-fixes-qa.cjs [enabled|disabled]
+ * Usage: node scripts/e2e/v24-a01-frontend-fixes-qa.cjs [enabled|disabled] [chromium|firefox|webkit]
+ * The engine argument is optional and defaults to chromium, so the earlier
+ * one-argument call form keeps working.
  */
 
 const fs = require('node:fs');
@@ -21,7 +23,9 @@ const { resolvePlaywright } = require('./playwright-resolver.cjs');
 
 const root = path.resolve(__dirname, '../..');
 const mode = process.argv[2] === 'enabled' ? 'enabled' : 'disabled';
-const WEB_PORT = Number(process.env.BEUN_QA_PORT || 19007);
+const ENGINES = ['chromium', 'firefox', 'webkit'];
+const engine = ENGINES.includes(process.argv[3]) ? process.argv[3] : 'chromium';
+const WEB_PORT = Number(process.env.BEUN_QA_PORT || 19007 + ENGINES.indexOf(engine));
 const ORIGIN = `http://localhost:${WEB_PORT}`;
 const BACKEND = 'http://localhost:54321';
 const TEST_SITE_KEY = '1x00000000000000000000AA';
@@ -33,7 +37,7 @@ const OUT = path.join(root, 'artifacts', 'verification', 'v24-a01-w4');
 const STORAGE_KEY = 'sb-localhost-auth-token';
 
 fs.mkdirSync(OUT, { recursive: true });
-const log = (...args) => console.log(`[v24-a01-w4:${mode}]`, ...args);
+const log = (...args) => console.log(`[v24-a01-w4:${engine}:${mode}]`, ...args);
 
 const b64url = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
@@ -172,7 +176,7 @@ async function main() {
   let child;
   let buffer = [];
   const failures = [];
-  const evidence = { mode, siteKey: mode === 'enabled' ? TEST_SITE_KEY : null, checks: [] };
+  const evidence = { mode, engine, siteKey: mode === 'enabled' ? TEST_SITE_KEY : null, checks: [] };
 
   const check = (name, ok, detail) => {
     evidence.checks.push({
@@ -184,7 +188,7 @@ async function main() {
     if (!ok) failures.push(name);
   };
 
-  const serverLog = path.join(OUT, `dev-server-${mode}.log`);
+  const serverLog = path.join(OUT, `dev-server-${engine}-${mode}.log`);
   let browser;
 
   try {
@@ -194,24 +198,39 @@ async function main() {
     await waitForServer(child, buffer);
     fs.writeFileSync(serverLog, buffer.join(''));
 
-    browser = await playwright.chromium.launch({ headless: true });
-    const context = await browser.newContext({
+    browser = await playwright[engine].launch({ headless: true });
+    // `isMobile`/`hasTouch` are Chromium-only in Playwright; asking for them on
+    // Firefox or WebKit throws before the run starts.
+    const contextOptions = {
       viewport: { width: 390, height: 844 },
       deviceScaleFactor: 2,
-      isMobile: true,
-      hasTouch: true,
       reducedMotion: 'reduce',
-    });
+      ...(engine === 'chromium' ? { isMobile: true, hasTouch: true } : {}),
+    };
+    const context = await browser.newContext(contextOptions);
 
     const captured = [];
     const external = [];
     const consoleErrors = [];
-    context.on('weberror', (error) => consoleErrors.push(String(error.error()).slice(0, 200)));
+    // `weberror` is a context-level Chromium event; the page-level listeners
+    // below cover every engine.
+    if (engine === 'chromium') {
+      context.on('weberror', (error) => consoleErrors.push(String(error.error()).slice(0, 200)));
+    }
     await installBackendMocks(context, captured);
     context.on('request', (request) => {
-      const host = new URL(request.url()).hostname;
+      const url = request.url();
+      // A blob: URL minted by the captcha provider has no hostname of its own;
+      // the inner origin decides whether it is loopback or the challenge host.
+      const inner = url.startsWith('blob:') ? url.slice('blob:'.length) : url;
+      let host = '';
+      try {
+        host = new URL(inner).hostname;
+      } catch {
+        host = '';
+      }
       if (!['localhost', '127.0.0.1'].includes(host) && host !== 'challenges.cloudflare.com') {
-        external.push(request.url());
+        external.push(url);
       }
     });
 
@@ -245,7 +264,7 @@ async function main() {
       const captchaMessage = page.getByText('Güvenlik doğrulamasını tamamlayın.');
       await captchaMessage.waitFor({ state: 'visible', timeout: 20_000 }).catch(() => {});
       check('reset-password blocks the request until the challenge is solved', await captchaMessage.isVisible().catch(() => false));
-      await page.screenshot({ path: path.join(OUT, `reset-password-${mode}.png`), fullPage: true });
+      await page.screenshot({ path: path.join(OUT, `reset-password-${engine}-${mode}.png`), fullPage: true });
     } else {
       check('no CAPTCHA widget without a site key', !(await resetWidget.isVisible().catch(() => false)));
     }
@@ -263,14 +282,14 @@ async function main() {
       'settings renders no action link while no address is published',
       (await page.locator('[data-testid="settings-manual-deletion-channel-action"]').count()) === 0,
     );
-    await page.screenshot({ path: path.join(OUT, `settings-channel-${mode}.png`), fullPage: true });
+    await page.screenshot({ path: path.join(OUT, `settings-channel-${engine}-${mode}.png`), fullPage: true });
 
     // ---- 3. Privacy surface: manual erasure channel -------------------------------
     await page.goto(`${ORIGIN}/settings/privacy`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
     const privacyChannel = page.locator('[data-testid="privacy-manual-deletion-channel"]');
     await privacyChannel.waitFor({ state: 'visible', timeout: 180_000 });
     check('privacy shows the manual erasure channel', true);
-    await page.screenshot({ path: path.join(OUT, `privacy-channel-${mode}.png`), fullPage: true });
+    await page.screenshot({ path: path.join(OUT, `privacy-channel-${engine}-${mode}.png`), fullPage: true });
 
     // ---- 4. Delete dialog: mapped Edge error --------------------------------------
     await page.goto(`${ORIGIN}/settings`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
@@ -292,7 +311,7 @@ async function main() {
 
       const dialogChannel = page.locator('[data-testid="delete-account-manual-deletion-channel"]');
       check('the failed deletion surfaces the manual erasure channel', await dialogChannel.isVisible().catch(() => false));
-      await page.screenshot({ path: path.join(OUT, `delete-error-${mode}.png`), fullPage: true });
+      await page.screenshot({ path: path.join(OUT, `delete-error-${engine}-${mode}.png`), fullPage: true });
     }
 
     const hostedTouch = external.filter((url) => !/expo\.dev|localhost|127\.0\.0\.1/.test(url));
@@ -300,13 +319,13 @@ async function main() {
     evidence.consoleErrors = consoleErrors.slice(0, 12);
   } catch (error) {
     check('harness completed', false, `${error && error.name}: ${String(error && error.message).slice(0, 300)}`);
-    fs.writeFileSync(path.join(OUT, `error-${mode}.txt`), String((error && error.stack) || error));
+    fs.writeFileSync(path.join(OUT, `error-${engine}-${mode}.txt`), String((error && error.stack) || error));
   } finally {
     fs.writeFileSync(serverLog, buffer.join(''), { flag: 'a' });
     if (browser) await browser.close().catch(() => undefined);
     if (child && child.exitCode === null) child.kill(process.platform === 'win32' ? 'SIGTERM' : 'SIGKILL');
     evidence.failures = failures;
-    fs.writeFileSync(path.join(OUT, `evidence-${mode}.json`), JSON.stringify(evidence, null, 2));
+    fs.writeFileSync(path.join(OUT, `evidence-${engine}-${mode}.json`), JSON.stringify(evidence, null, 2));
     log(`exit-summary failures=${failures.length}`);
     process.exitCode = failures.length === 0 ? 0 : 1;
   }
