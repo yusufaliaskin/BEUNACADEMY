@@ -3,34 +3,34 @@
 // V25 visual-review packaging line — builds the EXTERNAL review ZIP.
 //
 //   node scripts/release/v25-package-visual-review.cjs --stage <before|after|comparisons> --out <dir>
-//     [--idx <path>] [--stagedir <path>] [--zip-name <file>] [--deny-user <name>] [--json]
+//     [--v25 <dir>] [--idx <dir>] [--csv <file>] [--stage-root <dir>] [--zip-name <file>]
+//     [--deny-user <name>] [--require-csv] [--json]
 //
-// WHY THIS EXISTS
-// The on-screen evidence is captured on the owner's physical phone (see DEVICE-AUTHORITIES.md).
-// Raw screenshots and the raw index files must NOT reach an external reviewer: they carry device
-// serials, real account e-mails, the Supabase project ref / pooler host and the local Windows
-// username. This tool encodes EXPORT-SCRUB-LIST.md §1 (NEVER-EXPORT) as code, so packaging is
-// enforced by exit code, not by a human remembering a rule.
+// PURPOSE (directive-aligned): ChatGPT/external review needs the FULL-RESOLUTION app
+// screenshots, so the BEFORE ZIP must contain `01-before/**` PNGs (and `03-after/**` /
+// `04-comparisons/**` in the later rounds). What must NEVER ship is: secrets/tokens/signing
+// material, PERSONAL device imagery (lockscreen/AOD — already deleted), real user PII, and the
+// UN-scrubbed originals. This tool encodes that rule as code and fails non-zero on a violation.
 //
-// WHAT IT PACKAGES (and only this):
-//   - 00-index/export/*  — the scrubbed COPIES produced by the gitignored scrubber. Raw
-//     00-index/*.json / *.md / logcat are structurally never read, so the unscrubbed originals
-//     cannot leak into the ZIP.
-//   - non-PNG text evidence from the stage dir (01-before / 03-after / 04-comparisons).
-//   - a generated MANIFEST.json (entry list + sizes + per-file sha256).
-// WHAT IT EXCLUDES AND SCANS:
-//   - Any *.png found OUTSIDE 00-index/export/ is dropped (raw captures wait for owner
-//     screen-cover redaction; a PNG under export/ is treated as a deliberately-redacted image).
-//   - Every included TEXT entry is scanned for high-entropy identity leaks; a hit is a hard,
-//     non-zero failure.
+// INCLUDED per stage:
+//   - app PNGs under 01-before/03-after/04-comparisons/05-contact-sheets (outside 00-index/),
+//     ONLY if (i) the filename is not a personal-screen marker (lock/aod/helper-proof/selftest),
+//     (ii) it has a matching provenance row in 00-index/export/_captures.jsonl, and
+//     (iii) it is not a REDACTION_REQUIRED screen without a redacted export variant.
+//   - every 00-index/export/* scrubbed copy.
+//   - the index CSV (00-index/SCREENSHOT-INDEX.csv) and any non-PNG text evidence in the stage dir.
+//   - a generated MANIFEST.json.
+// EXCLUDED structurally: raw 00-index/{DEVICE-METADATA.json,_captures.jsonl,QA-ACCESS-MATRIX.md,
+//   logcat-appscan.txt}, .argon/, secrets, personal-screen PNGs, and un-provenanced app PNGs.
 //
-// WINDOWS SPACED-PATH TRAP (proven blocker): PowerShell Compress-Archive fails on a path with a
-// space ("BEUN Academy") yet still prints its success token, so a caller cannot trust it. This tool
-// never shells out at all — it writes the ZIP with Node's builtin `node:zlib` and `node:fs`, opening
-// every file by an explicit path string (no shell tokenization) and storing entry names as UTF-8
-// forward-slash bytes. A space in the repository path therefore has no parser to confuse. The build
-// is then re-read from disk and validated (EOCD + per-entry CRC) and, in the self-test, cross-checked
-// independently with `python -m zipfile -l`. No new npm dependency is introduced.
+// Every included TEXT entry is leak-scanned (device serial, real email, Supabase project ref /
+// pooler host, local username derived from os.homedir). Any hit is a non-zero failure.
+//
+// WINDOWS SPACED-PATH TRAP (proven): PowerShell Compress-Archive fails on "BEUN Academy" yet prints
+// a success token. This tool never shells out — it writes the ZIP with builtin node:zlib/node:fs,
+// opening each path as ONE string (no tokenizer) and storing UTF-8 forward-slash entry names, then
+// re-reads and CRC-verifies the archive in-process. Cross-checked externally with `python -m zipfile`.
+// No new npm dependency.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -40,29 +40,41 @@ const crypto = require('node:crypto');
 
 const REPO_ROOT = process.cwd();
 const V25 = path.join('artifacts', 'visual-review', 'V25');
-const STAGE_DIR = { before: '01-before', after: '03-after', comparisons: '04-comparisons' };
+const STAGE_DIRS = { before: ['01-before'], after: ['03-after'], comparisons: ['04-comparisons', '05-contact-sheets'] };
 const TEXT_EXT = new Set(['.md', '.txt', '.json', '.jsonl', '.csv']);
+// Raw originals that must never ship (their scrubbed copies live under export/ instead).
+const RAW_EXCLUDE = new Set(['DEVICE-METADATA.json', '_captures.jsonl', 'QA-ACCESS-MATRIX.md', 'logcat-appscan.txt']);
+// Personal-screen filename markers (defense-in-depth; the real files were already deleted).
+const PERSONAL_PNG = /(^|[._/-])(lock|aod|helper-proof|selftest)([._/-]|$)/i;
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
   return i >= 0 ? process.argv[i + 1] : fallback;
 }
+function hasFlag(name) { return process.argv.includes(`--${name}`); }
 function usageErr(msg) {
   if (msg) console.error(`[v25-package] ERROR: ${msg}`);
-  console.error('usage: node scripts/release/v25-package-visual-review.cjs --stage <before|after|comparisons> --out <dir> [--idx <path>] [--stagedir <path>] [--zip-name <file>] [--deny-user <name>] [--json]');
+  console.error('usage: node scripts/release/v25-package-visual-review.cjs --stage <before|after|comparisons> --out <dir> [--v25 <dir>] [--idx <dir>] [--csv <file>] [--stage-root <dir>] [--zip-name <file>] [--deny-user <name>] [--require-csv] [--json]');
   process.exit(2);
 }
 
 const stage = arg('stage');
 const outDir = arg('out');
 if (!stage || !outDir) usageErr('--stage and --out are required');
-if (!STAGE_DIR[stage]) usageErr(`--stage must be one of ${Object.keys(STAGE_DIR).join('|')}`);
-const idxDir = path.resolve(REPO_ROOT, arg('idx', path.join(V25, '00-index')));
+if (!STAGE_DIRS[stage]) usageErr(`--stage must be one of ${Object.keys(STAGE_DIRS).join('|')}`);
+
+const v25Root = path.resolve(REPO_ROOT, arg('v25', arg('stage-root', V25)));
+const idxDir = path.resolve(REPO_ROOT, arg('idx', path.join(v25Root, '00-index')));
 const exportDir = path.join(idxDir, 'export');
-const stageDir = path.resolve(REPO_ROOT, arg('stagedir', path.join(V25, STAGE_DIR[stage])));
+const csvRawPath = path.resolve(REPO_ROOT, arg('csv', path.join(idxDir, 'SCREENSHOT-INDEX.csv')));
+const csvExportPath = path.join(exportDir, 'SCREENSHOT-INDEX.csv');
+// Ship the SCRUBBED index copy when the scrubber has produced it; the raw CSV may carry
+// real seeded account e-mails and must never be bundled (the leak scan enforces that).
+const csvPath = fs.existsSync(csvExportPath) ? csvExportPath : csvRawPath;
 if (!fs.existsSync(exportDir) || !fs.statSync(exportDir).isDirectory()) {
   usageErr(`scrubbed export dir not found: ${exportDir} (run the scrubber first)`);
 }
+const stageDirs = (arg('stagedir') ? [path.resolve(REPO_ROOT, arg('stagedir'))] : STAGE_DIRS[stage].map((d) => path.join(v25Root, d)));
 
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 const walk = (dir) => {
@@ -75,12 +87,43 @@ const walk = (dir) => {
   }
   return out;
 };
+const relFromStage = (abs) => {
+  for (const sd of stageDirs) {
+    if (abs === sd || abs.startsWith(sd + path.sep)) {
+      const seg = path.relative(sd, abs).split(path.sep).join('/');
+      return `${path.basename(sd)}/${seg}`;
+    }
+  }
+  return path.basename(abs);
+};
+
+// --- provenance + redaction index ------------------------------------------
+const provNames = new Set();
+const provFiles = new Set();
+const provRow = path.join(exportDir, '_captures.jsonl');
+if (fs.existsSync(provRow)) {
+  for (const line of fs.readFileSync(provRow, 'utf8').split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try {
+      const o = JSON.parse(line);
+      if (o.name) provNames.add(String(o.name));
+      if (o.file) provFiles.add(path.basename(String(o.file)));
+    } catch { /* tolerate a malformed provenance line; absence just means no match */ }
+  }
+}
+const redactionScreens = new Set();
+const csvPresent = fs.existsSync(csvPath);
+if (csvPresent) {
+  for (const line of fs.readFileSync(csvPath, 'utf8').split(/\r?\n/)) {
+    if (!/REDACTION_REQUIRED/i.test(line)) continue;
+    const comma = line.indexOf(',');
+    if (comma > 0) redactionScreens.add(line.slice(0, comma).trim());
+  }
+} else if (hasFlag('require-csv')) {
+  usageErr(`--require-csv but index CSV missing: ${csvPath}`);
+}
 
 // --- leak scanner -----------------------------------------------------------
-// Values are derived, not hardcoded: the local username comes from os.homedir()
-// so no personal string is committed into this tracked file. Patterns are the
-// high-entropy identifiers named in the brief; e-mail placeholders (*.invalid)
-// and the two documented sample accounts are allowed.
 const localUser = path.basename(os.homedir()).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const denyUser = (arg('deny-user') || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') || localUser;
 const ALLOW_EMAILS = new Set(['test@test.com', 'admin@admin.com']);
@@ -99,41 +142,81 @@ function scanText(text) {
     let m;
     while ((m = rule.re.exec(text)) !== null) {
       const val = m[1] != null ? m[1] : m[0];
-      // ok() returns TRUE for a safe/placeholder value -> skip it; otherwise it is a leak.
-      if (rule.ok && rule.ok(val)) continue;
+      if (rule.ok && rule.ok(val)) continue; // safe/placeholder -> skip
       hits.push({ label: rule.label, at: m.index });
       if (m[0].length === 0) rule.re.lastIndex += 1;
     }
   }
   return hits;
 }
-// A raw index metadata file sneaking in by path (never under export/) is itself a violation.
-const RAW_META = /(^|\/)00-index\/(DEVICE-METADATA\.json|_captures\.jsonl)$/;
 
 // --- collection -------------------------------------------------------------
-const include = []; // {abs, entry, text:boolean}
-const excludedRawPng = [];
-const notes = [];
-
-for (const abs of walk(exportDir)) {
-  const entry = `00-index/export/${path.relative(exportDir, abs).split(path.sep).join('/')}`;
-  include.push({ abs, entry, text: TEXT_EXT.has(path.extname(abs).toLowerCase()) });
-}
-for (const abs of walk(stageDir)) {
-  const rel = path.relative(stageDir, abs).split(path.sep).join('/');
-  if (/\.png$/i.test(rel)) { excludedRawPng.push(`${STAGE_DIR[stage]}/${rel}`); continue; }
-  if (!TEXT_EXT.has(path.extname(abs).toLowerCase())) { notes.push(`skipped non-text, non-png: ${rel}`); continue; }
-  include.push({ abs, entry: `${STAGE_DIR[stage]}/${rel}`, text: true });
-}
-
+const include = []; // {abs, entry, text, isPng}
 const violations = [];
-for (const f of include) {
-  if (RAW_META.test(f.entry) && !f.entry.includes('/export/')) {
-    violations.push({ entry: f.entry, reason: 'raw index metadata must not be packaged (only the export/ copy)' });
+const excludedPersonal = [];
+const skippedRedundant = [];
+const notes = [];
+const exportBasenames = new Set();
+for (const abs of walk(exportDir)) exportBasenames.add(path.basename(abs));
+
+// (1) scrubbed export copies (source of truth for all index/metadata/redacted variants)
+for (const abs of walk(exportDir)) {
+  const base = path.basename(abs);
+  const isPng = /\.png$/i.test(base);
+  if (isPng && PERSONAL_PNG.test(base)) { excludedPersonal.push(`00-index/export/${base}`); continue; }
+  const entry = `00-index/export/${path.relative(exportDir, abs).split(path.sep).join('/')}`;
+  include.push({ abs, entry, text: TEXT_EXT.has(path.extname(base).toLowerCase()), isPng });
+}
+
+// (2) app PNGs + text evidence from the stage dirs (outside 00-index by construction)
+for (const sd of stageDirs) {
+  for (const abs of walk(sd)) {
+    const rel = relFromStage(abs);
+    const base = path.basename(abs);
+    const stem = base.replace(/\.png$/i, '');
+    if (/\.png$/i.test(base)) {
+      if (PERSONAL_PNG.test(base)) { excludedPersonal.push(rel); continue; }
+      const screenId = stem.split('__')[0];
+      if (redactionScreens.has(screenId)) {
+        // REDACTION_REQUIRED: ship only the redacted export variant, never the raw app PNG.
+        if (exportBasenames.has(base)) { skippedRedundant.push(`${rel} -> variant under 00-index/export/`); continue; }
+        violations.push({ entry: rel, reason: 'missing-redaction: REDACTION_REQUIRED screen has no redacted export variant' });
+        continue;
+      }
+      if (!provNames.has(stem) && !provFiles.has(base)) {
+        violations.push({ entry: rel, reason: 'unprovenanced: no row in 00-index/export/_captures.jsonl' });
+        continue;
+      }
+      include.push({ abs, entry: rel, text: false, isPng: true });
+    } else if (TEXT_EXT.has(path.extname(base).toLowerCase())) {
+      include.push({ abs, entry: rel, text: true, isPng: false });
+    } else {
+      notes.push(`skipped non-text/non-png: ${rel}`);
+    }
   }
+}
+
+// (3) the index CSV (plan/evidence; not in the raw-exclude set). When a scrubbed export
+// copy is shipping it already appears under 00-index/export/ from step (1), so only add a
+// canonical top-level entry when we are forced to read the raw CSV.
+const csvShippedViaExport = csvPath === csvExportPath;
+if (csvPresent && !csvShippedViaExport) {
+  include.push({ abs: csvPath, entry: '00-index/SCREENSHOT-INDEX.csv', text: true, isPng: false });
+} else if (!csvPresent) {
+  notes.push('index CSV not found; packaged without it');
+}
+
+// --- validate every included text entry for leaks --------------------------
+for (const f of include) {
   if (!f.text) continue;
   const hits = scanText(fs.readFileSync(f.abs, 'utf8'));
   for (const h of hits) violations.push({ entry: f.entry, reason: `leak:${h.label}` });
+}
+// structural guard: never package a raw (non-export) DEVICE-METADATA/_captures/QA/logcat
+for (const f of include) {
+  if (RAW_EXCLUDE.has(f.entry.split('/').pop()) && !f.entry.includes('/export/')) {
+    violations.push({ entry: f.entry, reason: 'raw index metadata must not ship (only the export/ copy)' });
+  }
 }
 if (violations.length > 0) {
   console.error(`[v25-package] FAIL: ${violations.length} violation(s) in stage '${stage}' — refusing to write a ZIP.`);
@@ -141,18 +224,22 @@ if (violations.length > 0) {
   process.exit(1);
 }
 
+include.sort((a, b) => a.entry.localeCompare(b.entry));
+
 // --- manifest + zip ---------------------------------------------------------
 const files = include.map((f) => {
   const buf = fs.readFileSync(f.abs);
   return { name: f.entry, bytes: buf.length, sha256: sha256(buf), buffer: buf };
 });
 const manifest = {
-  schema: 'beun-v25-visual-review/1',
+  schema: 'beun-v25-visual-review/2',
   stage,
   generatedAt: new Date().toISOString(),
-  note: 'Scrubbed evidence only. Raw device captures and unscrubbed index files are excluded per EXPORT-SCRUB-LIST.md.',
+  note: 'Full-res app PNGs (provenanced, non-redaction, non-personal) + scrubbed export copies + index CSV. Raw originals, secrets and personal imagery excluded per EXPORT-SCRUB-LIST.md §1.',
   files: files.map((f) => ({ name: f.name, bytes: f.bytes, sha256: f.sha256 })),
-  excluded_raw_png: excludedRawPng,
+  excluded_personal_png: excludedPersonal,
+  skipped_raw_pending_redaction: skippedRedundant,
+  redaction_required_screens: [...redactionScreens],
   notes,
 };
 const manifestBuf = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
@@ -271,18 +358,20 @@ const result = {
   zipBytes: zipBuf.length,
   zipSha256: sha256(zipBuf),
   entryCount: zipEntries.length,
+  appPngCount: files.filter((f) => /\.png$/i.test(f.name) && !f.name.startsWith('00-index/export/')).length,
   files: files.map((f) => ({ name: f.name, bytes: f.bytes, sha256: f.sha256.slice(0, 16) })),
-  manifest: { name: 'MANIFEST.json', bytes: manifestBuf.length },
-  excluded_raw_png: excludedRawPng,
+  excluded_personal_png: excludedPersonal,
+  skipped_raw_pending_redaction: skippedRedundant,
   notes,
 };
-if (arg('json') !== undefined || process.argv.includes('--json')) {
+if (hasFlag('json')) {
   console.log(JSON.stringify(result, null, 2));
 } else {
-  console.log(`[v25-package] stage=${stage} zip=${result.zip} entries=${result.entryCount} bytes=${result.zipBytes} sha256=${result.zipSha256}`);
+  console.log(`[v25-package] stage=${stage} zip=${result.zip} entries=${result.entryCount} appPNGs=${result.appPngCount} bytes=${result.zipBytes} sha256=${result.zipSha256}`);
   for (const f of files) console.log(`  + ${f.name} (${f.bytes} B)`);
   console.log(`  + MANIFEST.json (${manifestBuf.length} B)`);
-  if (excludedRawPng.length) console.log(`  - excluded raw PNG(s): ${excludedRawPng.join(', ')}`);
+  for (const e of excludedPersonal) console.log(`  ! personal-name PNG excluded: ${e}`);
+  for (const s of skippedRedundant) console.log(`  ~ raw PNG skipped, redacted variant shipped: ${s}`);
   for (const n of notes) console.log(`  ~ ${n}`);
+  console.log(`[v25-package] OK ${result.entryCount} entr${result.entryCount === 1 ? 'y' : 'ies'}; app-PNGs=${result.appPngCount}; personal-excluded=${excludedPersonal.length}; leak+provenance scan clean.`);
 }
-console.log(`[v25-package] OK ${result.entryCount} entr${result.entryCount === 1 ? 'y' : 'ies'}; raw-PNG excluded: ${excludedRawPng.length}; leak scan clean.`);
