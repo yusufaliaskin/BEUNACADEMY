@@ -34,6 +34,9 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { isPersonalFilename } = require('../v25/v25-personal-screen.cjs');
+// W8 (closes W7-1): ONE shared physical containment guard for all three V25 tools, so a junction
+// placed at --in or --out can neither feed a montage from outside the tree nor deposit one there.
+const { physicalInsideArtifacts } = require('../v25/v25-path-guard.cjs');
 
 const REPO_ROOT = process.cwd();
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -52,6 +55,13 @@ function insideArtifacts(abs) {
   const rel = path.relative(path.join(REPO_ROOT, 'artifacts'), abs);
   return !(rel.startsWith('..') || path.isAbsolute(rel));
 }
+// W8: the lexical test alone is not containment (A04 W7-1: a `mklink /J` at the flag path defeats it),
+// so every end is additionally checked for reparse components and realpath escape.
+function physicalGuard(abs, label) {
+  if (!insideArtifacts(abs)) fail(`${label} must resolve inside the artifacts tree: ${abs}`);
+  const g = physicalInsideArtifacts(abs, REPO_ROOT);
+  if (!g.ok) fail(`${label} is not physically inside the artifacts tree (${g.reason})`);
+}
 
 const inDirRaw = arg('in');
 const outRaw = arg('out');
@@ -65,8 +75,9 @@ const outPath = path.resolve(REPO_ROOT, outRaw);
 if (!fs.existsSync(inDir) || !fs.statSync(inDir).isDirectory()) fail(`--in is not a directory: ${inDirRaw}`);
 // W6: confine BOTH ends to the artifacts tree, so a montage can never be assembled from, nor
 // written outside, the sanctioned evidence area (the packager only ever ships artifacts/-scoped sheets).
-if (!insideArtifacts(inDir)) fail(`--in must resolve inside the artifacts tree: ${inDirRaw}`);
-if (!insideArtifacts(outPath)) fail(`--out must resolve inside the artifacts tree: ${outRaw}`);
+// W8: that confinement is physical, not just textual.
+physicalGuard(inDir, '--in');
+physicalGuard(outPath, '--out');
 if (/\.png$/i.test(outRaw) === false) fail('--out must end in .png');
 
 const sources = fs.readdirSync(inDir, { withFileTypes: true })

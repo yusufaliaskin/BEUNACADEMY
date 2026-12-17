@@ -5,8 +5,10 @@
 //   node scripts/release/v25-package-visual-review.cjs --stage <before|after|comparisons> --out <dir>
 //     [--v25 <dir>] [--idx <dir>] [--csv <file>] [--stage-root <dir>] [--stagedir <dir>]
 //     [--zip-name <file>] [--min-png <bytes>] [--deny-user <name>] [--require-csv] [--json]
-//   All --v25/--idx/--csv/--stagedir/--out MUST resolve inside the artifacts tree; --min-png may only
-//   raise the 1024-byte integrity floor. A package with 0 app/contact-sheet PNGs is refused.
+//   All --v25/--idx/--csv/--stagedir/--out MUST resolve inside the artifacts tree AND be physically
+//   inside it (no junction/symlink component, no realpath escape) — see scripts/v25/v25-path-guard.cjs.
+//   --min-png may only raise the 1024-byte integrity floor. A package with 0 app/contact-sheet PNGs
+//   is refused. There is no --force/--allow-* escape hatch; a refusal writes no ZIP.
 //
 // PURPOSE (directive-aligned): ChatGPT/external review needs the FULL-RESOLUTION app
 // screenshots, so the BEFORE ZIP must contain `01-before/**` PNGs (and `03-after/**` /
@@ -19,14 +21,20 @@
 //     ONLY if (i) the filename is not a personal-screen marker (lock/aod/helper-proof/selftest),
 //     (ii) it has a matching provenance row in 00-index/export/_captures.jsonl, and
 //     (iii) it is not a REDACTION_REQUIRED screen without a redacted export variant.
-//   - every 00-index/export/* scrubbed copy.
+//   - 05-contact-sheets montages ONLY with a verified side-car manifest: schema + sheet SHA-256 +
+//     non-empty tiles, and every tile must exist on disk inside the artifacts tree with a matching
+//     SHA-256 and a non-personal basename (W7-3). An unearned manifest is refused.
+//   - every 00-index/export/* scrubbed copy, EXCEPT a PNG there that has no healthy provenance row
+//     and is not a <stem>__redacted.png of a REDACTION_REQUIRED screen (W7-4: export-png-unprovenanced).
 //   - the index CSV (00-index/SCREENSHOT-INDEX.csv) and any non-PNG text evidence in the stage dir.
 //   - a generated MANIFEST.json.
 // EXCLUDED structurally: raw 00-index/{DEVICE-METADATA.json,_captures.jsonl,QA-ACCESS-MATRIX.md,
-//   logcat-appscan.txt}, .argon/, secrets, personal-screen PNGs, and un-provenanced app PNGs.
+//   logcat-appscan.txt}, .argon/, secrets, personal-screen PNGs, un-provenanced app PNGs, and the
+//   side-car metadata of any dropped personal PNG (W7-2: excluded_personal_sidecar).
 //
-// Every included TEXT entry is leak-scanned (device serial, real email, Supabase project ref /
-// pooler host, local username derived from os.homedir). Any hit is a non-zero failure.
+// Every included TEXT entry is leak-scanned (device serial by shared SHAPE rule from
+// scripts/v25/v25-secret-shape.cjs, real email, Supabase project ref / pooler host, local username
+// derived from os.homedir). Any hit is a non-zero failure; reported hits are masked, never echoed.
 //
 // WINDOWS SPACED-PATH TRAP (proven): PowerShell Compress-Archive fails on "BEUN Academy" yet prints
 // a success token. This tool never shells out — it writes the ZIP with builtin node:zlib/node:fs,
@@ -40,6 +48,11 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const { isPersonalFilename } = require('../v25/v25-personal-screen.cjs');
+// W8 (closes W7-1): containment must be PHYSICAL. One shared guard for all three V25 tools.
+const { physicalInsideArtifacts } = require('../v25/v25-path-guard.cjs');
+// W8: the serial-SHAPE rule lives in ONE place, shared with the local scrubber, so a masking tool
+// and the gate it feeds can never drift apart.
+const { isSerialShape, maskSecret } = require('../v25/v25-secret-shape.cjs');
 
 const REPO_ROOT = process.cwd();
 const V25 = path.join('artifacts', 'visual-review', 'V25');
@@ -54,7 +67,10 @@ const RAW_EXCLUDE = new Set(['DEVICE-METADATA.json', '_captures.jsonl', 'QA-ACCE
 // canonical `<v25Root>/05-contact-sheets` the tool itself derives, and it must be EARNED by a valid
 // sibling `<file>.png.manifest.json` (schema beun-v25-contact-sheet/1, sheetSha256 == bytes on disk,
 // every tile non-personal). Absent/invalid manifest -> derived-manifest-missing; sha mismatch ->
-// derived-sha-mismatch; a personal tile -> derived-tile-personal. All are exit-1 refusals, no ZIP.
+// derived-sha-mismatch; a personal tile -> derived-tile-personal. All are exit-1 refusals, no ZIP. W8 (closes W7-3) makes "earned" mean
+// filesystem-verified rather than self-asserted: tiles must be non-empty, and every tile path must
+// exist, sit physically inside artifacts/, match its recorded SHA-256, and have a non-personal
+// basename, so relabelling a device frame as "tile-1" no longer hides it.
 const DERIVED_DIRNAME = '05-contact-sheets';
 const DERIVED_SCHEMA = 'beun-v25-contact-sheet/1';
 // W7 (closes W6-3): hard integrity floor. --min-png may only RAISE it, never lower it below PNG_FLOOR;
@@ -78,6 +94,14 @@ function usageErr(msg) {
 function refuse(msg) { console.error(`[v25-package] REFUSE: ${msg}`); process.exit(1); }
 function insideArtifacts(abs) { const rel = path.relative(path.join(REPO_ROOT, 'artifacts'), abs); return !(rel.startsWith('..') || path.isAbsolute(rel)); }
 function isWithin(parent, abs) { const r = path.relative(parent, abs); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); }
+// W8 (closes W7-1 P2): the lexical test above is necessary but NOT sufficient — A04 showed an NTFS
+// junction placed at a flag path makes a string check meaningless in both directions. Every path this
+// tool reads from or writes to is therefore checked physically too: no reparse component, and a
+// realpath that stays under realpath(<repo>/artifacts). Called BEFORE any mkdirSync/writeFileSync.
+function requirePhysical(abs, flagLabel) {
+  const g = physicalInsideArtifacts(abs, REPO_ROOT);
+  if (!g.ok && g.kind !== 'lexical') refuse(`${flagLabel} is not physically inside the artifacts tree: ${g.reason}`);
+}
 
 const stage = arg('stage');
 const outDir = arg('out');
@@ -95,6 +119,7 @@ if (minPngArg !== undefined) {
 // must be a bare filename (no path separator) so it cannot escape the --out directory.
 const outAbs = path.resolve(REPO_ROOT, outDir);
 if (!insideArtifacts(outAbs)) refuse(`--out must resolve inside the artifacts tree: ${outDir}`);
+requirePhysical(outAbs, '--out');
 const zipNameRaw = arg('zip-name', `BEUN-Academy-V25-${stage.toUpperCase()}-VISUAL-REVIEW.zip`);
 if (/[\\/]/.test(zipNameRaw) || zipNameRaw === '.' || zipNameRaw === '..') usageErr(`--zip-name must be a bare filename (no path separator): ${zipNameRaw}`);
 
@@ -111,14 +136,22 @@ const csvPath = fs.existsSync(csvExportPath) ? csvExportPath : csvRawPath;
 if (!insideArtifacts(v25Root)) refuse(`--v25 resolves outside the artifacts tree: ${arg('v25') || arg('stage-root') || V25}`);
 if (!insideArtifacts(idxDir)) refuse(`--idx resolves outside the artifacts tree: ${arg('idx')}`);
 if (!insideArtifacts(csvPath)) refuse(`--csv resolves outside the artifacts tree: ${arg('csv')}`);
+requirePhysical(v25Root, '--v25');
+requirePhysical(idxDir, '--idx');
+requirePhysical(csvPath, '--csv');
+requirePhysical(exportDir, '00-index/export');
 if (!fs.existsSync(exportDir) || !fs.statSync(exportDir).isDirectory()) {
   usageErr(`scrubbed export dir not found: ${exportDir} (run the scrubber first)`);
 }
 const stageDirs = (arg('stagedir') ? [path.resolve(REPO_ROOT, arg('stagedir'))] : STAGE_DIRS[stage].map((d) => path.join(v25Root, d)));
 // W7 (closes W6-1): an explicit --stagedir is subject to the same artifacts confinement; the derived
 // exemption keys on the CANONICAL <v25Root>/05-contact-sheets, never on an arbitrary folder basename.
-for (const sd of stageDirs) if (!insideArtifacts(sd)) refuse(`stage dir resolves outside the artifacts tree: ${sd}`);
+for (const sd of stageDirs) {
+  if (!insideArtifacts(sd)) refuse(`stage dir resolves outside the artifacts tree: ${sd}`);
+  requirePhysical(sd, 'stage dir');
+}
 const CANON_DERIVED_DIR = path.join(v25Root, DERIVED_DIRNAME);
+requirePhysical(CANON_DERIVED_DIR, 'the canonical contact-sheet dir');
 // W7 (closes W6-5): an absent stage dir must be a refusal, not a silent empty pass.
 if (!stageDirs.some((sd) => fs.existsSync(sd) && fs.statSync(sd).isDirectory())) {
   refuse(`missing-stage-dir: none of the stage dirs exist for --stage ${stage}: ${stageDirs.map((s) => path.relative(REPO_ROOT, s)).join(', ')}`);
@@ -204,26 +237,22 @@ const localUser = path.basename(os.homedir()).replace(/[.*+?^${}()|[\]\\]/g, '\\
 const denyUser = (arg('deny-user') || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') || localUser;
 const ALLOW_EMAILS = new Set(['test@test.com', 'admin@admin.com']);
 const isAllowedEmail = (m) => ALLOW_EMAILS.has(m.toLowerCase()) || /\.invalid$/i.test(m);
-// W6 (closes W5-3): the old rule needed the literal word "serial" + a `["':=]` delimiter, so a
-// device serial embedded in a `device` field or in plain prose slipped past. This catches the
-// SHAPE: a bare 10-14 char run of [A-Z0-9] that contains both a digit and an uppercase letter
-// (the typical Android/Samsung serial form). Placeholders are safe by construction:
-// `<device-serial>` has no uppercase-alnum run; hyphenated sentinels split below length 10.
-// The allowlist holds ONLY non-identifying placeholders, never a real serial.
-const SERIAL_SHAPE_ALLOW = new Set(['NOTAREALSERIAL', 'PLACEHOLDER0000']);
-// W7 (closes W6-4): the shape must be a serial-like INTERLEAVING of letters and digits (a digit that
-// follows a letter AND a letter that follows a digit), not a mere "letters then a numeric tail" run.
-// That makes real Samsung-style ids (an 11-char uppercase+digits run like the owner's device, or the
-// synthetic Q7W3E9R2T5Y1) fire while benign tokens that the old
-// rule over-blocked (BEUNACADEMY25, QWERTY12345, MANIFEST2025, SCREENSHOT1, a 14-digit timestamp,
-// TP1A.220624.014.B1, arm64-v8a, ISO timestamps) drop out. Do NOT narrow by length — an exact-11
-// match would under-block real serials, so the discriminator is the character order, not the size.
-const interleaved = (v) => /[A-Z][A-Z0-9]*[0-9]/.test(v) && /[0-9][0-9A-Z]*[A-Z]/.test(v);
-// Mask so the tool's own stderr cannot become a second copy of a serial: show first 2 chars + length.
-const maskSerial = (v) => `${v.slice(0, 2)}…(${v.length})`;
+// W6 (closes W5-3): the old rule needed the literal word "serial" + a `["':=]` delimiter, so a serial
+// embedded in a bare `device` field or in plain prose slipped past; the shape rule catches it.
+// Placeholders are safe by construction: `<device-serial>` has no uppercase-alnum run, and hyphenated
+// sentinels split below length 10. The allowlist (scripts/v25/v25-secret-shape.cjs) holds ONLY
+// non-identifying placeholders — never a real serial.
+// W7 (closes W6-4) / W8: the shape rule is a serial-like INTERLEAVING of letters and digits, shared
+// with the local scrubber through scripts/v25/v25-secret-shape.cjs (which also owns SERIAL_SHAPE_ALLOW;
+// the scrubber imports the same predicate to build its mask keys at runtime — W7-7).
+// Benign build tokens (BEUNACADEMY25, QWERTY12345, MANIFEST2025, SCREENSHOT1, a 14-digit timestamp,
+// TP1A.220624.014.B1, arm64-v8a, ISO timestamps) pass; a Samsung-style interleaved id does not.
+// DOCUMENTED RESIDUAL (A04 W7-5, P4): a NON-interleaved serial form (ABCDEFG123456 / 12345678ABCD) is
+// not caught by shape, so scrubbing by explicit value stays the primary control (§2 of the scrub list).
+// Masking keeps the tool's own stderr from becoming a second copy of a serial: first 2 chars + length.
 const LEAK_RULES = [
   { label: 'device-serial', re: /\bserial\b\s*["':=]+\s*["']?([A-Za-z0-9-]{8,16})\b/gi, ok: (v) => /^</.test(v), mask: true },
-  { label: 'device-serial-shape', re: /\b[A-Z0-9]{10,14}\b/g, ok: (v) => SERIAL_SHAPE_ALLOW.has(v) || !interleaved(v), mask: true },
+  { label: 'device-serial-shape', re: /\b[A-Z0-9]{10,14}\b/g, ok: (v) => !isSerialShape(v), mask: true },
   { label: 'real-email', re: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, ok: (m) => isAllowedEmail(m) },
   { label: 'supabase-ref', re: /\b([a-z0-9]{18,24})\.supabase\.(?:co|in)\b/g, ok: (v) => /^</.test(v) },
   { label: 'supabase-pooler-host', re: /\b[a-z0-9.-]*pooler\.supabase\.com\b/gi, ok: (v) => /^</.test(v) },
@@ -237,7 +266,7 @@ function scanText(text) {
     while ((m = rule.re.exec(text)) !== null) {
       const val = m[1] != null ? m[1] : m[0];
       if (rule.ok && rule.ok(val)) continue; // safe/placeholder/non-interleaved -> skip
-      hits.push({ label: rule.label, at: m.index, masked: rule.mask ? maskSerial(val) : '' });
+      hits.push({ label: rule.label, at: m.index, masked: rule.mask ? maskSecret(val) : '' });
       if (m[0].length === 0) rule.re.lastIndex += 1;
     }
   }
@@ -245,9 +274,21 @@ function scanText(text) {
 }
 
 // --- collection -------------------------------------------------------------
+// W8 (closes W7-2): dropping a personal PNG while shipping its sidecar manifest leaked the frame's
+// SCREEN IDENTITY plus a content hash to the external reviewer (A04 found
+// 05-contact-sheets/lockscreen-grid.png.manifest.json inside a shipping ZIP). A text entry named
+// after a personal frame is now dropped through the SAME shared matcher, and recorded separately.
+const stemOfText = (base) => base
+  .replace(/\.manifest\.json$/i, '').replace(/\.json$/i, '')
+  .replace(/\.jsonl$/i, '').replace(/\.csv$/i, '').replace(/\.md$/i, '').replace(/\.txt$/i, '')
+  .replace(/\.png$/i, '');
+// W8 (closes W7-4): the redaction convention EXPORT-SCRUB-LIST.md §4 uses for a masked frame.
+const REDACTED_RE = /^(.+)__redacted$/i;
+
 const include = []; // {abs, entry, text, isPng}
 const violations = [];
 const excludedPersonal = [];
+const excludedPersonalSidecar = [];
 const skippedRedundant = [];
 const skippedRawMeta = [];
 const derivedPngs = [];
@@ -255,12 +296,45 @@ const notes = [];
 const exportBasenames = new Set();
 for (const abs of walk(exportDir)) exportBasenames.add(path.basename(abs));
 
+/**
+ * W8 (closes W7-4): a PNG under 00-index/export/ is NOT automatically captured evidence — A04
+ * dropped a 7.7 MB frame there with no capture row and it shipped. It must be accounted for either as
+ * the frame a healthy provenance row describes (bytes + SHA-256 equal) or as a `<stem>__redacted.png`
+ * variant whose BASE stem has a healthy row and whose screen is REDACTION_REQUIRED.
+ */
+function exportPngVerdict(stem, base, abs) {
+  if (provHas(stem, base)) {
+    const exp = provGet(stem, base);
+    let size;
+    try { size = fs.statSync(abs).size; } catch { return { ok: false, why: 'it matches a capture row but cannot be stat-ed' }; }
+    if (size !== exp.bytes) return { ok: false, why: `its capture row claims ${exp.bytes} B but the file is ${size} B` };
+    if (sha256(fs.readFileSync(abs)) !== exp.sha256) return { ok: false, why: 'its SHA-256 does not match the capture row' };
+    return { ok: true };
+  }
+  const red = REDACTED_RE.exec(stem);
+  if (red) {
+    const baseStem = red[1];
+    const healthy = provHas(baseStem, `${baseStem}.png`);
+    const screened = redactionScreens.has(baseStem.split('__')[0]);
+    if (healthy && screened) return { ok: true };
+    return { ok: false, why: healthy ? `the base screen ${baseStem} is not flagged REDACTION_REQUIRED` : 'its base frame has no healthy capture row' };
+  }
+  return { ok: false, why: 'no capture row in 00-index/export/_captures.jsonl describes it and it is not a <stem>__redacted variant of a redaction-screened frame' };
+}
+
 // (1) scrubbed export copies (source of truth for all index/metadata/redacted variants)
 for (const abs of walk(exportDir)) {
   const base = path.basename(abs);
   const isPng = /\.png$/i.test(base);
-  if (isPng && isPersonalFilename(base)) { excludedPersonal.push(`00-index/export/${base}`); continue; }
   const entry = `00-index/export/${path.relative(exportDir, abs).split(path.sep).join('/')}`;
+  if (isPersonalFilename(isPng ? base : stemOfText(base))) {
+    if (isPng) excludedPersonal.push(entry); else excludedPersonalSidecar.push(entry);
+    continue;
+  }
+  if (isPng) {
+    const verdict = exportPngVerdict(base.replace(/\.png$/i, ''), base, abs);
+    if (!verdict.ok) { violations.push({ entry, reason: `export-png-unprovenanced: ${verdict.why}` }); continue; }
+  }
   include.push({ abs, entry, text: TEXT_EXT.has(path.extname(base).toLowerCase()), isPng });
 }
 
@@ -270,8 +344,12 @@ for (const sd of stageDirs) {
     const rel = relFromStage(abs);
     const base = path.basename(abs);
     const stem = base.replace(/\.png$/i, '');
-    if (/\.png$/i.test(base)) {
-      if (isPersonalFilename(base)) { excludedPersonal.push(rel); continue; }
+    const isPng = /\.png$/i.test(base);
+    if (isPersonalFilename(isPng ? base : stemOfText(base))) {
+      if (isPng) excludedPersonal.push(rel); else excludedPersonalSidecar.push(rel);
+      continue;
+    }
+    if (isPng) {
       // W7 (closes W6-1): the derived exemption applies ONLY to the canonical 05-contact-sheets dir
       // (never a folder that merely shares the basename), and it must be EARNED by a valid,
       // un-tampered sibling manifest whose tiles are all non-personal.
@@ -292,14 +370,42 @@ for (const sd of stageDirs) {
           violations.push({ entry: rel, reason: `derived-tile-personal: contact-sheet manifest lists a personal-source tile (${String(personalTile.label || personalTile.path)})` });
           continue;
         }
+        // W8 (closes W7-3 P3): "earned" can no longer mean self-asserted. A04 shipped a sheet with a
+        // garbage tile hash, with tiles: [], and with personal frames relabelled tile-1/tile-2, all at
+        // exit 0. Every tile is now re-verified against the FILESYSTEM: non-empty list, path present,
+        // path physically inside artifacts, on-disk SHA-256 equal, and a non-personal basename. That
+        // makes the composite auditable from disk instead of from the manifest author's honesty.
+        if (mf.tiles.length === 0) {
+          violations.push({ entry: rel, reason: 'derived-tile-empty: the contact-sheet manifest lists no source tiles, so nothing proves what the montage shows' });
+          continue;
+        }
+        let tileBad = false;
+        for (const t of mf.tiles) {
+          const tp = typeof (t && t.path) === 'string' ? t.path : '';
+          const label = String((t && t.label) || tp || '(unnamed tile)');
+          if (!tp) { violations.push({ entry: rel, reason: `derived-tile-missing: tile ${label} has no path` }); tileBad = true; break; }
+          const tileAbs = path.resolve(REPO_ROOT, tp);
+          if (!insideArtifacts(tileAbs)) { violations.push({ entry: rel, reason: `derived-tile-outside: tile ${label} resolves outside the artifacts tree (${tp})` }); tileBad = true; break; }
+          const g = physicalInsideArtifacts(tileAbs, REPO_ROOT);
+          if (!g.ok) { violations.push({ entry: rel, reason: `derived-tile-outside: tile ${label} ${g.reason}` }); tileBad = true; break; }
+          let ts;
+          try { ts = fs.statSync(tileAbs); } catch { violations.push({ entry: rel, reason: `derived-tile-missing: tile ${label} is not on disk (${tp})` }); tileBad = true; break; }
+          if (!ts.isFile()) { violations.push({ entry: rel, reason: `derived-tile-missing: tile ${label} is not a regular file` }); tileBad = true; break; }
+          const tbuf = fs.readFileSync(tileAbs);
+          if (sha256(tbuf) !== String(t.sha256 || '').toLowerCase()) { violations.push({ entry: rel, reason: `derived-tile-sha-mismatch: tile ${label} SHA-256 does not match the file on disk` }); tileBad = true; break; }
+          if (isPersonalFilename(path.basename(tileAbs))) { violations.push({ entry: rel, reason: `derived-tile-personal-file: tile ${label} is a personal device frame on disk (${path.basename(tileAbs)})` }); tileBad = true; break; }
+        }
+        if (tileBad) continue;
         include.push({ abs, entry: rel, text: false, isPng: true });
         derivedPngs.push(rel);
         continue;
       }
       const screenId = stem.split('__')[0];
       if (redactionScreens.has(screenId)) {
-        // REDACTION_REQUIRED: ship only the redacted export variant, never the raw app PNG.
-        if (exportBasenames.has(base)) { skippedRedundant.push(`${rel} -> variant under 00-index/export/`); continue; }
+        // REDACTION_REQUIRED: ship only the redacted export variant, never the raw app PNG. Either the
+        // same-name scrubbed copy or the §4 <stem>__redacted.png convention satisfies the requirement.
+        const hasVariant = exportBasenames.has(base) || exportBasenames.has(`${stem}__redacted.png`);
+        if (hasVariant) { skippedRedundant.push(`${rel} -> variant under 00-index/export/`); continue; }
         violations.push({ entry: rel, reason: 'missing-redaction: REDACTION_REQUIRED screen has no redacted export variant' });
         continue;
       }
@@ -403,6 +509,7 @@ const manifest = {
   note: 'Full-res app PNGs (provenanced, non-redaction, non-personal) + scrubbed export copies + index CSV. Raw originals, secrets and personal imagery excluded per EXPORT-SCRUB-LIST.md §1.',
   files: files.map((f) => ({ name: f.name, bytes: f.bytes, sha256: f.sha256 })),
   excluded_personal_png: excludedPersonal,
+  excluded_personal_sidecar: excludedPersonalSidecar,
   skipped_raw_pending_redaction: skippedRedundant,
   skipped_raw_index_metadata: skippedRawMeta,
   redaction_required_screens: [...redactionScreens],
@@ -515,6 +622,13 @@ verifyZip(zipBuf, zipEntries.length);
 
 fs.mkdirSync(outAbs, { recursive: true });
 const zipPath = path.join(outAbs, zipNameRaw); // zipNameRaw is confinement-validated (bare filename)
+// W8: a pre-seeded reparse point at the destination would send the ZIP bytes outside the tree even
+// though every directory above it passed the guard, so the target itself is lstat-ed before writing.
+try {
+  const zst = fs.lstatSync(zipPath);
+  if (zst.isSymbolicLink()) refuse(`the ZIP target is a junction/symlink, refusing to write through it: ${zipPath}`);
+} catch { /* absent: normal case */ }
+requirePhysical(zipPath, 'the ZIP target path');
 fs.writeFileSync(zipPath, zipBuf);
 
 const result = {
@@ -526,6 +640,7 @@ const result = {
   appPngCount: files.filter((f) => /\.png$/i.test(f.name) && !f.name.startsWith('00-index/export/')).length,
   files: files.map((f) => ({ name: f.name, bytes: f.bytes, sha256: f.sha256.slice(0, 16) })),
   excluded_personal_png: excludedPersonal,
+  excluded_personal_sidecar: excludedPersonalSidecar,
   skipped_raw_pending_redaction: skippedRedundant,
   skipped_raw_index_metadata: skippedRawMeta,
   derived_contact_sheets: derivedPngs,
@@ -538,9 +653,10 @@ if (hasFlag('json')) {
   for (const f of files) console.log(`  + ${f.name} (${f.bytes} B)`);
   console.log(`  + MANIFEST.json (${manifestBuf.length} B)`);
   for (const e of excludedPersonal) console.log(`  ! personal-name PNG excluded: ${e}`);
+  for (const e of excludedPersonalSidecar) console.log(`  ! personal-frame metadata excluded (sidecar/note): ${e}`);
   for (const s of skippedRedundant) console.log(`  ~ raw PNG skipped, redacted variant shipped: ${s}`);
   for (const s of skippedRawMeta) console.log(`  ~ raw capture log excluded (export copy ships instead): ${s}`);
   for (const s of derivedPngs) console.log(`  * derived contact sheet (provenance-exempt): ${s}`);
   for (const n of notes) console.log(`  ~ ${n}`);
-  console.log(`[v25-package] OK ${result.entryCount} entr${result.entryCount === 1 ? 'y' : 'ies'}; app-PNGs=${result.appPngCount}; personal-excluded=${excludedPersonal.length}; leak+provenance scan clean.`);
+  console.log(`[v25-package] OK ${result.entryCount} entr${result.entryCount === 1 ? 'y' : 'ies'}; app-PNGs=${result.appPngCount}; personal-excluded=${excludedPersonal.length}+${excludedPersonalSidecar.length} sidecar; leak+provenance scan clean.`);
 }

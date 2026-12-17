@@ -46,6 +46,26 @@ test('H1: rejects a dot-only --name that could climb a directory level', () => {
   expect(r.stderr).toMatch(/dot-only|path separator/);
 });
 
+test('W8: rejects a --dir that is a junction into an external tree (physical containment)', () => {
+  const ext = path.join(os.tmpdir(), `beun-capture-jn-${process.pid}`);
+  fs.rmSync(ext, { recursive: true, force: true });
+  fs.mkdirSync(ext, { recursive: true });
+  const link = path.join(REPO_ROOT, 'artifacts', 'visual-review', 'V25', '00-index', `.jn-${process.pid}`);
+  try { fs.symlinkSync(ext, link, 'junction'); } catch (e) {
+    // Junction creation itself works without elevation; if this machine forbids it, say so loudly
+    // rather than reporting a vacuous pass.
+    expect((e as NodeJS.ErrnoException).code).toBe('EPERM');
+    fs.rmSync(ext, { recursive: true, force: true });
+    return;
+  }
+  try {
+    const r = run(['--name', 'x', '--dir', path.relative(REPO_ROOT, link), '--adb', BOGUS_ADB]);
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/junction|symlink|reparse/i);
+    expect(fs.readdirSync(ext)).toEqual([]); // nothing was written through the link
+  } finally { try { fs.rmdirSync(link); } catch { /* gone */ } fs.rmSync(ext, { recursive: true, force: true }); }
+});
+
 test('H2: refuses to overwrite an existing capture without --force, and --force bypasses it', () => {
   const dir = fs.mkdtempSync(path.join(REPO_ROOT, 'artifacts', 'visual-review', 'V25', '00-index', '.guardtmp-'));
   try {

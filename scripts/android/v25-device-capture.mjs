@@ -5,6 +5,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { Buffer } from 'node:buffer';
 import { fileURLToPath } from 'node:url';
+import pathGuard from '../v25/v25-path-guard.cjs';
 
 /**
  * V25 device capture helper — one named, integrity-checked BEÜN screenshot.
@@ -70,6 +71,10 @@ function assertInsideRoot(target, label) {
   if (rel.startsWith('..') || path.isAbsolute(rel)) {
     fail(`${label} resolves outside the artifacts root (${ARTIFACTS_ROOT}): "${target}"`);
   }
+  // W8 (closes W7-1): a lexical pass is not containment — an NTFS junction created at --dir (no admin,
+  // no developer mode) would silently redirect a capture outside the sanctioned evidence tree.
+  const g = pathGuard.physicalInsideArtifacts(target, REPO_ROOT);
+  if (!g.ok) fail(`${label} is not physically inside the artifacts root (${g.reason})`);
 }
 
 const name = arg('name');

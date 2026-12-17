@@ -92,6 +92,26 @@ test('W6: an out-of-artifacts source is never montaged even if a personal marker
   expect(man.tiles.some((t: { label: string }) => /lockscreen/.test(t.label))).toBe(false);
 });
 
+test('W8: a junction as --in is refused (containment is physical, not lexical)', () => {
+  const ext = path.join(os.tmpdir(), `beun-cs-jn-${process.pid}`);
+  fs.rmSync(ext, { recursive: true, force: true });
+  fs.mkdirSync(ext, { recursive: true });
+  fs.writeFileSync(path.join(ext, 'student-login__light__default__top.png'), png(40, 40, [7, 7, 7]));
+  const link = path.join(T, 'jn-in');
+  fs.mkdirSync(T, { recursive: true });
+  try { fs.mkdirSync(link); fs.rmdirSync(link); } catch { /* fresh */ }
+  fs.symlinkSync(ext, link, 'junction');
+  const outRel = path.join('artifacts', 'visual-review', 'V25', `__pkgtest-${process.pid}`, 'jn.png');
+  try {
+    const r = run(['--in', path.relative(REPO_ROOT, link), '--out', outRel]);
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/junction|symlink|reparse/i);
+    expect(fs.existsSync(path.join(REPO_ROOT, outRel))).toBe(false);
+    // The junction target (outside the repo) must be untouched by the refusal.
+    expect(fs.existsSync(path.join(ext, 'student-login__light__default__top.png'))).toBe(true);
+  } finally { try { fs.rmdirSync(link); } catch { /* gone */ } fs.rmSync(ext, { recursive: true, force: true }); }
+});
+
 test('montages 1 PNG, emits a valid sheet + derived manifest, and drops a personal filename', () => {
   const dir = path.join(T, 'multi');
   fs.mkdirSync(dir, { recursive: true });
