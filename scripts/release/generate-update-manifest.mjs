@@ -35,7 +35,17 @@ if (!existsSync(apksigner)) {
   console.error('apksigner is required to record the signing certificate fingerprint.');
   process.exit(1);
 }
-const signerCerts = execFileSync(apksigner, ['verify', '--print-certs', apkPath], { encoding: 'utf8', shell: true });
+// apksigner.bat cannot be spawned directly (Node refuses .bat without a shell) and shell:true joins
+// arguments without quoting, so a path containing a space ("...\BEUN Academy\...") used to split.
+// cmd.exe /d /s /c with verbatim arguments and the documented doubled outer quotes keeps the quoted
+// batch path and APK path intact; the non-Windows branch calls the binary by argv (no shell at all).
+const signerCerts = process.platform === 'win32'
+  ? execFileSync(
+    process.env.ComSpec || 'cmd.exe',
+    ['/d', '/s', '/c', `""${apksigner}" verify --print-certs "${apkPath}""`],
+    { encoding: 'utf8', windowsVerbatimArguments: true },
+  )
+  : execFileSync(apksigner, ['verify', '--print-certs', apkPath], { encoding: 'utf8' });
 const signingCertSha256 = signerCerts.match(/certificate SHA-256 digest:\s*([a-f0-9]{64})/i)?.[1]?.toLowerCase();
 if (!signingCertSha256) {
   console.error('Could not read the APK signing certificate SHA-256 digest; refusing to emit a release manifest.');

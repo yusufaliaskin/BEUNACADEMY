@@ -16,7 +16,13 @@ param(
 # $ErrorActionPreference='Stop' PowerShell turns any stderr line into a terminating
 # NativeCommandError, so every step is checked through $LASTEXITCODE instead.
 $ErrorActionPreference = 'Continue'
-$repositoryRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
+# Resolve the script directory independently of the caller's working directory. $PSScriptRoot is set
+# when invoked via -File, but stays empty when the script is dot-sourced, so fall back to the command
+# path. Every repo-relative path below is rooted here instead of assuming a CWD.
+$scriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $PSCommandPath }
+$repositoryRoot = Split-Path -Parent (Split-Path -Parent $scriptDir)
+$gradlewPath = Join-Path $repositoryRoot 'android\gradlew.bat'
+$initScriptPath = Join-Path $scriptDir 'windows-native-paths.init.gradle'
 $startedAt = Get-Date
 
 function Get-CredentialBlob([string]$Target) {
@@ -282,8 +288,8 @@ try {
 
     # AGP validates keystore file, store password, alias and key password in this task alone. Running it
     # first means a wrong key password costs seconds instead of a full native compile.
-    & .\android\gradlew.bat -p android :app:validateSigningRelease --console=plain --no-daemon --max-workers=2 `
-        -I (Join-Path $PSScriptRoot 'windows-native-paths.init.gradle')
+    & $gradlewPath -p android :app:validateSigningRelease --console=plain --no-daemon --max-workers=2 `
+        -I $initScriptPath
     if ($LASTEXITCODE -ne 0) {
         throw "STOP CONDITION: :app:validateSigningRelease failed (exit $LASTEXITCODE) - keystore, alias or key password rejected. No signing operation was completed."
     }
@@ -306,12 +312,12 @@ try {
     if ($abiContract.packaging -ne 'universal') { throw "A single-APK release requires universal packaging; contract is '$($abiContract.packaging)'." }
 
     $gradleStartedAt = Get-Date
-    & .\android\gradlew.bat -p android :app:assembleRelease --console=plain --no-daemon --max-workers=2 `
-        -I (Join-Path $PSScriptRoot 'windows-native-paths.init.gradle') `
+    & $gradlewPath -p android :app:assembleRelease --console=plain --no-daemon --max-workers=2 `
+        -I $initScriptPath `
         "-PreactNativeArchitectures=$($abis -join ',')" `
-        -Pexpo.android.cmakeObjectPathMax=250 `
-        -Pandroid.cmakeVersion=3.31.6 `
-        -Pandroid.enableShrinkResourcesInReleaseBuilds=true
+        "-Pexpo.android.cmakeObjectPathMax=250" `
+        "-Pandroid.cmakeVersion=3.31.6" `
+        "-Pandroid.enableShrinkResourcesInReleaseBuilds=true"
     $gradleExit = $LASTEXITCODE
     if ($gradleExit -ne 0) { throw "Gradle assembleRelease failed (exit $gradleExit)." }
 
