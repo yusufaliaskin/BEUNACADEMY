@@ -7,6 +7,11 @@
 //     [--zip-name <file>] [--min-png <bytes>] [--deny-user <name>] [--require-csv] [--json]
 //   All --v25/--idx/--csv/--stagedir/--out MUST resolve inside the artifacts tree AND be physically
 //   inside it (no junction/symlink component, no realpath escape) — see scripts/v25/v25-path-guard.cjs.
+//   --zip-name must be a bare, WINDOWS-LEGAL filename: no separator, no NTFS stream colon, no <>|?",
+//   no control character, no edge dot/space (W9 closes A04 W8-2: an ADS name shipped a 0-byte non-ZIP).
+//   The ZIP target must NOT already exist — not as a hard link (nlink>1) nor as any other file — because
+//   this tool may only create its own artifact (W9 closes A04 W8-1: a linked target let the whole ZIP be
+//   written through into a file outside artifacts/ at exit 0).
 //   --min-png may only raise the 1024-byte integrity floor. A package with 0 app/contact-sheet PNGs
 //   is refused. There is no --force/--allow-* escape hatch; a refusal writes no ZIP.
 //
@@ -120,8 +125,24 @@ if (minPngArg !== undefined) {
 const outAbs = path.resolve(REPO_ROOT, outDir);
 if (!insideArtifacts(outAbs)) refuse(`--out must resolve inside the artifacts tree: ${outDir}`);
 requirePhysical(outAbs, '--out');
+// W9 (closes A04 W8-2): the name must be a BARE, WINDOWS-LEGAL filename. A colon is not a separator, so
+// the W7 rule let `--zip-name review.zip:hidden` through and NTFS read the suffix as an ALTERNATE DATA
+// STREAM: A04 measured exit 0 with "6 entries" reported while the visible artifact was 0 bytes and python
+// raised BadZipFile. A "successful" package that is not a package. One validator covers every name this
+// tool uses to address the output filesystem (the ZIP; no other output name is derived from a flag).
+function assertBareArtifactName(name, label) {
+  const bad = (why) => usageErr(`${label} must be a bare, Windows-legal filename (${why}): ${JSON.stringify(name)}`);
+  if (!name) bad('empty');
+  if (/[\\/:]/.test(name)) bad('no path separator and no NTFS stream colon');
+  if (/[<>|?*"]/.test(name)) bad('no Windows-reserved character');
+  // Code points rather than an escape range: a guard against control characters must not need to
+  // contain one in its own source.
+  for (let i = 0; i < name.length; i += 1) if (name.charCodeAt(i) < 32 || name.charCodeAt(i) === 127) bad('no control characters');
+  if (name !== name.trim()) bad('no leading or trailing whitespace');
+  if (name.startsWith('.') || name.endsWith('.')) bad('no leading or trailing dot');
+}
 const zipNameRaw = arg('zip-name', `BEUN-Academy-V25-${stage.toUpperCase()}-VISUAL-REVIEW.zip`);
-if (/[\\/]/.test(zipNameRaw) || zipNameRaw === '.' || zipNameRaw === '..') usageErr(`--zip-name must be a bare filename (no path separator): ${zipNameRaw}`);
+assertBareArtifactName(zipNameRaw, '--zip-name');
 
 const v25Root = path.resolve(REPO_ROOT, arg('v25', arg('stage-root', V25)));
 const idxDir = path.resolve(REPO_ROOT, arg('idx', path.join(v25Root, '00-index')));
@@ -620,15 +641,33 @@ function verifyZip(buf, expectedEntries) {
 const zipBuf = buildZip(zipEntries);
 verifyZip(zipBuf, zipEntries.length);
 
-fs.mkdirSync(outAbs, { recursive: true });
 const zipPath = path.join(outAbs, zipNameRaw); // zipNameRaw is confinement-validated (bare filename)
-// W8: a pre-seeded reparse point at the destination would send the ZIP bytes outside the tree even
-// though every directory above it passed the guard, so the target itself is lstat-ed before writing.
-try {
-  const zst = fs.lstatSync(zipPath);
-  if (zst.isSymbolicLink()) refuse(`the ZIP target is a junction/symlink, refusing to write through it: ${zipPath}`);
-} catch { /* absent: normal case */ }
+// W8/W9 (closes A04 W7-1 destination leg + W8-1 P3): the ZIP is the ONE file this tool is allowed to
+// create, so it must prove it owns the target before writing. Three separate link classes have to be
+// considered, and only two are visible to the W8 directory guard:
+//   - junction/symlink: a reparse point; `lstat().isSymbolicLink()` sees it, realpath containment sees it.
+//   - HARD LINK (W8-1): NOT a reparse point and `realpath` is the identity for it, so the directory legs
+//     are blind. A04 measured the packager writing the whole 1,084,357-byte ZIP THROUGH a pre-created
+//     `fs.linkSync` target into a file outside `artifacts/` — `writeFileSync` truncates, so that external
+//     file was destroyed while the tool reported exit 0. Node exposes the class as `nlink > 1`, which is
+//     why the second check exists.
+//   - any other pre-existing file: silently replacing a shipped ZIP makes a run non-reproducible and is
+//     the same overwrite channel without the link, so it is refused too. The operator picks a fresh
+//     `--out` (or removes the file deliberately); the tool NEVER unlinks a file it did not create,
+//     because refusing is reversible and unlinking is not.
+// Honest limit: an attacker who can create a link at that path can also create the file, so the
+// guarantee is "the packager never writes through a target it did not create", not "no external file can
+// ever be affected". The guard runs BEFORE mkdirSync and before any byte is written, so a refusal leaves
+// no partial artifact.
+const zipTarget = fs.lstatSync(zipPath, { throwIfNoEntry: false });
+if (zipTarget) {
+  if (zipTarget.isSymbolicLink()) refuse(`the ZIP target is a junction/symlink, refusing to write through it: ${zipPath}`);
+  const zn = fs.statSync(zipPath, { throwIfNoEntry: false });
+  if (zn && zn.nlink > 1) refuse(`zip-target-hardlinked: the ZIP target ${zipPath} is a hard link with ${zn.nlink} names (nlink>1); writing would truncate a file this run did not create, possibly outside the artifacts tree. Use a fresh --out/--zip-name.`);
+  refuse(`zip-target-exists: the ZIP target ${zipPath} already exists (${zipTarget.size} B); refusing to overwrite or clobber a file this run did not create. Use a fresh --out/--zip-name.`);
+}
 requirePhysical(zipPath, 'the ZIP target path');
+fs.mkdirSync(outAbs, { recursive: true });
 fs.writeFileSync(zipPath, zipBuf);
 
 const result = {

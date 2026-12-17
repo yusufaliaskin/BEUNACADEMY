@@ -11,10 +11,13 @@
 // masks it by shape, and a masking tool that re-declares the regex is a second copy of the rule
 // that can drift. Both the packager's leak scanner and the scrubber import these functions.
 //
-// DOCUMENTED RESIDUAL (A04 W7-5, P4): because the discriminator is character ORDER, a serial of a
-// non-interleaved form (ABCDEFG123456 / 12345678ABCD / lowercase runs) is NOT caught by the shape
-// rule. The scrub-by-explicit-value path (the scrubber's mask table) remains the primary control;
-// the shape rule is defense-in-depth. See artifacts/visual-review/V25/00-index/EXPORT-SCRUB-LIST.md §2.
+// DOCUMENTED RESIDUAL (A04 W7-5 widened by W8-4, P4): because the discriminator is character ORDER — the
+// predicate needs a letter AFTER a digit and a digit AFTER a letter — the missed class is wider than
+// "all-letter/all-digit".
+// Any single-boundary run of 10-14 [A-Z0-9] chars misses it too: suffix-digit (`FAKEDEVICE123`, measured
+// by A04 shipping at exit 0) and prefix-digit (`123456ABCDEF`) forms, plus lowercase runs. The
+// scrub-by-explicit-value path (the scrubber's mask table) remains the PRIMARY control; the shape rule is
+// defense-in-depth. See artifacts/visual-review/V25/00-index/EXPORT-SCRUB-LIST.md §1b (residual list).
 
 const SERIAL_SHAPE_ALLOW = new Set(['NOTAREALSERIAL', 'PLACEHOLDER0000']);
 

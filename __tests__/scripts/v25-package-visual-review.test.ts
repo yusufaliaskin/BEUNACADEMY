@@ -738,3 +738,116 @@ test('W8: an unaccounted redacted-shaped PNG whose base has no row is refused', 
     expect(fs.existsSync(zip)).toBe(false);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+// ---------- W9: write-side guards (A04 W8-1 P3 hard-linked ZIP target, W8-2 P4 ADS name) ----------
+// The junction work in W8 confined every path the packager READS and the directories it writes into,
+// but the ZIP target itself was only tested for being a reparse point. A04 pre-created it as an NTFS
+// HARD LINK and the tool exited 0 while writing the whole archive through the link, truncating a file
+// outside artifacts/. A hard link is invisible to lstat().isSymbolicLink() and to realpath, so the
+// target must be refused on ownership grounds: it may not exist at all before this run creates it.
+const EXTERNALS: string[] = []; // same-volume temp files standing in for data outside artifacts/
+afterAll(() => { for (const f of EXTERNALS) { try { fs.rmSync(f, { recursive: true, force: true }); } catch { /* gone */ } } });
+const shaOf = (f: string) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const SEED = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(596, 0x58)]); // 600 B
+
+test('W9: a hard-linked ZIP target is refused and the external file survives byte-identical (W8-1)', () => {
+  const dir = buildCleanTree('w9-hardlink');
+  const extDir = fs.mkdtempSync(path.join(os.tmpdir(), 'w9-ext-'));
+  const ext = path.join(extDir, 'external_preseed.zip');
+  EXTERNALS.push(extDir);
+  try {
+    fs.writeFileSync(ext, SEED);
+    const out = path.join(dir, 'out');
+    fs.mkdirSync(out, { recursive: true });
+    const target = path.join(out, 'hardlinked.zip');
+    fs.linkSync(ext, target); // same volume, no elevation: exactly A04\'s fixture
+    expect(fs.statSync(ext).nlink).toBe(2); // proof the link really exists before the run
+    const beforeSha = shaOf(ext);
+    const { r } = pack(dir, { zipName: 'hardlinked.zip' });
+    const afterSha = shaOf(ext);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/zip-target-hardlinked/i);
+    // The packager must not have written 1 MB of ZIP through the link: same size, same bytes, same magic.
+    expect(fs.statSync(ext).size).toBe(SEED.length);
+    expect(afterSha).toBe(beforeSha);
+    expect([...fs.readFileSync(ext).subarray(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
+    expect(fs.statSync(ext).nlink).toBe(2); // the tool did not unlink-and-recreate to fake a pass
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(extDir, { recursive: true, force: true }); }
+});
+
+test('W9: a plain pre-existing file at the ZIP target is refused, never overwritten (no silent clobber)', () => {
+  const dir = buildCleanTree('w9-exists');
+  try {
+    const out = path.join(dir, 'out');
+    const zip = path.join(out, 'exists.zip'); // the path pack() would target, without running it
+    fs.mkdirSync(out, { recursive: true });
+    fs.writeFileSync(zip, 'PRE-EXISTING CONTENT');
+    const before = fs.readFileSync(zip, 'utf8');
+    const r = pack(dir, { zipName: 'exists.zip' }).r;
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/zip-target-exists/i);
+    expect(fs.readFileSync(zip, 'utf8')).toBe(before); // untouched, not truncated
+    expect(fs.readdirSync(out)).toEqual(['exists.zip']); // no partial artifact beside it
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('W9: a completed run is not silently replaced by a second run onto the same target', () => {
+  const dir = buildCleanTree('w9-rerun');
+  try {
+    const { r, zip } = pack(dir, { zipName: 'twice.zip' });
+    expect(r.status).toBe(0);
+    expect(fs.existsSync(zip)).toBe(true);
+    const firstSha = shaOf(zip);
+    const again = pack(dir, { zipName: 'twice.zip' }).r;
+    expect(again.status).toBe(1);
+    expect(again.stderr).toMatch(/zip-target-exists/i);
+    expect(shaOf(zip)).toBe(firstSha); // the shipped artifact is byte-identical after the refused re-run
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('W9: a fresh target still packages cleanly (the guard blocks targets, not the pipeline)', () => {
+  const dir = buildCleanTree('w9-fresh');
+  try {
+    const { r, zip } = pack(dir, { zipName: 'fresh.zip' });
+    expect(r.status).toBe(0);
+    expect(fs.existsSync(zip)).toBe(true);
+    expect([...fs.readFileSync(zip).subarray(0, 2)]).toEqual([0x50, 0x4b]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// W8-2: a colon is not a path separator, so the W7 bare-name rule let an NTFS ALTERNATE DATA STREAM
+// through: A04 measured exit 0 with "6 entries" reported while the visible artifact was 0 bytes and
+// python raised BadZipFile. Control characters, <>|?"* and edge dots/spaces are illegal in a Windows
+// filename for the same reason (shell/redirector reinterpretation), so all are usage refusals.
+test('W9: an alternate-data-stream --zip-name is a usage refusal and writes nothing (W8-2)', () => {
+  const dir = buildCleanTree('w9-ads');
+  try {
+    const out = path.join(dir, 'out');
+    const r = pack(dir, { zipName: 'review.zip:hidden' }).r;
+    expect(r.status).toBe(2);
+    expect(r.stderr).toMatch(/zip-name.*bare.*Windows-legal/i);
+    expect(fs.existsSync(out)).toBe(false); // refused at argument time, before any write or mkdir
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test.each([
+  ['double quote', 'bad"name.zip'],
+  ['angle brackets', 'a<b>c.zip'],
+  ['pipe', 'a|b.zip'],
+  ['question mark', 'a?b.zip'],
+  ['asterisk', 'a*b.zip'],
+  ['trailing space', 'out '],
+  ['leading dot', '.hidden.zip'],
+  ['trailing dot', 'trailing.zip.'],
+  ['control character', `tab\there.zip`],
+  ['empty', ''],
+])('W9: --zip-name with %s is a usage refusal (exit 2)', (_label, name) => {
+  const dir = buildCleanTree(`w9-name-${Buffer.from(name).toString('hex') || 'empty'}`);
+  try {
+    const out = path.join(dir, 'out');
+    const r = pack(dir, { zipName: name }).r;
+    expect(r.status).toBe(2);
+    expect(r.stderr).toMatch(/zip-name/i);
+    expect(fs.existsSync(out)).toBe(false);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
