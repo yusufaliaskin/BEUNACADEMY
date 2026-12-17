@@ -97,7 +97,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'BEUN Academy',
   slug: 'beun-academy',
-  version: '0.1.2',
+  version: '0.1.3',
   // Separate deep-link schemes prevent OAuth callbacks from crossing between the
   // development client and the standalone app. Standalone builds set APP_ENV=production.
   scheme: IS_INTERNAL_QA ? 'beunacademy-qa' : APP_ENV === 'production' ? 'beunacademy' : 'beunacademy-dev',
@@ -116,7 +116,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: DEV_BUNDLE_IDENTIFIER,
-    versionCode: 9,
+    // Monotonically increasing. 9 is the published production artifact (0.1.2, signed with the
+    // approved release certificate); a release may never reuse or lower a shipped number because
+    // the in-app update gate compares versionCode strictly (releaseManifest.ts evaluateUpdateGate).
+    versionCode: 10,
     permissions: ANDROID_PERMISSIONS,
     blockedPermissions: BLOCKED_ANDROID_PERMISSIONS,
     adaptiveIcon: {

@@ -1,6 +1,54 @@
 # Changelog
 
+## [0.1.3] — 2026-12-16
+
+Sürüm senkronu ve üretim release hattı düzeltmeleri (V24 yerel onaylı tur). Yayınlanmadı.
+
+- **Sürüm tek kaynaktan ilerletildi:** `package.json` `0.1.2 → 0.1.3`, `package-lock.json` kendi
+  sürüm alanları (satır 3 ve 9) ile birlikte senkron — aksi hâlde `npm ci` kilit uyumsuzluğuyla
+  düşüyor. `app.config.ts` `version: '0.1.3'` ve `android.versionCode: 10` (9 → 10, sıkı artan
+  `versionCode` sözleşmesi gereği). `android/app/build.gradle` üretilen yansımadır (`versionCode 9`
+  → prebuild sonrası 10); yapılandırma otoritesi değildir.
+- **F-1 — CI release hattı artık gerçekten derlenebiliyor:** `.github/workflows/release.yml`
+  production build adımında `EXPO_PUBLIC_DISTRIBUTION_CHANNEL` hiç set edilmediği için
+  `app.config.ts` prebuild sırasında exception fırlatıyordu (dalga, commit'lenmiş haliyle asla
+  release APK üretemezdi). Workflow artık `EXPO_PUBLIC_APP_ENV=production` +
+  `EXPO_PUBLIC_DISTRIBUTION_CHANNEL=github` ile birlikte `EXPO_PUBLIC_SUPABASE_URL` ve
+  `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` girizgâhlarını da secret referansı olarak besliyor,
+  kanonik hosted uç nokta / publishable-anahtar şeklini build'den **önce** doğruluyor ve
+  `EXPO_PUBLIC_TURNSTILE_SITE_KEY`'i boş bırakılabilen (unset = CAPTCHA yok) opsiyonel bir girdi
+  olarak taşıyor. Sırlar script metnine enjekte edilmiyor, `env:` eşlemesiyle veriliyor.
+- **Yerel kanıt (F-1):** workflow'un env bloğu aynen yeniden üretildi; `app.config.ts` yüklemesi
+  `{"throws":false,"version":"0.1.3","versionCode":10,"package":"dev.beun.academy",
+  "scheme":"beunacademy","installPermission":true,"appEnv":"production",
+  "distributionChannel":"github"}` üretti (exit `0`). Negatif yön de doğrulandı: kanal yok /
+  `development` / `Internal` / `play-internal` hepsinde `throws:true` ve orijinal hata mesajları.
+- **CI sertleştirmesi (aynı işi yerel yapan `scripts/android/build-release.ps1` eklendi):** keystore
+  sertifikasının pin'e eşitliği build'den önce `keytool` ile doğrulanıyor (JDK 17'de
+  `-storepass:env` yok; sır argv yerine stdin ile veriliyor), prebuild sonrası üretilen
+  `versionCode`/`versionName` kaynakla karşılaştırılıyor, gömülü JS bundle'ı zorla yeniden
+  üretilip mtime + Hermes sihirli numarası + hosted URL + publishable anahtar + `sb_secret_`/JWT
+  yokluğu denetleniyor, manifest sürüm-izole dizine (`--out artifacts/release/vX.Y.Z`) yazılıyor ve
+  `verify-apk.cjs --verify-only` çıktısı **alan alan** `scripts/release/assert-release-artifact.cjs`
+  ile doğrulanıyor. Yayın adımı artık mevcut tag/release varsa reddediyor (değiştirilemezlik).
+- **F-5/F-4 — `docs/RELEASE.md` gerçekle çelişiyordu:** " üretime imzalama gerçekleşmedi" iddiası
+  yanlıştı; versionCode 9 artifact'i V22 dalgasında onaylı production sertifikasıyla imzalanmıştı.
+  Öte yandan brief'in "yayınlandı" ön kabulü de ölçüyle düşürüldü: `origin`'de **0 release, 0 tag**,
+  repo son push `2026-12-04`, asset URL'i HTTP `404`. Doküman artık sürüm otoritelerini, imza
+  sözleşmesini, pipeline'ı, değiştirilemezlik kuralını ve artifact defterini (vc9 "üretildi ama
+  hiç yayınlanmadı, vc10 tarafından geçersiz kılındı") ölçülen değerlerle anlatıyor.
+- **vc9 artifact üçlüsü kaybolmadan arşivlendi:** SHA-256'ları yeniden ölçülüp manifest ve
+  `SHA256SUMS.txt` ile birebir eşleştiği doğrulandıktan **sonra**
+  `artifacts/release/published/v0.1.2-vc9/` altına taşındı (APK `108,799,772` B /
+  `8bd1f1b6…9fd9bfd`, manifest `568a2537…dd28d1d`, sums `5864470d…a9fda6a0`); `minSdk 24`,
+  `targetSdk 36`, dört ABI ve `channel: stable` korundu. Silme yok; `PROVENANCE.md` ile build commit
+  `e909f46`, kullandığı env, ölçülen HTTP durumları ve canonical doğrulamanın 16/17 sonucu kayıtlı.
+- **Kapı durumları ve bekleyenler:** fiziksel cihaz doğrulaması `0` ADB cihaz nedeniyle `PENDING`;
+  hosted `0067` + `account-delete` Edge deploy ve CAPTCHA etkinleştirme sahibi onayı bekliyor
+  (bkz. `0.1.2` bölümü); `git push`, tag ve GitHub release bu turda **yapılmadı**.
+
 ## [0.1.2] — 2026-12-07
+
 
 Canonical product version. Tek ürün, tek repository.
 

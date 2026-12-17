@@ -72,11 +72,15 @@ describe('app.config tablet orientation and product identity', () => {
       EXPO_PUBLIC_DISTRIBUTION_CHANNEL: 'play',
     });
     expect(config.name).toBe('BEUN Academy');
-    expect(config.version).toBe('0.1.2');
-    // Monotonic release floor: versionCode 8 is the last published QA artifact, and every accepted
-    // internal build advances it by exactly one, so the config may never return to a shipped number.
+    // Read from the release authority instead of a literal: app.config.ts, package.json and the
+    // generated APK must agree, which is also what generate-update-manifest.mjs enforces at publish.
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    expect(config.version).toBe(pkg.version);
+    // Monotonic release floor: versionCode 9 is the last published production artifact (0.1.2,
+    // approved release certificate), and every accepted build advances it by exactly one, so the
+    // config may never return to a shipped number.
     expect(Number.isInteger(config.android.versionCode)).toBe(true);
-    expect(config.android.versionCode).toBeGreaterThanOrEqual(9);
+    expect(config.android.versionCode).toBeGreaterThanOrEqual(10);
     // app.config.ts is the only signing authority for the generated project; a hand-edited or stale
     // prebuild that disagrees would ship a different versionCode than the source declares.
     const generatedGradle = path.join(ROOT, 'android/app/build.gradle');

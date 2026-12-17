@@ -16,10 +16,21 @@ on:
 permissions:
   contents: write
 
+# Two concurrent runs would race on the same immutable tag and overwrite each other's artifacts.
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # Production APK channel only. Debug-signed internal QA builds are produced by
+    # scripts/android/build-internal-qa.ps1 (channel `internal`, package `dev.beun.academy.qa`) and
+    # must never be published from here; every gate below fails closed on a `.qa` package.
+    env:
+      RELEASE_CHANNEL: github
+      ABI_CONTRACT: scripts/android/native-abi-contract.json
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,51 +45,236 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test -- --runInBand
-      - name: Require release signing secrets
+      - name: Require release signing and production build inputs
+        env:
+          STORE_BASE64: ${{ secrets.BEUN_RELEASE_STORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.BEUN_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.BEUN_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.BEUN_RELEASE_KEY_PASSWORD }}
+          CERT_SHA256: ${{ secrets.BEUN_RELEASE_CERT_SHA256 }}
+          SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          test -n "${{ secrets.BEUN_RELEASE_STORE_BASE64 }}" || (echo "Missing BEUN_RELEASE_STORE_BASE64" && exit 1)
-          test -n "${{ secrets.BEUN_RELEASE_STORE_PASSWORD }}" || (echo "Missing BEUN_RELEASE_STORE_PASSWORD" && exit 1)
-          test -n "${{ secrets.BEUN_RELEASE_KEY_ALIAS }}" || (echo "Missing BEUN_RELEASE_KEY_ALIAS" && exit 1)
-          test -n "${{ secrets.BEUN_RELEASE_KEY_PASSWORD }}" || (echo "Missing BEUN_RELEASE_KEY_PASSWORD" && exit 1)
-          test -n "${{ secrets.BEUN_RELEASE_CERT_SHA256 }}" || (echo "Missing BEUN_RELEASE_CERT_SHA256" && exit 1)
+          # Secrets are mapped through env:, never interpolated into the script text, so a value can
+          # neither break the shell line nor reach the step log.
+          missing=0
+          require() {
+            if [ -z "$2" ]; then
+              echo "Missing required secret: $1"
+              missing=1
+            fi
+          }
+          require BEUN_RELEASE_STORE_BASE64 "$STORE_BASE64"
+          require BEUN_RELEASE_STORE_PASSWORD "$STORE_PASSWORD"
+          require BEUN_RELEASE_KEY_ALIAS "$KEY_ALIAS"
+          require BEUN_RELEASE_KEY_PASSWORD "$KEY_PASSWORD"
+          require BEUN_RELEASE_CERT_SHA256 "$CERT_SHA256"
+          # Compile-time inlined public config: without these the bundle builds green but carries no
+          # backend, which is worse than failing (V19-47 data-less-but-green artifact).
+          require EXPO_PUBLIC_SUPABASE_URL "$SUPABASE_URL"
+          require EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY "$SUPABASE_PUBLISHABLE_KEY"
+          [ "$missing" -eq 0 ] || exit 1
+          case "$SUPABASE_URL" in
+            https://uyallpcykygkdcezpgym.supabase.co|https://uyallpcykygkdcezpgym.supabase.co/) ;;
+            *)
+              echo "EXPO_PUBLIC_SUPABASE_URL is not the canonical hosted endpoint; refusing to build."
+              exit 1
+              ;;
+          esac
+          printf '%s' "$SUPABASE_PUBLISHABLE_KEY" \
+            | grep -Eq '^sb_publishable_[A-Za-z0-9_-]+$' \
+            || { echo "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY is not a publishable key shape."; exit 1; }
+          printf '%s' "$CERT_SHA256" | tr -d ':' \
+            | grep -Eqi '^[0-9a-f]{64}$' \
+            || { echo "BEUN_RELEASE_CERT_SHA256 is not a 64-hex fingerprint."; exit 1; }
+          [ "$KEY_ALIAS" = "beun-academy-release" ] \
+            || { echo "BEUN_RELEASE_KEY_ALIAS must be the approved release alias."; exit 1; }
       - name: Prepare signing material
+        env:
+          STORE_BASE64: ${{ secrets.BEUN_RELEASE_STORE_BASE64 }}
         run: |
-          echo "${{ secrets.BEUN_RELEASE_STORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/beun-release.keystore"
-          echo "BEUN_RELEASE_STORE_FILE=$RUNNER_TEMP/beun-release.keystore" >> "$GITHUB_ENV"
-          echo "BEUN_RELEASE_STORE_PASSWORD=${{ secrets.BEUN_RELEASE_STORE_PASSWORD }}" >> "$GITHUB_ENV"
-          echo "BEUN_RELEASE_KEY_ALIAS=${{ secrets.BEUN_RELEASE_KEY_ALIAS }}" >> "$GITHUB_ENV"
-          echo "BEUN_RELEASE_KEY_PASSWORD=${{ secrets.BEUN_RELEASE_KEY_PASSWORD }}" >> "$GITHUB_ENV"
-          echo "BEUN_RELEASE_CERT_SHA256=${{ secrets.BEUN_RELEASE_CERT_SHA256 }}" >> "$GITHUB_ENV"
+          umask 077
+          KEYSTORE_PATH="$RUNNER_TEMP/beun-release.keystore"
+          printf '%s' "$STORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH" || { echo "Decoded keystore is empty."; exit 1; }
+          if [ -f android/app/debug.keystore ] && cmp -s "$KEYSTORE_PATH" android/app/debug.keystore; then
+            echo "The provided keystore is byte-identical to the debug keystore."
+            exit 1
+          fi
+          echo "keystore bytes: $(wc -c < "$KEYSTORE_PATH")"
+          echo "BEUN_RELEASE_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+      - name: Verify keystore matches the approved certificate
+        env:
+          STORE_PASSWORD: ${{ secrets.BEUN_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.BEUN_RELEASE_KEY_ALIAS }}
+          CERT_SHA256: ${{ secrets.BEUN_RELEASE_CERT_SHA256 }}
+        run: |
+          # Prove possession and identity before spending the build minutes. The password is handed to
+          # keytool through the environment, so it never appears in the process list or the log, and
+          # only fingerprints are printed.
+          keytool -list -v -keystore "$BEUN_RELEASE_STORE_FILE" -storetype PKCS12 \
+            -storepass:env:STORE_PASSWORD -alias "$KEY_ALIAS" > "$RUNNER_TEMP/keystore-list.txt"
+          actual=$(grep -Ei 'SHA256:' "$RUNNER_TEMP/keystore-list.txt" | head -1 \
+            | cut -d: -f2- | tr -d '[:space:]' | tr 'A-F' 'a-f')
+          approved=$(printf '%s' "$CERT_SHA256" | tr -d ':' | tr 'A-F' 'a-f')
+          echo "keystore certificate: $actual"
+          echo "approved certificate: $approved"
+          [ -n "$actual" ] || { echo "Could not read the keystore certificate."; exit 1; }
+          [ "$actual" = "$approved" ] \
+            || { echo "Keystore certificate does not match the approved pin."; exit 1; }
       - name: Build release APK
         env:
+          BEUN_RELEASE_STORE_PASSWORD: ${{ secrets.BEUN_RELEASE_STORE_PASSWORD }}
+          BEUN_RELEASE_KEY_ALIAS: ${{ secrets.BEUN_RELEASE_KEY_ALIAS }}
+          BEUN_RELEASE_KEY_PASSWORD: ${{ secrets.BEUN_RELEASE_KEY_PASSWORD }}
+          BEUN_RELEASE_CERT_SHA256: ${{ secrets.BEUN_RELEASE_CERT_SHA256 }}
           EXPO_PUBLIC_APP_ENV: production
+          EXPO_PUBLIC_DISTRIBUTION_CHANNEL: ${{ env.RELEASE_CHANNEL }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          EXPO_PUBLIC_TURNSTILE_SITE_KEY: ${{ secrets.EXPO_PUBLIC_TURNSTILE_SITE_KEY }}
         run: |
+          set -e
+          # app.config.ts is the single authority for version/versionCode; the generated Gradle file
+          # is a reflection. Assert both directions so a stale android/ tree cannot ship a different
+          # identity than the source declares.
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          CONFIG_VERSION=$(grep -Eo "^  version: '[0-9]+\.[0-9]+\.[0-9]+'" app.config.ts | head -1 | sed "s/.*'\(.*\)'/\1/")
+          CONFIG_CODE=$(grep -Eo "versionCode: [0-9]+" app.config.ts | head -1 | awk '{print $2}')
+          [ "$CONFIG_VERSION" = "$PKG_VERSION" ] \
+            || { echo "app.config.ts version $CONFIG_VERSION disagrees with package.json $PKG_VERSION"; exit 1; }
           npx expo prebuild --platform android --no-install
+          GRADLE_CODE=$(grep -Eo '^ *versionCode [0-9]+' android/app/build.gradle | head -1 | awk '{print $2}')
+          GRADLE_NAME=$(grep -Eo '^ *versionName "[^"]+"' android/app/build.gradle | head -1 | sed 's/.*"\(.*\)"/\1/')
+          echo "generated identity: versionName $GRADLE_NAME versionCode $GRADLE_CODE (source $CONFIG_VERSION/$CONFIG_CODE)"
+          [ "$GRADLE_CODE" = "$CONFIG_CODE" ] || { echo "prebuild did not apply versionCode."; exit 1; }
+          [ "$GRADLE_NAME" = "$CONFIG_VERSION" ] || { echo "prebuild did not apply versionName."; exit 1; }
+          # A stale embedded bundle is invisible from the APK hash (Gradle keeps the bundle task
+          # UP-TO-DATE after prebuild), so delete every generated release bundle output and fail
+          # closed afterwards if the bundler did not actually rerun.
+          BUILD_STARTED=$(date +%s)
+          rm -rf android/app/build/generated/assets/react/release \
+                 android/app/build/generated/assets/createBundleReleaseJsAndAssets \
+                 android/app/build/generated/sourcemaps/react/release
           cd android
           # ABIs come from scripts/android/native-abi-contract.json via plugins/with-gradle-capacity.js
           # (universal APK, all four ABIs); no single-ABI Gradle override may be passed here (V19-47).
-          ./gradlew assembleRelease
+          ./gradlew assembleRelease --no-daemon
+          BUNDLE=app/build/generated/assets/react/release/index.android.bundle
+          test -f "$BUNDLE" || { echo "Embedded JS bundle was not regenerated."; exit 1; }
+          BUNDLE_MTIME=$(stat -c %Y "$BUNDLE")
+          [ "$BUNDLE_MTIME" -ge "$BUILD_STARTED" ] \
+            || { echo "Embedded JS bundle predates this build run (stale bundle)."; exit 1; }
+          # Prove the bundle really carries the hosted backend and no privileged credential.
+          head -c 8 "$BUNDLE" | od -An -tx1 | tr -d ' \n' | grep -qi 'c61fbc03c103191f' \
+            || { echo "Embedded bundle is not Hermes bytecode."; exit 1; }
+          grep -aqF "$EXPO_PUBLIC_SUPABASE_URL" "$BUNDLE" \
+            || { echo "Bundle does not contain the hosted Supabase endpoint."; exit 1; }
+          grep -aqE 'sb_publishable_[A-Za-z0-9_-]{16,}' "$BUNDLE" \
+            || { echo "Bundle does not contain a publishable key."; exit 1; }
+          if grep -aqE 'sb_secret_[A-Za-z0-9_-]{10,}' "$BUNDLE"; then
+            echo "Bundle contains a privileged Supabase secret key."; exit 1
+          fi
+          if grep -aqE 'eyJ[A-Za-z0-9_-]{10,}\.eyJ' "$BUNDLE"; then
+            echo "Bundle contains a JWT-shaped token."; exit 1
+          fi
+          echo "bundle freshness and content assertions passed (mtime $BUNDLE_MTIME)"
       - name: Generate update manifest
         env:
           ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
-        run: node scripts/release/generate-update-manifest.mjs --apk android/app/build/outputs/apk/release/app-release.apk --notes "${{ inputs.release_notes_file }}"
-      - name: Verify signature
+          NOTES_FILE: ${{ inputs.release_notes_file }}
         run: |
-          BT=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -1)
-          APK_NAME=$(node -p "require('./artifacts/release/update-manifest.json').apkFileName")
-          test -f "artifacts/release/$APK_NAME" || (echo "Missing versioned APK $APK_NAME" && exit 1)
+          # Publish into a version-isolated directory: the previously published artifact keeps its own
+          # directory and provenance instead of being overwritten (F-2).
+          VERSION=$(node -p "require('./package.json').version")
+          echo "RELEASE_OUT=artifacts/release/v$VERSION" >> "$GITHUB_ENV"
+          node scripts/release/generate-update-manifest.mjs \
+            --apk android/app/build/outputs/apk/release/app-release.apk \
+            --notes "$NOTES_FILE" \
+            --out "artifacts/release/v$VERSION" \
+            --channel stable \
+            --abi-contract "$ABI_CONTRACT"
+      - name: Verify signature
+        env:
+          BEUN_ABI_CONTRACT: ${{ env.ABI_CONTRACT }}
+          BEUN_RELEASE_CERT_SHA256: ${{ secrets.BEUN_RELEASE_CERT_SHA256 }}
+          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
+        run: |
+          APK_NAME=$(node -p "require('./$RELEASE_OUT/update-manifest.json').apkFileName")
+          test -f "$RELEASE_OUT/$APK_NAME" || { echo "Missing versioned APK $APK_NAME"; exit 1; }
           echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
-          "$BT/apksigner" verify --print-certs "artifacts/release/$APK_NAME"
+          BT=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "$RELEASE_OUT/$APK_NAME"
+          # Canonical verifier: 17 fail-closed checks including 16 KiB zipalign, the four-ABI native
+          # contract and production-signer classification. --verify-only so it cannot re-stage the
+          # artifact; the JSON is asserted field by field below.
+          node scripts/release/verify-apk.cjs "$RELEASE_OUT/$APK_NAME" --verify-only \
+            > "$RUNNER_TEMP/verify-apk.json"
+          node scripts/release/assert-release-artifact.cjs \
+            --verification "$RUNNER_TEMP/verify-apk.json" \
+            --manifest "$RELEASE_OUT/update-manifest.json" \
+            --apk "$RELEASE_OUT/$APK_NAME" \
+            --expected-version "$(node -p "require('./package.json').version")" \
+            --expected-version-code "$(grep -Eo 'versionCode: [0-9]+' app.config.ts | head -1 | awk '{print $2}')" \
+            --expected-channel stable \
+            --abi-contract "$ABI_CONTRACT"
       - name: Verify release contract
         run: |
-          node -e "const m=require('./artifacts/release/update-manifest.json'); if(m.packageName!=='dev.beun.academy'){throw new Error('unexpected package '+m.packageName)}; if(!m.signingCertSha256){throw new Error('missing signing fingerprint')}; if(m.channel!=='stable'||m.internalTestPackage){throw new Error('unexpected channel '+m.channel)}; const approved=(process.env.BEUN_RELEASE_CERT_SHA256||'').replace(/[^a-f0-9]/gi,'').toLowerCase(); if(!/^[a-f0-9]{64}$/.test(approved)){throw new Error('BEUN_RELEASE_CERT_SHA256 is missing or invalid')}; if(m.signingCertSha256.toLowerCase()!==approved){throw new Error('APK signer does not match the approved release certificate')}; console.log('manifest contract ok', m.versionName, m.versionCode, m.signingCertSha256);"
+          node -e "
+            const path = process.argv[1];
+            const m = require(path);
+            if (m.packageName !== 'dev.beun.academy') { throw new Error('unexpected package ' + m.packageName); }
+            if (!m.signingCertSha256) { throw new Error('missing signing fingerprint'); }
+            if (m.channel !== 'stable' || m.internalTestPackage) { throw new Error('unexpected channel ' + m.channel); }
+            const approved = (process.env.BEUN_RELEASE_CERT_SHA256 || '').replace(/[^a-f0-9]/gi, '').toLowerCase();
+            if (!/^[a-f0-9]{64}$/.test(approved)) { throw new Error('BEUN_RELEASE_CERT_SHA256 is missing or invalid'); }
+            if (m.signingCertSha256.toLowerCase() !== approved) { throw new Error('APK signer does not match the approved release certificate'); }
+            console.log('manifest contract ok', m.versionName, m.versionCode, m.signingCertSha256);
+          " "$RELEASE_OUT/update-manifest.json"
+        env:
+          BEUN_RELEASE_CERT_SHA256: ${{ secrets.BEUN_RELEASE_CERT_SHA256 }}
       - name: Publish GitHub Release (draft unless explicitly approved)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NOTES_FILE: ${{ inputs.release_notes_file }}
         run: |
-          VERSION=$(node -p "require('./artifacts/release/update-manifest.json').versionName")
-          if [ "${{ inputs.publish }}" = "true" ]; then
-            gh release create "v$VERSION"               "artifacts/release/$APK_NAME"               artifacts/release/update-manifest.json               artifacts/release/SHA256SUMS.txt               --title "BEÜN Academy $VERSION"               --notes-file "${{ inputs.release_notes_file }}"               --latest
-          else
-            gh release create "v$VERSION"               "artifacts/release/$APK_NAME"               artifacts/release/update-manifest.json               artifacts/release/SHA256SUMS.txt               --title "BEÜN Academy $VERSION (DRAFT)"               --notes-file "${{ inputs.release_notes_file }}"               --draft
+          VERSION=$(node -p "require('./$RELEASE_OUT/update-manifest.json').versionName")
+          # Published assets are immutable: an existing tag is never updated in place, because the
+          # installed base pins the APK by SHA-256 and swapping bytes under a live tag breaks updates.
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v$VERSION already exists. Published assets are immutable; refusing to overwrite."
+            exit 1
           fi
+          if git ls-remote --tags origin "refs/tags/v$VERSION" | grep -q .; then
+            echo "Tag v$VERSION already exists on origin; refusing to reuse it."
+            exit 1
+          fi
+          if [ "${{ inputs.publish }}" = "true" ]; then
+            gh release create "v$VERSION" \
+              "$RELEASE_OUT/$APK_NAME" \
+              "$RELEASE_OUT/update-manifest.json" \
+              "$RELEASE_OUT/SHA256SUMS.txt" \
+              --title "BEÜN Academy $VERSION" \
+              --notes-file "$NOTES_FILE" \
+              --latest
+          else
+            gh release create "v$VERSION" \
+              "$RELEASE_OUT/$APK_NAME" \
+              "$RELEASE_OUT/update-manifest.json" \
+              "$RELEASE_OUT/SHA256SUMS.txt" \
+              --title "BEÜN Academy $VERSION (DRAFT)" \
+              --notes-file "$NOTES_FILE" \
+              --draft
+          fi
+      - name: Upload release evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-evidence-v${{ github.run_number }}
+          if-no-files-found: ignore
+          path: |
+            artifacts/release/*/update-manifest.json
+            artifacts/release/*/SHA256SUMS.txt
+            artifacts/release/*/RELEASE-BUILD.json
+            ${{ runner.temp }}/verify-apk.json
+          retention-days: 90
