@@ -50,8 +50,9 @@ Sürüm senkronu ve üretim release hattı düzeltmeleri (V24 yerel onaylı tur)
 ### V25 görsel-inceleme araç zinciri (2026-12-17, yalnız geliştirici araç/test — ürün sürümü değişmedi)
 
 Yalnız developer-facing hat; `0.1.3` / `versionCode 10` ürün sürümünü ve kullanıcıya görünen hiçbir
-şeyi değiştirmez (`cb55f7e..3f7536f` = `src/`, `supabase/`, `app.config.ts`, `package.json` `0`
-değişiklik). Yerel commit'ler, push yok.
+şeyi değiştirmez (ölçüldü: `git diff 3f7536f..08df712 --name-only` → paketleyici script + onun test
+suite'i + bu iki durum dokümanı; **`src/` dosyası yok, count = 0**; `cb55f7e..08df712` boyunca `src/` ve
+`supabase/` `0`-diff, `app.config.ts`/`package.json` dokunulmadı). Yerel commit'ler, push yok.
 
 - **Eklenen araçlar:** `scripts/android/v25-device-capture.mjs` (tekil screencap),
   `scripts/android/v25-campaign-runner.mjs` (`--params` JSON, DRY-RUN, VIEW intent QA paketinine sabit,
@@ -59,11 +60,20 @@ değişiklik). Yerel commit'ler, push yok.
   `scripts/release/v25-package-visual-review.cjs` (harici görsel-inceleme ZIP hattı + gömülü sızıntı
   kapısı), `scripts/v25/v25-personal-screen.cjs` (kişisel-kare ad filtresi modülü).
 - **Sızıntı/hiyerlileme kapısı:** cihaz seri numarası, gerçek e-posta, Supabase proje ref/pooler host ve
-  Windows kullanıcı adı taraması; artık çıplak seri ŞEKLİ de (`device` alanı veya düz metin içinde)
-  yakalanıyor, `<device-serial>`/hibrit placeholder'ler güvenli. `0 PNG` ve `ok:false`/kırpık kare
-  senaryoları reddediliyor (non-zero exit, ZIP yazılmıyor).
+  Windows kullanıcı adı taraması; çıplak seri ŞEKLİ (`device` alanı veya düz metin içinde) `3f7536f`'te
+  eklendi, `08df712`'de **harf/rakam iç içeliği (interleaving) şartıyla bilinçli olarak daraltıldı** ve
+  eşleşen değer stderr'de maskeleniyor — gerçek iç içe (interleaved) seri biçimi hâlâ yakalanıyor, zararsız
+  harf-önce-rakam-sonra token (ör. `BEUNACADEMY25`) artık geçiyor (A04 W6-4 kabul artık). `ok:false`/kırpık
+  kare `3f7536f`'te reddediliyor. **Düzeltme:** önceki "`0 PNG` ... reddediliyor, ZIP yazılmıyor" ifadesi
+  `db43f65`'te abartılıydı — paketleyici o an `entryCount 3, appPngCount 0` ile exit 0 ZIP üretiyordu (A04
+  W6-5). Artık `08df712` kodunda `empty-package` ve `missing-stage-dir` **exit 1** reddi olarak doğru;
+  **bağımsız yeniden doğrulama bekleniyor**, "doğrulandı" denmez.
+- **Dosya hapsi (08df712, A04 W6-1..W6-3):** `--v25/--idx/--csv/--stagedir/--out` yalnız `artifacts/`
+  içine çözümleniyor (dışı → exit 1); kontakt-sayfası muafiyeti klasör adına değil kanonik dizindeki
+  SHA-doğrulamalı kardeş manifeste dayanıyor; provenance `bytes`/`sha256` diskle kıyaslanıyor;
+  `--min-png` yalnız 1024 tabanını **yükseltebilir**.
 - **Eklenen testler:** `__tests__/scripts/` altında `4` suite — hedefli kapı dalgası boyunca
-  `5 → 24` teste büyüdü (`npx jest __tests__/scripts/` exit `0`).
+  `5 → 8 → 11 → 17 → 24 → 39` teste büyüdü (`08df712` ile `24 → 39`; `npx jest __tests__/scripts/` exit `0`).
 - **Gerçek seri numarası izlenen dosyalardan temizlendi:** `git grep` artık `0` eşleşme; fixture'lar
   `<device-serial>` placeholder kullanıyor. Yayınlanmış geçmişin rewrite'u sahibi kararı olarak açık.
 - **Durum:** araç zinciri `capture→scrub→package` için hazır, ancak `SCREENSHOT_BASELINE_READY: NO`
