@@ -72,7 +72,7 @@ not by deleting the old artifact.
 | --- | --- | --- | --- | --- | --- |
 | 9 | 0.1.2 | `dev.beun.academy` | production pin `c271cf36…` | `artifacts/release/published/v0.1.2-vc9/` — `108,799,772` B, SHA-256 `8bd1f1b696a57abc5be6846657c9fa306abd498f2c0fe807e7e0c63679fd9bfd` | built and signed in wave V22 from commit `e909f46`; 16/17 canonical checks pass (the 17th is the expected `0.1.2` vs `0.1.3` mismatch after the bump); **never published** — `0` releases and `0` tags measured on the GitHub API 2026-12-17 (HTTP 200, `[]`), asset URL measures `404`; superseded by versionCode 10 |
 | 9 | 0.1.2 | `dev.beun.academy.qa` | Android debug `fac61745…` | `artifacts/qa-20261215/android-qa/BEUN-Academy-QA.apk` — `107,590,952` B, SHA-256 `cc654375425316837cf274e22800b89c5ab497930c9a589b0c5c00db9c596c56` | internal QA only, not publishable |
-| 10 | 0.1.3 | `dev.beun.academy` | production pin `c271cf36…` | `artifacts/release/v0.1.3/` | **not built yet** — Wave 4 candidate via `scripts/android/build-release.ps1`; see `docs/PROJECT_STATUS.md` for the current gate record |
+| 10 | 0.1.3 | `dev.beun.academy` | production pin `c271cf36…` | `artifacts/release/v0.1.3/BEUN-Academy-v0.1.3.apk` — `107,614,956` B, SHA-256 `6e5b46311c0ba9f187bdf40f87c48716c2c3b4cecd2c3fe4313b444fbb35c3df` | **local release candidate — NOT published**; built and production-signed 2026-12-17 from HEAD `ce63a8f`; `verify-apk --verify-only` 17/17 and field assertions `RELEASE_ARTIFACT_OK`; supersedes vc9 once published |
 
 ## Current status
 
@@ -80,9 +80,10 @@ Production signing has already occurred once (versionCode 9, pinned certificate,
 offline), so signing is no longer an open gate; **publication** is. No GitHub release or tag exists,
 which means the installed base has no in-app upgrade path until a release is published.
 
-The versionCode 10 / `0.1.3` candidate is prepared locally by this wave but **not yet built**
-(the release APK build runs in Wave 4 after the pre-build gates), and it is **not** pushed, tagged or
-published: that requires explicit owner approval. Publication state re-measured 2026-12-17 through the
+The versionCode 10 / `0.1.3` candidate is built locally as a signed release candidate
+(`artifacts/release/v0.1.3/`, 2026-12-17, production certificate pin, four ABIs, 17/17 verifier
+checks) and is **not** pushed, tagged or published: that requires explicit owner approval.
+Publication state re-measured 2026-12-17 through the
 GitHub API: `releases` → `[]` (HTTP 200), `tags` → `[]` (HTTP 200), and the `v0.1.2` asset URL → HTTP
 404. Until a public release exists the update-manifest URL returns 404, so the in-app updater is
 **not considered working**; it can only be verified after publication. Physical-device acceptance,
