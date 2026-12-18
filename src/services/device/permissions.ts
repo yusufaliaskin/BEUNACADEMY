@@ -147,10 +147,6 @@ export const NOTIFICATION_CHANNELS = [
 
 let channelsReady = false;
 
-export function __resetNotificationChannelsCacheForTests(): void {
-  channelsReady = false;
-}
-
 /** Creates the product notification channels once per process. */
 export async function ensureNotificationChannels(): Promise<void> {
   if (Platform.OS !== 'android' || channelsReady) return;

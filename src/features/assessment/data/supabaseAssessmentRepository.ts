@@ -427,7 +427,7 @@ type PublicQuestionRow = Pick<
   'id' | 'quiz_id' | 'type' | 'prompt' | 'payload_json' | 'points' | 'position'
 >;
 
-export function mapPublicQuestion(
+function mapPublicQuestion(
   row: PublicQuestionRow,
   quizVersion: number,
   options: readonly PublicOptionDto[],

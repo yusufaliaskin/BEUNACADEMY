@@ -49,6 +49,15 @@ test('createCourseCoverKey rejects invalid courseId with typed VALIDATION AppErr
   );
 });
 
+test('createCourseCoverKey builds a course-scoped key with the MIME extension and rejects unsupported MIME types', () => {
+  expect(createCourseCoverKey('course-abc_2', 'uuid-1', 'image/webp')).toBe(
+    'courses/course-abc_2/covers/uuid-1.webp',
+  );
+  expect(() => createCourseCoverKey('course-1', 'uuid-1', 'image/gif')).toThrow(
+    expect.objectContaining({ name: 'AppError', code: 'VALIDATION', messageKey: 'studio.coverTypeInvalid' }),
+  );
+});
+
 test('uploadCourseCover rejects oversized or empty image with typed VALIDATION AppError', async () => {
   await expect(
     uploadCourseCover({ courseId: 'c1', uri: 'file:///a.png', mimeType: 'image/png', byteSize: 6 * 1024 * 1024 }),

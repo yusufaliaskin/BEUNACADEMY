@@ -141,12 +141,3 @@ export async function openApkInstaller(fileUri: string): Promise<void> {
     throw new ApkUpdateError(classifyApkUpdateError(error, 'INSTALL_FAILED'));
   }
 }
-
-export async function cleanupDownloadedApk(fileName: string): Promise<void> {
-  try {
-    const file = new File(Paths.cache, 'updates', fileName);
-    if (file.exists) file.delete();
-  } catch {
-    // Cache cleanup must never break the app.
-  }
-}

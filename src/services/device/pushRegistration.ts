@@ -79,14 +79,14 @@ async function loadInstallationId(): Promise<string | null> {
   }
 }
 
-export function getInstallationId(): Promise<string | null> {
+function getInstallationId(): Promise<string | null> {
   if (cachedInstallationId) return Promise.resolve(cachedInstallationId);
   installationLookup ??= loadInstallationId().finally(() => { installationLookup = undefined; });
   return installationLookup;
 }
 
 /** Project ID is required by Expo's push service; it is public configuration. */
-export function resolveExpoProjectId(): string | null {
+function resolveExpoProjectId(): string | null {
   const extra = Constants.expoConfig?.extra as
     | { eas?: { projectId?: string }; expoProjectId?: string }
     | undefined;

@@ -38,7 +38,7 @@ export function getStoredLanguageSync(): AppLanguage | null {
   return normalize(webStorage()?.getItem(LANGUAGE_KEY));
 }
 
-export function subscribeLanguage(listener: () => void): () => void {
+function subscribeLanguage(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
@@ -215,18 +215,4 @@ export function translateText(value: string, language: AppLanguage = current): s
 
   const withDates = applyDateWords(value);
   return withDates !== value ? withDates : value;
-}
-
-export function translateProps<T extends { placeholder?: string; accessibilityLabel?: string }>(
-  props: T,
-  language: AppLanguage,
-): T {
-  if (language !== 'en') return props;
-  return {
-    ...props,
-    placeholder: props.placeholder ? translateText(props.placeholder, language) : props.placeholder,
-    accessibilityLabel: props.accessibilityLabel
-      ? translateText(props.accessibilityLabel, language)
-      : props.accessibilityLabel,
-  };
 }

@@ -4,7 +4,7 @@ import type { AppNotification, PaginatedResult, UserId } from '@/contracts/model
 import type { SupabaseNotificationRepository } from '@/features/notifications/data/supabaseNotificationRepository';
 import { usePersonalQueryEnabled } from '@/features/learning/hooks/useAccountQueryScope';
 
-export function notificationQueryKeys(accountId: UserId | null) {
+function notificationQueryKeys(accountId: UserId | null) {
   const scope = accountId ?? 'anonymous';
   return {
     all: ['account', scope, 'personal', 'notifications'] as const,

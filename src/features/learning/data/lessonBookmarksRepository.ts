@@ -16,10 +16,6 @@ function bookmarkKey(userId: string, lessonId: string): string {
   return `${userId}:${lessonId}`;
 }
 
-export function resetLessonBookmarkCacheForTests(): void {
-  bookmarkCache.clear();
-}
-
 function client(): SupabaseClient | null {
   const result = getSupabaseClient();
   return result.ok ? (result.data as unknown as SupabaseClient) : null;

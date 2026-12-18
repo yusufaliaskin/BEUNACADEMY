@@ -5,8 +5,6 @@
 
 import type { AppErrorCode } from './errors';
 
-export const CONTRACT_VERSION = '1.0.0' as const;
-
 /* -------------------------------------------------------------------------- */
 /* Primitive Aliases                                                          */
 /* -------------------------------------------------------------------------- */
@@ -936,8 +934,6 @@ export interface CacheReadResult<T> {
 }
 
 export const BEUN_PACKAGE_FORMAT = 'BEUN' as const;
-export const BEUN_PACKAGE_SCHEMA_VERSION = '1.0.0' as const;
-export const BEUN_READER_VERSION = '1.0.0' as const;
 
 export type BeunAssetKind = 'image' | 'diagram' | 'material';
 

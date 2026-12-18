@@ -4,7 +4,7 @@ import type { BookmarkItem, SetBookmarkInput, UserId } from '@/contracts/models'
 import type { SupabaseBookmarkRepository } from '@/features/bookmarks/data/supabaseBookmarkRepository';
 import { usePersonalQueryEnabled } from '@/features/learning/hooks/useAccountQueryScope';
 
-export function bookmarkQueryKeys(accountId: UserId | null) {
+function bookmarkQueryKeys(accountId: UserId | null) {
   const scope = accountId ?? 'anonymous';
   return {
     list: ['account', scope, 'personal', 'bookmarks'] as const,

@@ -281,38 +281,6 @@ export function AdminAnalyticsSkeleton({ active = true }: ScreenSkeletonProps) {
   );
 }
 
-export function EditorSkeleton({ active = true }: ScreenSkeletonProps) {
-  return (
-    <View style={styles.stack} testID="editor-loading-skeleton">
-      <Skeleton height={18} width="42%" radius={RADIUS.sm} active={active} />
-      {[0, 1, 2].map((index) => (
-        <CardSkeleton key={index} style={styles.editorBlock}>
-          <Skeleton height={12} width="34%" radius={RADIUS.xs} active={active} />
-          <Skeleton height={44} radius={RADIUS.control} active={active} />
-        </CardSkeleton>
-      ))}
-      <Skeleton height={46} width="100%" radius={RADIUS.control} active={active} />
-    </View>
-  );
-}
-
-export function GenericListSkeleton({ active = true, rows = 5 }: ScreenSkeletonProps & { rows?: number }) {
-  return (
-    <View style={styles.stack} testID="list-loading-skeleton">
-      {Array.from({ length: rows }).map((_, index) => (
-        <CardSkeleton key={index} style={styles.listRow}>
-          <Skeleton height={38} width={38} radius={RADIUS.md} active={active} />
-          <View style={styles.featureBody}>
-            <Skeleton height={14} width="58%" radius={RADIUS.xs} active={active} />
-            <Skeleton height={11} width="38%" radius={RADIUS.xs} active={active} />
-          </View>
-          <Skeleton height={18} width={18} radius={RADIUS.xs} active={active} />
-        </CardSkeleton>
-      ))}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   stack: { gap: LAYOUT_SPACING.cardGap },
   card: {
@@ -351,5 +319,4 @@ const styles = StyleSheet.create({
   notificationRow: { flexDirection: 'row', alignItems: 'center' },
   chartCard: { gap: SPACING.md },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.sm },
-  editorBlock: { gap: SPACING.sm },
 });

@@ -6,7 +6,7 @@ import type { SupabaseCourseLikeRepository, CourseLikeSnapshot, LikedCourseSumma
 import { CourseLikeProviderContext, type CourseLikeState } from '@/design-system/learning/CourseLikeContext';
 import { Snackbar } from '@/design-system/primitives';
 
-export function likeQueryKeys(accountId: UserId | null) {
+function likeQueryKeys(accountId: UserId | null) {
   return {
     counts: ['course-likes', 'public', 'counts'] as const,
     mine: ['account', accountId ?? 'anonymous', 'course-likes', 'mine'] as const,
@@ -19,7 +19,7 @@ function unwrap<T>(result: { ok: true; data: T } | { ok: false; error: AppError 
   return result.data;
 }
 
-export function useCourseLikeCounts(repo: SupabaseCourseLikeRepository) {
+function useCourseLikeCounts(repo: SupabaseCourseLikeRepository) {
   return useQuery<Readonly<Record<string, number>>, AppError>({
     queryKey: likeQueryKeys(null).counts,
     queryFn: async () => unwrap(await repo.listCounts()),
@@ -27,7 +27,7 @@ export function useCourseLikeCounts(repo: SupabaseCourseLikeRepository) {
   });
 }
 
-export function useMyCourseLikes(repo: SupabaseCourseLikeRepository, accountId: UserId | null) {
+function useMyCourseLikes(repo: SupabaseCourseLikeRepository, accountId: UserId | null) {
   return useQuery<readonly string[], AppError>({
     queryKey: likeQueryKeys(accountId).mine,
     queryFn: async () => unwrap(await repo.listMine()),
@@ -36,7 +36,7 @@ export function useMyCourseLikes(repo: SupabaseCourseLikeRepository, accountId: 
   });
 }
 
-export function useSetCourseLike(repo: SupabaseCourseLikeRepository, accountId: UserId | null) {
+function useSetCourseLike(repo: SupabaseCourseLikeRepository, accountId: UserId | null) {
   const queryClient = useQueryClient();
   const countsKey = likeQueryKeys(null).counts;
   const mineKey = likeQueryKeys(accountId).mine;

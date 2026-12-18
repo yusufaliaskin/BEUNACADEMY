@@ -5,7 +5,7 @@ import { env } from '@/config/env';
  * The development client and the standalone app must not share a deep-link scheme,
  * otherwise OAuth callbacks can be delivered to the wrong installation.
  */
-export const AUTH_SCHEME =
+const AUTH_SCHEME =
   process.env.EXPO_PUBLIC_DISTRIBUTION_CHANNEL === 'internal' ? 'beunacademy-qa' :
     env.EXPO_PUBLIC_APP_ENV === 'production' ? 'beunacademy' : 'beunacademy-dev';
 
@@ -27,7 +27,7 @@ export interface PkceCallbackPayload {
 }
 
 /** Only these Supabase auth callback params may be forwarded to the Expo `/callback` route. */
-export const AUTH_CALLBACK_PARAM_KEYS = [
+const AUTH_CALLBACK_PARAM_KEYS = [
   'code',
   'token_hash',
   'type',

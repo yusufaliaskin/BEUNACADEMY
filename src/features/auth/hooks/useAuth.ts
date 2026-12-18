@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { AppError, Result } from '@/contracts/errors';
 import type {
   AuthCallbackSession,
@@ -16,16 +16,6 @@ function unwrapResult<T>(result: Result<T>): T {
     throw result.error;
   }
   return result.data;
-}
-
-/** Queries the current authenticated session from AuthRepository. */
-export function useSession(repo: AuthRepository) {
-  const accountId = defaultAccountScopeManager.getAccountId();
-  return useQuery<AuthSession | null, AppError>({
-    queryKey: accountQueryKeys(accountId).session,
-    queryFn: async () => unwrapResult(await repo.getSession()),
-    staleTime: 60_000,
-  });
 }
 
 /** Signs in with email + password and invalidates/transitions account-scoped queries. */

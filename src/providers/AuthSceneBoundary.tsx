@@ -37,14 +37,6 @@ export function isPublicUnauthenticatedRoute(pathname: string): boolean {
   return path === '/legal' || /^\/legal\/[A-Za-z0-9-]+$/.test(path);
 }
 
-/**
- * @deprecated Guest browsing was removed; only consent legal documents remain public.
- * Keep the export so legacy callers compile while they migrate to `isPublicUnauthenticatedRoute`.
- */
-export function isGuestAccessibleRoute(pathname: string): boolean {
-  return isPublicUnauthenticatedRoute(pathname);
-}
-
 interface AuthSceneLayoutProps {
   route: { name: string };
   children: React.ReactNode;

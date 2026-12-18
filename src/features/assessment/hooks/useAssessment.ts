@@ -33,7 +33,7 @@ function unwrapResult<T>(result: Result<T>): T {
   return result.data;
 }
 
-export function assessmentQueryKeys(accountId: UserId | null) {
+function assessmentQueryKeys(accountId: UserId | null) {
   const scope = accountId ?? 'anonymous';
   return {
     quiz: (quizId: QuizId) => ['account', scope, 'assessment', 'quiz', quizId] as const,

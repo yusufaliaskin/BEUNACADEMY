@@ -247,7 +247,7 @@ const TABLE_CHAR_WIDTH = 7;
 // 2 x paddingHorizontal (10) + breathing room so Turkish glyphs do not touch the border.
 const TABLE_CELL_HORIZONTAL_PADDING = 24;
 
-export function computeTableColumnWidths(
+function computeTableColumnWidths(
   headers: readonly string[],
   rows: readonly (readonly string[])[],
 ): number[] {

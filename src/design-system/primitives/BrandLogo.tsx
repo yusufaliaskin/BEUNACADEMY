@@ -5,7 +5,7 @@ const CREST_TR = require('../../../assets/brand/kurumsallogo-tr.png');
 let crestPrefetchStarted = false;
 
 /** Warm the local crest asset once so the first Home paint cannot miss the header mark. */
-export function preloadBrandLogo(): void {
+function preloadBrandLogo(): void {
   if (crestPrefetchStarted) return;
   crestPrefetchStarted = true;
   try {

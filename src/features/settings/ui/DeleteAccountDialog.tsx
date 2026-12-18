@@ -16,9 +16,14 @@ import {
 import { TurnstileWidget } from '@/features/auth/components/TurnstileWidget';
 import { useTurnstileCaptcha } from '@/features/auth/components/useTurnstileCaptcha';
 import { TURNSTILE_MESSAGES } from '@/features/auth/components/TurnstileWidget.types';
+import {
+  DELETE_ACCOUNT_CONFIRMATION_PHRASE,
+  normalizeDeletionConfirmation,
+} from '@/features/auth/domain/accountValidation';
 import { ManualDeletionRequestBlock } from '@/features/privacy/ui/ManualDeletionRequestBlock';
 
-export const DELETE_CONFIRMATION_PHRASE = 'HESABIMI SIL';
+/** Canonical phrase shared with the server-side validator in `@/features/auth/domain/accountValidation`. */
+export const DELETE_CONFIRMATION_PHRASE = DELETE_ACCOUNT_CONFIRMATION_PHRASE;
 
 export interface DeleteAccountDialogProps {
   readonly visible: boolean;
@@ -55,7 +60,7 @@ export function DeleteAccountDialog({
 
   const canConfirm =
     (!passwordRequired || password.trim().length > 0) &&
-    phrase.trim().replace(/[İı]/g, 'I').toUpperCase() === DELETE_CONFIRMATION_PHRASE &&
+    normalizeDeletionConfirmation(phrase) === DELETE_CONFIRMATION_PHRASE &&
     (!captcha.enabled || Boolean(captcha.token)) &&
     !loading;
 

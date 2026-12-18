@@ -163,12 +163,12 @@ function stableJsonValue(value: unknown): unknown {
 }
 
 /** Produces a canonical JSON string with lexicographically sorted object keys. */
-export function toCanonicalJson(value: unknown): string {
+function toCanonicalJson(value: unknown): string {
   return JSON.stringify(stableJsonValue(value));
 }
 
 /** Canonicalizes a single answer payload so unordered selections (`multiple`, `matching`) normalize deterministically. */
-export function canonicalizeAnswerPayload(answer: QuizAnswerPayload): QuizAnswerPayload {
+function canonicalizeAnswerPayload(answer: QuizAnswerPayload): QuizAnswerPayload {
   switch (answer.type) {
     case 'single':
       return { type: 'single', selectedOptionId: answer.selectedOptionId };

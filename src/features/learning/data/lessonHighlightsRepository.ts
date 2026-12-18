@@ -15,10 +15,6 @@ function highlightKey(userId: string, lessonId: string): string {
   return `${userId}:${lessonId}`;
 }
 
-export function resetLessonHighlightCacheForTests(): void {
-  highlightCache.clear();
-}
-
 function client(): SupabaseClient | null {
   const result = getSupabaseClient();
   return result.ok ? (result.data as unknown as SupabaseClient) : null;

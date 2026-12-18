@@ -135,13 +135,29 @@ describe('useDelayedLoading', () => {
   });
 
   it('cleans up timer on unmount', async () => {
-    const { unmount } = await renderHook(
-      ({ loading }: { loading: boolean }) => useDelayedLoading(loading),
-      { initialProps: { loading: true } },
-    );
+    const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+    const clearTimeoutSpy = jest.spyOn(global, 'clearTimeout');
 
-    await unmount();
+    try {
+      const { unmount } = await renderHook(
+        ({ loading }: { loading: boolean }) => useDelayedLoading(loading),
+        { initialProps: { loading: true } },
+      );
 
-    await advanceAndSettle(500);
+      // The hook schedules exactly one 250ms delay timer while loading.
+      const delayIndex = setTimeoutSpy.mock.calls.findIndex((call) => call[1] === 250);
+      expect(delayIndex).toBeGreaterThanOrEqual(0);
+      const timerId = setTimeoutSpy.mock.results[delayIndex]!.value;
+
+      await unmount();
+
+      // Unmount must clear that pending timer instead of leaving it to fire.
+      expect(clearTimeoutSpy).toHaveBeenCalledWith(timerId);
+
+      await advanceAndSettle(500);
+    } finally {
+      setTimeoutSpy.mockRestore();
+      clearTimeoutSpy.mockRestore();
+    }
   });
 });

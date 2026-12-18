@@ -7,11 +7,9 @@ import type {
 } from '@/contracts/models';
 import { SupabaseBookmarkRepository } from '@/features/bookmarks/data/supabaseBookmarkRepository';
 import { SupabaseCatalogRepository } from '@/features/courses/data/supabaseCatalogRepository';
-import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
 
 let defaultCatalogRepo: SupabaseCatalogRepository | null = null;
 let defaultBookmarkRepo: SupabaseBookmarkRepository | null = null;
-let defaultProfileRepo: SupabaseProfileRepository | null = null;
 
 export function getDefaultCatalogRepo(): SupabaseCatalogRepository {
   if (!defaultCatalogRepo) {
@@ -25,13 +23,6 @@ export function getDefaultBookmarkRepo(): SupabaseBookmarkRepository {
     defaultBookmarkRepo = new SupabaseBookmarkRepository();
   }
   return defaultBookmarkRepo;
-}
-
-export function getDefaultProfileRepo(): SupabaseProfileRepository {
-  if (!defaultProfileRepo) {
-    defaultProfileRepo = new SupabaseProfileRepository();
-  }
-  return defaultProfileRepo;
 }
 
 let opCounter = 0;

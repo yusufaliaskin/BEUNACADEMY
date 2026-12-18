@@ -31,7 +31,7 @@ export interface AdaptiveLayoutMetrics {
   readonly contentMaxWidth: number | undefined;
 }
 
-export const WINDOW_BREAKPOINTS = {
+const WINDOW_BREAKPOINTS = {
   compactNarrowMax: 359,
   compactMax: 599,
   mediumMax: 839,
@@ -39,7 +39,7 @@ export const WINDOW_BREAKPOINTS = {
   shortLandscapeMaxHeight: 480,
 } as const;
 
-export const ADAPTIVE_MAX_WIDTHS = {
+const ADAPTIVE_MAX_WIDTHS = {
   reading: 720,
   authForm: 420,
   dialog: 520,

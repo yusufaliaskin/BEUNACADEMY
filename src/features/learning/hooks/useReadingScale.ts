@@ -10,7 +10,7 @@ export const READING_SCALE_OPTIONS = [
   { value: 1.15, label: 'Büyük' },
 ] as const;
 
-export const DEFAULT_READING_SCALE = 1;
+const DEFAULT_READING_SCALE = 1;
 
 export const READING_LINE_HEIGHT_OPTIONS = [
   { value: 1, label: 'Normal' },
@@ -18,7 +18,7 @@ export const READING_LINE_HEIGHT_OPTIONS = [
   { value: 1.5, label: 'Çok geniş' },
 ] as const;
 
-export const DEFAULT_READING_LINE_HEIGHT = 1;
+const DEFAULT_READING_LINE_HEIGHT = 1;
 
 let cachedScale: number | null = null;
 

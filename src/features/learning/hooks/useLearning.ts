@@ -21,14 +21,6 @@ function unwrapResult<T>(result: Result<T>): T {
   return result.data;
 }
 
-export function learningQueryKeys(accountId: UserId | null) {
-  const scope = accountId ?? 'anonymous';
-  return {
-    videoPosition: (lessonId: LessonId) =>
-      ['account', scope, 'learning', 'video', lessonId] as const,
-  };
-}
-
 /** Marks a lesson as started (`in_progress`) via `mark_lesson_started_v2` returning server revision. */
 export function useMarkLessonStarted(repo: LearningRepository, accountId?: UserId | null) {
   const queryClient = useQueryClient();

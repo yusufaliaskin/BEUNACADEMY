@@ -9,7 +9,7 @@ import { getSupabaseClient } from '@/services/supabase/client';
 import { env } from '@/config/env';
 import { recordNetworkFailure } from '@/services/supabase/networkStatus';
 
-export const COURSE_MEDIA_BUCKET = 'course-media';
+const COURSE_MEDIA_BUCKET = 'course-media';
 export const MAX_COURSE_VIDEO_BYTES = 50 * 1024 * 1024;
 const SIGNED_URL_SECONDS = 60 * 60;
 const STORAGE_URI_PREFIX = `storage://${COURSE_MEDIA_BUCKET}/`;
@@ -245,16 +245,6 @@ export async function resolveStorageMediaUri(uri: string): Promise<Result<string
   } catch {
     return err(fail('NETWORK', 'Video adresi oluşturulamadı.'));
   }
-}
-
-export async function deleteCourseVideo(storageUri: string): Promise<Result<void>> {
-  const path = storageMediaPath(storageUri);
-  if (!path) return ok(undefined);
-  const client = getSupabaseClient();
-  if (!client.ok) return err(client.error);
-  const { error } = await client.data.storage.from(COURSE_MEDIA_BUCKET).remove([path]);
-  if (error) return err(fail('NETWORK', 'Video kaldırılamadı.'));
-  return ok(undefined);
 }
 
 function getCacheKey(accountId: string | null, courseId: string, lessonId: string, fileUri: string): string {
