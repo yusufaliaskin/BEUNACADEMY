@@ -223,7 +223,7 @@ legacy manifest without that field is treated permissively.
 
 `aapt2 dump badging/resources`, `apksigner verify --print-certs`, embedded
 `assets/index.android.bundle`, widget receivers, shortcuts, notification meta-data, permission
-list, package/version/signing. `scripts/e2e/v16-package.cjs` performs fail-closed checks.
+list, package/version/signing. `scripts/release/verify-apk.cjs` performs fail-closed checks.
 
 ### Four-ABI internal QA rebuild (2026-12-13, build `artifacts/v13qa-20261213/`)
 

@@ -30,7 +30,7 @@ Five commits landed after the last Graphify/surface index build (`8379da3d`):
 | `supabase/functions/` | **1 Edge Function**: `admin-invite-instructor` (prepared locally, not yet deployed) | Deno Edge Function |
 | `modules/` | **3 local Expo modules**: `beun-apk-inspector`, `beun-liquid-glass`, `beun-widgets` | Persistent Kotlin/Swift/TS native bridges |
 | `plugins/` | **6 Expo config plugins**: `with-dev-application-id.js`, `with-gradle-capacity.js`, `with-internal-qa.js`, `with-native-product.js`, `with-release-signing.js`, `with-secure-store-backup.js` | Persistent prebuild configuration |
-| `docs/` | **11 canonical markdown docs** + `contracts/`, `shared-backend/`, `web-handoff/` | Canonical project documentation |
+| `docs/` | **11 canonical markdown docs** + `contracts/` (historical handoff sets archived in V29-cleanup) | Canonical project documentation |
 | `scripts/` | DB harnesses (`scripts/db/`), Graphify/surface scripts (`scripts/graphify/`), E2E/QA (`scripts/e2e/`), release/APK verification (`scripts/release/`) | Tooling & verification harnesses |
 | `.argon/` | Local gitignored checkpoint (`CONTINUATION_STATE.md`), historical wave reports, `qa-local/` | Local session memory |
 | `.codex/`, `.agents/`, `.agent/` | **Not present** in workspace root | N/A |

@@ -98,7 +98,7 @@ node scripts/graphify/surface-query.cjs status|db|symbol|tests|impact|gaps
 
 1. Focused Jest test / `tsc`.
 2. Full Jest + ESLint before checkpoint.
-3. APK build + `scripts/e2e/v16-package.cjs` (or the current release script) for artifact proof.
+3. APK build + `scripts/release/verify-apk.cjs` for artifact proof.
 4. Device checklist for native behavior — never infer PASS from web.
 
 Windows notes: long CMake paths require `expo.android.cmakeObjectPathMax=250`,

@@ -18,7 +18,7 @@
 
 ## Artifact verification
 
-Build the APK, then run the package verifier (`scripts/e2e/v16-package.cjs` or its successor).
+Build the APK, then run the package verifier (`scripts/release/verify-apk.cjs`).
 It fails closed on label, package, versionCode, versionName, embedded bundle, shortcuts, widget
 receivers, notification permission, deep link, permission minimization and signing.
 

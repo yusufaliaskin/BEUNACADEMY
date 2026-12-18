@@ -50,8 +50,9 @@ Do not replay 0001–0011 against a web-core/hosted database. 0004's dynamic RLS
 dynamic loops (0037, v14f) are guarded by catalog checks.
 
 The named files (`v13f_*`, `v14_*`, `v14f_*`, `v16_*`) do not match the CLI's timestamp
-pattern and were applied under the shared-web timestamp versions recorded in
-`docs/web-handoff/V14F_CONTRACT.json`; they are historical copies, not ledger keys. The
+pattern and were applied under the shared-web timestamp versions recorded in the historical
+V14F contract JSON (archived outside the repo in the BEUN-Academy-Archive V29-cleanup set);
+they are historical copies, not ledger keys. The
 hosted-only web v13 DDL (`course_likes`, `api_set_course_like`) is not in either local repo,
 so a from-scratch install needs the web owner's baseline.
 
@@ -276,9 +277,11 @@ of the transfer. The free plan caps a single upload at 50 MB and includes 1 GB o
 
 ## Shared web contract
 
-Read-only contract and migration ownership details live in `docs/shared-backend/` and
-`docs/web-handoff/`. Mobile changes must not break those agreements; any delta goes through those
-documents.
+The 2026-12-01 → 2026-12-06 S1 contract intake, gap register, manual migration pack and V14F
+web handoff are archived outside the repo in the BEUN-Academy-Archive V29-cleanup set. Their
+standing rules remain: hosted Supabase is the single data authority, mobile changes must not
+break the shared schema/API contract, and hosted DDL is additive and coordinated with the web
+owner. Current parity state lives in this document and `supabase/ROLLOUT_MANIFEST.md`.
 
 ## Push
 
