@@ -20,4 +20,4 @@
 - Jest: `npm test`
 - TypeScript: `npm run typecheck`
 - Lint: `npm run lint`
-- Rota duman testi (Expo Web açıkken): `node scripts/e2e/v103-routes.cjs`
+- Rota duman testi (Expo Web açıkken): `node scripts/e2e/implementation-screen-audit.cjs` (ayrıntı: `docs/TESTING.md`)
