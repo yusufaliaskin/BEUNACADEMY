@@ -204,11 +204,11 @@ export function RootProviders({
                   <CourseLikesBridge>{children}</CourseLikesBridge>
                   <SmartPrefetchBridge />
                   <WidgetSyncBridge />
+                  <LegalConsentGate />
                 </AppServicesProvider>
               </QueryClientProvider>
             </AuthGateProvider>
             <UpdateAvailableModal />
-            <LegalConsentGate />
             </UpdateProvider>
             </AppLockProvider>
           </ErrorBoundary>
