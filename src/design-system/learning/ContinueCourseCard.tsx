@@ -13,6 +13,7 @@ import {
 } from '@/design-system/tokens';
 import { useFadeInMotion, usePressMotion } from '@/design-system/motion';
 import { Progress } from '@/design-system/primitives/Progress';
+import { getFocusRingStyle, useFocusRing } from '@/design-system/primitives/focusRing';
 import { Text } from '@/design-system/primitives/Text';
 import { CourseCover } from './CourseCover';
 import { courseCoverVariant } from './courseCoverVariants';
@@ -63,6 +64,7 @@ export function ContinueCourseCard({
   const language = useLanguage();
   const strings = getLearningStrings(language);
   const pressMotion = usePressMotion({ disabled: false });
+  const { focused, focusRingProps } = useFocusRing();
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const resolvedCoverUrl = courseCoverVariant(coverUrl, 320);
   const coverFade = useFadeInMotion(resolvedCoverUrl);
@@ -88,6 +90,7 @@ export function ContinueCourseCard({
         onPress={onPress}
         onPressIn={pressMotion.onPressIn}
         onPressOut={pressMotion.onPressOut}
+        {...focusRingProps}
         accessibilityRole="button"
         accessibilityLabel={Platform.OS === 'web' ? undefined : strings.cardAccessibility(title, action, progressPercent)}
         style={[
@@ -97,8 +100,9 @@ export function ContinueCourseCard({
           {
             minHeight,
             backgroundColor: colors.surface,
-            borderColor: colors.border.subtle,
+            borderColor: focused ? colors.focus : colors.border.subtle,
           },
+          getFocusRingStyle(colors.focus, focused, -2),
         ]}
       >
         <View accessible={false} style={[styles.cover, stacked && styles.coverCompact]}>
@@ -188,14 +192,14 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     justifyContent: 'space-between',
-    gap: SPACING.sm,
+    gap: SPACING.md,
   },
   headerBlock: {
-    gap: 2,
+    gap: SPACING.xs,
   },
   bottomSection: {
     flexShrink: 0,
-    gap: SPACING.sm,
+    gap: SPACING.md,
   },
   progressBlock: {
     flexShrink: 0,
@@ -214,7 +218,7 @@ const styles = StyleSheet.create({
   },
   cta: {
     borderRadius: RADIUS.control,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 6,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.sm,
   },
 });

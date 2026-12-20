@@ -7,11 +7,11 @@ import {
   BORDER_WIDTH,
   LAYOUT_SPACING,
   RADIUS,
-  SPACING,
   getElevationStyle,
   getMinTouchTarget,
 } from '@/design-system/tokens';
 import { Icon, type IconName } from '@/design-system/primitives/Icon';
+import { getFocusRingStyle, useFocusRing } from '@/design-system/primitives/focusRing';
 import { Text } from '@/design-system/primitives/Text';
 import { getSubjectVisual } from './subjectVisuals';
 
@@ -34,6 +34,7 @@ export function CategoryCard({
 }: CategoryCardProps) {
   const { colors, resolvedMode } = useTheme();
   const press = usePressMotion({ disabled: !onPress });
+  const { focused, focusRingProps } = useFocusRing();
   const subject = getSubjectVisual(title);
   const resolvedIcon = icon ?? subject.icon;
   const accentColor = colors.accent.primary;
@@ -46,6 +47,7 @@ export function CategoryCard({
         onPress={onPress}
         onPressIn={press.onPressIn}
         onPressOut={press.onPressOut}
+        {...focusRingProps}
         accessibilityRole="button"
         accessibilityLabel={Platform.OS === 'web' ? undefined : title}
         accessibilityState={{ selected }}
@@ -56,8 +58,9 @@ export function CategoryCard({
             minHeight: Math.max(104, getMinTouchTarget()),
             borderRadius: RADIUS.row,
             backgroundColor: selected ? colors.accent.subtle : colors.surface,
-            borderColor: selected ? colors.accent.primary : colors.border.subtle,
+            borderColor: selected || focused ? colors.focus : colors.border.subtle,
           },
+          getFocusRingStyle(colors.focus, focused, -2),
         ]}
       >
         <View style={[styles.iconBox, { backgroundColor: iconSurface }]}>
@@ -87,8 +90,8 @@ const styles = StyleSheet.create({
     flex: 1,
     borderWidth: BORDER_WIDTH.thin,
     paddingHorizontal: LAYOUT_SPACING.cardPaddingCompact,
-    paddingVertical: SPACING.md,
-    gap: SPACING.sm,
+    paddingVertical: LAYOUT_SPACING.cardPaddingCompact,
+    gap: LAYOUT_SPACING.cardGap,
     alignItems: 'center',
     justifyContent: 'center',
   },

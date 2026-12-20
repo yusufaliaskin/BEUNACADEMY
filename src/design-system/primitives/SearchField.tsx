@@ -20,6 +20,7 @@ export function SearchField({
   value,
   placeholder = TR_STRINGS.common.search,
   accessibilityLabel,
+  editable = true,
   onClear,
   trailingAction,
   returnKeyType = 'search',
@@ -31,6 +32,7 @@ export function SearchField({
   return (
     <TextField
       value={value}
+      editable={editable}
       placeholder={placeholder}
       accessibilityLabel={accessibilityLabel ?? placeholder}
       returnKeyType={returnKeyType}

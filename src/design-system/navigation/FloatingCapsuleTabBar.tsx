@@ -17,7 +17,7 @@ import { getElevationStyle, RADIUS, SPACING, Z_INDEX } from '@/design-system/tok
 import { useInterruptibleSpring } from '@/design-system/motion';
 import { triggerLightHaptic } from '@/services/device/deviceCapabilities';
 import { GlassSurface } from './GlassSurface';
-import { BEUN_TABS, getTabDisplayLabel, type BeunTabDefinition } from './tabsConfig';
+import { BEUN_TABS, getTabNarrowLabel, getTabSelectionA11yProps, type BeunTabDefinition } from './tabsConfig';
 import {
   FLOATING_TAB_BAR_HEIGHT,
   getFloatingTabBarMetrics,
@@ -203,7 +203,7 @@ export function FloatingCapsuleTabBar({
               const tabDef = tabMap.get(route.name);
 
               const displayLabel = tabDef
-                ? getTabDisplayLabel(tabDef, viewportWidth)
+                ? getTabNarrowLabel(tabDef, viewportWidth)
                 : options?.title ?? route.name;
               const largeTextLabels: Record<string, string> = {
                 home: 'Ana', explore: 'Keşif', 'my-learning': 'Öğren', saved: 'Kayıt', search: 'Ara',
@@ -271,7 +271,7 @@ export function FloatingCapsuleTabBar({
                   key={route.key}
                   testID={`tab-item-${route.name}`}
                   accessibilityRole="tab"
-                  accessibilityState={{ selected: isFocused }}
+                  {...getTabSelectionA11yProps(isFocused)}
                   accessibilityLabel={Platform.OS === 'web' ? webName : accessibilityLabel}
                   focusable
                   onFocus={() => setFocusedTab(index)}

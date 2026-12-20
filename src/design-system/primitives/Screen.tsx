@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Platform,
   ScrollView,
@@ -11,6 +11,7 @@ import { SafeAreaInsetsContext, SafeAreaView, type Edge } from 'react-native-saf
 import { useTheme } from '@/providers/ThemeProvider';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { getHorizontalPadding, getScrollBottomPadding, SPACING } from '@/design-system/tokens';
+import { getFocusRingStyle } from './focusRing';
 
 export type ScreenMaxWidthPreset = 'content' | 'reading' | 'auth' | 'quiz' | 'none';
 
@@ -63,6 +64,7 @@ export function Screen({
 }: ScreenProps) {
   const { colors } = useTheme();
   const metrics = useWindowSizeClass();
+  const [scrollFocused, setScrollFocused] = useState(false);
   // Context read (not the throwing hook) keeps Screen usable outside a SafeAreaProvider.
   const insets = React.useContext(SafeAreaInsetsContext);
   const padX = horizontalPadding ? getHorizontalPadding(metrics.width) : 0;
@@ -115,6 +117,24 @@ export function Screen({
       {scroll ? (
         <ScrollView
           tabIndex={Platform.OS === 'web' ? 0 : undefined}
+          onFocus={(event) => {
+            // Focus events bubble on web; only the scroll container itself owns this ring.
+            const target = event as unknown as { target?: unknown; currentTarget?: unknown };
+            if (target.target === undefined || target.target === target.currentTarget) {
+              setScrollFocused(true);
+            }
+          }}
+          onBlur={(event) => {
+            const target = event as unknown as { target?: unknown; currentTarget?: unknown };
+            if (target.target === undefined || target.target === target.currentTarget) {
+              setScrollFocused(false);
+            }
+          }}
+          style={
+            Platform.OS === 'web'
+              ? getFocusRingStyle(colors.focus, scrollFocused, -2)
+              : undefined
+          }
           keyboardShouldPersistTaps="handled"
           scrollIndicatorInsets={
             scrollIndicatorBottom > 0 ? { bottom: scrollIndicatorBottom } : undefined

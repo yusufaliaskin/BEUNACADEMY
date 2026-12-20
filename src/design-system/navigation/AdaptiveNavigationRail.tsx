@@ -1,14 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useMotionConfig } from '@/design-system/motion';
-import { BrandLogo, Icon, Text } from '@/design-system/primitives';
+import { BrandLogo, Icon, Text, WEB_UA_OUTLINE_SUPPRESSION } from '@/design-system/primitives';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { translateText, useLanguage } from '@/localization/languageStore';
-import { BEUN_TABS, type BeunTabName } from './tabsConfig';
+import { BEUN_TABS, getTabSelectionA11yProps, type BeunTabName } from './tabsConfig';
 
 export interface AdaptiveNavigationRailProps {
   activeTab: BeunTabName;
@@ -30,6 +30,7 @@ export function AdaptiveNavigationRail({
   const insets = useSafeAreaInsets();
   const { navigationMode, isShortLandscape } = useWindowSizeClass();
   const { reduceMotion, durationFor } = useMotionConfig();
+  const [focusedTab, setFocusedTab] = useState<BeunTabName | null>(null);
 
   const isSidebar = navigationMode === 'sidebar';
   const railWidth = isSidebar ? 228 : 84;
@@ -76,14 +77,21 @@ export function AdaptiveNavigationRail({
                 key={tab.name}
                 testID={`rail-item-${tab.name}`}
                 accessibilityRole="tab"
-                accessibilityState={{ selected: isSelected }}
+                {...getTabSelectionA11yProps(isSelected)}
                 accessibilityLabel={Platform.OS === 'web' ? webName : tab.accessibilityLabel}
                 onPress={() => onSelectTab(tab.name)}
+                onFocus={() => setFocusedTab(tab.name)}
+                onBlur={() => setFocusedTab((current) => (current === tab.name ? null : current))}
                 style={({ pressed }) => [
                   styles.item,
                   isSidebar ? styles.itemExpanded : styles.itemCompact,
                   {
                     backgroundColor: pressed ? colors.surfaceMuted : 'transparent',
+                  },
+                  WEB_UA_OUTLINE_SUPPRESSION,
+                  focusedTab === tab.name && {
+                    borderColor: colors.focus,
+                    borderWidth: 2,
                   },
                 ]}
               >

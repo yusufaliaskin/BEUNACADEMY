@@ -77,7 +77,7 @@ export function Progress({
           {
             height,
             borderRadius: RADIUS.pill,
-            backgroundColor: colors.surfaceMuted,
+            backgroundColor: colors.progress.track,
           },
         ]}
       >
@@ -86,7 +86,7 @@ export function Progress({
             styles.fill,
             {
               borderRadius: RADIUS.pill,
-              backgroundColor: clamped >= 100 ? colors.success : colors.accent.primary,
+              backgroundColor: clamped >= 100 ? colors.success : colors.progress.fill,
               transformOrigin: 'left',
             },
             fillStyle,

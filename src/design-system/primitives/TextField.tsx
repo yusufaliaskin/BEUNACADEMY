@@ -99,12 +99,20 @@ export function TextField({
         <TextInput
           ref={inputRef}
           editable={editable}
+          focusable={editable}
           maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER}
           placeholderTextColor={colors.text.muted}
           accessibilityLabel={
             translateText(accessibilityLabel ?? label ?? placeholder ?? '', language) || undefined
           }
           accessibilityHint={error ? [accessibilityHint, error].filter(Boolean).join('. ') : accessibilityHint ?? helperText}
+          {...(Platform.OS === 'web'
+            ? {
+                // A non-editable field is display-only: keep it out of the keyboard tab order
+                // so consumers wrapping it in a Pressable expose a single clean focus stop.
+                tabIndex: editable ? undefined : -1,
+              }
+            : {})}
           {...(Platform.OS === 'web' && (error || helperText)
             ? { 'aria-describedby': messageId, 'aria-invalid': hasError }
             : {})}

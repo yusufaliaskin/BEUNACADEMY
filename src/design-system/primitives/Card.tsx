@@ -9,6 +9,7 @@ import {
   RADIUS,
   getElevationStyle,
 } from '@/design-system/tokens';
+import { getFocusRingStyle, useFocusRing } from './focusRing';
 
 export interface CardProps {
   children: React.ReactNode;
@@ -31,6 +32,7 @@ export function Card({
 }: CardProps) {
   const { colors, resolvedMode } = useTheme();
   const press = usePressMotion({ disabled: !onPress, pressedScale: 0.985, pressedOpacity: 0.94 });
+  const { focused, focusRingProps } = useFocusRing();
 
   const baseStyle: ViewStyle = {
     backgroundColor: elevated ? colors.surfaceElevated : colors.surface,
@@ -56,9 +58,10 @@ export function Card({
         onPress={onPress}
         onPressIn={press.onPressIn}
         onPressOut={press.onPressOut}
+        {...focusRingProps}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
-        style={[baseStyle, styles.pressable, style]}
+        style={[baseStyle, styles.pressable, style, getFocusRingStyle(colors.focus, focused)]}
       >
         {children}
       </Pressable>

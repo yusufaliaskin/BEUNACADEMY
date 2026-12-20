@@ -1,9 +1,13 @@
 export {
   BEUN_TABS,
   COMPACT_TAB_VIEWPORT_BREAKPOINT,
+  NARROW_TAB_VIEWPORT_BREAKPOINT,
   getTabDisplayLabel,
+  getTabNarrowLabel,
+  getTabSelectionA11yProps,
   type BeunTabDefinition,
   type BeunTabName,
+  type TabSelectionA11yProps,
 } from './tabsConfig';
 export {
   GlassSurface,

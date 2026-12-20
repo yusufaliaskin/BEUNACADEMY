@@ -12,6 +12,7 @@ export * from './Dialog';
 export * from './Divider';
 export * from './EmptyState';
 export * from './ErrorState';
+export * from './focusRing';
 export * from './Header';
 export * from './Icon';
 export * from './IconButton';

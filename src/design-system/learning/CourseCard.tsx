@@ -14,6 +14,7 @@ import {
 import { useFadeInMotion, usePressMotion } from '@/design-system/motion';
 import { IconButton } from '@/design-system/primitives/IconButton';
 import { Progress } from '@/design-system/primitives/Progress';
+import { WEB_UA_OUTLINE_SUPPRESSION, getFocusRingStyle, useFocusRing } from '@/design-system/primitives/focusRing';
 import { Text } from '@/design-system/primitives/Text';
 import { CourseCover } from './CourseCover';
 import { courseCoverVariant } from './courseCoverVariants';
@@ -87,6 +88,7 @@ export function CourseCard({
   const { colors, resolvedMode } = useTheme();
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const pressMotion = usePressMotion({ disabled: !onPress });
+  const { focused, focusRingProps } = useFocusRing();
   const pixelRatio = PixelRatio.get();
   const coverWidth: 320 | 640 | 960 = variant === 'list'
     ? 320
@@ -117,11 +119,12 @@ export function CourseCard({
           getElevationStyle('subtle', resolvedMode),
           {
             backgroundColor: colors.surface,
-            borderColor: colors.border.subtle,
+            borderColor: focused ? colors.focus : colors.border.subtle,
             borderRadius: RADIUS.row,
           },
           style,
           pressMotion.animatedStyle,
+          getFocusRingStyle(colors.focus, focused, -2),
         ]}
       >
         <Pressable
@@ -129,9 +132,10 @@ export function CourseCard({
           onPress={onPress}
           onPressIn={pressMotion.onPressIn}
           onPressOut={pressMotion.onPressOut}
+          {...focusRingProps}
           accessibilityRole="button"
           accessibilityLabel={Platform.OS === 'web' ? undefined : title}
-          style={styles.listMain}
+          style={[styles.listMain, WEB_UA_OUTLINE_SUPPRESSION]}
         >
           <View accessible={false} style={styles.listThumb}>
             <CourseCover aspectRatio={1} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} compact testID={`${coverTestID}-fallback`} />
@@ -217,11 +221,12 @@ export function CourseCard({
         getElevationStyle('card', resolvedMode),
         {
           backgroundColor: colors.surface,
-          borderColor: colors.border.subtle,
+          borderColor: focused ? colors.focus : colors.border.subtle,
           borderRadius: RADIUS.card,
         },
         style,
         pressMotion.animatedStyle,
+        getFocusRingStyle(colors.focus, focused, -2),
       ]}
     >
       <Pressable
@@ -229,9 +234,10 @@ export function CourseCard({
         onPress={onPress}
         onPressIn={pressMotion.onPressIn}
         onPressOut={pressMotion.onPressOut}
+        {...focusRingProps}
         accessibilityRole="button"
         accessibilityLabel={Platform.OS === 'web' ? undefined : title}
-        style={styles.cardPressable}
+        style={[styles.cardPressable, WEB_UA_OUTLINE_SUPPRESSION]}
       >
         <View accessible={false} style={styles.coverWrap}>
           <View style={styles.coverInner}>
@@ -338,7 +344,7 @@ const styles = StyleSheet.create({
   },
   cardBody: {
     padding: LAYOUT_SPACING.cardPaddingCompact,
-    gap: SPACING.xs,
+    gap: SPACING.sm,
     flex: 1,
     minWidth: 0,
     justifyContent: 'flex-start',

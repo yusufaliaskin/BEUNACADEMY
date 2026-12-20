@@ -36,10 +36,18 @@ import {
   Skeleton,
   Snackbar,
   Text,
+  getFocusRingStyle,
+  useFocusRing,
 } from '@/design-system/primitives';
 import { HomeSkeleton } from '@/design-system/skeletons/ScreenSkeletons';
 import { CategoryCard, ContinueCard, ContinueCourseCard, CourseCard } from '@/design-system/learning';
-import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
+import {
+  BORDER_WIDTH,
+  LAYOUT_SPACING,
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY_SCALE,
+} from '@/design-system/tokens';
 import { useContentRevealMotion } from '@/design-system/motion';
 import {
   buildBookmarkLookup,
@@ -92,6 +100,7 @@ export function HomeScreen({
   const appUpdate = useOptionalAppUpdate();
   const { tabBarHeight, safeBottomInset } = useTabBarInset();
   const { width: viewportWidth, gutter, isMediumOrLarger } = useWindowSizeClass();
+  const { focused: searchFocused, focusRingProps: searchFocusRingProps } = useFocusRing();
 
   const appServices = useOptionalAppServices();
   const resolvedCatalogRepo = useMemo(
@@ -322,6 +331,26 @@ export function HomeScreen({
 
   const contentReveal = useContentRevealMotion({ active: !isLoading });
 
+  // Header composition follows the adaptive navigation mode: phones carry the crest in the
+  // header, while rail/sidebar layouts (>=600dp) already own the crest in the left navigation.
+  const isCompactNarrow = viewportWidth < 360;
+  const hasAccountChrome = canAccessPersonalData && Boolean(personalAccountId);
+  const headerActionCount = (appUpdate?.hasPendingUpdate ? 1 : 0) + (hasAccountChrome ? 2 : 1);
+  const showHeaderCrest = !isMediumOrLarger;
+  const showBrandWordmark = !(isCompactNarrow && headerActionCount >= 3);
+  const stackHeader =
+    (fontScale >= 1.3 && viewportWidth < 480) || (fontScale > 1.1 && viewportWidth < 360);
+  const compactBrandTitle = useMemo(
+    () =>
+      isCompactNarrow
+        ? {
+            fontSize: Math.round(TYPOGRAPHY_SCALE.sectionTitle.fontSize * 0.9 * fontScale * 10) / 10,
+            lineHeight: Math.round(TYPOGRAPHY_SCALE.sectionTitle.lineHeight * 0.9 * fontScale * 10) / 10,
+          }
+        : null,
+    [fontScale, isCompactNarrow],
+  );
+
   return (
     <Screen
       scroll
@@ -330,21 +359,31 @@ export function HomeScreen({
       testID="tab-slot-home"
     >
       <Animated.View style={[styles.contentStack, contentReveal.animatedStyle]}>
-      <View style={[styles.headerRow, fontScale >= 1.3 && viewportWidth < 480 && styles.headerStacked]}>
+      <View
+        style={[
+          styles.headerRow,
+          isCompactNarrow && !stackHeader && styles.headerRowCompact,
+          stackHeader && styles.headerStacked,
+        ]}
+      >
         <View style={styles.brandBlock}>
-          {viewportWidth < 768 ? (
-            <>
-              <BrandLogo size={38} />
-              <Text
-                variant="sectionTitle"
-                style={[styles.brandTitle, { borderBottomColor: colors.accent.brandHighlight }]}
-              >
-                BEUN Academy
-              </Text>
-            </>
+          {showHeaderCrest ? <BrandLogo size={38} /> : null}
+          {showBrandWordmark ? (
+            <Text
+              variant="sectionTitle"
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              style={[
+                styles.brandTitle,
+                compactBrandTitle,
+                { borderBottomColor: colors.accent.brandHighlight },
+              ]}
+            >
+              BEUN Academy
+            </Text>
           ) : null}
         </View>
-        <View style={[styles.headerActions, fontScale >= 1.3 && viewportWidth < 480 && styles.headerActionsStacked]}>
+        <View style={[styles.headerActions, stackHeader && styles.headerActionsStacked]}>
           {appUpdate?.hasPendingUpdate ? (
             <View style={styles.actionBadgeWrap}>
               <IconButton
@@ -365,7 +404,7 @@ export function HomeScreen({
               />
             </View>
           ) : null}
-          {canAccessPersonalData && personalAccountId ? (
+          {hasAccountChrome && personalAccountId ? (
             <View style={styles.actionBadgeWrap}>
               <IconButton
                 name="notifications-outline"
@@ -391,7 +430,7 @@ export function HomeScreen({
               ) : null}
             </View>
           ) : null}
-          {canAccessPersonalData && personalAccountId ? (
+          {hasAccountChrome && personalAccountId ? (
             <UserAvatar
               accountId={personalAccountId}
               profileRepo={resolvedProfileRepo}
@@ -419,11 +458,18 @@ export function HomeScreen({
 
       <Pressable
         testID="home-search-trigger"
-        accessibilityRole="search"
+        accessibilityRole="button"
         accessibilityLabel="Kurs ve konu ara"
         onPress={() => router.push('/(tabs)/search')}
+        {...searchFocusRingProps}
+        style={[styles.searchTrigger, getFocusRingStyle(colors.focus, searchFocused)]}
       >
-        <View pointerEvents="none">
+        <View
+          pointerEvents="none"
+          accessible={false}
+          aria-hidden
+          importantForAccessibility="no-hide-descendants"
+        >
           <SearchField
             editable={false}
             placeholder="Kurs veya konu ara..."
@@ -587,6 +633,7 @@ export function HomeScreen({
                 actionLabel="Tümü"
                 onAction={() => router.push('/(tabs)/explore')}
                 actionTestID="home-courses-all"
+                accent
               />
               <FlatList
                 horizontal
@@ -637,25 +684,44 @@ function HomeSectionHeader({
   actionLabel,
   onAction,
   actionTestID,
+  accent = false,
 }: {
   readonly title: string;
   readonly actionLabel: string;
   readonly onAction: () => void;
   readonly actionTestID?: string;
+  /** Marks the curated Featured section with the institutional red brand underline. */
+  readonly accent?: boolean;
 }) {
   const language = useLanguage();
+  const { colors } = useTheme();
+  const { focused, focusRingProps } = useFocusRing();
 
   return (
     <View style={styles.sectionHeading}>
-      <Text variant="sectionTitle" style={styles.sectionTitle}>
-        {title}
-      </Text>
+      <View style={styles.sectionTitleBlock}>
+        <Text
+          variant="sectionTitle"
+          style={
+            accent
+              ? { borderBottomWidth: BORDER_WIDTH.focus, borderBottomColor: colors.accent.brandHighlight }
+              : undefined
+          }
+        >
+          {title}
+        </Text>
+      </View>
       <Pressable
         testID={actionTestID}
         accessibilityRole="button"
         accessibilityLabel={`${translateText(actionLabel, language)}, ${translateText(title, language)}`}
         onPress={onAction}
-        style={({ pressed }) => [styles.sectionAction, pressed ? styles.sectionActionPressed : null]}
+        {...focusRingProps}
+        style={({ pressed }) => [
+          styles.sectionAction,
+          pressed ? styles.sectionActionPressed : null,
+          getFocusRingStyle(colors.focus, focused),
+        ]}
       >
         <Text variant="label" tone="accent">{actionLabel}</Text>
       </Pressable>
@@ -708,10 +774,10 @@ function HomeLearnerNotice({
 
 const styles = StyleSheet.create({
   contentStack: {
-    gap: SPACING.lg,
+    gap: LAYOUT_SPACING.sectionGap,
   },
   enrolledSection: {
-    gap: SPACING.sm,
+    gap: LAYOUT_SPACING.sectionHeaderGap,
   },
   headerRow: {
     minHeight: 48,
@@ -720,6 +786,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: SPACING.md,
     paddingTop: SPACING.md,
+  },
+  headerRowCompact: {
+    gap: SPACING.sm,
   },
   headerStacked: {
     flexDirection: 'column',
@@ -756,8 +825,11 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     borderWidth: BORDER_WIDTH.thin,
   },
+  searchTrigger: {
+    borderRadius: RADIUS.input,
+  },
   section: {
-    gap: SPACING.sm,
+    gap: LAYOUT_SPACING.sectionHeaderGap,
   },
   sectionHeading: {
     minHeight: 44,
@@ -766,9 +838,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: SPACING.md,
   },
-  sectionTitle: {
+  sectionTitleBlock: {
     flex: 1,
     minWidth: 0,
+    alignItems: 'flex-start',
   },
   sectionAction: {
     minHeight: 44,
@@ -776,13 +849,13 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     justifyContent: 'center',
     paddingLeft: SPACING.sm,
+    borderRadius: RADIUS.control,
   },
   sectionActionPressed: {
     opacity: 0.72,
   },
   railContent: {
-    gap: SPACING.md,
-    paddingLeft: SPACING.xs,
+    gap: LAYOUT_SPACING.cardGap,
     paddingVertical: SPACING.sm,
   },
   categoryItem: {

@@ -72,6 +72,14 @@ export interface ThemeColors {
   /** Semantic alias for `divider`. */
   readonly separator: string;
   readonly focus: string;
+  /**
+   * Progress indicator pair. `track` stays >= 3:1 against card surfaces and `fill`
+   * stays >= 3:1 against both the surface and the track in every theme.
+   */
+  readonly progress: {
+    readonly track: string;
+    readonly fill: string;
+  };
   readonly disabled: {
     readonly background: string;
     readonly text: string;
@@ -145,6 +153,10 @@ export const LIGHT_COLORS: ThemeColors = {
   divider: '#E5E9F0',
   separator: '#E5E9F0',
   focus: BRAND_COLORS.navy.source,
+  progress: {
+    track: '#7E8CA0',
+    fill: BRAND_COLORS.navy.source,
+  },
   disabled: {
     background: '#E2E8F0',
     text: '#475569',
@@ -217,6 +229,10 @@ export const DARK_COLORS: ThemeColors = {
   divider: '#232F42',
   separator: '#232F42',
   focus: '#7DB2FF',
+  progress: {
+    track: '#5A6E96',
+    fill: '#A5D0FF',
+  },
   disabled: {
     background: '#1E293B',
     text: '#94A3B8',
