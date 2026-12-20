@@ -802,7 +802,7 @@ const styles = StyleSheet.create({
   stack: { gap: SPACING.md },
   blockCard: { gap: SPACING.sm, padding: SPACING.md },
   addBlockSection: { gap: SPACING.xs },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  rowBetween: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   rowActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, flexWrap: 'wrap' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
   flex1: { flex: 1, minWidth: 0 },

@@ -193,9 +193,16 @@ export function CoursePreviewScreen({ slug, previewRepo }: CoursePreviewScreenPr
             onPress={openEnrollFlow}
           />
           {!accountId ? (
-            <Text variant="caption" tone="secondary">
+            <Text variant="bodySmall" tone="secondary">
               Önizleme herkese açıktır. Kursa katılmak ve ilerlemenizi kaydetmek için giriş yapın.
             </Text>
+          ) : null}
+
+          {previewQuery.isError ? (
+            <ErrorState
+              message="Örnek ders yüklenemedi."
+              onRetry={() => void previewQuery.refetch()}
+            />
           ) : null}
 
           {previewQuery.data?.available && previewQuery.data.lesson ? (

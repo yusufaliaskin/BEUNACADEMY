@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { AppError } from '@/contracts/errors';
-import { EmptyState, ErrorState, Header, ListRow, Screen, Skeleton } from '@/design-system/primitives';
+import { Badge, Button, Card, EmptyState, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useAppServices } from '@/providers/AppServicesProvider';
@@ -21,9 +21,14 @@ export function CourseRevisionQueueScreen({ accountId, onBack, open }: {
     queryFn: () => new CourseRevisionRepository(accountId, accountScope).listReviews(),
   });
   const renderQueueItem = (item: { courseId: string; revision: number; title?: string | null; status: string }) => (
-    <ListRow key={`${item.courseId}/${item.revision}`} title={item.title || item.courseId}
-      subtitle={item.status === 'approved' ? 'Yayın bekliyor' : 'İnceleme bekliyor'}
-      onPress={() => open(item.courseId, item.revision)} />
+    <Card key={`${item.courseId}/${item.revision}`} style={styles.stack}>
+      <Text variant="cardTitle">{item.title || item.courseId}</Text>
+      <Badge label={item.status === 'approved' ? 'Yayın bekliyor' : 'İnceleme bekliyor'} tone="neutral" />
+      <Text variant="caption" tone="secondary">Revizyon {item.revision}</Text>
+      <Button label="Revizyonu aç" variant="secondary" size="sm"
+        accessibilityLabel={`${item.title || item.courseId} revizyon ${item.revision} aç`}
+        onPress={() => open(item.courseId, item.revision)} />
+    </Card>
   );
   return (
     <Screen scroll contentStyle={styles.stack} testID="studio-revision-review-queue">

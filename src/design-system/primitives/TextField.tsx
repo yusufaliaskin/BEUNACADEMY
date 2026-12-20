@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import {
   Platform,
   StyleSheet,
@@ -6,6 +6,7 @@ import {
   View,
   type StyleProp,
   type TextInputProps,
+  type TextInputInstance,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
@@ -22,6 +23,7 @@ import {
 import { Text } from './Text';
 
 export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
+  inputRef?: React.Ref<TextInputInstance>;
   label?: string;
   helperText?: string;
   error?: string | null;
@@ -37,6 +39,7 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
 }
 
 export function TextField({
+  inputRef,
   label,
   helperText,
   error,
@@ -50,21 +53,23 @@ export function TextField({
   onBlur,
   placeholder,
   accessibilityLabel,
+  accessibilityHint,
   ...rest
 }: TextFieldProps) {
   const { colors, fontScale } = useTheme();
   const language = useLanguage();
   const [focused, setFocused] = useState(false);
+  const messageId = useId();
   const minTouchTarget = Math.max(44, getMinTouchTarget());
 
   const hasError = Boolean(error);
   const emphasizedBorder = focused || hasError;
   const borderWidth = emphasizedBorder ? BORDER_WIDTH.focus : BORDER_WIDTH.thin;
   const borderCompensation = emphasizedBorder ? 1 : 0;
-  const borderColor = hasError
-    ? colors.danger
-    : focused
-      ? colors.focus
+  const borderColor = focused
+    ? colors.focus
+    : hasError
+      ? colors.danger
       : colors.border.subtle;
   const showMessageSlot = hasError || Boolean(helperText) || reserveMessageSpace;
 
@@ -92,12 +97,17 @@ export function TextField({
       >
         {leading ? <View style={styles.adornment}>{leading}</View> : null}
         <TextInput
+          ref={inputRef}
           editable={editable}
           maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER}
           placeholderTextColor={colors.text.muted}
           accessibilityLabel={
             translateText(accessibilityLabel ?? label ?? placeholder ?? '', language) || undefined
           }
+          accessibilityHint={error ? [accessibilityHint, error].filter(Boolean).join('. ') : accessibilityHint ?? helperText}
+          {...(Platform.OS === 'web' && (error || helperText)
+            ? { 'aria-describedby': messageId, 'aria-invalid': hasError }
+            : {})}
           accessibilityState={{ disabled: !editable }}
           onFocus={(e) => {
             setFocused(true);
@@ -126,11 +136,11 @@ export function TextField({
       {showMessageSlot ? (
         <View style={styles.messageSlot}>
           {hasError ? (
-            <Text variant="caption" tone="danger" accessibilityRole="alert">
+            <Text nativeID={messageId} variant="caption" tone="danger" accessibilityRole="alert">
               {error}
             </Text>
           ) : helperText ? (
-            <Text variant="caption" tone="secondary">
+            <Text nativeID={messageId} variant="caption" tone="secondary">
               {helperText}
             </Text>
           ) : null}

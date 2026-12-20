@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
 import { RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
@@ -23,6 +23,7 @@ export function Chip({
   testID,
 }: ChipProps) {
   const { colors } = useTheme();
+  const [focused, setFocused] = useState(false);
   const minTarget = getMinTouchTarget();
 
   return (
@@ -30,6 +31,8 @@ export function Chip({
       testID={testID}
       disabled={disabled}
       onPress={onPress}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected, disabled }}
@@ -44,7 +47,10 @@ export function Chip({
             : selected
               ? colors.accent.subtle
               : colors.surface,
-          borderColor: disabled
+          borderWidth: focused && !disabled ? 2 : 1,
+          borderColor: focused && !disabled
+            ? colors.focus
+            : disabled
             ? colors.disabled.border
             : selected
               ? colors.accent.primary

@@ -88,7 +88,7 @@ export function HomeScreen({
     isOfflineCached,
   } = usePersonalAccountScope(accountIdOverride);
   const personalAccountId = canAccessPersonalData ? accountId : null;
-  const { colors } = useTheme();
+  const { colors, fontScale } = useTheme();
   const appUpdate = useOptionalAppUpdate();
   const { tabBarHeight, safeBottomInset } = useTabBarInset();
   const { width: viewportWidth, gutter, isMediumOrLarger } = useWindowSizeClass();
@@ -329,24 +329,22 @@ export function HomeScreen({
       safeBottomInset={safeBottomInset}
       testID="tab-slot-home"
     >
-      <Animated.View style={contentReveal.animatedStyle}>
-      <View style={styles.headerRow}>
+      <Animated.View style={[styles.contentStack, contentReveal.animatedStyle]}>
+      <View style={[styles.headerRow, fontScale >= 1.3 && viewportWidth < 480 && styles.headerStacked]}>
         <View style={styles.brandBlock}>
           {viewportWidth < 768 ? (
             <>
               <BrandLogo size={38} />
               <Text
                 variant="sectionTitle"
-                numberOfLines={1}
-                ellipsizeMode="tail"
-                style={styles.brandTitle}
+                style={[styles.brandTitle, { borderBottomColor: colors.accent.brandHighlight }]}
               >
                 BEUN Academy
               </Text>
             </>
           ) : null}
         </View>
-        <View style={styles.headerActions}>
+        <View style={[styles.headerActions, fontScale >= 1.3 && viewportWidth < 480 && styles.headerActionsStacked]}>
           {appUpdate?.hasPendingUpdate ? (
             <View style={styles.actionBadgeWrap}>
               <IconButton
@@ -649,7 +647,7 @@ function HomeSectionHeader({
 
   return (
     <View style={styles.sectionHeading}>
-      <Text variant="sectionTitle" numberOfLines={1} ellipsizeMode="tail" style={styles.sectionTitle}>
+      <Text variant="sectionTitle" style={styles.sectionTitle}>
         {title}
       </Text>
       <Pressable
@@ -709,6 +707,9 @@ function HomeLearnerNotice({
 }
 
 const styles = StyleSheet.create({
+  contentStack: {
+    gap: SPACING.lg,
+  },
   enrolledSection: {
     gap: SPACING.sm,
   },
@@ -718,7 +719,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: SPACING.md,
-    paddingTop: SPACING.xs,
+    paddingTop: SPACING.md,
+  },
+  headerStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: SPACING.sm,
   },
   brandBlock: {
     flex: 1,
@@ -730,12 +736,14 @@ const styles = StyleSheet.create({
   brandTitle: {
     flexShrink: 1,
     minWidth: 0,
+    borderBottomWidth: 2,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
   },
+  headerActionsStacked: { alignSelf: 'flex-end' },
   actionBadgeWrap: {
     position: 'relative',
   },
@@ -774,8 +782,8 @@ const styles = StyleSheet.create({
   },
   railContent: {
     gap: SPACING.md,
-    paddingLeft: 2,
-    paddingVertical: SPACING.xs,
+    paddingLeft: SPACING.xs,
+    paddingVertical: SPACING.sm,
   },
   categoryItem: {
     width: 138,

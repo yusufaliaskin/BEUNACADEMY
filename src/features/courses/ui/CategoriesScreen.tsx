@@ -62,12 +62,14 @@ export function CategoriesScreen({
   );
   const courseCounts = useMemo(() => {
     const map = new Map<string, number>();
+    // A partial catalog cannot establish the total for any category.
+    if (!browse.coursesQuery.data || browse.coursesQuery.data.hasMore || browse.coursesQuery.error) return map;
     for (const course of browse.coursesQuery.data?.items ?? []) {
       const slug = course.category?.slug;
       if (slug) map.set(slug, (map.get(slug) ?? 0) + 1);
     }
     return map;
-  }, [browse.coursesQuery.data?.items]);
+  }, [browse.coursesQuery.data, browse.coursesQuery.error]);
 
   const error = browse.categoriesQuery.error ?? browse.coursesQuery.error;
   const isLoading = browse.categoriesQuery.isLoading || browse.coursesQuery.isLoading;
@@ -94,14 +96,15 @@ export function CategoriesScreen({
         <StaggeredListEntrance index={index} style={numColumns > 1 ? styles.item : undefined}>
           <CategoryCard
             title={item.name}
-            courseCount={courseCounts.get(item.slug) ?? 0}
+            courseCount={browse.coursesQuery.data && !browse.coursesQuery.data.hasMore && !browse.coursesQuery.error
+              ? courseCounts.get(item.slug) ?? 0 : undefined}
             onPress={() => router.push(`/category/${item.slug}`)}
             testID={`categories-item-${item.slug}`}
           />
         </StaggeredListEntrance>
       );
     },
-    [numColumns, courseCounts, router],
+    [numColumns, courseCounts, router, browse.coursesQuery.data, browse.coursesQuery.error],
   );
 
   return (

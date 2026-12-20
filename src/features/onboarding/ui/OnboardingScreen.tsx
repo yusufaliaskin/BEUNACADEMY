@@ -1,6 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import {
   Pressable,
+  Platform,
   StyleSheet,
   View,
   type NativeScrollEvent,
@@ -22,7 +23,7 @@ import { TR_STRINGS } from '@/localization';
 import { translateText, useLanguage } from '@/localization/languageStore';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useMotionConfig } from '@/design-system/motion/useMotionConfig';
-import { getMinTouchTarget, SPACING } from '@/design-system/tokens';
+import { getHorizontalPadding, getMinTouchTarget, SPACING } from '@/design-system/tokens';
 import { BrandLogo, Button, Card, Screen, Text } from '@/design-system/primitives';
 
 interface OnboardingStep {
@@ -70,6 +71,7 @@ function AnimatedStep({
   scrollX,
   reduceMotion,
   maxCardHeight,
+  compact,
 }: {
   readonly step: OnboardingStep;
   readonly index: number;
@@ -77,6 +79,7 @@ function AnimatedStep({
   readonly scrollX: SharedValue<number>;
   readonly reduceMotion: boolean;
   readonly maxCardHeight?: number;
+  readonly compact: boolean;
 }) {
   const animatedStyle = useAnimatedStyle(() => {
     const input = [(index - 1) * width, index * width, (index + 1) * width];
@@ -90,9 +93,11 @@ function AnimatedStep({
       style={[{ width }, styles.stepSlide, reduceMotion ? undefined : animatedStyle]}
       testID={`onboarding-card-${step.shortLabel}`}
     >
-      <Card style={[styles.stepCard, maxCardHeight ? { maxHeight: maxCardHeight } : null]} elevated>
-        <View style={styles.illustrationWrap} testID={`onboarding-art-${step.shortLabel}`}>
-          <OnboardingIllustration motif={step.motif} />
+      <Card style={[styles.stepCard, compact && styles.compactCard, maxCardHeight ? { maxHeight: maxCardHeight } : null]} elevated>
+        <View style={[styles.illustrationWrap, compact && styles.compactArt]} testID={`onboarding-art-${step.shortLabel}`}>
+          <View style={compact ? styles.scaledArt : undefined}>
+            <OnboardingIllustration motif={step.motif} />
+          </View>
         </View>
         <Text variant="pageTitle" align="center">
           {step.title}
@@ -148,18 +153,19 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
   const router = useRouter();
   const { colors } = useTheme();
   const language = useLanguage();
-  const { width, gutter, authFormMaxWidth, fontScale } = useWindowSizeClass();
+  const { width, height, authFormMaxWidth, fontScale } = useWindowSizeClass();
   const listRef = useRef<React.ComponentRef<typeof Animated.ScrollView>>(null);
   const [stepIndex, setStepIndex] = useState(0);
   const { reduceMotion } = useMotionConfig();
   const scrollX = useSharedValue(0);
-  const cardWidth = Math.min(Math.max(0, width - gutter * 2), authFormMaxWidth);
+  const compact = height < 740 || fontScale > 1.15;
+  const cardWidth = Math.min(Math.max(0, width - getHorizontalPadding(width) * 2), authFormMaxWidth);
   // Portrait cap only applies at normal text scale and only when it actually adds room
   // over the content minimum; otherwise the card stays content-driven so large text can
   // never be clipped by the cap.
   const portraitCap = Math.round(cardWidth * STEP_CARD_MAX_ASPECT);
   const maxCardHeight =
-    fontScale > 1.15 || portraitCap <= STEP_CARD_MIN_HEIGHT ? undefined : portraitCap;
+    compact || portraitCap <= STEP_CARD_MIN_HEIGHT ? undefined : portraitCap;
 
   const isLastStep = stepIndex >= ONBOARDING_STEPS.length - 1;
   const onScroll = useAnimatedScrollHandler({
@@ -214,16 +220,16 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
         />
       </View>
 
-      <View style={styles.pagerWrap}>
+      <View style={[styles.pagerWrap, compact && styles.compactPager]}>
         <Animated.ScrollView
-          tabIndex={0}
+          tabIndex={Platform.OS === 'web' ? 0 : undefined}
           ref={listRef}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           scrollEventThrottle={16}
           onScroll={onScroll}
-          style={{ width: cardWidth, alignSelf: 'center', flexGrow: 1 }}
+          style={{ width: cardWidth, alignSelf: 'center', flexGrow: compact ? 0 : 1 }}
           contentContainerStyle={{ alignItems: 'stretch' }}
           onMomentumScrollEnd={handleMomentumEnd}
         >
@@ -236,6 +242,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
               scrollX={scrollX}
               reduceMotion={reduceMotion}
               maxCardHeight={maxCardHeight}
+              compact={compact}
             />
           ))}
         </Animated.ScrollView>
@@ -299,6 +306,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
   },
+  compactPager: { flexGrow: 0 },
   stepSlide: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -317,6 +325,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.xxl,
   },
+  compactCard: {
+    minHeight: 260,
+    gap: SPACING.md,
+    paddingVertical: SPACING.lg,
+  },
+  compactArt: {
+    height: 120,
+    overflow: 'hidden',
+  },
+  scaledArt: { transform: [{ scale: 0.7 }] },
   illustrationWrap: {
     width: '100%',
     alignItems: 'center',

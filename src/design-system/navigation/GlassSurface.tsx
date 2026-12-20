@@ -66,7 +66,7 @@ export function GlassSurface({
           ? Math.min(0.38, intensity)
           : 0;
   const resolvedRadius = cornerRadius ?? DEFAULT_RADIUS_BY_VARIANT[variant];
-  const showSpecularHighlight = !effectiveReduceTransparency && !highContrast && liquidGlassMode !== 'flat';
+  const showSpecularHighlight = !effectiveReduceTransparency && !forceFallback && !highContrast && liquidGlassMode !== 'flat';
 
   return (
     <BeunLiquidGlassView

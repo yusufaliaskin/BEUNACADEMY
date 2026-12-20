@@ -215,7 +215,7 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
 
   return (
     <SafeKeyboardContainer>
-      <Screen scroll contentStyle={styles.container} testID="edit-profile-screen">
+      <Screen scroll maxWidth="auth" contentStyle={styles.container} testID="edit-profile-screen">
         <Header title="Profili Düzenle" showBack onBack={handleBack} />
         <Animated.View style={contentReveal.animatedStyle}>
 
@@ -269,7 +269,7 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
               </View>
             </View>
             {avatarError ? (
-              <Text variant="caption" tone="danger">{avatarError}</Text>
+              <Text variant="bodySmall" tone="danger" accessibilityRole="alert">{avatarError}</Text>
             ) : null}
             <TextField
               label="Görünen Ad"
@@ -360,6 +360,7 @@ const styles = StyleSheet.create({
   },
   avatarRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: SPACING.lg,
   },

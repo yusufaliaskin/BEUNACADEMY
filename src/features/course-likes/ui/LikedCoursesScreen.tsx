@@ -70,7 +70,7 @@ export function LikedCoursesScreen() {
   );
 
   return (
-    <Screen scroll={false} testID="liked-courses-screen">
+    <Screen scroll={false} maxWidth="reading" testID="liked-courses-screen">
       <Header title="Beğenilen Kurslar" showBack onBack={() => safeBack(router, '/profile')} />
       {!accountId ? (
         <ErrorState

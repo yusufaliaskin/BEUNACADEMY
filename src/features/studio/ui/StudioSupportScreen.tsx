@@ -78,8 +78,8 @@ function statusBadgeTone(status: SupportStatus): BadgeTone {
   }
 }
 
-function statusLabel(status: SupportStatus): string {
-  return STATUS_OPTIONS.find((item) => item.value === status)?.label ?? status;
+function statusLabel(status: string): string {
+  return status === 'in_progress' ? 'İşleniyor' : STATUS_OPTIONS.find((item) => item.value === status)?.label ?? 'Durum bilinmiyor';
 }
 
 function categoryLabel(category: SupportCategory): string {
@@ -95,6 +95,7 @@ export function StudioSupportScreen() {
   const [requests, setRequests] = useState<SupportRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
@@ -115,7 +116,9 @@ export function StudioSupportScreen() {
       setRequests(items);
       setStudentNames(await listSupportStudentNames(items.map((item) => item.userId)));
       setError(null);
+      setLoadFailed(false);
     } catch {
+      setLoadFailed(true);
       setError('Talepler yüklenemedi. Yönetici yetkinizi doğrulayın.');
     } finally {
       setLoading(false);
@@ -130,7 +133,7 @@ export function StudioSupportScreen() {
         if (active) setRequests(items);
         if (active) setStudentNames(await listSupportStudentNames(items.map((item) => item.userId)));
       } catch {
-        if (active) setError('Talepler yüklenemedi. Yönetici yetkinizi doğrulayın.');
+        if (active) { setLoadFailed(true); setError('Talepler yüklenemedi. Yönetici yetkinizi doğrulayın.'); }
       } finally {
         if (active) setLoading(false);
       }
@@ -313,7 +316,7 @@ export function StudioSupportScreen() {
         ) : null}
       </View>
 
-      {error ? <StudioStatusBanner message={error} tone="danger" /> : null}
+      {error && !loadFailed ? <StudioStatusBanner message={error} tone="danger" /> : null}
       {feedback ? <StudioStatusBanner message={feedback} tone="success" /> : null}
 
       {loading ? (
@@ -326,6 +329,8 @@ export function StudioSupportScreen() {
             </Card>
           ))}
         </View>
+      ) : loadFailed ? (
+        <ErrorState message={error ?? 'Talepler yüklenemedi.'} onRetry={() => void load()} />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon="chatbubbles-outline"
@@ -356,7 +361,6 @@ export function StudioSupportScreen() {
                   <Text
                     variant="cardTitle"
                     style={styles.ticketSubject}
-                    numberOfLines={isExpanded ? undefined : 2}
                   >
                     {item.subject}
                   </Text>
@@ -429,7 +433,7 @@ export function StudioSupportScreen() {
                       <Text variant="caption" tone="muted">
                         Kullanıcı mesajı
                       </Text>
-                      <Text variant="bodySmall" tone="primary" numberOfLines={6}>
+                      <Text variant="bodySmall" tone="primary">
                         {item.description}
                       </Text>
                     </View>
@@ -651,6 +655,7 @@ const styles = StyleSheet.create({
   },
   ticketHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: SPACING.sm,

@@ -417,6 +417,49 @@ describe('V15 Admin Studio UI Remediation', () => {
     });
   });
 
+  test.each(['', 'abc', '101', '-1', '1.5', '70x'])('rejects invalid policy threshold %p without saving', async (value) => {
+    const updateCoursePolicy = jest.fn().mockResolvedValue(ok(undefined));
+    const studioRepo = {
+      getCourse: jest.fn().mockResolvedValue(ok({
+        course: { id: 'policy-course', title: 'Linux', slug: 'linux', published: false, contentVersion: 1 },
+        policy: { requiresProjects: false, requiresFinal: false, minQuizPercent: 70 },
+        modules: [],
+      })),
+      listVersions: jest.fn().mockResolvedValue(ok([])),
+      listCourseFinals: jest.fn().mockResolvedValue(ok([])),
+      updateCoursePolicy,
+    } as unknown as StudioAdminRepository;
+    await renderStudio(<StudioCourseScreen courseId="policy-course" role="instructor" />, {
+      services: { studio: studioRepo } as unknown as AppServices,
+    });
+    await fireEvent.changeText(await screen.findByLabelText('Minimum sınav yüzdesi'), value);
+    await fireEvent.press(screen.getByRole('button', { name: 'Politikayı Kaydet' }));
+    expect(updateCoursePolicy).not.toHaveBeenCalled();
+    expect(screen.getByText('0 ile 100 arasında bir tam sayı girin.')).toBeTruthy();
+  });
+
+  test.each([['0', 0], ['100', 100], [' 70 ', 70]])('saves valid policy threshold %p', async (value, expected) => {
+    const updateCoursePolicy = jest.fn().mockResolvedValue(ok(undefined));
+    const studioRepo = {
+      getCourse: jest.fn().mockResolvedValue(ok({
+        course: { id: 'policy-course', title: 'Linux', slug: 'linux', published: false, contentVersion: 1 },
+        policy: { requiresProjects: false, requiresFinal: false, minQuizPercent: 70 },
+        modules: [],
+      })),
+      listVersions: jest.fn().mockResolvedValue(ok([])),
+      listCourseFinals: jest.fn().mockResolvedValue(ok([])),
+      updateCoursePolicy,
+    } as unknown as StudioAdminRepository;
+    await renderStudio(<StudioCourseScreen courseId="policy-course" role="instructor" />, {
+      services: { studio: studioRepo } as unknown as AppServices,
+    });
+    await fireEvent.changeText(await screen.findByLabelText('Minimum sınav yüzdesi'), value);
+    await fireEvent.press(screen.getByRole('button', { name: 'Politikayı Kaydet' }));
+    await waitFor(() => expect(updateCoursePolicy).toHaveBeenCalledWith(expect.objectContaining({
+      courseId: 'policy-course', minQuizPercent: expected,
+    })));
+  });
+
   test('a confirmed archive carries the published revision to the administrator review operation', async () => {
     const reviewCourse = jest.fn().mockResolvedValue(ok(undefined));
     const studioRepo = {

@@ -54,7 +54,7 @@ export const LessonFooter = React.memo(function LessonFooter({
       ]}
     >
       <View style={[styles.bottomBarInner, { maxWidth: readingMaxWidth }]}>
-        <Button
+        {isCompactFooter ? null : <Button
           testID="lesson-prev-btn"
           label="Önceki"
           variant="secondary"
@@ -63,7 +63,7 @@ export const LessonFooter = React.memo(function LessonFooter({
           disabled={!detail.previousLesson}
           onPress={onPrev}
           style={styles.footerSideBtn}
-        />
+        />}
         {detail.lesson.completionRule === 'view' && isCompleted ? (
           <Pressable
             testID="lesson-complete-or-quiz-btn"
@@ -81,7 +81,7 @@ export const LessonFooter = React.memo(function LessonFooter({
             ]}
           >
             {isCompactFooter ? null : <Icon name="checkmark-circle" size={18} color={successFg} />}
-            <Text variant="button" numberOfLines={1} style={{ color: successFg }}>
+            <Text variant="button" style={{ color: successFg }}>
               {primaryLabel}
             </Text>
           </Pressable>
@@ -97,7 +97,7 @@ export const LessonFooter = React.memo(function LessonFooter({
             style={styles.footerPrimaryBtn}
           />
         )}
-        <Button
+        {isCompactFooter ? null : <Button
           testID="lesson-next-btn"
           label="Sonraki"
           variant="secondary"
@@ -106,8 +106,30 @@ export const LessonFooter = React.memo(function LessonFooter({
           disabled={!detail.nextLesson}
           onPress={onNext}
           style={styles.footerSideBtn}
-        />
+        />}
       </View>
+      {isCompactFooter ? (
+        <View style={[styles.compactNav, { maxWidth: readingMaxWidth }]}>
+          <Button
+            testID="lesson-prev-btn"
+            label="Önceki ders"
+            variant="secondary"
+            size="md"
+            disabled={!detail.previousLesson}
+            onPress={onPrev}
+            style={styles.compactNavButton}
+          />
+          <Button
+            testID="lesson-next-btn"
+            label="Sonraki ders"
+            variant="secondary"
+            size="md"
+            disabled={!detail.nextLesson}
+            onPress={onNext}
+            style={styles.compactNavButton}
+          />
+        </View>
+      ) : null}
     </View>
   );
 });
@@ -126,6 +148,17 @@ const styles = StyleSheet.create({
   },
   footerSideBtn: {
     flexShrink: 0,
+  },
+  compactNav: {
+    width: '100%',
+    alignSelf: 'center',
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    marginTop: SPACING.sm,
+  },
+  compactNavButton: {
+    flex: 1,
+    minWidth: 0,
   },
   footerPrimaryBtn: {
     flex: 1,

@@ -178,13 +178,22 @@ export function BottomSheet({ visible, title, onClose, children, testID, onRetur
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }, backdropStyle]}
         />
-        <Pressable
-          testID={testID ? `${testID}-backdrop` : undefined}
-          style={StyleSheet.absoluteFill}
-          onPress={requestClose}
-          accessible={false}
-          focusable={false}
-        />
+        {Platform.OS === 'web' ? (
+          <View
+            testID={testID ? `${testID}-backdrop` : undefined}
+            style={StyleSheet.absoluteFill}
+            accessibilityElementsHidden
+            {...{ onClick: requestClose, 'aria-hidden': true }}
+          />
+        ) : (
+          <Pressable
+            testID={testID ? `${testID}-backdrop` : undefined}
+            style={StyleSheet.absoluteFill}
+            onPress={requestClose}
+            accessible={false}
+            focusable={false}
+          />
+        )}
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           pointerEvents="box-none"
@@ -193,6 +202,7 @@ export function BottomSheet({ visible, title, onClose, children, testID, onRetur
         <Animated.View
           testID={testID}
           accessibilityViewIsModal
+          {...(Platform.OS === 'web' ? { role: 'dialog' as const, 'aria-modal': true, accessibilityLabel: title } : {})}
           onLayout={(event) => {
             const measured = event.nativeEvent.layout.height;
             if (measured > 0) sheetHeight.value = measured;
@@ -218,7 +228,7 @@ export function BottomSheet({ visible, title, onClose, children, testID, onRetur
             <View style={styles.dragArea}>
               <View style={[styles.handle, { backgroundColor: colors.border.strong }]} />
               <View style={styles.header}>
-                <Text variant="sectionTitle" style={styles.title}>
+                <Text variant="sectionTitle" accessibilityRole="header" style={styles.title}>
                   {title}
                 </Text>
                 <IconButton

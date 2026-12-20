@@ -114,7 +114,7 @@ export function AuthCallbackScreen({ authRepo, callbackUrl }: AuthCallbackScreen
   const effectiveError = !resolvedUrl ? 'Doğrulama bağlantısı eksik veya geçersiz.' : errorText;
 
   return (
-    <Screen maxWidth="auth" contentStyle={styles.container} testID="auth-callback-screen">
+    <Screen scroll maxWidth="auth" contentStyle={styles.container} testID="auth-callback-screen">
       {effectiveError ? (
         <View style={styles.errorWrap}>
           <ErrorState
@@ -151,7 +151,7 @@ export function AuthCallbackScreen({ authRepo, callbackUrl }: AuthCallbackScreen
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
     gap: SPACING.lg,
   },

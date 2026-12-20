@@ -5,6 +5,7 @@ import * as ReactNative from 'react-native';
 import {
   AdaptiveSplitView,
   getAdaptiveLayoutMetrics,
+  getFittingGridColumns,
   getWindowSizeClass,
 } from '@/design-system/layout';
 import { AdaptiveNavigationRail } from '@/design-system/navigation/AdaptiveNavigationRail';
@@ -67,6 +68,13 @@ function DefaultThemeAndServicesProbe() {
 }
 
 describe('V2 Adaptive Layout, White-First Default & AppServicesProvider', () => {
+  it('fits course columns to measured content width and text scale', () => {
+    expect(getFittingGridColumns(320, 3, 1)).toBe(1);
+    expect(getFittingGridColumns(548, 3, 1)).toBe(2);
+    expect(getFittingGridColumns(732, 3, 1)).toBe(3);
+    expect(getFittingGridColumns(548, 3, 1.5)).toBe(1);
+    expect(getFittingGridColumns(732, 2, 1)).toBe(2);
+  });
   afterEach(() => {
     jest.restoreAllMocks();
   });

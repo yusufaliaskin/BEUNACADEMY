@@ -9,6 +9,7 @@ import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { ErrorState, Header, Screen, Skeleton } from '@/design-system/primitives';
 import { useDelayedLoading } from '@/hooks/useDelayedLoading';
+import { summarizeReceiptOutcomes } from '@/features/assessment/domain/receiptPresentation';
 
 /** Read-only replay of a stored quiz receipt; never re-submits or re-grades. */
 export function QuizHistoryDetailScreen({ attemptId, quizId, courseId, lessonId, quizTitle }: {
@@ -71,7 +72,7 @@ export function QuizHistoryDetailScreen({ attemptId, quizId, courseId, lessonId,
       assessmentRepo={repo}
       accountIdOverride={accountId}
       onRetake={() => router.push(`/quiz/${quizId}` as never)}
-      onPracticeWrong={receipt.outcomes.some((outcome) => !outcome.correct)
+      onPracticeWrong={summarizeReceiptOutcomes(receipt.outcomes).canPracticeWrong
         ? () => router.push({ pathname: '/quiz/[id]/practice', params: { id: quizId, attemptId } } as never)
         : undefined}
       onBackToLesson={lessonId

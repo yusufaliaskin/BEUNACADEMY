@@ -50,11 +50,16 @@ export function WidgetsScreen() {
   };
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="widgets-screen">
+    <Screen scroll maxWidth="reading" contentStyle={styles.container} testID="widgets-screen">
       <Header title="Ana Ekran Widget'ları" showBack onBack={() => safeBack(router, '/settings')} />
       <Text variant="body" tone="secondary">
         {"Widget'lar gerçek hesap verilerinizi gösterir ve uygulamaya güvenli bağlantıyla açılır."}
       </Text>
+      {!supported ? (
+        <Text variant="bodySmall" tone="secondary">
+          {"Bu cihaz uygulama içinden widget eklemeyi desteklemiyor. Widget'lar Android ana ekranında kullanılabilir."}
+        </Text>
+      ) : null}
 
       {WIDGETS.map((widget) => (
         <Card key={widget.kind} style={styles.card}>
@@ -81,13 +86,8 @@ export function WidgetsScreen() {
         </Card>
       ))}
 
-      {!supported ? (
-        <Text variant="caption" tone="secondary">
-          {"Bu cihaz widget eklemeyi desteklemiyor. Widget'lar yalnız Android ana ekranında kullanılabilir."}
-        </Text>
-      ) : null}
       {message ? (
-        <Text variant="caption" tone="secondary">
+        <Text variant="bodySmall" tone="secondary" accessibilityLiveRegion="polite">
           {message}
         </Text>
       ) : null}

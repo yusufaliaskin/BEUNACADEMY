@@ -51,7 +51,7 @@ export function LearningHistoryScreen() {
       ) : items.map((item) => (
         <Card key={`${item.lessonId}-${item.updatedAt}`} style={styles.card}>
           <View style={styles.row}>
-            <Text variant="cardTitle" style={styles.flex1} numberOfLines={2}>{item.lessonTitle}</Text>
+            <Text variant="cardTitle" style={styles.flex1}>{item.lessonTitle}</Text>
             <Badge label={STATUS_LABELS[item.status] ?? item.status} tone={item.status === 'completed' ? 'success' : 'neutral'} />
           </View>
           <Text variant="caption" tone="secondary" tabular>{item.courseTitle} · {item.updatedAt.slice(0, 16).replace('T', ' ')}</Text>
@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
   container: { gap: SPACING.md },
   list: { gap: SPACING.md },
   card: { gap: SPACING.sm },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: SPACING.sm },
   cardFooter: { alignItems: 'flex-start', marginTop: SPACING.xs },
   flex1: { flex: 1, minWidth: 0 },
 });

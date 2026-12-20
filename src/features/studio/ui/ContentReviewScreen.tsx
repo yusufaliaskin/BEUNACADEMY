@@ -93,13 +93,13 @@ export function ContentReviewScreen({ repo }: ContentReviewScreenProps) {
             <View key={item.id} style={styles.item} testID={`review-item-${item.id}`}>
               <View style={styles.headingRow}>
                 <View style={styles.flex1}>
-                  <Text variant="cardTitle" numberOfLines={2}>{item.title}</Text>
-                  <Text variant="caption" tone="secondary" numberOfLines={1}>/{item.slug} · Gönderim: {formatDate(item.submittedAt)}</Text>
+                  <Text variant="cardTitle">{item.title}</Text>
+                  <Text variant="bodySmall" tone="secondary">/{item.slug} · Gönderim: {formatDate(item.submittedAt)}</Text>
                 </View>
                 <Badge label={item.reviewStatus === 'approved' ? 'Onaylandı' : 'İncelemede'} tone={item.reviewStatus === 'approved' ? 'success' : 'warning'} />
               </View>
               {item.reviewNote ? (
-                <Text variant="caption" tone="muted" numberOfLines={3}>Not: {item.reviewNote}</Text>
+                <Text variant="bodySmall" tone="secondary">Not: {item.reviewNote}</Text>
               ) : null}
               {selectedId === item.id ? (
                 <View style={styles.form}>
@@ -179,7 +179,7 @@ export function ContentReviewScreen({ repo }: ContentReviewScreenProps) {
 const styles = StyleSheet.create({
   card: { gap: SPACING.lg },
   item: { gap: SPACING.sm },
-  headingRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },
+  headingRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: SPACING.sm },
   flex1: { flex: 1, gap: SPACING.xs },
   form: { gap: SPACING.md },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },

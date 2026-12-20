@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { StyleSheet, View, type TextInputInstance } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { safeBack } from '@/design-system/navigation/safeBack';
 import { SupabaseProfileRepository } from '@/features/profile/data/supabaseProfileRepository';
@@ -16,6 +16,7 @@ export interface CompleteProfileScreenProps {
 }
 
 export function CompleteProfileScreen({ repo }: CompleteProfileScreenProps) {
+  const lastNameRef = useRef<TextInputInstance>(null);
   const router = useRouter();
   const { session } = useAuthGate();
   const appServices = useOptionalAppServices();
@@ -73,8 +74,11 @@ export function CompleteProfileScreen({ repo }: CompleteProfileScreenProps) {
           autoComplete="given-name"
           textContentType="givenName"
           returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => lastNameRef.current?.focus()}
         />
         <TextField
+          inputRef={lastNameRef}
           label="Soyad"
           accessibilityLabel="Soyad"
           placeholder="Soyadınız"

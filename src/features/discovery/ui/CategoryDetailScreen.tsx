@@ -292,10 +292,10 @@ function RemoteCategoryDetailScreen({
               description="Filtreleri temizleyebilir veya diğer kategorilere göz atabilirsiniz."
               icon="folder-open-outline"
               actionLabel={
-                filters.difficulty ? 'Filtreleri Temizle' : TR_STRINGS.learning.exploreCourses
+                filters.difficulty || filters.sort !== 'newest' ? 'Filtreleri Temizle' : TR_STRINGS.learning.exploreCourses
               }
               onAction={() => {
-                if (filters.difficulty) {
+                if (filters.difficulty || filters.sort !== 'newest') {
                   setFilters(DEFAULT_FILTERS);
                   setExtraItems([]);
                   setExtraCursor(undefined);
@@ -475,9 +475,9 @@ function LocalCategoryDetailScreen({ categoryId, repo }: { categoryId: string; r
               title="Bu kategoride kurs bulunamadı"
               description="Filtreleri temizleyebilir veya diğer kategorilere göz atabilirsiniz."
               icon="folder-open-outline"
-              actionLabel={filters.difficulty ? 'Filtreleri Temizle' : TR_STRINGS.learning.exploreCourses}
+              actionLabel={filters.difficulty || filters.sort !== 'newest' ? 'Filtreleri Temizle' : TR_STRINGS.learning.exploreCourses}
               onAction={() => {
-                if (filters.difficulty) {
+                if (filters.difficulty || filters.sort !== 'newest') {
                   setFilters(DEFAULT_FILTERS);
                 } else {
                   router.push('/(tabs)/explore');

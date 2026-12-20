@@ -117,39 +117,32 @@ export function Header({
   };
 
   if (centerTitle) {
-    const balancedSlotWidth = Math.max(minTarget, leftWidth, rightWidth);
-    const sideClearance = balancedSlotWidth + SPACING.sm;
+    const balancedSlotWidth = Math.max(48, minTarget, leftWidth, rightWidth);
+    const hasSlots = hasLeading || hasTrailing;
     return (
       <HeaderSlotIconVariantContext.Provider value="surface">
         <View
           testID={testID}
           style={[
             styles.container,
-            styles.centeredContainer,
-            { minHeight: headerMinHeight },
+            { minHeight: subtitle ? Math.max(headerMinHeight, 72) : headerMinHeight },
             surfaceStyle,
             style,
           ]}
         >
+          {hasSlots ? <View testID={testID ? `${testID}-leading-slot` : undefined} style={[styles.sideSlot, { width: balancedSlotWidth, minHeight: minTarget }]}>
+            <View onLayout={handleLeftLayout} style={styles.slotContent}>{leadingContent}</View>
+          </View> : null}
           <View
-            onLayout={handleLeftLayout}
-            style={[styles.sideSlot, { minWidth: minTarget, minHeight: minTarget }]}
-          >
-            {leadingContent}
-          </View>
-          <View
-            pointerEvents="none"
             testID={testID ? `${testID}-centered-title` : 'header-centered-title'}
             style={[
-              styles.centeredTitleOverlay,
-              { left: sideClearance, right: sideClearance },
+              styles.centeredTitle,
             ]}
           >
             <Text
+              accessibilityRole="header"
               variant={isNarrow ? 'cardTitle' : 'sectionTitle'}
               align="center"
-              numberOfLines={1}
-              ellipsizeMode="tail"
             >
               {title}
             </Text>
@@ -158,23 +151,14 @@ export function Header({
                 variant="caption"
                 tone="secondary"
                 align="center"
-                numberOfLines={1}
-                ellipsizeMode="tail"
               >
                 {subtitle}
               </Text>
             ) : null}
           </View>
-          <View
-            onLayout={handleRightLayout}
-            style={[
-              styles.sideSlot,
-              styles.rightRow,
-              { minWidth: minTarget, minHeight: minTarget },
-            ]}
-          >
-            {rightSlot}
-          </View>
+          {hasSlots ? <View testID={testID ? `${testID}-trailing-slot` : undefined} style={[styles.sideSlot, styles.rightRow, { width: balancedSlotWidth, minHeight: minTarget }]}>
+            <View onLayout={handleRightLayout} style={styles.slotContent}>{rightSlot}</View>
+          </View> : null}
         </View>
       </HeaderSlotIconVariantContext.Provider>
     );
@@ -195,9 +179,8 @@ export function Header({
           {leadingContent}
           <View style={styles.titleBlock}>
             <Text
+              accessibilityRole="header"
               variant={titleVariant}
-              numberOfLines={isNarrow && (hasLeading || hasTrailing) ? 1 : 2}
-              ellipsizeMode="tail"
               onTextLayout={(event) => {
                 if (measuredLong !== true && event.nativeEvent.lines.length > 1) {
                   setMeasuredLongTitle(title);
@@ -210,8 +193,6 @@ export function Header({
               <Text
                 variant="caption"
                 tone="secondary"
-                numberOfLines={1}
-                ellipsizeMode="tail"
               >
                 {subtitle}
               </Text>
@@ -232,18 +213,18 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
     paddingVertical: SPACING.xs,
   },
-  centeredContainer: {
-    position: 'relative',
-  },
   sideSlot: {
     flexDirection: 'row',
     alignItems: 'center',
     zIndex: 1,
   },
-  centeredTitleOverlay: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
+  slotContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  centeredTitle: {
+    flex: 1,
+    minWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,

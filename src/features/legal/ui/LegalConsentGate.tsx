@@ -1,5 +1,5 @@
 import React, { useContext } from 'react';
-import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useAuthGate } from '@/providers/AuthGateContext';
@@ -21,9 +21,9 @@ export function LegalConsentGate() {
   const { reduceMotion } = useMotionConfig();
   const { dialogMaxWidth, height, isShortLandscape } = useWindowSizeClass();
   const insets = useContext(SafeAreaInsetsContext) ?? { top: 0, right: 0, bottom: 0, left: 0 };
-  const { documents, missing, loading, error, accepting, acceptMissing } = useLegalConsent(session?.user.id ?? null);
+  const { missing, loading, error, accepting, acceptMissing, reload } = useLegalConsent(session?.user.id ?? null);
 
-  if (!session || loading || documents.length === 0 || missing.length === 0) return null;
+  if (!session || (!loading && !error && missing.length === 0)) return null;
 
   const maxDialogHeight = Math.max(
     280,
@@ -65,8 +65,16 @@ export function LegalConsentGate() {
             </View>
             <Text variant="sectionTitle" style={styles.flex1}>Kullanım Koşulları</Text>
           </View>
+          {loading ? (
+            <ActivityIndicator accessibilityLabel="Yasal belgeler yükleniyor" color={colors.brand.primary} />
+          ) : error && missing.length === 0 ? (
+            <>
+              <Text variant="body" tone="danger" accessibilityRole="alert">{error}</Text>
+              <Button label="Tekrar Dene" variant="secondary" fullWidth onPress={reload} />
+            </>
+          ) : <>
           <Text variant="body" tone="secondary">
-            Devam etmek için güncel belgeleri okuyup kabul etmeniz gerekiyor.
+            Devam etmek için güncel kullanım koşullarını okuyup kabul edin.
           </Text>
           {error ? <Text variant="caption" tone="danger" accessibilityRole="alert">{error}</Text> : null}
           <ScrollView style={styles.docList} contentContainerStyle={styles.docListContent}>
@@ -74,7 +82,7 @@ export function LegalConsentGate() {
               <View key={doc.id} style={styles.docBlock}>
                 {idx > 0 ? <Divider /> : null}
                 <Text variant="label">{doc.title} (v{doc.version})</Text>
-                <Text variant="caption" tone="secondary" numberOfLines={8}>{doc.content}</Text>
+                <Text variant="bodySmall" tone="secondary">{doc.content}</Text>
               </View>
             ))}
           </ScrollView>
@@ -90,6 +98,7 @@ export function LegalConsentGate() {
             disabled={accepting}
             onPress={() => void acceptMissing()}
           />
+          </>}
         </Animated.View>
       </View>
     </Modal>

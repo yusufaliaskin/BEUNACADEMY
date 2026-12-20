@@ -19,9 +19,9 @@ function CodeBlock({ code, language, testID }: { code: string; language: string;
   const { colors } = useTheme();
   return (
     <View testID={testID} style={[styles.codeBlock, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
-      <Text variant="caption" tone="muted">{language}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator>
-        <Text style={[styles.codeText, { color: colors.text.primary }]}>{code}</Text>
+      <Text variant="label" tone="secondary">{language}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator tabIndex={0}>
+        <Text selectable style={[styles.codeText, { color: colors.text.primary }]}>{code}</Text>
       </ScrollView>
     </View>
   );
@@ -123,6 +123,7 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
 
       <Card style={styles.section}>
         <Progress value={progressPercent} label="Tamamlanma kontrol listesi" showPercent testID="project-progress" />
+        <Text variant="bodySmall" tone="secondary">{checked.length}/{project.checklist.length} madde işaretlendi</Text>
       </Card>
 
       {project.goals.length > 0 ? (
@@ -145,7 +146,7 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
             <Text variant="cardTitle">Adım adım çalışma</Text>
             <Badge label={`İnceleme: Adım ${Math.min(stepIndex + 1, project.steps.length)} / ${project.steps.length}`} />
           </View>
-          <Text variant="caption" tone="secondary">
+          <Text variant="bodySmall" tone="secondary">
             Adım konumu yalnızca inceleme sırasıdır; tamamlanma yukarıdaki kontrol listesine göre hesaplanır.
           </Text>
           {(() => {
@@ -156,7 +157,7 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
                   <Text variant="label" tone="primary" tabular>{String(stepIndex + 1).padStart(2, '0')}</Text>
                 </View>
                 <View style={styles.flex1}>
-                  <Text variant="label">{step.title}</Text>
+                  <Text variant="cardTitle">{step.title}</Text>
                   <Text variant="bodySmall" tone="secondary">{step.description}</Text>
                 </View>
               </View>
@@ -198,7 +199,7 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
           {project.hints.map((hint, index) => (
             <View key={`${hint}-${index}`} style={styles.hintRow}>
               <Icon name="bulb-outline" size={16} tone="warning" />
-              <Text variant="caption" tone="secondary" style={styles.flex1}>{hint}</Text>
+              <Text variant="bodySmall" tone="secondary" style={styles.flex1}>{hint}</Text>
             </View>
           ))}
         </Card>
@@ -258,7 +259,7 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
             </Pressable>
           );
         })}
-        {message ? <Text variant="caption" tone="secondary" accessibilityLiveRegion="polite">{message}</Text> : null}
+        {message ? <Text variant="bodySmall" tone={save.isError ? 'danger' : 'secondary'} accessibilityLiveRegion="polite">{message}</Text> : null}
         {project.progress.completed ? (
           <Button
             label="Tamamlamayı geri al"
@@ -293,7 +294,7 @@ export function ProjectDetailScreen({ slug }: { slug: string }) {
 const styles = StyleSheet.create({
   hero: { gap: SPACING.md },
   section: { gap: SPACING.sm },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  rowBetween: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   completedBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -322,7 +323,7 @@ const styles = StyleSheet.create({
   hintRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },
   stepNav: { flexDirection: 'row', gap: SPACING.sm },
   codeBlock: { borderWidth: BORDER_WIDTH.thin, borderRadius: RADIUS.md, padding: SPACING.md, gap: SPACING.xs },
-  codeText: { fontFamily: 'monospace', fontSize: 13, lineHeight: 19 },
+  codeText: { fontFamily: 'monospace', fontSize: 14, lineHeight: 21 },
   checkRow: {
     flexDirection: 'row',
     alignItems: 'center',

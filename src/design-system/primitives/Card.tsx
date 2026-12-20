@@ -38,7 +38,7 @@ export function Card({
     borderWidth: BORDER_WIDTH.thin,
     borderRadius: RADIUS.card,
     padding: padded ? LAYOUT_SPACING.cardPadding : 0,
-    ...getElevationStyle(elevated ? 'card' : 'subtle', resolvedMode),
+    ...getElevationStyle(elevated ? 'card' : 'none', resolvedMode),
   };
 
   if (!onPress) {

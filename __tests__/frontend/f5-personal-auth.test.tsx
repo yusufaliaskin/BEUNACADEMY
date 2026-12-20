@@ -24,6 +24,7 @@ import IndexScreen from '@/app/index';
 import { OnboardingScreen } from '@/features/onboarding/ui/OnboardingScreen';
 import { LoginScreen } from '@/features/auth/ui/LoginScreen';
 import { RegisterScreen } from '@/features/auth/ui/RegisterScreen';
+import { acceptLegalDocuments, listPublishedLegalDocuments } from '@/features/legal/data/legalRepository';
 import { ResetPasswordScreen } from '@/features/auth/ui/ResetPasswordScreen';
 import { AuthCallbackScreen } from '@/features/auth/ui/AuthCallbackScreen';
 import { ProfileScreen } from '@/features/profile/ui/ProfileScreen';
@@ -32,6 +33,15 @@ import { SettingsScreen } from '@/features/settings/ui/SettingsScreen';
 import { PreferenceSectionScreen } from '@/features/settings/ui/PreferenceSectionScreen';
 import { NotificationsScreen } from '@/features/notifications/ui/NotificationsScreen';
 import { StudioScreen } from '@/features/studio/ui/StudioScreen';
+
+jest.mock('@/features/legal/data/legalRepository', () => ({
+  ...jest.requireActual('@/features/legal/data/legalRepository'),
+  acceptLegalDocuments: jest.fn().mockResolvedValue(undefined),
+  listPublishedLegalDocuments: jest.fn().mockResolvedValue([
+    { id: 'terms-1', documentType: 'terms', title: 'Kullanım Koşulları', version: 1, locale: 'tr-TR', content: 'Koşullar' },
+    { id: 'privacy-1', documentType: 'privacy', title: 'Gizlilik', version: 1, locale: 'tr-TR', content: 'Bildirim' },
+  ]),
+}));
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -258,6 +268,27 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
       expect(screen.getByText('E-posta veya parola hatalı.')).toBeTruthy();
     });
     expect(signInMock).toHaveBeenCalledTimes(1);
+  });
+
+  test('registration records only the displayed terms version for a verified session', async () => {
+    const session: AuthSession = {
+      user: { id: 'verified-user', email: 'ayse@example.edu', emailConfirmedAt: '2026-11-01T10:00:00Z' },
+      expiresAtUnixSeconds: Math.floor(Date.now() / 1000) + 3600, isOfflineCached: false,
+    };
+    const signUp = jest.fn().mockResolvedValue(ok({ requiresEmailVerification: false, session }));
+    await renderWithProviders(<RegisterScreen authRepo={createMockAuthRepo({ signUp })} accessPolicyMode="open" />, {
+      authStatus: 'unauthenticated', session: null,
+    });
+    expect(await screen.findByText(/Gizlilik bildirimi/)).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Ad'), 'Ayşe');
+    await fireEvent.changeText(screen.getByLabelText('Soyad'), 'Yılmaz');
+    await fireEvent.changeText(screen.getByLabelText('E-posta'), 'ayse@example.edu');
+    await fireEvent.changeText(screen.getByLabelText('Parola'), 'gizli1234');
+    await fireEvent.changeText(screen.getByLabelText('Parola tekrarı'), 'gizli1234');
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Kullanım koşullarını kabul ediyorum' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Kayıt Ol' }));
+    await waitFor(() => expect(acceptLegalDocuments).toHaveBeenCalledWith('verified-user', ['terms-1']));
+    expect(listPublishedLegalDocuments).toHaveBeenCalledTimes(1);
   });
 
   test('2a. RegisterScreen guards keyboard submit until password and required terms are valid', async () => {

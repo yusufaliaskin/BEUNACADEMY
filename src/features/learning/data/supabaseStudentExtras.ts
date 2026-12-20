@@ -34,6 +34,10 @@ function loose(client: SupabaseClient<Database>): { from(t: string): LooseQuery 
 const asList = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 const asRows = (value: unknown): Row[] => (Array.isArray(value) ? value as Row[] : []);
+function checkedRows(result: { data: unknown; error: unknown }): Row[] {
+  if (result.error) throw result.error;
+  return asRows(result.data);
+}
 const num = (value: unknown, fallback = 0): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 const nullable = (value: unknown): string | null =>
@@ -57,42 +61,43 @@ export class SupabaseLearningPathsRepository {
   }
 
   private async currentUserId(client: SupabaseClient<Database>): Promise<string | null> {
-    const { data } = await client.auth.getSession();
+    const { data, error } = await client.auth.getSession();
+    if (error) throw error;
     return data.session?.user.id ?? null;
   }
 
   private async loadCatalog(client: SupabaseClient<Database>) {
-    const paths = asRows((await loose(client).from('learning_paths').select('*')
-      .eq('published', true).order('position', { ascending: true })).data);
+    const paths = checkedRows(await loose(client).from('learning_paths').select('*')
+      .eq('published', true).order('position', { ascending: true }));
     const ids = paths.map((path) => String(path.id));
     const links = ids.length
-      ? asRows((await loose(client).from('learning_path_courses').select('*').in('path_id', ids)).data)
+      ? checkedRows(await loose(client).from('learning_path_courses').select('*').in('path_id', ids))
       : [];
     const courseIds = [...new Set(links.map((link) => String(link.course_id)))];
     const courses = courseIds.length
-      ? ((await client.from('courses').select('id, slug, title, subtitle, cover_key, difficulty, estimated_minutes, category_id')
-        .in('id', courseIds)).data ?? []) as Row[]
+      ? checkedRows(await client.from('courses').select('id, slug, title, subtitle, cover_key, difficulty, estimated_minutes, category_id')
+        .in('id', courseIds))
       : [];
     const categoryIds = [...new Set(courses.map((course) => course.category_id).filter(Boolean).map(String))];
     const categories = categoryIds.length
-      ? asRows((await loose(client).from('categories').select('id, slug, name').in('id', categoryIds)).data)
+      ? checkedRows(await loose(client).from('categories').select('id, slug, name').in('id', categoryIds))
       : [];
     const modules = courseIds.length
-      ? asRows((await loose(client).from('course_modules').select('id, course_id').in('course_id', courseIds)).data)
+      ? checkedRows(await loose(client).from('course_modules').select('id, course_id').in('course_id', courseIds))
       : [];
     const moduleIds = modules.map((module) => String(module.id));
     const lessons = moduleIds.length
-      ? asRows((await loose(client).from('lessons').select('id, module_id').in('module_id', moduleIds)).data)
+      ? checkedRows(await loose(client).from('lessons').select('id, module_id').in('module_id', moduleIds))
       : [];
     const userId = await this.currentUserId(client);
     const enrollments = userId
-      ? ((await client.from('enrollments').select('course_id, enrolled_at, completed_at').eq('profile_id', userId)).data ?? []) as Row[]
+      ? checkedRows(await client.from('enrollments').select('course_id, enrolled_at, completed_at').eq('profile_id', userId))
       : [];
     const progress = userId
-      ? asRows((await loose(client).from('course_progress').select('course_id, percent, completed_at').eq('profile_id', userId)).data)
+      ? checkedRows(await loose(client).from('course_progress').select('course_id, percent, completed_at').eq('profile_id', userId))
       : [];
     const lessonProgress = userId
-      ? asRows((await loose(client).from('lesson_progress').select('lesson_id, status').eq('profile_id', userId)).data)
+      ? checkedRows(await loose(client).from('lesson_progress').select('lesson_id, status').eq('profile_id', userId))
       : [];
     return { paths, links, courses, categories, modules, lessons, enrollments, progress, lessonProgress };
   }

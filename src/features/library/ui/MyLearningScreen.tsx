@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import type { CourseProgress, CourseSummary, UserId } from '@/contracts/models';
@@ -10,7 +10,7 @@ import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
 import { useTabBarInset } from '@/design-system/navigation';
-import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
+import { useMeasuredGridColumns, useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import {
@@ -78,11 +78,9 @@ export function MyLearningScreen({
   const accountId = canAccessPersonalData ? scopedAccountId : null;
   const { scrollBottomPadding } = useTabBarInset();
   const metrics = useWindowSizeClass();
-  const numColumns =
-    metrics.sizeClass === 'expanded' ? 3
-    : metrics.sizeClass === 'large' ? 3
-    : metrics.isCompact ? 1
-    : 2;
+  const { columns: numColumns, onLayout: onContentLayout } = useMeasuredGridColumns(
+    metrics.isCompact ? 1 : metrics.isExpandedOrLarger ? 3 : 2, metrics.fontScale,
+  );
 
   const appServices = useOptionalAppServices();
   const resolvedCatalogRepo = useMemo(
@@ -178,7 +176,7 @@ export function MyLearningScreen({
       bottomInset="none"
       testID="tab-slot-my-learning"
     >
-      <Animated.View style={[contentReveal.animatedStyle, { flex: 1 }]}>
+      <Animated.View onLayout={onContentLayout} style={[contentReveal.animatedStyle, { flex: 1 }]}>
       <View style={styles.headerBlock}>
         <Header title="Öğrenimlerim" />
 
@@ -193,6 +191,7 @@ export function MyLearningScreen({
             ]}
             value={segment}
             onChange={setSegment}
+            wrap
             testID="my-learning-segment"
           />
         ) : null}
@@ -201,7 +200,7 @@ export function MyLearningScreen({
       {isBootstrapping ? (
         <MyLearningSkeleton />
       ) : !canAccessPersonalData || !accountId ? (
-        <View style={styles.guestWrap} testID="my-learning-guest-state">
+        <ScrollView contentContainerStyle={[styles.guestWrap, { paddingBottom: scrollBottomPadding }]} testID="my-learning-guest-state">
           <Card style={styles.guestCard}>
             <View style={[styles.guestIconBadge, { backgroundColor: colors.brand.soft }]}>
               <Icon name="book-outline" size={28} color={colors.brand.primary} />
@@ -237,7 +236,7 @@ export function MyLearningScreen({
               />
             </View>
           </Card>
-        </View>
+        </ScrollView>
       ) : !online && scopedEntries.length === 0 && coursesQuery.data === undefined ? (
         <ErrorState
           message="İnternet bağlantısı yok. Bağlantı kurulduğunda öğrenimleriniz yeniden yüklenecek."
@@ -320,7 +319,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   guestWrap: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
   },
   guestCard: {

@@ -25,12 +25,12 @@ const CATEGORIES: { value: SupportCategory; label: string }[] = [
 ];
 
 const STATUS_LABELS: Record<string, string> = {
-  open: 'Açık', in_review: 'İnceleniyor', answered: 'Yanıtlandı', resolved: 'Çözüldü', closed: 'Kapatıldı',
+  open: 'Açık', in_review: 'İnceleniyor', in_progress: 'İşleniyor', answered: 'Yanıtlandı', resolved: 'Çözüldü', closed: 'Kapatıldı',
 };
 
 function statusBadgeTone(status: string): 'success' | 'accent' | 'neutral' {
   if (status === 'resolved' || status === 'answered') return 'success';
-  if (status === 'open' || status === 'in_review') return 'accent';
+  if (status === 'open' || status === 'in_review' || status === 'in_progress') return 'accent';
   return 'neutral';
 }
 
@@ -131,7 +131,7 @@ export function SupportScreen() {
 
   return (
     <SafeKeyboardContainer>
-      <Screen scroll contentStyle={styles.container} testID="support-screen">
+      <Screen scroll maxWidth="reading" contentStyle={styles.container} testID="support-screen">
         <Header title="Destek Talepleri" showBack onBack={() => safeBack(router, '/settings')} />
         {!userId ? <ErrorState message="Talep oluşturmak için oturum açın." /> : (
           <>
@@ -222,7 +222,7 @@ export function SupportScreen() {
                     <View style={styles.row}>
                       <Text variant="label" style={styles.flex1}>{item.subject}</Text>
                       <Badge
-                        label={STATUS_LABELS[item.status] ?? item.status}
+                        label={STATUS_LABELS[item.status] ?? 'Durum bilinmiyor'}
                         tone={statusBadgeTone(item.status)}
                       />
                     </View>

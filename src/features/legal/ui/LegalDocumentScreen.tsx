@@ -6,6 +6,7 @@ import { Card, EmptyState, ErrorState, Header, Screen, Skeleton, Text } from '@/
 import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { safeBack } from '@/design-system/navigation/safeBack';
 import { listPublishedLegalDocuments, type LegalDocument } from '../data/legalRepository';
+import { getLanguage, localeTag } from '@/localization/languageStore';
 
 export function LegalDocumentScreen() {
   const router = useRouter();
@@ -16,6 +17,10 @@ export function LegalDocumentScreen() {
   const [noPublishedDocuments, setNoPublishedDocuments] = useState(false);
   const [loading, setLoading] = useState(true);
   const [reloadToken, setReloadToken] = useState(0);
+  const effectiveDate = doc?.effectiveAt ? new Date(doc.effectiveAt) : null;
+  const effectiveLabel = effectiveDate && !Number.isNaN(effectiveDate.getTime())
+    ? effectiveDate.toLocaleDateString(localeTag(getLanguage()))
+    : null;
   const showSkeleton = useDelayedLoading(loading);
   const reload = useCallback(() => {
     setLoading(true);
@@ -38,7 +43,7 @@ export function LegalDocumentScreen() {
   }, [id, reloadToken]);
 
   return (
-    <Screen scroll contentStyle={styles.container}>
+    <Screen scroll maxWidth="reading" contentStyle={styles.container}>
       <Header title={doc?.title ?? 'Yasal Belge'} showBack onBack={goBack} />
       {showSkeleton ? <Card style={styles.card}><Skeleton height={180} testID="legal-loading-skeleton" /></Card> : error ? (
         <View style={styles.centered}><ErrorState message={error} onRetry={reload} /></View>
@@ -66,7 +71,10 @@ export function LegalDocumentScreen() {
         </View>
       ) : (
         <Card style={styles.card}>
-          <Text variant="caption" tone="secondary">Sürüm v{doc.version}</Text>
+          <View style={styles.metadata}>
+            <Text variant="bodySmall" tone="secondary">Sürüm v{doc.version}</Text>
+            {effectiveLabel ? <Text variant="bodySmall" tone="secondary">Yürürlük: {effectiveLabel}</Text> : null}
+          </View>
           <Text variant="body">{doc.content}</Text>
         </Card>
       )}
@@ -77,5 +85,6 @@ export function LegalDocumentScreen() {
 const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
   card: { gap: SPACING.md },
+  metadata: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
   centered: { flexGrow: 1, justifyContent: 'center' },
 });

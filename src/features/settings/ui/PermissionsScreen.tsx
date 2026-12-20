@@ -80,7 +80,7 @@ export function PermissionsScreen() {
   };
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="permissions-screen">
+    <Screen scroll maxWidth="reading" contentStyle={styles.container} testID="permissions-screen">
       <Header title="İzinler ve Cihaz" showBack onBack={() => safeBack(router, '/settings')} />
       <Text variant="body" tone="secondary">
         İzinler yalnız ilgili özellik kullanıldığında istenir. Uygulamanın temel eğitim özellikleri izin verilmeden de çalışır.
@@ -136,6 +136,8 @@ export function PermissionsScreen() {
                   label="İzin ver"
                   variant="secondary"
                   size="sm"
+                  accessibilityLabel={`${permission.title} için izin ver`}
+                  disabled={busy !== null}
                   onPress={() => void handleRequest(permission.key)}
                   testID={`permission-request-${permission.key}`}
                 />
@@ -144,6 +146,8 @@ export function PermissionsScreen() {
                   label="Ayarları aç"
                   variant="secondary"
                   size="sm"
+                  accessibilityLabel={`${permission.title} için ayarları aç`}
+                  disabled={busy !== null}
                   onPress={() => void openAppSettings()}
                   testID={`permission-settings-${permission.key}`}
                 />
@@ -170,7 +174,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   flex1: { flex: 1, gap: 2 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  statusRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   statusPill: {
     borderRadius: RADIUS.pill,
     borderWidth: BORDER_WIDTH.thin,

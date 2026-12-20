@@ -17,8 +17,8 @@ export default function SessionExpiredRoute() {
             <Icon name="lock-closed-outline" size={28} color={colors.warning} />
           </View>
           <Text variant="body" tone="secondary" align="center">
-            Oturumunuz sona erdiği için bazı işlemler tamamlanmamış olabilir. Yanıtlarınız ve ilerlemeniz
-            hesabınıza bağlı olarak korunur; yeniden giriş yaptıktan sonra kaldığınız yerden devam edebilirsiniz.
+            Oturumunuz sona erdiği için bazı işlemler tamamlanmamış olabilir. Yeniden giriş yaptıktan sonra
+            hesabınızdaki kayıtlı ilerlemeyi kontrol edebilirsiniz.
           </Text>
           <Button
             label="Yeniden Giriş Yap"
@@ -39,8 +39,8 @@ const styles = StyleSheet.create({
   center: { flexGrow: 1, justifyContent: 'center' },
   card: { alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.xl },
   iconBadge: {
-    width: 56,
-    height: 56,
+    width: 48,
+    height: 48,
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',

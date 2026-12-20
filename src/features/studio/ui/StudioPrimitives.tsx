@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { CourseSummary } from '@/contracts/models';
 import { useTheme } from '@/providers/ThemeProvider';
 import {
@@ -102,8 +102,7 @@ export interface StudioHorizontalTabsProps<T extends string> {
 }
 
 /**
- * Compact, single-row horizontally scrollable pill tab bar replacing multi-row
- * walls of giant outlined Buttons on Admin Manage, Support, and Course Editor.
+ * Tabs wrap at available width so every section remains visible and keyboard reachable.
  */
 export function StudioHorizontalTabs<T extends string>({
   options,
@@ -113,14 +112,12 @@ export function StudioHorizontalTabs<T extends string>({
   accessibilityLabel,
 }: StudioHorizontalTabsProps<T>) {
   const { colors } = useTheme();
+  const [focused, setFocused] = React.useState<T | null>(null);
   const minTarget = Math.max(getMinTouchTarget(), 48);
 
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.tabScroll}
-      contentContainerStyle={styles.tabScrollContent}
+    <View
+      style={styles.tabScrollContent}
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
       testID={testID}
@@ -136,9 +133,12 @@ export function StudioHorizontalTabs<T extends string>({
             key={option.value}
             testID={option.testID}
             onPress={() => onChange(option.value)}
+            onFocus={() => setFocused(option.value)}
+            onBlur={() => setFocused(null)}
             accessibilityRole="tab"
             accessibilityLabel={labelText}
             accessibilityState={{ selected }}
+            {...(Platform.OS === 'web' ? { 'aria-selected': selected } : {})}
             style={({ pressed }) => [
               styles.tabPill,
               {
@@ -147,9 +147,10 @@ export function StudioHorizontalTabs<T extends string>({
                 backgroundColor: selected
                   ? colors.primaryAction.background
                   : colors.surface,
-                borderColor: selected
+                borderColor: focused === option.value ? colors.focus : selected
                   ? colors.primaryAction.background
                   : colors.border.subtle,
+                borderWidth: focused === option.value ? BORDER_WIDTH.focus : BORDER_WIDTH.thin,
                 opacity: pressed ? 0.84 : 1,
               },
             ]}
@@ -167,7 +168,6 @@ export function StudioHorizontalTabs<T extends string>({
             ) : null}
             <Text
               variant="label"
-              numberOfLines={1}
               style={{
                 color: selected
                   ? colors.primaryAction.foreground
@@ -179,7 +179,7 @@ export function StudioHorizontalTabs<T extends string>({
           </Pressable>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -234,7 +234,7 @@ export function StudioKpiTile({
           {label}
         </Text>
       </View>
-      <Text variant="sectionTitle" tabular numberOfLines={1} style={styles.kpiValue}>
+      <Text variant="sectionTitle" tabular style={styles.kpiValue}>
         {value}
       </Text>
     </View>
@@ -339,10 +339,9 @@ const styles = StyleSheet.create({
   sectionHeaderTrailing: {
     flexShrink: 0,
   },
-  tabScroll: {
-    flexGrow: 0,
-  },
   tabScrollContent: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SPACING.sm,
     paddingVertical: 2,
     paddingRight: SPACING.sm,

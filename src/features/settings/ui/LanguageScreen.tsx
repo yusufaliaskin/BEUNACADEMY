@@ -46,11 +46,11 @@ export function LanguageScreen({ profileRepo, accountId: accountIdProp }: Langua
   };
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="language-settings-screen">
+    <Screen scroll maxWidth="reading" contentStyle={styles.container} testID="language-settings-screen">
       <Animated.View style={contentReveal.animatedStyle}>
       <Header title="Dil" showBack onBack={() => safeBack(router, '/settings')} />
 
-      <Text variant="caption" tone="secondary">
+      <Text variant="bodySmall" tone="secondary">
         Arayüz dili hesabınıza kaydedilir ve bu cihazda hatırlanır. Kurs içerikleri kendi
         özgün dilinde kalır.
       </Text>
@@ -58,7 +58,7 @@ export function LanguageScreen({ profileRepo, accountId: accountIdProp }: Langua
       <Card style={styles.listCard}>
         <ListRow
           title="Türkçe"
-          subtitle="Uygulamanın tam çevrilmiş varsayılan dili"
+          subtitle="Varsayılan arayüz dili"
           leading={<SettingsIconBadge name="globe-outline" tone={activeLanguage === TURKISH ? 'brand' : 'neutral'} />}
           trailing={<Badge label={activeLanguage === TURKISH ? 'Etkin' : 'Seç'} tone={activeLanguage === TURKISH ? 'success' : 'neutral'} />}
           onPress={() => select(TURKISH)}
@@ -68,7 +68,7 @@ export function LanguageScreen({ profileRepo, accountId: accountIdProp }: Langua
         <Divider />
         <ListRow
           title="English"
-          subtitle="Tam çevrilmiş İngilizce arayüz"
+          subtitle="İngilizce arayüz"
           leading={<SettingsIconBadge name="globe-outline" tone={activeLanguage === ENGLISH ? 'brand' : 'neutral'} />}
           trailing={<Badge label={activeLanguage === ENGLISH ? 'Etkin' : 'Seç'} tone={activeLanguage === ENGLISH ? 'success' : 'neutral'} />}
           onPress={() => select(ENGLISH)}
@@ -77,12 +77,12 @@ export function LanguageScreen({ profileRepo, accountId: accountIdProp }: Langua
         />
       </Card>
       {update.isError ? (
-        <Text variant="caption" tone="danger" accessibilityRole="alert">
+        <Text variant="bodySmall" tone="danger" accessibilityRole="alert">
           {update.error.safeMessage}
         </Text>
       ) : null}
       {update.isSuccess ? (
-        <Text variant="caption" tone="success">Dil tercihi kaydedildi.</Text>
+        <Text variant="bodySmall" tone="success" accessibilityLiveRegion="polite">Dil tercihi kaydedildi.</Text>
       ) : null}
       </Animated.View>
     </Screen>

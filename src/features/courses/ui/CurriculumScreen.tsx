@@ -114,7 +114,7 @@ function RemoteCurriculumScreen({
             <Card style={styles.progressCard}>
               <Progress value={detail.progress.percent} showPercent label="Kurs İlerlemesi" />
               {detail.progress.totalLessons > 0 ? (
-                <Text variant="metadata" tone="secondary" tabular>
+                <Text variant="bodySmall" tone="secondary" tabular>
                   {detail.progress.completedLessons}/{detail.progress.totalLessons} ders tamamlandı
                 </Text>
               ) : null}

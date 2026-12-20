@@ -28,7 +28,6 @@ import {
   EmptyState,
   ErrorState,
   Header,
-  IconButton,
   ListRow,
   SafeKeyboardContainer,
   Screen,
@@ -248,20 +247,18 @@ export function StudioScreen({
               <View key={course.id} style={styles.courseItem}>
                 {index > 0 ? <Divider /> : null}
                 <View style={styles.courseRow}>
-                  <View style={styles.flex1}>
-                    <ListRow
-                      title={course.title}
-                      subtitle={details}
-                      accessibilityLabel={`${course.title}, ${details}`}
-                      onPress={() => router.push({ pathname: '/studio/[courseId]', params: { courseId: course.id } })}
-                    />
-                  </View>
+                  <Text variant="cardTitle">{course.title}</Text>
+                  <Text variant="bodySmall" tone="secondary">{details}</Text>
+                  <Button label="Eğitimi aç" accessibilityLabel={`${course.title}, ${details}`} variant="secondary" size="sm"
+                    onPress={() => router.push({ pathname: '/studio/[courseId]', params: { courseId: course.id } })} />
                   {!isAdmin && repo.submitCourseForReview && !course.published &&
                   (reviewStatus === 'draft' || reviewStatus === 'changes_requested') ? (
-                    <IconButton
-                      name="paper-plane-outline"
+                    <Button
+                      label="İncelemeye gönder"
+                      size="sm"
+                      variant="secondary"
+                      leadingIcon="paper-plane-outline"
                       accessibilityLabel={`${course.title} eğitimini incelemeye gönder`}
-                      variant="surface"
                       disabled={submitReviewMutation.isPending}
                       onPress={() => void handleSubmitForReview(course.id)}
                       testID={`studio-submit-review-${course.id}`}
@@ -426,8 +423,7 @@ const styles = StyleSheet.create({
     gap: SPACING.xs,
   },
   courseRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: SPACING.sm,
   },
   categoryList: {

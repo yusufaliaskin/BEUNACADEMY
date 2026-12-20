@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Application from 'expo-application';
 import { safeBack } from '@/design-system/navigation/safeBack';
@@ -61,15 +61,13 @@ export function UpdateSettingsScreen() {
         <View style={styles.row}>
           <Text variant="body">Mevcut sürüm</Text>
           <Text variant="label" tabular>
-            {Platform.OS === 'web'
-              ? update.currentVersionName
-              : `${update.currentVersionName} (${update.currentVersionCode})`}
+            {update.currentVersionName}{update.currentVersionCode !== null ? ` (${update.currentVersionCode})` : ''}
           </Text>
         </View>
         <Divider />
         <View style={styles.row}>
           <Text variant="body">Paket</Text>
-          <Text variant="caption" tone="secondary" style={styles.rowValue} numberOfLines={1}>
+          <Text variant="caption" tone="secondary" style={styles.rowValue}>
             {Application.applicationId ?? '—'}
           </Text>
         </View>
@@ -126,6 +124,6 @@ export function UpdateSettingsScreen() {
 const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
   card: { gap: SPACING.sm },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md, paddingVertical: SPACING.xs },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md, paddingVertical: SPACING.xs },
   rowValue: { flexShrink: 1, textAlign: 'right' },
 });

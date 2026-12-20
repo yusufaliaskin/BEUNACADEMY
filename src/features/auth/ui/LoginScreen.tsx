@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type TextInputInstance } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import type { AuthProviderId } from '@/contracts/models';
@@ -51,6 +51,7 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
   const [mfaBusy, setMfaBusy] = useState(false);
   const [mfaError, setMfaError] = useState<string | null>(null);
   const submitLockRef = useRef(false);
+  const passwordInputRef = useRef<TextInputInstance>(null);
   const isMountedRef = useRef(true);
   useEffect(() => {
     isMountedRef.current = true;
@@ -269,6 +270,8 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
           autoComplete="email"
           textContentType="emailAddress"
           returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => passwordInputRef.current?.focus()}
           onChangeText={(value) => {
             setEmail(value);
             setFormError(null);
@@ -276,6 +279,7 @@ export function LoginScreen({ authRepo }: LoginScreenProps) {
         />
 
         <PasswordField
+          inputRef={passwordInputRef}
           label="Parola"
           accessibilityLabel="Parola"
           placeholder="Parolanızı girin"

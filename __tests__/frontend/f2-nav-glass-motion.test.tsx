@@ -266,7 +266,7 @@ describe('F2 — Native Navigation, Liquid Glass & Motion Motor', () => {
       expect(screen.queryByTestId('beun-tab-bar')).toBeNull();
     });
 
-    it('renders short Kayıt label at 320dp viewport and switches TabsLayout per platform', async () => {
+    it('renders compact Kayıtlı label at 320dp viewport and switches TabsLayout per platform', async () => {
       const prevWindow = Dimensions.get('window');
       await act(async () => {
         Dimensions.set({
@@ -281,7 +281,7 @@ describe('F2 — Native Navigation, Liquid Glass & Motion Motor', () => {
             <FloatingCapsuleTabBar {...props} />
           </RootProviders>,
         );
-        expect(screen.getByText('Kayıt')).toBeTruthy();
+        expect(screen.getByText('Kayıtlı')).toBeTruthy();
       } finally {
         await act(async () => {
           Dimensions.set({ window: prevWindow });

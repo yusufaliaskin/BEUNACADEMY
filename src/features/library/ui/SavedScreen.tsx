@@ -1,5 +1,5 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { BookmarkItem, CourseListQuery, CourseSummary, UserId } from '@/contracts/models';
 import type { PublicCatalogCourseSummary } from '@/features/courses/data/publicCatalogRepository';
@@ -245,14 +245,18 @@ export function SavedScreen({
           <Skeleton height={88} />
         </View>
       ) : !canAccessPersonalData || !accountId ? (
-        <View style={styles.guestWrap} testID="saved-guest-state">
+        <ScrollView
+          contentContainerStyle={[styles.guestWrap, { paddingBottom: scrollBottomPadding }]}
+          keyboardShouldPersistTaps="handled"
+          testID="saved-guest-state"
+        >
           <Card style={styles.guestCard}>
             <View style={[styles.guestIconBadge, { backgroundColor: colors.brand.soft }]}>
               <Icon name="bookmark-outline" size={28} color={colors.brand.primary} />
             </View>
             <Text variant="sectionTitle" align="center">Devam etmek için giriş yapın</Text>
             <Text variant="body" tone="secondary" align="center">
-              Bu içeriği açmak, kursa katılmak ve ilerlemenizi kaydetmek için Beün Academy hesabınızla giriş yapın.
+              Kaydettiğiniz kursları görmek ve listenizi hesabınızda tutmak için giriş yapın.
             </Text>
             <View style={styles.guestActions}>
               <Button
@@ -281,7 +285,7 @@ export function SavedScreen({
               />
             </View>
           </Card>
-        </View>
+        </ScrollView>
       ) : showSavedSkeleton ? (
         <View style={styles.skeletonList} testID="saved-loading-skeleton">
           <Skeleton height={88} />
@@ -354,7 +358,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   guestWrap: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
   },
   guestCard: {

@@ -110,9 +110,8 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
   },
   headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
+    alignItems: 'flex-start',
+    gap: SPACING.xs,
   },
   flex1: {
     flex: 1,

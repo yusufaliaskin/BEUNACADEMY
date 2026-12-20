@@ -29,7 +29,6 @@ import {
   ErrorState,
   Header,
   Icon,
-  ListRow,
   OfflineBanner,
   Screen,
   Snackbar,
@@ -191,11 +190,11 @@ export function NotificationsScreen({
                 </View>
                 <Button label="Tümü" variant="ghost" size="sm" onPress={() => router.push('/announcements' as never)} />
               </View>
-              {announcements.map((item, idx) => (
+              {announcements.slice(0, 2).map((item, idx) => (
                 <View key={item.id}>
                   {idx > 0 ? <Divider /> : null}
                   <View style={styles.announcement}>
-                    <Text variant="label">{item.title}</Text>
+                    <Text variant="cardTitle">{item.title}</Text>
                     <Text variant="body" tone="secondary">{item.body}</Text>
                     <Text variant="caption" tone="muted">{item.createdAt.slice(0, 10)}</Text>
                   </View>
@@ -242,14 +241,11 @@ export function NotificationsScreen({
             />
           ) : (
             <>
-            <Card style={styles.listCard}>
-              {filteredItems.map((item, idx) => (
-                <View key={item.id}>
-                  {idx > 0 ? <Divider /> : null}
-                  <ListRow
-                    title={item.title}
-                    subtitle={item.body ?? undefined}
-                    leading={(
+              {filteredItems.map((item) => (
+                  <Card key={item.id} style={styles.notificationCard}
+                    accessibilityLabel={`${item.title}, ${item.read ? 'Okundu' : 'Yeni'}, ${item.createdAt ? new Date(item.createdAt).toLocaleDateString(localeTag(getLanguage())) : ''}, ${item.body ?? ''}`}
+                    onPress={() => void handlePressNotification(item)}>
+                    <View style={styles.notificationHeader}>
                       <View
                         style={[
                           styles.iconBadge,
@@ -262,23 +258,20 @@ export function NotificationsScreen({
                           color={item.read ? colors.text.secondary : colors.brand.primary}
                         />
                       </View>
-                    )}
-                    trailing={
-                      <View style={styles.notificationMeta}>
+                      <View style={styles.flex1}>
+                        <Text variant="cardTitle">{item.title}</Text>
+                        <Text variant="bodySmall" tone="secondary">
+                          {item.createdAt ? new Date(item.createdAt).toLocaleDateString(localeTag(getLanguage())) : ''}
+                        </Text>
+                      </View>
                         <Badge
                           label={item.read ? 'Okundu' : 'Yeni'}
                           tone={item.read ? 'neutral' : 'accent'}
                         />
-                        <Text variant="caption" tone="muted">
-                          {item.createdAt ? new Date(item.createdAt).toLocaleDateString(localeTag(getLanguage())) : ''}
-                        </Text>
-                      </View>
-                    }
-                    onPress={() => void handlePressNotification(item)}
-                  />
-                </View>
+                    </View>
+                    {item.body ? <Text variant="body" tone="secondary">{item.body}</Text> : null}
+                  </Card>
               ))}
-            </Card>
             {notificationsQuery.hasNextPage ? (
               <Button
                 label="Daha fazla yükle"
@@ -314,10 +307,6 @@ const styles = StyleSheet.create({
   card: {
     gap: SPACING.xs,
   },
-  listCard: {
-    paddingVertical: SPACING.xs,
-    gap: 0,
-  },
   filterRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -334,7 +323,8 @@ const styles = StyleSheet.create({
     gap: SPACING.xs,
     paddingVertical: SPACING.sm,
   },
-  notificationMeta: { alignItems: 'flex-end', gap: 2 },
+  notificationCard: { gap: SPACING.sm },
+  notificationHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.sm },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',

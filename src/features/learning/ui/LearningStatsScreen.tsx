@@ -33,7 +33,7 @@ export function LearningStatsScreen() {
   const userId = canAccessPersonalData ? accountId : null;
   const [stats, setStats] = useState<LearningStats | null>(null);
   const [study, setStudy] = useState<StudyProgress | null>(null);
-  const [minutesByDay, setMinutesByDay] = useState<Record<string, number>>({});
+  const [minutesByDay, setMinutesByDay] = useState<Record<string, number> | null>(null);
   const [loading, setLoading] = useState(Boolean(userId));
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -45,13 +45,13 @@ export function LearningStatsScreen() {
     Promise.all([
       getLearningStats(userId),
       getStudyProgress(userId).catch(() => null),
-      getStudyMinutesByDay(userId).catch(() => ({})),
+      getStudyMinutesByDay(userId).catch(() => null),
     ])
       .then(([value, studyValue, daily]) => {
         if (!active) return;
         setStats(value);
         setStudy(studyValue);
-        setMinutesByDay(daily as Record<string, number>);
+        setMinutesByDay(daily);
       })
       .catch((cause) => { if (active) setError(isAppError(cause) ? cause.safeMessage : 'İstatistikler yüklenemedi.'); })
       .finally(() => { if (active) setLoading(false); });
@@ -71,7 +71,7 @@ export function LearningStatsScreen() {
     return {
       key,
       label: date.toLocaleDateString(localeTag(language), { weekday: 'short' }),
-      minutes: minutesByDay[key] ?? 0,
+      minutes: minutesByDay?.[key] ?? 0,
     };
   }), [minutesByDay, language]);
   const last7Total = useMemo(() => last7Days.reduce((sum, day) => sum + day.minutes, 0), [last7Days]);
@@ -95,6 +95,7 @@ export function LearningStatsScreen() {
           </Card>
           <Card style={styles.card}>
             <Text variant="cardTitle">Çalışma süresi</Text>
+            {!study ? <Text variant="bodySmall" tone="secondary">Çalışma hedefi bilgisi şu anda alınamadı.</Text> : <>
             <View style={styles.grid}>
               <StatCell label="Bugün" value={`${study?.todayMinutes ?? 0} / ${study?.dailyGoalMinutes ?? 15} dk`} />
               <StatCell
@@ -124,13 +125,16 @@ export function LearningStatsScreen() {
                 </Text>
               </>
             ) : null}
+            </>}
           </Card>
           <Card style={styles.card} testID="stats-weekly-chart">
             <View style={styles.chartHeader}>
               <Text variant="cardTitle">Son 7 gün gerçek çalışma</Text>
               <Badge label={`${last7Total} dk`} tone={last7Total > 0 ? 'accent' : 'neutral'} />
             </View>
-            {last7Total > 0 ? (
+            {minutesByDay === null ? (
+              <Text variant="bodySmall" tone="secondary">Günlük çalışma kayıtları şu anda alınamadı.</Text>
+            ) : last7Total > 0 ? (
               <View style={styles.chart} accessibilityLabel="Son yedi gün çalışma dakikaları">
                 {last7Days.map((day) => {
                   const hasMinutes = day.minutes > 0;

@@ -37,7 +37,7 @@ export function AppLockScreen() {
   };
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="app-lock-screen">
+    <Screen scroll maxWidth="reading" contentStyle={styles.container} testID="app-lock-screen">
       <Header title="Uygulama Kilidi" showBack onBack={() => safeBack(router, '/settings/security')} />
       <Card style={styles.card}>
         <Switch
@@ -72,11 +72,11 @@ export function AppLockScreen() {
             <Icon name="information-circle-outline" size={18} tone="secondary" />
             <Text variant="caption" tone="secondary" style={styles.flex1}>
               Bu özellik mevcut uygulama sürümünde kullanılamıyor. Cihaz doğrulaması bu sürümde desteklenmiyor.
-              Ayar kaydedilir ancak kilit yalnız modülün bulunduğu build’de uygulanır.
+              Biyometrik kilidi kullanmak için cihaz doğrulamasını destekleyen bir uygulama sürümü gerekir.
             </Text>
           </View>
         )}
-        {message ? <Text variant="caption" tone="secondary">{message}</Text> : null}
+        {message ? <Text variant="bodySmall" tone="secondary" accessibilityLiveRegion="polite">{message}</Text> : null}
       </Card>
     </Screen>
   );

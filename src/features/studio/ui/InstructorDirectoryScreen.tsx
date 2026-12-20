@@ -32,6 +32,12 @@ import { SupabaseStudioRepository } from '@/features/studio/data/supabaseStudioR
 import type { CourseSummary, UserId } from '@/contracts/models';
 import { useAuthGate } from '@/providers/AuthGateContext';
 import { useDelayedLoading } from '@/hooks/useDelayedLoading';
+import { getLanguage, localeTag } from '@/localization/languageStore';
+
+function invitationExpiry(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Bilinmiyor' : date.toLocaleString(localeTag(getLanguage()));
+}
 
 export interface InstructorDirectoryScreenProps {
   readonly repo?: InstructorAdminRepository;
@@ -557,11 +563,13 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
                 : null;
             const hasPendingDelivery = entry.deliveryId !== null || entry.deliveryRequestedAt !== null;
             return (
-              <ListRow
-                key={entry.id}
-                title={`${entry.firstName} ${entry.lastName}`}
-                subtitle={deliveryHint ? `${entry.email} · ${INVITATION_LABELS[entry.status]} · ${deliveryHint}` : `${entry.email} · ${INVITATION_LABELS[entry.status]}`}
-                trailing={entry.status === 'pending' ? (
+              <View key={entry.id} style={styles.directoryRow}>
+                <Text variant="cardTitle">{entry.firstName} {entry.lastName}</Text>
+                <Text variant="bodySmall" tone="secondary">{entry.email}</Text>
+                <Badge label={INVITATION_LABELS[entry.status]} tone={entry.status === 'accepted' ? 'success' : 'neutral'} />
+                <Text variant="caption" tone="secondary">Son geçerlilik: {invitationExpiry(entry.expiresAt)}</Text>
+                {deliveryHint ? <Text variant="bodySmall" tone="secondary">{deliveryHint}</Text> : null}
+                {entry.status === 'pending' ? (
                   <View style={styles.inviteActions}>
                     <Button
                       label="Yeniden gönder"
@@ -607,8 +615,8 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
                       accessibilityLabel={`${entry.firstName} ${entry.lastName} davetini iptal et`}
                     />
                   </View>
-                ) : undefined}
-              />
+                ) : null}
+              </View>
             );
           })}
         </Card>
@@ -628,16 +636,12 @@ export function InstructorDirectoryScreen({ repo }: InstructorDirectoryScreenPro
         ) : (
           (instructors.data ?? []).map((entry) => (
             <View key={entry.id} style={styles.directoryRow} testID={`instructor-row-${entry.id}`}>
-              <ListRow
-                title={entry.displayName ?? [entry.firstName, entry.lastName].filter(Boolean).join(' ') ?? 'İsimsiz hesap'}
-                subtitle={`${entry.email ?? 'E-posta gizli'} · ${entry.courseCount} eğitim`}
-                trailing={
+              <Text variant="cardTitle">{entry.displayName || [entry.firstName, entry.lastName].filter(Boolean).join(' ') || 'İsimsiz hesap'}</Text>
+              <Text variant="bodySmall" tone="secondary">{entry.email ?? 'E-posta gizli'} · {entry.courseCount} eğitim</Text>
                   <View style={styles.trailingStack}>
                     <Badge label={entry.role === 'admin' ? 'Yönetici' : 'Eğitmen'} tone="accent" />
                     <Badge label={STATUS_LABELS[entry.accountStatus]} tone={entry.accountStatus === 'active' ? 'success' : 'warning'} />
                   </View>
-                }
-              />
               {entry.role === 'instructor' ? (
                 <View style={styles.actionRow} accessibilityRole="toolbar" accessibilityLabel={`${entry.firstName} ${entry.lastName} işlemleri`}>
                   <Button
@@ -781,7 +785,7 @@ const styles = StyleSheet.create({
   section: { gap: SPACING.md },
   formStack: { gap: SPACING.md },
   directoryRow: { gap: SPACING.xs },
-  trailingStack: { alignItems: 'flex-end', gap: SPACING.xs },
+  trailingStack: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: SPACING.xs },
   actionRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: SPACING.sm, flexWrap: 'wrap' },
   // Three short actions cannot fit a 360dp row: wrap instead of clipping the newest one. Needs a real
   // device pass (NOT_RUN_DEVICE) — the wrap is a defensive guess, not a verified layout.

@@ -88,8 +88,8 @@ function CourseMetaChip({
         },
       ]}
     >
-      <Icon name={icon} size={13} tone="secondary" />
-      <Text variant="metadata" tone="secondary" tabular={tabular ?? /\d/.test(label)}>
+      <Icon name={icon} size={16} tone="secondary" />
+      <Text variant="bodySmall" tone="secondary" tabular={tabular ?? /\d/.test(label)}>
         {label}
       </Text>
     </View>
@@ -292,7 +292,9 @@ function AuthenticatedCourseDetailScreen({
 
   const primaryCtaLabel = !detail?.enrollment
     ? 'Kursa Başla'
-    : detail.progress?.completedAt
+    : !detail.progress?.lastLessonId && !firstLessonId
+      ? 'Ders bulunmuyor'
+      : detail.progress?.completedAt
       ? 'Kursu Tekrar İncele'
       : detail.progress?.lastLessonId
         ? (detail.progress.percent > 0 ? 'Devam Et' : 'İlk Derse Başla')
@@ -301,7 +303,7 @@ function AuthenticatedCourseDetailScreen({
   return (
     <Screen scroll maxWidth="reading" testID="course-detail-screen">
       <Header
-        title={detail?.course.title ?? 'Kurs Detayı'}
+        title="Kurs Detayı"
         showBack
         onBack={goBack}
         rightSlot={
@@ -403,7 +405,7 @@ function AuthenticatedCourseDetailScreen({
           </View>
 
           {detail.instructorName ? (
-            <Card style={styles.instructorCard} testID="course-instructor-card">
+            <View style={styles.instructorCard} testID="course-instructor-card">
               <Text variant="caption" tone="secondary">
                 Eğitmen
               </Text>
@@ -413,7 +415,7 @@ function AuthenticatedCourseDetailScreen({
                   {detail.instructorTitle}
                 </Text>
               ) : null}
-            </Card>
+            </View>
           ) : null}
 
           {detail.enrollment && detail.progress ? (
@@ -746,7 +748,7 @@ function PublicCourseDetailScreen({
   return (
     <Screen scroll maxWidth="reading" testID="course-detail-screen">
       <Header
-        title={detail?.title ?? 'Kurs Detayı'}
+        title="Kurs Detayı"
         showBack
         onBack={goBack}
         rightSlot={detail ? (

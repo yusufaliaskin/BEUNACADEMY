@@ -6,19 +6,19 @@ import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import { Card, ErrorState, Header, IconButton, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { localeTag, useLanguage } from '@/localization/languageStore';
 import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { useTheme } from '@/providers/ThemeProvider';
 import { getLearningHistory, type HistoryItem } from '../data/learningInsightsRepository';
 import { getStudyPlan, type StudyPlanDay } from '../data/studyPlanRepository';
 import { getStudyMinutesByDay } from '../data/studySessionRepository';
 
-const WEEKDAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-
 export function StudyCalendarScreen() {
   const router = useRouter();
   const safeBottomInset = useSafeBottomInset();
   const { colors } = useTheme();
+  const language = useLanguage();
+  const locale = localeTag(language);
   const { accountId, canAccessPersonalData } = usePersonalAccountScope();
   const userId = canAccessPersonalData ? accountId : null;
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -27,6 +27,7 @@ export function StudyCalendarScreen() {
   const [loading, setLoading] = useState(Boolean(userId));
   const [error, setError] = useState<string | null>(null);
   const [monthOffset, setMonthOffset] = useState(0);
+  const [selectedDay, setSelectedDay] = useState(() => new Date().getDate());
   const [reloadKey, setReloadKey] = useState(0);
   const showLoading = useDelayedLoading(loading);
 
@@ -69,6 +70,12 @@ export function StudyCalendarScreen() {
 
   const firstWeekday = ((monthDate.getDay() + 6) % 7) + 1;
   const daysInMonth = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0).getDate();
+  const day = Math.min(selectedDay, daysInMonth);
+  const selectedDate = new Date(monthDate.getFullYear(), monthDate.getMonth(), day);
+  const selectedKey = `${monthKey}-${String(day).padStart(2, '0')}`;
+  const selectedWeekday = ((selectedDate.getDay() + 6) % 7) + 1;
+  const weekdays = Array.from({ length: 7 }, (_, index) =>
+    new Date(2024, 0, index + 1).toLocaleDateString(locale, { weekday: 'short' }));
   const cells: { day: number | null; weekday: number }[] = [];
   for (let i = 1; i < firstWeekday; i += 1) cells.push({ day: null, weekday: i });
   for (let day = 1; day <= daysInMonth; day += 1) {
@@ -88,29 +95,27 @@ export function StudyCalendarScreen() {
               <IconButton
                 name="chevron-back"
                 variant="surface"
-                onPress={() => setMonthOffset((value) => value - 1)}
+                onPress={() => { setMonthOffset((value) => value - 1); setSelectedDay(1); }}
                 accessibilityLabel="Önceki ay"
               />
-              <Text variant="sectionTitle">{MONTHS[monthDate.getMonth()]} {monthDate.getFullYear()}</Text>
+              <Text variant="sectionTitle">{monthDate.toLocaleDateString(locale, { month: 'long', year: 'numeric' })}</Text>
               <IconButton
                 name="chevron-forward"
                 variant="surface"
-                onPress={() => setMonthOffset((value) => value + 1)}
+                onPress={() => { setMonthOffset((value) => value + 1); setSelectedDay(1); }}
                 accessibilityLabel="Sonraki ay"
               />
             </View>
             <View style={styles.weekRow}>
-              {WEEKDAYS.map((label) => (
-                <Text key={label} variant="caption" tone="muted" align="center" style={styles.cell}>{label}</Text>
+              {weekdays.map((label, index) => (
+                <Text key={index} variant="caption" tone="secondary" align="center" style={styles.cell}>{label.slice(0, 1)}</Text>
               ))}
             </View>
             <View style={styles.grid}>
               {cells.map((cell, index) => {
                 if (!cell.day) return <View key={`empty-${index}`} style={styles.cell} />;
                 const dateKey = `${monthKey}-${String(cell.day).padStart(2, '0')}`;
-                const planned = planByWeekday.get(cell.weekday) ?? 0;
                 const completed = completedByDate.get(dateKey) ?? 0;
-                const studied = minutesByDate[dateKey] ?? 0;
                 return (
                   <View
                     key={dateKey}
@@ -119,24 +124,27 @@ export function StudyCalendarScreen() {
                       styles.dayCell,
                       { borderColor: colors.border.subtle },
                       completed > 0 ? { backgroundColor: colors.accent.subtle } : null,
+                      cell.day === day ? { borderColor: colors.accent.primary, borderWidth: 2 } : null,
                     ]}
                   >
-                    <Text variant="caption" tabular>{cell.day}</Text>
-                    {studied > 0 ? (
-                      <Text variant="caption" tone="accent" style={styles.mini}>{`${studied} dk`}</Text>
-                    ) : planned > 0 ? (
-                      <Text variant="caption" tone="muted" style={styles.mini}>{`${planned} dk`}</Text>
-                    ) : null}
-                    {completed > 0 ? (
-                      <Text variant="caption" tone="accent" style={styles.mini}>{`${completed} ders`}</Text>
-                    ) : null}
+                    <Text variant="label" tabular>{cell.day}</Text>
                   </View>
                 );
               })}
             </View>
-            <Text variant="caption" tone="muted">
-              Gösterilen dakikalar gerçek çalışma oturumlarından; çalışma yoksa haftalık plandan alınır. Ders sayıları gerçek tamamlamalardan gelir.
-            </Text>
+            <Text variant="bodySmall" tone="secondary">Gün ayrıntılarını oklarla seçin.</Text>
+            <View style={styles.monthRow}>
+              <IconButton name="chevron-back" variant="surface" accessibilityLabel="Önceki gün"
+                disabled={day === 1} onPress={() => setSelectedDay(day - 1)} />
+              <Text variant="cardTitle" style={styles.selectedDate}>
+                {selectedDate.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}
+              </Text>
+              <IconButton name="chevron-forward" variant="surface" accessibilityLabel="Sonraki gün"
+                disabled={day === daysInMonth} onPress={() => setSelectedDay(day + 1)} />
+            </View>
+            <Text variant="bodySmall" tone="secondary">Plan hedefi · {planByWeekday.get(selectedWeekday) ?? 0} dk</Text>
+            <Text variant="bodySmall" tone="secondary">Gerçek çalışma · {minutesByDate[selectedKey] ?? 0} dk</Text>
+            <Text variant="bodySmall" tone="secondary">Tamamlanan ders · {completedByDate.get(selectedKey) ?? 0}</Text>
           </Card>
         </>
       )}
@@ -148,6 +156,7 @@ const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
   card: { gap: SPACING.md },
   monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  selectedDate: { flex: 1, minWidth: 0, textAlign: 'center' },
   weekRow: { flexDirection: 'row', flexWrap: 'wrap' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: '14.2857%', alignItems: 'center', paddingVertical: SPACING.xs },
@@ -159,5 +168,4 @@ const styles = StyleSheet.create({
     minHeight: 52,
     justifyContent: 'center',
   },
-  mini: { fontSize: 10, lineHeight: 13 },
 });

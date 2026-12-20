@@ -12,6 +12,13 @@ import { RegisterScreen } from '@/features/auth/ui/RegisterScreen';
 import { ResetPasswordScreen } from '@/features/auth/ui/ResetPasswordScreen';
 import { VerifyEmailScreen } from '@/features/auth/ui/VerifyEmailScreen';
 
+jest.mock('@/features/legal/data/legalRepository', () => ({
+  ...jest.requireActual('@/features/legal/data/legalRepository'),
+  listPublishedLegalDocuments: jest.fn().mockResolvedValue([
+    { id: 'terms-1', documentType: 'terms', title: 'Kullanım Koşulları', version: 1, locale: 'tr-TR', content: 'Koşullar' },
+  ]),
+}));
+
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 

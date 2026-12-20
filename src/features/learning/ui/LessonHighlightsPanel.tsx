@@ -25,12 +25,12 @@ export function LessonHighlightsPanel({
   return (
     <BottomSheet visible={visible} title="Vurgularım" onClose={onClose}>
       <View style={{ gap: SPACING.sm }}>
-        <Text variant="caption" tone="secondary">Bir içerik bloğuna uzun basarak vurgu ekleyebilirsiniz.</Text>
+        <Text variant="bodySmall" tone="secondary">Bir içerik bloğuna uzun basarak vurgu ekleyebilirsiniz.</Text>
         {highlights.length === 0 ? <Text variant="body" tone="secondary">Bu derste vurgu yok.</Text> : highlights.map((highlight) => (
           <Card key={highlight.id}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm }}>
+            <View style={{ gap: SPACING.sm }}>
               <Text variant="body" tone="secondary" style={{ flex: 1, minWidth: 0 }}>{highlight.snippet}</Text>
-              <Button label="Sil" variant="ghost" size="md" onPress={() => void onRemoveHighlight(highlight)} />
+              <Button label="Vurguyu Sil" variant="ghost" size="md" onPress={() => void onRemoveHighlight(highlight)} />
             </View>
           </Card>
         ))}

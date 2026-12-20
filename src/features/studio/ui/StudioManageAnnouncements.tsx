@@ -197,7 +197,7 @@ export function StudioManageAnnouncements({ repo }: StudioManageAnnouncementsPro
           {announcements.data.map((item) => (
             <Card key={item.id} style={styles.card}>
               <View style={styles.rowBetween}>
-                <Text variant="cardTitle" numberOfLines={2} style={styles.flex1}>
+                <Text variant="cardTitle" style={styles.flex1}>
                   {item.title}
                 </Text>
                 <Badge
@@ -209,7 +209,7 @@ export function StudioManageAnnouncements({ repo }: StudioManageAnnouncementsPro
                 {item.body}
               </Text>
               <View style={styles.metaFooter}>
-                <Text variant="caption" tone="muted" numberOfLines={1} style={styles.flex1}>
+                <Text variant="caption" tone="muted" style={styles.flex1}>
                   {audienceLabel(item.audience)} · {formatDate(item.publishAt ?? item.createdAt)}
                 </Text>
                 <Button
@@ -271,6 +271,7 @@ const styles = StyleSheet.create({
   listStack: { gap: SPACING.md },
   rowBetween: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: SPACING.sm,

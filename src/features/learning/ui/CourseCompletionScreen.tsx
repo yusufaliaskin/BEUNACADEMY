@@ -175,7 +175,7 @@ export function CourseCompletionScreen({ courseId, completionRepo }: { courseId:
             />
             <View style={styles.flex1}>
               <Text variant="body">{requirement.label}</Text>
-              {requirement.detail ? <Text variant="caption" tone="secondary">{requirement.detail}</Text> : null}
+              {requirement.detail ? <Text variant="bodySmall" tone="secondary">{requirement.detail}</Text> : null}
             </View>
             <Badge label={requirement.done ? 'Tamam' : 'Bekliyor'} tone={requirement.done ? 'success' : 'warning'} />
           </View>
@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
   heroIcon: { width: 52, height: 52, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
   statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   statCard: { flexGrow: 1, flexBasis: '46%', minWidth: 0, gap: SPACING.xs },
-  requirementRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  requirementRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.sm },
   nextCard: { gap: SPACING.sm },
   flex1: { flex: 1, minWidth: 0 },
 });

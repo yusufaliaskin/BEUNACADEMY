@@ -1,5 +1,5 @@
 import React, { useContext } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
@@ -53,13 +53,16 @@ export function Dialog({
     220,
     height - Math.max(insets.top + insets.bottom, SPACING.xxxl * 2),
   );
+  const requestCancel = () => {
+    if (!confirmLoading) onCancel();
+  };
   return (
     <Modal
       visible={visible}
       transparent
       accessibilityLabel={title}
       animationType={reduceMotion ? 'none' : 'fade'}
-      onRequestClose={onCancel}
+      onRequestClose={requestCancel}
       onDismiss={restoreFocus}
     >
       <Pressable
@@ -73,7 +76,7 @@ export function Dialog({
             paddingHorizontal: isShortLandscape ? SPACING.md : SPACING.xl,
           },
         ]}
-        onPress={onCancel}
+        onPress={requestCancel}
         accessible={false}
         focusable={false}
       >
@@ -81,6 +84,7 @@ export function Dialog({
         <Pressable
           testID={testID}
           accessibilityViewIsModal
+          {...(Platform.OS === 'web' ? { role: 'dialog' as const, 'aria-modal': true, accessibilityLabel: title } : {})}
           focusable={false}
           onPress={(e) => e.stopPropagation()}
           style={[
@@ -100,7 +104,7 @@ export function Dialog({
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.scrollContent}
           >
-            <Text variant="sectionTitle">{title}</Text>
+            <Text variant="sectionTitle" accessibilityRole="header">{title}</Text>
             <Text variant="body" tone="secondary">
               {message}
             </Text>
@@ -119,7 +123,8 @@ export function Dialog({
                 label={cancelLabel}
                 variant="secondary"
                 size="md"
-                onPress={onCancel}
+                disabled={confirmLoading}
+                onPress={requestCancel}
                 testID={testID ? `${testID}-cancel` : undefined}
               />
               <Button

@@ -242,7 +242,7 @@ export function ProfileScreen({
   const contentReveal = useContentRevealMotion({ active: !isBootstrapping && !profileQuery.isLoading });
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="profile-screen">
+    <Screen scroll maxWidth="reading" contentStyle={styles.container} testID="profile-screen">
       <Animated.View style={contentReveal.animatedStyle}>
       <Header
         title="Profil"
@@ -392,7 +392,7 @@ export function ProfileScreen({
                 <Text variant="caption" tone="muted">Üyelik: {formatMemberSince(session.user.createdAt)}</Text>
               ) : null}
             </View>
-            <Text variant="caption" tone="muted" testID="profile-email">{session?.user.email ?? 'E-posta yok'}</Text>
+            <Text variant="bodySmall" tone="secondary" align="center" testID="profile-email">{session?.user.email ?? 'E-posta yok'}</Text>
 
             {session?.user.providers && session.user.providers.length > 0 ? (
               <View style={styles.providerBadges}>
@@ -466,14 +466,13 @@ export function ProfileScreen({
                       summaryCellStyle,
                     ]}
                   >
-                    <Text variant="pageTitle" tabular numberOfLines={1}>
+                    <Text variant="pageTitle" tabular>
                       {metric.value}
                     </Text>
                     <Text
                       variant="caption"
                       tone="secondary"
                       align="center"
-                      numberOfLines={2}
                       style={styles.summaryLabel}
                     >
                       {metric.label}
@@ -490,7 +489,6 @@ export function ProfileScreen({
         <Card style={styles.card} testID="profile-learning-tools">
           <View style={styles.toolsHeader}>
             <Text variant="sectionTitle">Öğrenim Araçları</Text>
-            <Text variant="caption" tone="muted">Gerçek verileriniz</Text>
           </View>
           <View style={styles.toolRows}>
             {toolRows.map((row, rowIndex) => (
@@ -519,7 +517,6 @@ export function ProfileScreen({
                     </View>
                     <Text
                       variant="label"
-                      numberOfLines={2}
                       style={styles.toolLabel}
                     >
                       {tool.label}

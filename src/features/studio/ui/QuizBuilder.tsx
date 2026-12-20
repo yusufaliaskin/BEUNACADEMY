@@ -730,7 +730,7 @@ const styles = StyleSheet.create({
   card: { gap: SPACING.md },
   stack: { gap: SPACING.sm },
   questionCard: { gap: SPACING.sm },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  rowBetween: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
   pairRow: { flexDirection: 'row', alignItems: 'flex-end', gap: SPACING.sm },
   pairRowStacked: { flexDirection: 'column', alignItems: 'stretch' },

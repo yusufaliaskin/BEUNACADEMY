@@ -10,7 +10,7 @@ import {
 import { SafeAreaInsetsContext, SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
-import { getScrollBottomPadding, SPACING } from '@/design-system/tokens';
+import { getHorizontalPadding, getScrollBottomPadding, SPACING } from '@/design-system/tokens';
 
 export type ScreenMaxWidthPreset = 'content' | 'reading' | 'auth' | 'quiz' | 'none';
 
@@ -65,7 +65,7 @@ export function Screen({
   const metrics = useWindowSizeClass();
   // Context read (not the throwing hook) keeps Screen usable outside a SafeAreaProvider.
   const insets = React.useContext(SafeAreaInsetsContext);
-  const padX = horizontalPadding ? metrics.gutter : 0;
+  const padX = horizontalPadding ? getHorizontalPadding(metrics.width) : 0;
 
   const resolvedMaxWidth =
     maxWidth === 'none'
@@ -114,7 +114,7 @@ export function Screen({
     >
       {scroll ? (
         <ScrollView
-          tabIndex={0}
+          tabIndex={Platform.OS === 'web' ? 0 : undefined}
           keyboardShouldPersistTaps="handled"
           scrollIndicatorInsets={
             scrollIndicatorBottom > 0 ? { bottom: scrollIndicatorBottom } : undefined

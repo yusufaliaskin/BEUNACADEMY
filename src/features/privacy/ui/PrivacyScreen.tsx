@@ -17,8 +17,8 @@ import {
   updatePrivacyPreferences, type PrivacyRequest,
 } from '../data/privacyRepository';
 
-const REQUEST_LABELS: Record<string, string> = { export: 'Veri dışa aktarma', deletion: translateText('Hesap silme talebi', getLanguage()), access: 'Kişisel veri erişim talebi' };
-const STATUS_LABELS: Record<string, string> = { pending: 'Bekliyor', in_review: 'İnceleniyor', completed: 'Tamamlandı', rejected: 'Reddedildi' };
+const REQUEST_LABELS: Record<string, string> = { export: 'Veri dışa aktarma', deletion: 'Hesap silme talebi', account_deletion: 'Hesap silme talebi', access: 'Kişisel veri erişim talebi' };
+const STATUS_LABELS: Record<string, string> = { pending: 'Bekliyor', in_review: 'İnceleniyor', in_progress: 'İşleniyor', completed: 'Tamamlandı', rejected: 'Reddedildi' };
 
 export function PrivacyScreen() {
   const router = useRouter();
@@ -32,6 +32,9 @@ export function PrivacyScreen() {
   const [preferences, setPreferences] = useState({ analyticsOptIn: false, marketingOptIn: false });
   const [requests, setRequests] = useState<PrivacyRequest[]>([]);
   const [loading, setLoading] = useState(Boolean(userId));
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [preferenceBusy, setPreferenceBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -48,13 +51,15 @@ export function PrivacyScreen() {
         setPreferences(prefs);
         setRequests(items);
       })
-      .catch(() => { if (active) setError('Gizlilik verileri yüklenemedi.'); })
+      .catch(() => { if (active) setLoadError(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, reloadKey]);
 
   const toggle = async (key: 'analyticsOptIn' | 'marketingOptIn', value: boolean) => {
-    if (!userId) return;
+    if (!userId || preferenceBusy) return;
+    setPreferenceBusy(true);
+    setError(null);
     const next = { ...preferences, [key]: value };
     setPreferences(next);
     try {
@@ -62,6 +67,8 @@ export function PrivacyScreen() {
     } catch {
       setPreferences(preferences);
       setError('Tercih kaydedilemedi.');
+    } finally {
+      setPreferenceBusy(false);
     }
   };
 
@@ -108,9 +115,11 @@ export function PrivacyScreen() {
   }
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="privacy-screen">
+    <Screen scroll maxWidth="reading" contentStyle={styles.container} testID="privacy-screen">
       <Header title="Gizlilik ve Verilerim" showBack onBack={() => safeBack(router, '/settings')} />
-      {loading ? <Card style={styles.card}><Skeleton height={80} /></Card> : (
+      {loading ? <Card style={styles.card}><Skeleton height={80} /></Card> : loadError ? (
+        <ErrorState message="Gizlilik verileri yüklenemedi." onRetry={() => { setLoading(true); setLoadError(false); setReloadKey((key) => key + 1); }} />
+      ) : (
         <>
           <Card style={styles.card}>
             <Text variant="cardTitle">İsteğe bağlı izinler</Text>
@@ -118,12 +127,14 @@ export function PrivacyScreen() {
               label="Analitik veriler"
               description="Kullanım iyileştirmesi için isteğe bağlı, varsayılan kapalı"
               value={preferences.analyticsOptIn}
+              disabled={preferenceBusy}
               onValueChange={(value) => void toggle('analyticsOptIn', value)}
             />
             <Switch
               label="Tanıtım iletişimi"
               description="Kampanya ve etkinlik iletileri için isteğe bağlı"
               value={preferences.marketingOptIn}
+              disabled={preferenceBusy}
               onValueChange={(value) => void toggle('marketingOptIn', value)}
             />
           </Card>
@@ -144,8 +155,8 @@ export function PrivacyScreen() {
               <View key={item.id}>
                 {idx > 0 ? <Divider /> : null}
                 <View style={styles.row}>
-                  <Text variant="body" style={styles.flex1}>{REQUEST_LABELS[item.requestType] ?? item.requestType}</Text>
-                  <Badge label={STATUS_LABELS[item.status] ?? item.status} tone={item.status === 'completed' ? 'success' : 'neutral'} />
+                  <Text variant="body" style={styles.flex1}>{translateText(REQUEST_LABELS[item.requestType] ?? 'Diğer veri talebi', getLanguage())}</Text>
+                  <Badge label={translateText(STATUS_LABELS[item.status] ?? 'Durum bilinmiyor', getLanguage())} tone={item.status === 'completed' ? 'success' : 'neutral'} />
                 </View>
               </View>
             ))}
@@ -171,6 +182,6 @@ export function PrivacyScreen() {
 const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
   card: { gap: SPACING.md },
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.xs },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.xs },
   flex1: { flex: 1, minWidth: 0 },
 });

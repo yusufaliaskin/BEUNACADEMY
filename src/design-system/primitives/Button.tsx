@@ -77,12 +77,7 @@ export function Button({
         : variant === 'secondary'
           ? colors.accent.primary
           : colors.text.primary;
-  const spinnerColor =
-    variant === 'primary'
-      ? colors.primaryAction.foreground
-      : variant === 'danger'
-        ? colors.accent.onPrimary
-        : colors.accent.primary;
+  const spinnerColor = foregroundColor;
 
   return (
     <Animated.View
@@ -140,7 +135,7 @@ export function Button({
           <Text
             variant={size === 'sm' ? 'label' : 'button'}
             tone={isDisabled ? 'muted' : textTone}
-            style={{ color: foregroundColor }}
+            style={{ color: foregroundColor, flexShrink: 1 }}
           >
             {label}
           </Text>
@@ -163,6 +158,8 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   content: {
+    flexShrink: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

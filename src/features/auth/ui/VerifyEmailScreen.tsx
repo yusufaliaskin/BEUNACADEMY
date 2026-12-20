@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { AuthRepository } from '@/contracts/repositories';
@@ -36,6 +36,7 @@ export function VerifyEmailScreen({ email, authRepo }: { email: string; authRepo
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const resendLock = useRef(false);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -44,7 +45,8 @@ export function VerifyEmailScreen({ email, authRepo }: { email: string; authRepo
   }, [cooldown]);
 
   const resend = async () => {
-    if (!repo.resendVerificationEmail || busy || cooldown > 0) return;
+    if (!repo.resendVerificationEmail || resendLock.current || busy || cooldown > 0) return;
+    resendLock.current = true;
     setBusy(true);
     setFailed(false);
     setMessage(null);
@@ -66,7 +68,12 @@ export function VerifyEmailScreen({ email, authRepo }: { email: string; authRepo
       }
       setCooldown(RESEND_COOLDOWN_SECONDS);
       setMessage('Doğrulama e-postası yeniden gönderildi.');
+    } catch {
+      captcha.reset();
+      setFailed(true);
+      setMessage('Doğrulama e-postası gönderilemedi. Lütfen tekrar deneyin.');
     } finally {
+      resendLock.current = false;
       setBusy(false);
     }
   };
@@ -85,7 +92,7 @@ export function VerifyEmailScreen({ email, authRepo }: { email: string; authRepo
         ]}
       >
         <View style={[styles.iconBadge, { backgroundColor: colors.brand.soft }]}>
-          <Icon name="mail-outline" size={28} color={colors.brand.primary} />
+          <Icon name="mail-outline" size={24} color={colors.brand.primary} />
         </View>
         <Text variant="body" tone="secondary" align="center">
           {language === 'en'
@@ -94,15 +101,13 @@ export function VerifyEmailScreen({ email, authRepo }: { email: string; authRepo
         </Text>
       </View>
 
-      <View style={styles.messageSlot}>
-        {message ? (
+      {message ? (
           <AuthNotice
             tone={failed ? 'danger' : 'success'}
             message={message}
             testID="verify-message"
           />
-        ) : null}
-      </View>
+      ) : null}
 
       {canResend && captcha.enabled ? (
         <TurnstileWidget
@@ -155,13 +160,10 @@ const styles = StyleSheet.create({
     borderWidth: BORDER_WIDTH.thin,
   },
   iconBadge: {
-    width: 56,
-    height: 56,
+    width: 48,
+    height: 48,
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  messageSlot: {
-    minHeight: 20,
   },
 });

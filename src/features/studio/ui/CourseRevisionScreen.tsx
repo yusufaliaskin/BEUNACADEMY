@@ -194,7 +194,7 @@ export function CourseRevisionScreen({ accountId, courseId, revision, admin, onB
           onRetry={detail.error ? () => void detail.refetch() : undefined} />
       )}
       {detail.isLoading && <Skeleton height={120} />}
-      {!draft && revision === undefined && (
+      {!draft && revision === undefined && !displayError && (
         <Card style={styles.stack}>
           <Text>Yayındaki eğitim, revizyon hazırlanırken kullanıcılara gösterilmeye devam eder.</Text>
           <Button label="Revizyon Taslağını Aç" onPress={() => mutation.mutate('open')} loading={busy} testID="open-revision-draft" />
@@ -204,6 +204,11 @@ export function CourseRevisionScreen({ accountId, courseId, revision, admin, onB
         <>
           <Card style={styles.stack}>
             <Text variant="label">{statusLabels[draft.status]}</Text>
+            <Text variant="bodySmall" tone="secondary">
+              {editing
+                ? pendingSnapshot ? 'Kaydedilmemiş değişiklikler var. İncelemeye göndermeden önce taslağı kaydedin.' : 'Taslak düzenlenebilir. Değişiklikler yayınlanan eğitimi etkilemez.'
+                : 'Bu revizyon salt okunur. Yayındaki içerik, yetkili yayın işlemi tamamlanana kadar değişmez.'}
+            </Text>
             {draft.reviewNote && <Text tone="secondary">{draft.reviewNote}</Text>}
             {editing ? (
               <CourseRevisionEditor snapshot={snapshot} savedLessonIds={draft.snapshot.lessons.map((lesson) => lesson.id)} savedCoverKey={draft.snapshot.course.cover_key ?? null}
@@ -212,7 +217,7 @@ export function CourseRevisionScreen({ accountId, courseId, revision, admin, onB
               <>
                 <Text variant="sectionTitle">{snapshot.course.title}</Text>
                 {typeof snapshot.course.description === 'string' && <Text>{snapshot.course.description}</Text>}
-                <Text variant="caption" tone="secondary" numberOfLines={2}>
+                <Text variant="bodySmall" tone="secondary">
                   {`${snapshot.modules.length} modül · ${snapshot.lessons.length} ders · ${snapshot.quizzes.length} quiz · ${snapshot.finals.length} final · ${snapshot.projects.length} mini proje`}
                 </Text>
               </>

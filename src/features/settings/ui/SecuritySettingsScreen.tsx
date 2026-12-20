@@ -35,13 +35,13 @@ export function SecuritySettingsScreen({ authRepo }: { readonly authRepo?: AuthR
   }
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="settings-security-screen">
+    <Screen scroll maxWidth="reading" contentStyle={styles.container} testID="settings-security-screen">
       <Animated.View style={contentReveal.animatedStyle}>
       <Header title="Giriş ve Güvenlik" subtitle="Hesap erişimi ve oturum güvenliği" showBack onBack={() => safeBack(router, '/settings')} />
 
       <Card style={styles.card}>
         <Text variant="cardTitle">Bağlı hesaplar</Text>
-        <Text variant="caption" tone="secondary">Bu hesapta etkin oturum açma yöntemleri</Text>
+        <Text variant="bodySmall" tone="secondary">Bu hesapta etkin oturum açma yöntemleri</Text>
         <View style={styles.providerRow}>
           {(session?.user.providers && session.user.providers.length > 0 ? session.user.providers : ['email']).map((provider) => (
             <Badge

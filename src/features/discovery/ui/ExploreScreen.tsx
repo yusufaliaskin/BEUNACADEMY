@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
+import { useMeasuredGridColumns, useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import type { UserId } from '@/contracts/models';
 import type { SupabaseBookmarkRepository } from '@/features/bookmarks/data/supabaseBookmarkRepository';
 import { useBookmarks, useSetBookmark } from '@/features/bookmarks/hooks/useBookmarks';
@@ -79,7 +79,8 @@ export function ExploreScreen({
   const routeSortRaw = pickParam(routeParams.sort);
   const routeDifficulty = routeDifficultyRaw === 'beginner' || routeDifficultyRaw === 'intermediate' || routeDifficultyRaw === 'advanced' ? routeDifficultyRaw : undefined;
   const routeSort = routeSortRaw === 'newest' || routeSortRaw === 'duration' || routeSortRaw === 'title' || routeSortRaw === 'liked' ? routeSortRaw : undefined;
-  const { columns, gutter, isNarrow, isMediumOrLarger } = useWindowSizeClass();
+  const { columns, fontScale, gutter, isNarrow, isMediumOrLarger } = useWindowSizeClass();
+  const { columns: fittingColumns, onLayout: onContentLayout } = useMeasuredGridColumns(columns, fontScale);
   const { colors } = useTheme();
   const { session } = useAuthGate();
   const online = useOnlineStatus();
@@ -198,7 +199,7 @@ export function ExploreScreen({
 
   const categories = useMemo(() => browse.categoriesQuery.data ?? [], [browse.categoriesQuery.data]);
   const showExploreSkeleton = useDelayedLoading(browse.coursesQuery.isLoading);
-  const numColumns = viewMode === 'grid' ? columns : 1;
+  const numColumns = viewMode === 'grid' ? fittingColumns : 1;
   const gridData = useMemo(
     () => padGridItems(displayedItems, numColumns),
     [displayedItems, numColumns],
@@ -341,11 +342,11 @@ export function ExploreScreen({
               <Icon name="map-outline" size={20} color={colors.brand.primary} />
             </View>
             <View style={styles.pathsCopy}>
-              <Text variant="cardTitle" numberOfLines={1} ellipsizeMode="tail">
+              <Text variant="cardTitle">
                 Öğrenme Yolları
               </Text>
-              <Text variant="bodySmall" tone="secondary" numberOfLines={2}>
-                Kursları sıralı bir yolculuğa dönüştürün.
+              <Text variant="bodySmall" tone="secondary">
+                Kursları önerilen sırayla takip edin.
               </Text>
             </View>
           </View>
@@ -468,7 +469,7 @@ export function ExploreScreen({
       bottomInset="none"
       testID="tab-slot-explore"
     >
-      <Animated.View style={[contentReveal.animatedStyle, styles.exploreContentWrap]}>
+      <Animated.View onLayout={onContentLayout} style={[contentReveal.animatedStyle, styles.exploreContentWrap]}>
       {!online && displayedItems.length === 0 ? (
         <View style={[styles.loadingWrap, { paddingBottom: scrollBottomPadding }]}>
           {renderHeaderControls()}

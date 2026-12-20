@@ -332,6 +332,17 @@ export function SearchScreen({
               />
             ))}
           </ScrollView>
+          {categoriesQuery.isError ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Kategoriler yüklenemedi. Yeniden dene"
+              onPress={() => void categoriesQuery.refetch()}
+              style={({ pressed }) => [styles.inlineAction, pressed ? styles.inlineActionPressed : null]}
+              testID="search-retry-categories"
+            >
+              <Text variant="label" tone="accent">Kategoriler yüklenemedi · Yeniden dene</Text>
+            </Pressable>
+          ) : null}
 
           <Text variant="label" tone="secondary">Seviye</Text>
           <ScrollView
@@ -498,7 +509,8 @@ const styles = StyleSheet.create({
   },
   horizontalChips: {
     gap: SPACING.sm,
-    paddingVertical: SPACING.xs / 2,
+    paddingVertical: SPACING.xs,
+    paddingLeft: SPACING.xs,
   },
   inlineAction: {
     minHeight: 44,

@@ -73,7 +73,7 @@ export function PreferenceSectionScreen({
   };
 
   return (
-    <Screen scroll contentStyle={styles.container} testID={`settings-${section}-screen`}>
+    <Screen scroll maxWidth="reading" contentStyle={styles.container} testID={`settings-${section}-screen`}>
       <Header title={meta.title} subtitle={meta.description} showBack onBack={() => safeBack(router, '/settings')} />
       {preferencesQuery.isError ? (
         <ErrorState
@@ -91,6 +91,7 @@ export function PreferenceSectionScreen({
           {section === 'appearance' ? (
             <Card style={styles.card}>
               <Text variant="label" tone="secondary">Uygulama teması</Text>
+              <Text variant="bodySmall" tone="secondary">Sistem seçeneği cihazınızın görünümünü izler.</Text>
               <Segment
                 options={[{ value: 'system', label: 'Sistem' }, { value: 'light', label: 'Açık' }, { value: 'dark', label: 'Koyu' }]}
                 value={prefs.themePreference ?? themePreference}
@@ -140,6 +141,7 @@ export function PreferenceSectionScreen({
                 disabled={busy}
               />
               <Text variant="label" tone="secondary">Yazı boyutu</Text>
+              <Text variant="bodySmall" tone="secondary">Uygulama genelindeki metin boyutunu ayarlayın.</Text>
               <Segment
                 options={[{ value: '0.9', label: 'Küçük' }, { value: '1', label: 'Normal' }, { value: '1.1', label: 'Büyük' }, { value: '1.2', label: 'Çok Büyük' }]}
                 value={String(prefs.fontScale ?? 1)}
@@ -287,7 +289,7 @@ export function PreferenceSectionScreen({
               </Card>
             </>
           ) : null}
-          {message ? <Text variant="caption" tone="danger">{message}</Text> : null}
+          {message ? <Text variant="bodySmall" tone="danger" accessibilityRole="alert">{message}</Text> : null}
         </>
       ) : null}
     </Screen>

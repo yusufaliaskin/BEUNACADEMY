@@ -427,8 +427,8 @@ function LessonScreenContent({
 
         <OfflineBanner visible={showOfflineBanner} />
 
-        <Card testID="lesson-intro-card" elevated>
-          <View style={styles.badgeRow}>
+        <Card testID="lesson-intro-card">
+          {detail.lesson.estimatedMinutes !== null || isCompleted ? <View style={styles.badgeRow}>
             {detail.lesson.estimatedMinutes !== null ? (
               <Badge
                 label={TR_STRINGS.learning.durationMinutes(detail.lesson.estimatedMinutes)}
@@ -438,9 +438,9 @@ function LessonScreenContent({
             {isCompleted ? (
               <Badge label={TR_STRINGS.learning.completed} tone="success" icon="checkmark-circle" />
             ) : null}
-          </View>
+          </View> : null}
 
-          <Text variant="caption" tone="secondary">{detail.module.name}</Text>
+          <Text variant="bodySmall" tone="secondary">{detail.module.name}</Text>
           <Text variant="pageTitle">{detail.lesson.title}</Text>
 
           {detail.lesson.objective ? (

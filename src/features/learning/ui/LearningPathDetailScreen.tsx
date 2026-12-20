@@ -76,7 +76,7 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
 
   const path = query.data;
   const isEnrolled = path.enrollmentStatus !== null;
-  const nextCourse = path.courses.find((course) => !course.completed) ?? path.courses[0] ?? null;
+  const nextCourse = path.courses.find((course) => !course.completed) ?? null;
 
   const handlePrimary = () => {
     if (!canAccessPersonalData || !accountId) {
@@ -105,20 +105,20 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
         {path.purpose ? (
           <View style={styles.metaBlock}>
             <Text variant="label">Amaç</Text>
-            <Text variant="caption" tone="secondary">{path.purpose}</Text>
+            <Text variant="bodySmall" tone="secondary">{path.purpose}</Text>
           </View>
         ) : null}
         {path.audience ? (
           <View style={styles.metaBlock}>
             <Text variant="label">Kimler için</Text>
-            <Text variant="caption" tone="secondary">{path.audience}</Text>
+            <Text variant="bodySmall" tone="secondary">{path.audience}</Text>
           </View>
         ) : null}
         {path.prerequisites.length > 0 ? (
           <View style={styles.metaBlock}>
             <Text variant="label">Ön koşullar</Text>
             {path.prerequisites.map((item) => (
-              <Text key={item} variant="caption" tone="secondary">• {item}</Text>
+              <Text key={item} variant="bodySmall" tone="secondary">• {item}</Text>
             ))}
           </View>
         ) : null}
@@ -126,7 +126,7 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
           <View style={styles.metaBlock}>
             <Text variant="label">Kazanılacak beceriler</Text>
             {path.skills.map((item) => (
-              <Text key={item} variant="caption" tone="secondary">• {item}</Text>
+              <Text key={item} variant="bodySmall" tone="secondary">• {item}</Text>
             ))}
           </View>
         ) : null}
@@ -136,6 +136,7 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
             <Text variant="caption" tone="secondary">
               {`${path.completedCourses}/${path.courseCount} kurs tamamlandı`}
             </Text>
+            <Text variant="caption" tone="secondary">Yol yüzdesi, kurs ilerlemelerinin ortalamasıdır.</Text>
           </View>
         ) : null}
         {enrollError ? <Text variant="caption" tone="danger" accessibilityRole="alert">{enrollError}</Text> : null}
@@ -145,7 +146,7 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
             !canAccessPersonalData || !accountId
               ? 'Katılmak için giriş yap'
               : isEnrolled
-                ? nextCourse ? 'Kaldığın yerden devam et' : 'Tüm kurslar tamamlandı'
+                ? nextCourse ? 'Kaldığın yerden devam et' : path.courseCount > 0 && path.completedCourses >= path.courseCount ? 'Tüm kurslar tamamlandı' : 'Erişilebilir kurs kalmadı'
                 : 'Öğrenme yoluna katıl'
           }
           variant="primary"
@@ -178,8 +179,10 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
             <ListRow
               leading={<Text variant="cardTitle" tone="muted" tabular>{String(index + 1).padStart(2, '0')}</Text>}
               title={course.title}
-              subtitle={`${course.category.name} · ${course.completedLessons}/${course.totalLessons} ders · %${course.percent}`}
-              trailing={<Badge label={course.completed ? 'Tamamlandı' : 'Devam'} tone={course.completed ? 'success' : 'warning'} />}
+              subtitle={isEnrolled
+                ? `${course.category.name} · ${course.completedLessons}/${course.totalLessons} ders · %${course.percent}`
+                : course.category.name}
+              trailing={isEnrolled ? <Badge label={course.completed ? 'Tamamlandı' : 'Devam'} tone={course.completed ? 'success' : 'warning'} /> : undefined}
               onPress={() => router.push(`/course/${course.id}` as never)}
               testID={`learning-path-course-${course.id}`}
             />
@@ -201,7 +204,7 @@ export function LearningPathDetailScreen({ pathId }: { pathId: string }) {
 
 const styles = StyleSheet.create({
   hero: { gap: SPACING.md },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  rowBetween: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   progressBlock: { gap: SPACING.xs },
   metaBlock: { gap: SPACING.xs },
   roadmapList: { gap: SPACING.sm },

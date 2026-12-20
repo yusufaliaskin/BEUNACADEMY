@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, type TextInputInstance } from 'react-native';
 import { useRouter } from 'expo-router';
 import { safeBack } from '@/design-system/navigation/safeBack';
 import type { AuthRepository } from '@/contracts/repositories';
@@ -67,6 +67,7 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false, instructor
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const submitLockRef = useRef(false);
+  const confirmPasswordRef = useRef<TextInputInstance>(null);
 
   const safeMessage = (error: unknown, fallback: string): string =>
     error && typeof error === 'object' && 'safeMessage' in error
@@ -323,16 +324,22 @@ export function ResetPasswordScreen({ authRepo, linkRecovery = false, instructor
                 onChangeText={setNewPassword}
                 autoComplete="new-password"
                 textContentType="newPassword"
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onSubmitEditing={() => confirmPasswordRef.current?.focus()}
                 reserveMessageSpace
               />
               <PasswordField
                 label="Yeni parola (tekrar)"
+                inputRef={confirmPasswordRef}
                 accessibilityLabel="Yeni parola tekrarı"
                 placeholder="Parolayı yeniden girin"
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
                 autoComplete="new-password"
                 textContentType="newPassword"
+                returnKeyType="done"
+                onSubmitEditing={handleSubmit}
                 reserveMessageSpace
               />
             </>

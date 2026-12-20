@@ -1,8 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { Button, Card, Chip, IconButton, Segment, Switch, Text, TextField } from '@/design-system/primitives';
-import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING } from '@/design-system/tokens';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
@@ -16,6 +16,7 @@ import {
 import { LessonVideoPlayer } from '@/features/media/ui/LessonVideoPlayer';
 import { sanitizeMediaUri } from '@/features/learning/domain/lessonContent';
 import { StudioCoverField } from './StudioCoverField';
+import { StudioHorizontalTabs } from './StudioPrimitives';
 import type {
   CourseRevisionSnapshot,
   RevisionBlock,
@@ -112,46 +113,12 @@ export function CourseRevisionEditor({ snapshot, savedLessonIds = [], savedCover
   const [tab, setTab] = useState<RevisionTab>('course');
   const [lessonId, setLessonId] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
-  const metrics = useWindowSizeClass();
-  const { colors } = useTheme();
   const update = (patch: Partial<CourseRevisionSnapshot>) => onChange({ ...snapshot, ...patch });
 
   return (
     <View style={styles.stack}>
-      {metrics.width < 420 ? (
-        <View
-          testID="revision-editor-tabs"
-          accessibilityRole="tablist"
-          style={[styles.compactTabs, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}
-        >
-          {TABS.map((option) => {
-            const selected = option.value === tab;
-            return (
-              <Pressable
-                key={option.value}
-                accessibilityRole="tab"
-                accessibilityLabel={option.label}
-                accessibilityState={{ selected }}
-                disabled={disabled}
-                onPress={() => setTab(option.value)}
-                style={[
-                  styles.compactTab,
-                  {
-                    minHeight: getMinTouchTarget(),
-                    borderRadius: RADIUS.control,
-                    backgroundColor: selected ? colors.surface : 'transparent',
-                    borderColor: selected ? colors.border.subtle : 'transparent',
-                  },
-                ]}
-              >
-                <Text variant="label" tone={selected ? 'primary' : 'secondary'} numberOfLines={1}>
-                  {option.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : <Segment options={TABS} value={tab} onChange={setTab} testID="revision-editor-tabs" />}
+      <StudioHorizontalTabs options={TABS} value={tab} onChange={(next) => { if (!disabled) setTab(next); }}
+        accessibilityLabel="Revizyon bölümleri" testID="revision-editor-tabs" />
       {tab === 'course' && <CourseDetails snapshot={snapshot} savedCoverKey={savedCoverKey} disabled={disabled} onChange={onChange} />}
       {tab === 'curriculum' && (
         <CurriculumEditor

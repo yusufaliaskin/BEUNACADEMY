@@ -358,7 +358,7 @@ function buildDatasets() {
     daily_goal_minutes: 30, weekly_goal_minutes: 210, notify_course_updates: true, notify_reminders: true,
     notify_announcements: true, notify_new_courses: true, reduce_motion: false, high_contrast: false,
     reminder_time: '20:00', reminder_days: '1,2,3,4,5', auto_next_lesson: false, default_video_speed: 1,
-    reading_theme: 'default', reduce_transparency: false, haptics_enabled: true,
+    reading_theme: 'system', reduce_transparency: false, haptics_enabled: true,
     liquid_glass_mode: 'auto', font_scale: 1, revision: 1, created_at: iso(-600), updated_at: iso(-6 + i),
   }));
   const user_privacy_preferences = allUsers.map((u) => ({
@@ -422,7 +422,7 @@ function buildDatasets() {
     user_privacy_preferences, study_plans, study_sessions, search_history, learning_notes,
     lesson_bookmarks, lesson_highlights, course_bookmarks, course_likes, course_like_counts,
     support_requests, content_reports, privacy_requests, audit_logs, audit_events,
-    instructor_invitations, publication_receipts, media_assets, lesson_assets,
+    instructor_invitations, publication_receipts, media_assets, lesson_assets, course_assignments: [],
   };
 }
 
@@ -546,7 +546,7 @@ const PROFILE_ID_TABLES = new Set(['enrollments', 'course_progress', 'lesson_pro
   'notification_reads', 'user_settings', 'user_privacy_preferences', 'content_reports']);
 const USER_ID_TABLES = new Set(['privacy_requests', 'support_requests', 'user_legal_acceptances', 'course_likes']);
 const ADMIN_ONLY_TABLES = new Set(['audit_logs', 'audit_events', 'instructor_invitations', 'publication_receipts', 'media_assets']);
-const READ_RPC_ADMIN = new Set(['admin_list_users', 'admin_user_detail', 'admin_list_instructors', 'api_studio_students']);
+const READ_RPC_ADMIN = new Set(['admin_list_users', 'admin_user_detail', 'admin_list_instructors', 'api_studio_students', 'api_list_course_revision_reviews']);
 const READ_RPC_STUDIO = new Set(['instructor_course_stats', 'api_studio_quiz_detail', 'is_course_instructor']);
 const FUNCTIONAL_RPC = new Set(['api_quiz_detail', 'api_quiz_start', 'api_quiz_submit', 'api_quiz_receipt_by_client',
   'api_practice_start', 'api_practice_submit', 'api_final_intro', 'api_final_start', 'api_final_submit',
@@ -753,6 +753,7 @@ function createFixtureRouter(options = {}) {
           position: quiz.position, questions: data.sharedQuizQuestions.filter((q) => q.quizId === quiz.id),
         }));
       }
+      case 'api_list_course_revision_reviews': return serve('rpc:api_list_course_revision_reviews', json(200, []));
       case 'api_quiz_start': {
         const quiz = data.quizzes.find((q) => q.id === String(a.p_quiz || ''));
         if (!quiz) return serve('rpc:api_quiz_start:missing', postgrestError(404, 'P0002', 'QUIZ_NOT_FOUND'));
@@ -771,7 +772,16 @@ function createFixtureRouter(options = {}) {
           })),
         }));
       }
-      case 'api_quiz_receipt_by_client': return serve('rpc:api_quiz_receipt_by_client', json(200, null));
+      case 'api_quiz_receipt_by_client': {
+        const attempt = data.quiz_attempts.find((r) => r.client_attempt_id === String(a.p_client_attempt || '') && r.profile_id === uid() && r.status === 'completed');
+        const receipt = attempt ? {
+          attemptId: attempt.id, clientAttemptId: attempt.client_attempt_id, quizId: attempt.quiz_id, quizVersion: attempt.quiz_version,
+          result: { attemptId: attempt.id, quizId: attempt.quiz_id, lessonId: attempt.lesson_id, score: attempt.score,
+            maxScore: attempt.max_score, percent: attempt.percent, passPercent: 70, passed: attempt.passed,
+            completedAt: attempt.completed_at, review: [] },
+        } : null;
+        return serve('rpc:api_quiz_receipt_by_client', json(200, receipt));
+      }
       case 'api_practice_start': {
         const quiz = data.quizzes.find((q) => q.id === String(a.p_quiz || ''));
         if (!quiz) return serve('rpc:api_practice_start:missing', postgrestError(404, 'P0002', 'QUIZ_NOT_FOUND'));

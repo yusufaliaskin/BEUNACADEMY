@@ -6,7 +6,7 @@ import type { AppError } from '@/contracts/errors';
 import type { CourseSummary, UserId } from '@/contracts/models';
 import { useWindowSizeClass } from '@/design-system/layout';
 import {
-  Badge, Card, Divider, EmptyState, ErrorState, Header, Icon, ListRow, Screen,
+  Badge, Button, Card, Divider, EmptyState, ErrorState, Header, Icon, ListRow, Screen,
   Skeleton, Text, type IconName,
 } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
@@ -100,12 +100,10 @@ function CourseReviewRows({ courses }: { readonly courses: readonly CourseSummar
     return (
       <View key={course.id} style={styles.course}>
         {index > 0 ? <Divider /> : null}
-        <ListRow
-          title={course.title}
-          subtitle={label}
-          accessibilityLabel={`${course.title}, ${label}`}
-          onPress={() => router.push({ pathname: '/studio/[courseId]', params: { courseId: course.id } })}
-        />
+        <Text variant="cardTitle">{course.title}</Text>
+        <Text variant="bodySmall" tone="secondary">{label}</Text>
+        <Button label="Eğitimi aç" accessibilityLabel={`${course.title}, ${label}`} variant="secondary" size="sm"
+          onPress={() => router.push({ pathname: '/studio/[courseId]', params: { courseId: course.id } })} />
         {course.reviewNote ? <StudioStatusBanner message={course.reviewNote} /> : null}
       </View>
     );
@@ -341,7 +339,7 @@ const styles = StyleSheet.create({
   navigation: { flexBasis: 240, flexShrink: 0 },
   main: { flex: 1, minWidth: 0, gap: SPACING.xl },
   section: { gap: SPACING.md },
-  course: { gap: SPACING.xs },
+  course: { gap: SPACING.sm, alignItems: 'flex-start' },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   metric: { flexBasis: 112, flexGrow: 1 },
 });

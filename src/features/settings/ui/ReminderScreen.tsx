@@ -13,8 +13,8 @@ import { Button, Card, Chip, ErrorState, Header, Icon, SafeKeyboardContainer, Sc
 import { hasLocalNotifications, syncReminderSchedule, type ReminderScheduleStatus } from '@/services/device/reminderScheduler';
 
 const DAYS = [
-  { value: 1, label: 'Pzt' }, { value: 2, label: 'Sal' }, { value: 3, label: 'Çar' },
-  { value: 4, label: 'Per' }, { value: 5, label: 'Cum' }, { value: 6, label: 'Cmt' }, { value: 7, label: 'Paz' },
+  { value: 1, label: 'Pazartesi' }, { value: 2, label: 'Salı' }, { value: 3, label: 'Çarşamba' },
+  { value: 4, label: 'Perşembe' }, { value: 5, label: 'Cuma' }, { value: 6, label: 'Cumartesi' }, { value: 7, label: 'Pazar' },
 ];
 
 export function ReminderScreen({ accountId }: { accountId?: UserId | null }) {
@@ -41,13 +41,20 @@ export function ReminderScreen({ accountId }: { accountId?: UserId | null }) {
   const days = daysOverride ?? savedDays;
 
   const toggleDay = (day: number) => {
+    setMessage(null);
+    setScheduleStatus(null);
     setDaysOverride(days.includes(day) ? days.filter((value) => value !== day) : [...days, day].sort((a, b) => a - b));
   };
 
   const save = () => {
     setMessage(null);
-    if (time.length > 0 && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+    setScheduleStatus(null);
+    if ((enabled || time.length > 0) && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time.trim())) {
       setMessage('Saat SS:DD biçiminde olmalıdır.');
+      return;
+    }
+    if (enabled && days.length === 0) {
+      setMessage('En az bir hatırlatma günü seçin.');
       return;
     }
     update.mutate(
@@ -69,7 +76,7 @@ export function ReminderScreen({ accountId }: { accountId?: UserId | null }) {
 
   return (
     <SafeKeyboardContainer>
-      <Screen scroll contentStyle={styles.container} testID="reminders-screen">
+      <Screen scroll maxWidth="reading" contentStyle={styles.container} testID="reminders-screen">
         <Header title="Öğrenim Hatırlatıcıları" showBack onBack={() => safeBack(router, '/settings')} />
         {!notificationsAvailable ? (
           <View style={[styles.infoBanner, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
@@ -92,13 +99,14 @@ export function ReminderScreen({ accountId }: { accountId?: UserId | null }) {
               label="Hatırlatıcıları etkinleştir"
               description="Seçilen gün ve saatte öğrenim hatırlatması planlanır"
               value={enabled}
-              onValueChange={setEnabledOverride}
+              onValueChange={(next) => { setEnabledOverride(next); setMessage(null); setScheduleStatus(null); }}
             />
             <TextField
               label="Saat"
               value={time}
-              onChangeText={setTimeOverride}
+              onChangeText={(next) => { setTimeOverride(next); setMessage(null); setScheduleStatus(null); }}
               placeholder="SS:DD"
+              helperText="24 saat biçimini kullanın, örneğin 20:00."
               keyboardType="numbers-and-punctuation"
               maxLength={5}
               reserveMessageSpace
@@ -114,8 +122,8 @@ export function ReminderScreen({ accountId }: { accountId?: UserId | null }) {
                 />
               ))}
             </View>
-            {update.error ? <Text variant="caption" tone="danger" accessibilityRole="alert">{update.error.safeMessage}</Text> : null}
-            {message ? <Text variant="caption" tone={message.includes('kaydedildi') ? 'success' : 'danger'} accessibilityRole={message.includes('kaydedildi') ? undefined : 'alert'}>{message}</Text> : null}
+            {update.error ? <Text variant="bodySmall" tone="danger" accessibilityRole="alert">{update.error.safeMessage}</Text> : null}
+            {message ? <Text variant="bodySmall" tone={message.includes('kaydedildi') ? 'success' : 'danger'} accessibilityRole={message.includes('kaydedildi') ? undefined : 'alert'}>{message}</Text> : null}
             <Button label="Kaydet" variant="primary" size="lg" fullWidth loading={update.isPending} disabled={update.isPending} onPress={save} />
             <Text variant="caption" tone="muted">
               Tercih hesabınızda saklanır. Cihazda yerel bildirim zamanlaması için native bildirim modülü gerekir.

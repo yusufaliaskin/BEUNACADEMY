@@ -18,6 +18,7 @@ import type {
 } from '@/contracts/models';
 import type { FinalAssessmentPort } from '@/contracts/repositories';
 import { validateQuestionAnswer } from '@/features/assessment/domain/questionValidator';
+import { summarizeReceiptOutcomes } from '@/features/assessment/domain/receiptPresentation';
 import { computeQuizRequestHash } from '@/features/assessment/domain/canonicalHash';
 import { renderDynamicQuestion } from '@/features/assessment/ui/QuizScreen';
 import { createUiOperationId } from '@/features/discovery/ui/catalogUiHelpers';
@@ -350,8 +351,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
   }
 
   if (phase === 'result' && receipt) {
-    const correctCount = receipt.outcomes.filter((entry) => entry.correct).length;
-    const incorrectCount = receipt.outcomes.length - correctCount;
+    const outcomeSummary = summarizeReceiptOutcomes(receipt.outcomes);
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="final-screen">
         <Screen scroll maxWidth="quiz" safeBottomInset={safeBottomInset}>
@@ -375,14 +375,14 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
             </View>
             <Text variant="pageTitle">{detail.final.title}</Text>
             <View style={styles.answerSummary}>
-              <View style={styles.answerCount}>
+              {outcomeSummary.correct !== null && outcomeSummary.incorrect !== null ? <><View style={styles.answerCount}>
                 <Icon name="checkmark-circle-outline" size={18} tone="success" />
-                <Text variant="label" tone="success" tabular>{correctCount} doğru</Text>
+                <Text variant="label" tone="success" tabular>{outcomeSummary.correct} doğru</Text>
               </View>
               <View style={styles.answerCount}>
                 <Icon name="close-circle-outline" size={18} tone="danger" />
-                <Text variant="label" tone="danger" tabular>{incorrectCount} yanlış</Text>
-              </View>
+                <Text variant="label" tone="danger" tabular>{outcomeSummary.incorrect} yanlış</Text>
+              </View></> : <Text variant="bodySmall" tone="secondary">Soru ayrıntıları bu sonuç için mevcut değil.</Text>}
               <Text variant="caption" tone="secondary" tabular>
                 {receipt.score} / {receipt.maxScore} puan
               </Text>
@@ -417,7 +417,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
             </View>
           </Card>
 
-          <View style={styles.stack}>
+          {outcomeSummary.correct !== null ? <View style={styles.stack}>
             <Text variant="sectionTitle">Soru Özeti</Text>
             {detail.questions.map((question, index) => {
               const outcome = receipt.outcomes.find((entry) => entry.questionId === question.id);
@@ -425,12 +425,12 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
                 <Card key={question.id} testID={`final-outcome-${question.id}`} style={styles.cardStack}>
                   <View style={styles.badgeRow}>
                     <Badge label={`Soru ${index + 1}`} />
-                    <Badge
+                    {outcome ? <><Badge
                       label={outcome?.correct ? 'Doğru' : 'Yanlış'}
                       tone={outcome?.correct ? 'success' : 'danger'}
                       icon={outcome?.correct ? 'checkmark' : 'close'}
                     />
-                    <Badge label={`${outcome?.pointsAwarded ?? 0}/${outcome?.maxPoints ?? question.points} puan`} />
+                    <Badge label={`${outcome.pointsAwarded}/${outcome.maxPoints} puan`} /></> : <Badge label="Ayrıntı mevcut değil" />}
                   </View>
                   <Text variant="body">{question.prompt}</Text>
                   {outcome?.explanation ? (
@@ -442,7 +442,7 @@ export function FinalAssessmentScreen({ courseId, finalPort }: { courseId: Cours
                 </Card>
               );
             })}
-          </View>
+          </View> : null}
 
           <Button
             label="Kursa Dön"

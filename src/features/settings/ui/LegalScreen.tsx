@@ -13,7 +13,7 @@ export function LegalScreen() {
   const router = useRouter();
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="legal-screen">
+    <Screen scroll maxWidth="reading" contentStyle={styles.container} testID="legal-screen">
       <Header title="Koşullar & Gizlilik" showBack onBack={() => safeBack(router, '/settings')} />
 
       <Card style={styles.card}>

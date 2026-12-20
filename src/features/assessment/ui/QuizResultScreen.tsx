@@ -32,6 +32,7 @@ import { TR_STRINGS } from '@/localization';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQueryScope';
 import { useTheme } from '@/providers/ThemeProvider';
+import { summarizeReceiptOutcomes } from '@/features/assessment/domain/receiptPresentation';
 
 export interface QuizResultScreenProps {
   quizId: QuizId;
@@ -99,7 +100,7 @@ export function QuizResultScreen({
   );
 
   const checkStandaloneReceipt = async () => {
-    if (!clientAttemptId) return;
+    if (!clientAttemptId || !canAccessPersonalData || !accountId) return;
     setStandaloneChecking(true);
     const res = await resolvedRepo.readReceipt(clientAttemptId);
     setStandaloneChecking(false);
@@ -115,7 +116,7 @@ export function QuizResultScreen({
   };
 
   useEffect(() => {
-    if (state || !clientAttemptId) {
+    if (state || !clientAttemptId || !canAccessPersonalData || !accountId) {
       return;
     }
     let active = true;
@@ -131,9 +132,10 @@ export function QuizResultScreen({
     return () => {
       active = false;
     };
-  }, [clientAttemptId, resolvedRepo, state]);
+  }, [clientAttemptId, resolvedRepo, state, canAccessPersonalData, accountId]);
 
   const effectiveReceipt = receipt ?? fetchedReceipt;
+  const outcomeSummary = summarizeReceiptOutcomes(effectiveReceipt?.outcomes ?? []);
   const effectiveError = errorMessage ?? standaloneError;
   const effectiveState: Extract<QuizAttemptState, 'VERIFIED' | 'PENDING_REMOTE' | 'ERROR' | 'REJECTED'> =
     state ?? (effectiveReceipt ? 'VERIFIED' : effectiveError ? 'ERROR' : 'PENDING_REMOTE');
@@ -226,23 +228,23 @@ export function QuizResultScreen({
               </View>
 
             </View>
-            <View style={styles.answerSummary}>
+            {outcomeSummary.correct !== null && outcomeSummary.incorrect !== null ? <View style={styles.answerSummary}>
               <View testID="quiz-correct-count" style={styles.answerCount}>
                 <Icon name="checkmark-circle-outline" size={18} tone="success" />
                 <Text variant="label" tone="success">
-                  {effectiveReceipt.outcomes.filter((outcome) => outcome.correct).length} doğru
+                  {outcomeSummary.correct} doğru
                 </Text>
               </View>
               <View testID="quiz-incorrect-count" style={styles.answerCount}>
                 <Icon name="close-circle-outline" size={18} tone="danger" />
                 <Text variant="label" tone="danger">
-                  {effectiveReceipt.outcomes.filter((outcome) => !outcome.correct).length} yanlış
+                  {outcomeSummary.incorrect} yanlış
                 </Text>
               </View>
-            </View>
+            </View> : <Text variant="bodySmall" tone="secondary">Soru ayrıntıları bu sonuç için mevcut değil.</Text>}
           </Card>
 
-          {effectiveReceipt.outcomes.length > 0 ? (
+          {outcomeSummary.correct !== null ? (
             <View style={styles.stack}>
               <Text variant="sectionTitle">Soru Özeti</Text>
               {effectiveReceipt.outcomes.map((outcome, idx) => (
@@ -268,7 +270,7 @@ export function QuizResultScreen({
           ) : null}
 
           <View style={styles.actions}>
-            {onPracticeWrong && effectiveReceipt.outcomes.some((outcome) => !outcome.correct) ? (
+            {onPracticeWrong && outcomeSummary.canPracticeWrong ? (
               <Button
                 testID="quiz-practice-wrong-btn"
                 label="Yanlışları Tekrar Çöz"

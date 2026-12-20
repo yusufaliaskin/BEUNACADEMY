@@ -153,11 +153,11 @@ export function CourseCard({
                 {categoryName}
               </Text>
             ) : null}
-            <Text variant="cardTitle" numberOfLines={2} ellipsizeMode="tail">
+            <Text variant="cardTitle">
               {title}
             </Text>
             {metadata ? (
-              <Text variant="metadata" tone="secondary" numberOfLines={1} ellipsizeMode="tail" tabular>
+              <Text variant="metadata" tone="secondary" tabular>
                 {metadata}
               </Text>
             ) : null}
@@ -170,9 +170,7 @@ export function CourseCard({
               </Text>
             ) : null}
             {actionLabel ? (
-              <View style={[styles.actionChip, { borderColor: colors.accent.primary }]}>
-                <Text variant="caption" tone="accent">{actionLabel}</Text>
-              </View>
+              <Text variant="label" tone="accent" style={styles.actionLabel}>{actionLabel}</Text>
             ) : null}
           </View>
         </Pressable>
@@ -206,11 +204,9 @@ export function CourseCard({
     variant === 'rail'
       ? {
           width: FIGMA_REFERENCE.railCourseCard.width,
-          minHeight: FIGMA_REFERENCE.railCourseCard.height + 80,
         }
       : {
           flex: 1,
-          minHeight: 220,
         };
 
   return (
@@ -255,15 +251,15 @@ export function CourseCard({
         </View>
         <View style={styles.cardBody}>
           {categoryName ? (
-            <Text variant="caption" numberOfLines={1} ellipsizeMode="tail" style={{ color: colors.accent.primary }}>
+            <Text variant="caption" style={{ color: colors.accent.primary }}>
               {categoryName}
             </Text>
           ) : null}
-          <Text variant="cardTitle" numberOfLines={2} ellipsizeMode="tail">
+          <Text variant="cardTitle">
             {title}
           </Text>
           {metadata ? (
-            <Text variant="metadata" tone="secondary" numberOfLines={1} ellipsizeMode="tail" tabular>
+            <Text variant="metadata" tone="secondary" tabular>
               {metadata}
             </Text>
           ) : null}
@@ -276,9 +272,7 @@ export function CourseCard({
             </Text>
           ) : null}
           {actionLabel ? (
-            <View style={[styles.actionChip, { borderColor: colors.accent.primary }]}>
-              <Text variant="caption" tone="accent">{actionLabel}</Text>
-            </View>
+            <Text variant="label" tone="accent" style={styles.actionLabel}>{actionLabel}</Text>
           ) : null}
         </View>
       </Pressable>
@@ -338,22 +332,20 @@ const styles = StyleSheet.create({
     aspectRatio: 16 / 9,
     borderRadius: RADIUS.md,
   },
-  actionChip: {
+  actionLabel: {
     alignSelf: 'flex-start',
-    borderWidth: BORDER_WIDTH.thin,
-    borderRadius: RADIUS.pill,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 5,
+    marginTop: SPACING.xs,
   },
   cardBody: {
     padding: LAYOUT_SPACING.cardPaddingCompact,
     gap: SPACING.xs,
     flex: 1,
     minWidth: 0,
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
   },
   cardActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'flex-end',
     gap: SPACING.xs,

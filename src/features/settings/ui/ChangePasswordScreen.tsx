@@ -92,7 +92,7 @@ export function ChangePasswordScreen({ authRepo }: ChangePasswordScreenProps) {
 
   if (!session) {
     return (
-      <Screen scroll contentStyle={styles.container} testID="change-password-screen">
+      <Screen scroll maxWidth="auth" contentStyle={styles.container} testID="change-password-screen">
         <Header title="Parola Değiştir" showBack onBack={() => safeBack(router, '/settings/security')} />
         <ErrorState message="Parola değiştirmek için oturum açmanız gerekiyor." />
       </Screen>
@@ -164,7 +164,7 @@ export function ChangePasswordScreen({ authRepo }: ChangePasswordScreenProps) {
           ) : null}
           {errorMessage ? (
             <View testID="change-password-error">
-              <Text variant="caption" tone="danger" accessibilityRole="alert">
+              <Text variant="bodySmall" tone="danger" accessibilityRole="alert">
                 {errorMessage}
               </Text>
             </View>

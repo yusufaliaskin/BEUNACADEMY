@@ -1097,6 +1097,7 @@ const styles = StyleSheet.create({
   },
   codeHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: SPACING.md,

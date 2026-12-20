@@ -93,7 +93,7 @@ export function LessonNotesPanel({
     <>
       <BottomSheet visible={visible} title="Ders Notlarım" onClose={onClose}>
         <View style={{ gap: SPACING.sm }}>
-          <Text variant="caption" tone="secondary">Bu not yalnızca size görünür ve dersle ilişkilendirilir.</Text>
+          <Text variant="bodySmall" tone="secondary">Bu not yalnızca size görünür ve dersle ilişkilendirilir.</Text>
           <TextField
             label="Not"
             value={noteBody}
@@ -103,7 +103,7 @@ export function LessonNotesPanel({
             maxLength={4000}
             placeholder="Bu dersle ilgili notunuzu yazın…"
           />
-          {noteStatus ? <Text variant="caption" tone={noteStatus.includes('kaydedildi') || noteStatus.includes('silindi') ? 'success' : 'danger'}>{noteStatus}</Text> : null}
+          {noteStatus ? <Text variant="bodySmall" accessibilityLiveRegion="polite" tone={noteStatus.includes('kaydedildi') || noteStatus.includes('silindi') ? 'success' : 'danger'}>{noteStatus}</Text> : null}
           <Button label="Notu Kaydet" variant="primary" size="lg" fullWidth loading={noteBusy} disabled={noteBusy || !noteBody.trim()} onPress={() => void saveNote()} />
           {note ? <Button label="Notu Sil" variant="ghost" size="md" fullWidth loading={noteBusy} onPress={() => setDeleteNoteOpen(true)} /> : null}
         </View>

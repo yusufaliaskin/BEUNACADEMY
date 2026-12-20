@@ -87,7 +87,7 @@ export function ProjectListScreen({ courseId }: { courseId: string }) {
         </View>
         <View style={styles.cardBody}>
           <Text variant="cardTitle">{project.title}</Text>
-          <Text variant="bodySmall" tone="secondary" numberOfLines={3}>{project.description}</Text>
+          <Text variant="bodySmall" tone="secondary">{project.description}</Text>
         </View>
         <View style={styles.progressRow}>
           <View style={styles.flex1}>

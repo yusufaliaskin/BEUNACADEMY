@@ -132,7 +132,7 @@ describe('F1 Design Tokens — Spacing, Responsive Layout, Typography & Motion',
     expect(LIGHT_COLORS.surfaceMuted).toBe('#EEF2F7');
     expect(LIGHT_COLORS.text.primary).toBe('#171A1C');
     expect(LIGHT_COLORS.divider).toBe('#E5E9F0');
-    expect(LIGHT_COLORS.border.subtle).toBe('rgba(15, 23, 42, 0.08)');
+    expect(LIGHT_COLORS.border.subtle).toBe('#DDE3EC');
     expect(LIGHT_COLORS.accent.primary).toBe('#0032A0');
     expect(LIGHT_COLORS.primaryAction.background).toBe('#0032A0');
   });
@@ -140,7 +140,8 @@ describe('F1 Design Tokens — Spacing, Responsive Layout, Typography & Motion',
   it('computes responsive horizontal padding for 320/360/375/390/430/600/840dp viewports', () => {
     expect(getHorizontalPadding(320)).toBe(16);
     expect(getHorizontalPadding(359)).toBe(16);
-    expect(getHorizontalPadding(360)).toBe(20);
+    expect(getHorizontalPadding(360)).toBe(16);
+    expect(getHorizontalPadding(374)).toBe(16);
     expect(getHorizontalPadding(375)).toBe(20);
     expect(getHorizontalPadding(390)).toBe(20);
     expect(getHorizontalPadding(430)).toBe(20);

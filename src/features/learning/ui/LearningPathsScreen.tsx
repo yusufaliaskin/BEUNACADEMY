@@ -93,8 +93,8 @@ export function LearningPathsScreen() {
       </View>
       <View style={styles.cardBody}>
         <Text variant="cardTitle">{path.title}</Text>
-        <Text variant="bodySmall" tone="secondary" numberOfLines={2}>{path.subtitle}</Text>
-        <Text variant="caption" tone="muted" tabular>
+        <Text variant="bodySmall" tone="secondary">{path.subtitle}</Text>
+        <Text variant="metadata" tone="secondary" tabular>
           {`${path.courseCount} kurs · ${minutesLabel(path.estimatedMinutes)}`}
         </Text>
       </View>
@@ -121,17 +121,21 @@ export function LearningPathsScreen() {
 
   const hasEnrolled = Boolean(mineQuery.data && mineQuery.data.length > 0);
   const useSplit = metrics.isExpandedOrLarger && hasEnrolled;
+  const mineError = mineQuery.error ? (
+    <ErrorState message={mineQuery.error.safeMessage} onRetry={() => void mineQuery.refetch()} />
+  ) : null;
 
   const enrolledPane = hasEnrolled ? (
     <View style={styles.splitMaster}>
       <Text variant="sectionTitle">Yollarım</Text>
+      {mineError}
       <Card elevated style={styles.mineCard}>
         {mineQuery.data!.map((path, index) => (
           <React.Fragment key={path.id}>
             {index > 0 ? <Divider /> : null}
             <View style={[styles.mineRow, isCompactPhone && styles.mineRowCompact]}>
               <View style={styles.flex1}>
-                <Text variant="cardTitle" numberOfLines={1}>{path.title}</Text>
+                <Text variant="cardTitle">{path.title}</Text>
                 <Text variant="caption" tone="secondary" tabular>
                   {`${path.completedCourses}/${path.courseCount} kurs · %${path.percent}`}
                 </Text>
@@ -206,16 +210,18 @@ export function LearningPathsScreen() {
     <Screen scroll safeBottomInset={safeBottomInset} testID="learning-paths-screen">
       {header}
 
+      {!hasEnrolled ? mineError : null}
       {hasEnrolled ? (
         <View style={styles.section}>
           <Text variant="sectionTitle">Yollarım</Text>
+          {mineError}
           <Card elevated style={styles.mineCard}>
             {mineQuery.data!.map((path, index) => (
               <React.Fragment key={path.id}>
                 {index > 0 ? <Divider /> : null}
                 <View style={[styles.mineRow, isCompactPhone && styles.mineRowCompact]}>
                   <View style={styles.flex1}>
-                    <Text variant="cardTitle" numberOfLines={1}>{path.title}</Text>
+                    <Text variant="cardTitle">{path.title}</Text>
                     <Text variant="caption" tone="secondary" tabular>
                       {`${path.completedCourses}/${path.courseCount} kurs · %${path.percent}`}
                     </Text>
@@ -249,7 +255,7 @@ const styles = StyleSheet.create({
   cardFooter: { marginTop: SPACING.xs },
   gridRow: { flexDirection: 'row', gap: SPACING.md, alignItems: 'stretch' },
   gridCell: { flex: 1, minWidth: 0 },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  rowBetween: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   mineRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   mineRowCompact: { flexDirection: 'column', alignItems: 'stretch', gap: SPACING.sm },
   flex1: { flex: 1, minWidth: 0, gap: SPACING.xs },

@@ -1,29 +1,34 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import Constants from 'expo-constants';
 import * as Application from 'expo-application';
 import { useRouter } from 'expo-router';
 import { safeBack } from '@/design-system/navigation/safeBack';
 import { Badge, BrandLogo, Card, Header, Screen, Text } from '@/design-system/primitives';
 import { SPACING } from '@/design-system/tokens';
+import { resolveInstalledVersion } from '@/features/updates/domain/installedVersion';
+import { useTheme } from '@/providers/ThemeProvider';
 
 export function AboutScreen() {
   const router = useRouter();
-  const version = Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '0.1.2';
-  const build = Application.nativeBuildVersion ?? Constants.expoConfig?.android?.versionCode ?? null;
+  const { colors } = useTheme();
+  const { name: version, code: build } = resolveInstalledVersion(
+    Platform.OS, Application.nativeApplicationVersion, Application.nativeBuildVersion,
+    Constants.expoConfig?.version ?? null, Constants.expoConfig?.android?.versionCode ?? null,
+  );
 
   return (
     <Screen scroll contentStyle={styles.container} testID="about-screen">
       <Header title="Uygulama Hakkında" showBack onBack={() => safeBack(router, '/settings')} />
 
-      <Card style={styles.heroCard}>
+      <Card style={[styles.heroCard, { borderTopColor: colors.accent.brandHighlight, borderTopWidth: 3 }]}>
         <BrandLogo variant="crest" size={68} />
-        <Text variant="pageTitle" align="center">BEUN Academy</Text>
+        <Text variant="pageTitle" align="center">BEÜN Academy</Text>
         <Text variant="body" tone="secondary" align="center">
           Zonguldak Bülent Ecevit Üniversitesi için ücretsiz eğitim uygulaması.
         </Text>
         <Badge
-          label={`Uygulama sürümü ${version}${build ? ` (${build})` : ''}`}
+          label={`Uygulama sürümü ${version ?? 'Bilinmiyor'}${build !== null ? ` (${build})` : ''}`}
           tone="neutral"
         />
       </Card>

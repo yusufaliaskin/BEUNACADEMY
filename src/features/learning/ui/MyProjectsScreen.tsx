@@ -69,7 +69,7 @@ export function MyProjectsScreen() {
               <ListRow
                 key={project.id}
                 title={project.title}
-                subtitle={`${project.progress.checkedIndexes.length}/${project.checklist.length} adım · ${project.progress.completed ? 'Tamamlandı' : 'Devam ediyor'}`}
+                subtitle={`${project.progress.checkedIndexes.length}/${project.checklist.length} kontrol maddesi`}
                 trailing={<Badge label={project.progress.completed ? 'Bitti' : 'Devam'} tone={project.progress.completed ? 'success' : 'warning'} />}
                 onPress={() => router.push(`/projects/${project.slug}` as never)}
               />
@@ -92,6 +92,6 @@ export function MyProjectsScreen() {
 
 const styles = StyleSheet.create({
   summaryCard: { gap: SPACING.sm },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  rowBetween: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   list: { gap: SPACING.sm },
 });

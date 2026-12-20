@@ -17,10 +17,10 @@ import {
   BottomSheet,
   Button,
   Card,
+  Divider,
   EmptyState,
   ErrorState,
   Header,
-  ListRow,
   Screen,
   Skeleton,
   Text,
@@ -141,7 +141,8 @@ export function UserManagementScreen({ repo }: UserManagementScreenProps) {
 
   return (
     <Screen scroll testID="user-management-screen">
-      <Header title="Kullanıcı Yönetimi" subtitle="Roller, hesap durumu ve öğrenme özeti" showBack onBack={() => safeBack(router, '/studio')} />
+      <Header title="Kullanıcı Yönetimi" showBack onBack={() => safeBack(router, '/studio')} />
+      <Text variant="bodySmall" tone="secondary">Roller, hesap durumu ve öğrenme özeti</Text>
 
       <Card style={styles.card}>
         <TextField
@@ -180,23 +181,21 @@ export function UserManagementScreen({ repo }: UserManagementScreenProps) {
         ) : rows.length === 0 ? (
           <EmptyState title="Kullanıcı bulunamadı" description="Arama veya filtreleri değiştirin." icon="people-outline" />
         ) : (
-          rows.map((user) => (
-            <ListRow
-              key={user.id}
-              title={user.displayName ?? ([user.firstName, user.lastName].filter(Boolean).join(' ') || 'İsimsiz hesap')}
-              subtitle={`${user.email ?? 'E-posta gizli'} · ${user.enrollmentCount} eğitim`}
-              onPress={() => {
-                setNotice(null);
-                setSelected(user);
-              }}
-              trailing={
-                <View style={styles.badges}>
+          rows.map((user, index) => (
+            <View key={user.id} style={styles.userRow}>
+              {index > 0 ? <Divider /> : null}
+              <View style={styles.userHeading}>
+                <Text variant="cardTitle">{user.displayName ?? ([user.firstName, user.lastName].filter(Boolean).join(' ') || 'İsimsiz hesap')}</Text>
+                <Badge label={STATUS_LABELS[user.accountStatus]} tone={user.accountStatus === 'active' ? 'success' : 'warning'} />
+              </View>
+              <Text variant="bodySmall" tone="secondary">{user.email ?? 'E-posta gizli'} · {user.enrollmentCount} eğitim</Text>
+              <View style={styles.badges}>
                   <Badge label={ROLE_LABELS[user.role]} tone="accent" />
-                  <Badge label={STATUS_LABELS[user.accountStatus]} tone={user.accountStatus === 'active' ? 'success' : 'warning'} />
-                </View>
-              }
-              testID={`admin-user-row-${user.id}`}
-            />
+              </View>
+              <Button label="Kullanıcı detayını aç" variant="ghost" size="sm" style={styles.rowAction}
+                accessibilityLabel={`${user.displayName ?? user.email ?? 'Kullanıcı'} detayını aç`}
+                testID={`admin-user-row-${user.id}`} onPress={() => { setNotice(null); setSelected(user); }} />
+            </View>
           ))
         )}
         {users.error && rows.length > 0 ? (
@@ -314,9 +313,12 @@ function Stat({ label, value }: { label: string; value: number }) {
 }
 
 const styles = StyleSheet.create({
+  userRow: { gap: SPACING.xs },
+  userHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.sm },
+  rowAction: { alignSelf: 'flex-start' },
   card: { gap: SPACING.md },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
-  badges: { alignItems: 'flex-end', gap: SPACING.xs },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: SPACING.xs },
   detailStack: { gap: SPACING.md },
   inlineError: { gap: SPACING.xs, alignItems: 'flex-start' },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.lg },

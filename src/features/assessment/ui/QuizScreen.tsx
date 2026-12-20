@@ -375,7 +375,7 @@ export function QuizScreen({
     isSubmitting;
   const isReady = snapshot?.state === 'READY';
   const progressPercent = ((safeIndex + 1) / questions.length) * 100;
-  const isCompactPhone = metrics.width < 360;
+  const isCompactPhone = metrics.width < 430;
   const footerBottomPad = Math.max(insets.bottom, SPACING.md);
   const scrollBottomClearance = footerBottomPad + Math.max(44, getMinTouchTarget()) + SPACING.xxxl;
   const goToPreviousQuestion = () => {

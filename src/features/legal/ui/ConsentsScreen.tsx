@@ -21,7 +21,7 @@ export function ConsentsScreen({ accountId }: { accountId?: UserId | null }) {
   );
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="consents-screen">
+    <Screen scroll maxWidth="reading" contentStyle={styles.container} testID="consents-screen">
       <Header title="Onaylarım" showBack onBack={() => safeBack(router, '/settings')} />
       {showSkeleton ? (
         <Card style={styles.card}><Skeleton height={64} /><Skeleton height={64} /></Card>
@@ -42,11 +42,11 @@ export function ConsentsScreen({ accountId }: { accountId?: UserId | null }) {
                 <View style={styles.headerRow}>
                   <View style={styles.flex1}>
                     <Text variant="cardTitle">{doc.title}</Text>
-                    <Text variant="caption" tone="secondary">Sürüm v{doc.version} · {doc.locale.toUpperCase()}</Text>
+                    <Text variant="bodySmall" tone="secondary">Sürüm v{doc.version} · {doc.locale.toUpperCase()}</Text>
                   </View>
                   <Badge
-                    label={acceptedAt ? `Kabul edildi: ${acceptedAt.slice(0, 10)}` : 'Kabul gerekli'}
-                    tone={acceptedAt ? 'success' : 'warning'}
+                    label={doc.documentType !== 'terms' ? 'Bilgilendirme' : acceptedAt ? `Kabul edildi: ${acceptedAt.slice(0, 10)}` : 'Kabul gerekli'}
+                    tone={doc.documentType !== 'terms' ? 'neutral' : acceptedAt ? 'success' : 'warning'}
                   />
                 </View>
                 <Button
@@ -61,7 +61,7 @@ export function ConsentsScreen({ accountId }: { accountId?: UserId | null }) {
           })}
           {legal.missing.length > 0 ? (
             <Button
-              label="Güncel Belgeleri Kabul Et"
+              label="Kullanım Koşullarını Kabul Et"
               variant="primary"
               size="lg"
               fullWidth

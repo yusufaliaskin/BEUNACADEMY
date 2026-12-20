@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, ActivityIndicator } from 'react-native';
+import { Pressable, StyleSheet, View, ActivityIndicator, type TextInputInstance } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { safeBack } from '@/design-system/navigation/safeBack';
 import { skipToken, useQuery } from '@tanstack/react-query';
@@ -21,7 +21,9 @@ import { AuthLayout, AuthNotice } from './AuthLayout';
 import { TurnstileWidget } from '@/features/auth/components/TurnstileWidget';
 import { useTurnstileCaptcha } from '@/features/auth/components/useTurnstileCaptcha';
 import { TURNSTILE_MESSAGES } from '@/features/auth/components/TurnstileWidget.types';
-import { acceptLegalDocuments, listPublishedLegalDocuments, markPendingLegalAcceptance } from '@/features/legal/data/legalRepository';
+import { acceptLegalDocuments, listPublishedLegalDocuments } from '@/features/legal/data/legalRepository';
+import { selectTermsDocument } from '@/features/legal/hooks/useLegal';
+import { localeTag, useLanguage } from '@/localization/languageStore';
 import { validatePersonName, type PersonNameErrors } from '@/features/auth/domain/accountValidation';
 import { resolveWorkspaceRoute } from '@/features/auth/domain/permissions';
 import {
@@ -74,11 +76,18 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null);
-  const [acceptTerms, setAcceptTerms] = useState(false);
+  const language = useLanguage();
+  const terms = selectTermsDocument(legalDocsQuery.data ?? [], localeTag(language));
+  const [acceptedTermsId, setAcceptedTermsId] = useState<string | null>(null);
+  const acceptTerms = Boolean(terms && acceptedTermsId === terms.id);
   const [formError, setFormError] = useState<string | null>(null);
   const [pendingSession, setPendingSession] = useState<AuthSession | null>(null);
   const [providerPending, setProviderPending] = useState<AuthProviderId | null>(null);
   const submitLockRef = useRef(false);
+  const lastNameRef = useRef<TextInputInstance>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const confirmPasswordRef = useRef<TextInputInstance>(null);
 
   const listProviders = repo.signInWithProvider
     ? repo.listSignInProviders?.bind(repo) : undefined;
@@ -177,17 +186,13 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
         ...(captcha.token ? { captchaToken: captcha.token } : {}),
       });
 
-      void (async () => {
+      if (outcome.session?.user.emailConfirmedAt && terms) {
         try {
-          const docs = await listPublishedLegalDocuments();
-          const ids = docs.map((doc) => doc.id);
-          if (ids.length === 0) return;
-          if (outcome.session) await acceptLegalDocuments(outcome.session.user.id, ids);
-          else await markPendingLegalAcceptance(ids);
+          await acceptLegalDocuments(outcome.session.user.id, [terms.id]);
         } catch {
-          // Acceptance will be requested by the consent gate after sign-in.
+          // The authenticated consent gate will request acceptance again.
         }
-      })();
+      }
       if (outcome.session) {
         setPendingSession(outcome.session);
         return;
@@ -250,6 +255,7 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
   return (
     <AuthLayout
       testID="register-screen"
+      compact
       logoTestID="register-brand-logo"
       title="Hesap Oluştur"
       showBack
@@ -311,9 +317,12 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
             autoComplete="given-name"
             textContentType="givenName"
             returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => lastNameRef.current?.focus()}
           />
           <TextField
             label="Soyad"
+            inputRef={lastNameRef}
             accessibilityLabel="Soyad"
             placeholder="Soyadınız"
             value={lastName}
@@ -325,9 +334,12 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
             autoComplete="family-name"
             textContentType="familyName"
             returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => emailRef.current?.focus()}
           />
           <TextField
             label="E-posta"
+            inputRef={emailRef}
             accessibilityLabel="E-posta"
             placeholder="ornek@beun.edu.tr"
             value={email}
@@ -338,9 +350,12 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
             autoComplete="email"
             textContentType="emailAddress"
             returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => passwordRef.current?.focus()}
           />
           <PasswordField
             label="Parola"
+            inputRef={passwordRef}
             accessibilityLabel="Parola"
             placeholder="En az 8 karakter"
             value={password}
@@ -351,10 +366,13 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
             autoComplete="new-password"
             textContentType="newPassword"
             returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => confirmPasswordRef.current?.focus()}
             reserveMessageSpace
           />
           <PasswordField
             label="Parola tekrarı"
+            inputRef={confirmPasswordRef}
             accessibilityLabel="Parola tekrarı"
             placeholder="Parolanızı tekrar girin"
             error={passwordConfirmationError}
@@ -370,13 +388,8 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
             reserveMessageSpace
           />
 
-          <Checkbox
-            label={legalDocsQuery.data && legalDocsQuery.data.length > 0
-              ? 'Kullanım koşullarını ve gizlilik politikasını kabul ediyorum'
-              : 'Hesabımın oluşturulmasını ve verilerimin hizmet için işlenmesini onaylıyorum'}
-            checked={acceptTerms}
-            onChange={setAcceptTerms}
-          />
+          <View style={[styles.consentGroup, { borderColor: colors.border.subtle }]}>
+          <Text variant="sectionTitle" accessibilityRole="header">Yasal onay</Text>
           {legalDocsQuery.isLoading ? (
             <ActivityIndicator
               size="small"
@@ -397,7 +410,7 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
               />
             </View>
           ) : legalDocsQuery.data && legalDocsQuery.data.length > 0 ? (
-            <View style={styles.legalLinks}>
+            <View style={[styles.legalLinks, styles.legalLinkList]}>
               {legalDocsQuery.data.map((doc) => (
                 <Pressable
                   key={doc.id}
@@ -408,12 +421,23 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
                   style={({ pressed }) => [styles.inlineLink, { opacity: pressed ? 0.65 : 1 }]}
                 >
                   <Text variant="caption" tone="accent">
-                    {doc.title} (v{doc.version})
+                    {doc.documentType === 'privacy' ? 'Gizlilik bildirimi' : doc.documentType === 'kvkk' ? 'KVKK aydınlatma metni' : 'Kullanım koşulları'} · {doc.title} (v{doc.version})
                   </Text>
                 </Pressable>
               ))}
             </View>
           ) : null}
+          {terms ? (
+            <Checkbox
+              label="Kullanım koşullarını kabul ediyorum"
+              checked={acceptTerms}
+              onChange={(checked) => setAcceptedTermsId(checked ? terms.id : null)}
+            />
+          ) : !legalDocsQuery.isLoading && !legalDocsQuery.isError ? (
+            <Text variant="caption" tone="secondary">Yayımlanmış kullanım koşulları şu anda mevcut değil.</Text>
+          ) : null}
+
+          </View>
 
           {captcha.enabled ? (
             <TurnstileWidget
@@ -432,6 +456,7 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
 
           <Button
             label="Kayıt Ol"
+            testID="register-submit"
             variant="primary"
             size="lg"
             fullWidth
@@ -454,7 +479,9 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
 }
 
 const styles = StyleSheet.create({
+  consentGroup: { borderTopWidth: 1, paddingTop: SPACING.md, gap: SPACING.xs },
   legalLinks: { gap: SPACING.xs },
+  legalLinkList: { flexDirection: 'row', flexWrap: 'wrap', columnGap: SPACING.md },
   successStack: { alignItems: 'center', gap: SPACING.lg },
   successBadge: { width: 80, height: 80, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
   closedBlock: { gap: SPACING.md },

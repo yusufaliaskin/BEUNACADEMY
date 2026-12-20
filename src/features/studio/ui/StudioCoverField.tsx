@@ -94,6 +94,9 @@ export function StudioCoverField({ courseId, coverKey, savedCoverKey, disabled =
           <Text variant="body" tone="secondary">Henüz kapak seçilmedi</Text>
         )}
       </View>
+      {coverKey !== (savedCoverKey ?? null) && coverKey ? (
+        <Text variant="bodySmall" tone="secondary" accessibilityLiveRegion="polite">Yeni kapak kurs bilgileri kaydedildiğinde uygulanır.</Text>
+      ) : null}
       <Button label={coverKey ? 'Kapağı değiştir' : 'Kapak seç'} leadingIcon="image" onPress={() => void pickCover()} disabled={disabled || pending} loading={pending} testID="studio-course-cover-pick" />
       {pending ? (
         <Button label="İptal Et" variant="ghost" size="sm" onPress={() => abortControllerRef.current?.abort()} testID="studio-course-cover-cancel" />

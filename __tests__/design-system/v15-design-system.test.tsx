@@ -268,9 +268,13 @@ describe('V15 Primitives, Responsive 8-Digit CodeInput, Header & GlassSurface', 
     );
 
     const titleOverlay = screen.getByTestId('multi-action-header-centered-title');
-    const style = StyleSheet.flatten(titleOverlay.props.style);
-    expect(style.left).toBe(style.right);
-    expect(style.left).toBeGreaterThanOrEqual(48);
+    const titleStyle = StyleSheet.flatten(titleOverlay.props.style);
+    const leading = StyleSheet.flatten(screen.getByTestId('multi-action-header-leading-slot').props.style);
+    const trailing = StyleSheet.flatten(screen.getByTestId('multi-action-header-trailing-slot').props.style);
+    expect(titleStyle.flex).toBe(1);
+    expect(titleStyle.position).not.toBe('absolute');
+    expect(leading.width).toBe(trailing.width);
+    expect(leading.width).toBeGreaterThanOrEqual(48);
   });
 
   it('supports Button sm/md/lg sizes, trailingIcon, and TextField reserveMessageSpace', async () => {

@@ -101,7 +101,7 @@ export function SettingsScreen({
   const contentReveal = useContentRevealMotion();
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="settings-screen">
+    <Screen scroll maxWidth="reading" contentStyle={styles.container} testID="settings-screen">
       <Animated.View style={contentReveal.animatedStyle}>
       <Header title="Ayarlar" subtitle="Hesap, görünüm, öğrenim ve destek" showBack onBack={() => safeBack(router, '/')} />
 
@@ -131,12 +131,12 @@ export function SettingsScreen({
             ) : (
               <>
                 <View style={styles.accountTitleRow}>
-                  <Text variant="sectionTitle" numberOfLines={1} style={styles.flexShrink} testID="settings-account-name">
+                  <Text variant="sectionTitle" style={styles.flexShrink} testID="settings-account-name">
                     {profileQuery.data?.displayName ?? profileQuery.data?.username ?? session?.user.email ?? 'Kullanıcı'}
                   </Text>
                   {profileQuery.data?.role === 'admin' ? <Badge label="Yönetici" tone="accent" /> : null}
                 </View>
-                <Text variant="caption" tone="secondary" numberOfLines={1} testID="settings-account-email">
+                <Text variant="bodySmall" tone="secondary" testID="settings-account-email">
                   {session?.user.email ?? 'E-posta yok'}
                 </Text>
               </>

@@ -108,7 +108,7 @@ export function MfaScreen() {
 
   return (
     <SafeKeyboardContainer>
-      <Screen scroll contentStyle={styles.container} testID="mfa-screen">
+      <Screen scroll maxWidth="auth" contentStyle={styles.container} testID="mfa-screen">
         <Header title="İki Aşamalı Doğrulama" showBack onBack={() => safeBack(router, '/settings/security')} />
         {!session ? <ErrorState message="Oturum açmanız gerekiyor." /> : showSkeleton ? (
           <Card style={styles.card}><Skeleton height={64} /></Card>
@@ -232,6 +232,7 @@ const styles = StyleSheet.create({
   statusHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   factorRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: SPACING.sm,
     padding: SPACING.md,

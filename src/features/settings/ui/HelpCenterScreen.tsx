@@ -9,7 +9,7 @@ const FAQ: { title: string; items: { q: string; a: string }[] }[] = [
   {
     title: 'Hesap ve giriş',
     items: [
-      { q: 'Google veya Apple ile nasıl giriş yaparım?', a: 'Giriş ekranındaki Google/Apple butonlarını kullanın. Sağlayıcılar yönetici tarafından etkinleştirilene kadar butonlar devre dışı görünür.' },
+      { q: 'Hangi yöntemle giriş yapabilirim?', a: 'Giriş ekranında hesabınız için sunulan oturum açma yöntemini kullanın.' },
       { q: 'Parolamı nasıl değiştiririm?', a: 'Ayarlar > Giriş ve Güvenlik > Parola Değiştir yolunu izleyin; mevcut parolanız doğrulandıktan sonra yeni parolanız kaydedilir.' },
       { q: 'E-postamı değiştirebilir miyim?', a: 'Ayarlar > Giriş ve Güvenlik > E-posta Değiştir ile yeni adrese doğrulama bağlantısı gönderilir; onaylanana kadar eski adres geçerlidir.' },
     ],
@@ -33,7 +33,7 @@ const FAQ: { title: string; items: { q: string; a: string }[] }[] = [
     title: 'Teknik sorunlar',
     items: [
       { q: 'Ders açılmıyor veya yükleniyor kalıyor', a: 'Bağlantınızı kontrol edip Tekrar Dene seçeneğini kullanın. Sorun sürerse ders ekranındaki İçerik Bildir akışıyla bildirin.' },
-      { q: 'Uygulama güncellemesini nasıl kontrol ederim?', a: 'Ayarlar > Yazılım Güncelleme ekranından kontrol edebilirsiniz. Güncellemeler GitHub Releases üzerinden imzalı APK olarak dağıtılır.' },
+      { q: 'Uygulama güncellemesini nasıl kontrol ederim?', a: 'Ayarlar > Yazılım Güncelleme ekranından kullanılabilir güncellemeleri kontrol edebilirsiniz.' },
     ],
   },
 ];
@@ -57,7 +57,7 @@ export function HelpCenterScreen() {
   }, [normalized]);
 
   return (
-    <Screen scroll contentStyle={styles.container} testID="help-center-screen">
+    <Screen scroll maxWidth="reading" contentStyle={styles.container} testID="help-center-screen">
       <Header title="Yardım Merkezi" showBack onBack={() => safeBack(router, '/settings')} />
       <SearchField
         value={query}

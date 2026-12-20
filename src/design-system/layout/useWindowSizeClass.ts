@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { FIGMA_REFERENCE, LAYOUT_SPACING, SPACING } from '@/design-system/tokens/spacing';
 
 export type WindowSizeClass =
   | 'compact-narrow'
@@ -9,6 +10,21 @@ export type WindowSizeClass =
   | 'large';
 
 export type AdaptiveNavigationMode = 'bottom-tabs' | 'rail' | 'sidebar';
+
+/** Fit cards to the measured content area, including the space used by navigation. */
+export function getFittingGridColumns(contentWidth: number, maxColumns: number, fontScale: number): number {
+  const minCardWidth = (FIGMA_REFERENCE.railCourseCard.width - 2 * LAYOUT_SPACING.cardPaddingCompact)
+    * Math.max(1, Number.isFinite(fontScale) ? fontScale : 1);
+  return Math.max(1, Math.min(maxColumns, Math.floor((Math.max(0, contentWidth) + SPACING.md) / (minCardWidth + SPACING.md))));
+}
+
+export function useMeasuredGridColumns(maxColumns: number, fontScale: number) {
+  const [contentWidth, setContentWidth] = useState(0);
+  const onLayout = useCallback((event: LayoutChangeEvent) => {
+    setContentWidth(event.nativeEvent.layout.width);
+  }, []);
+  return { columns: getFittingGridColumns(contentWidth, maxColumns, fontScale), onLayout };
+}
 
 export interface AdaptiveLayoutMetrics {
   readonly sizeClass: WindowSizeClass;

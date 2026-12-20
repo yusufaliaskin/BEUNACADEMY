@@ -573,9 +573,11 @@ export function buildSharedReceipt(raw: unknown, info: SharedQuizAttemptInfo): V
   const attemptId = typeof obj.attemptId === 'string' ? obj.attemptId : null;
   if (!attemptId) return null;
   const review = Array.isArray(obj.review) ? obj.review : [];
-  const outcomes = review
-    .map((entry) => (entry && typeof entry === 'object' ? entry as Record<string, unknown> : null))
-    .filter((entry): entry is Record<string, unknown> => Boolean(entry))
+  const entries = review.map((entry) => (entry && typeof entry === 'object' && !Array.isArray(entry)
+    ? entry as Record<string, unknown> : null));
+  const valid = entries.every((entry) => entry && typeof entry.questionId === 'string' && entry.questionId.length > 0 &&
+    typeof entry.isCorrect === 'boolean') && new Set(entries.map((entry) => entry?.questionId)).size === entries.length;
+  const outcomes = (valid ? entries as Record<string, unknown>[] : [])
     .map((entry) => ({
       questionId: String(entry.questionId ?? '') as QuestionGradingOutcome['questionId'],
       correct: entry.isCorrect === true,

@@ -25,10 +25,10 @@ export const LAYOUT_SPACING = {
   cardGap: SPACING.md,
   sectionGap: SPACING.xxl,
   sectionGapCompact: SPACING.lg,
-  sectionHeaderGap: SPACING.md,
+  sectionHeaderGap: SPACING.sm,
   listRowGap: SPACING.sm,
   formFieldGap: SPACING.lg,
-  screenTopGap: SPACING.md,
+  screenTopGap: SPACING.lg,
   heroGap: SPACING.xxxl,
   headerHeight: 56,
   headerHeightCompact: 48,
@@ -62,10 +62,10 @@ export const FIGMA_REFERENCE = {
 
 /**
  * Returns responsive horizontal padding:
- * 16dp (<360), 20dp (360-599), 24dp (600-839), 32dp (>=840).
+ * 16dp (<375), 20dp (375-599), 24dp (600-839), 32dp (>=840).
  */
 export function getHorizontalPadding(viewportWidth: number): number {
-  if (viewportWidth < 360) return SPACING.lg;
+  if (viewportWidth < 375) return SPACING.lg;
   if (viewportWidth < 600) return SPACING.xl;
   if (viewportWidth < 840) return SPACING.xxl;
   return SPACING.xxxl;

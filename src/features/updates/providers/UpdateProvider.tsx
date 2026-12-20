@@ -1,10 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import * as Application from 'expo-application';
+import Constants from 'expo-constants';
 import { File, Paths } from 'expo-file-system';
 import type { UpdateCandidate } from '../data/githubReleaseRepository';
 import { fetchLatestStableRelease } from '../data/githubReleaseRepository';
-import { isNewerVersionCode } from '../domain/version';
+import { classifyReleaseAvailability, resolveInstalledVersion } from '../domain/installedVersion';
 import { classifyApkUpdateError, describeApkUpdateError } from '../domain/updateErrors';
 import { evaluateUpdateGate, isSigningCertificateTrusted } from '../domain/releaseManifest';
 import { openApkInstaller, startApkDownload } from '../services/apkUpdateService';
@@ -38,7 +39,7 @@ interface UpdateContextValue {
   readonly error: string | null;
   readonly progress: UpdateProgress | null;
   readonly currentVersionName: string;
-  readonly currentVersionCode: number;
+  readonly currentVersionCode: number | null;
   readonly lastCheckedAt: number | null;
   readonly modalVisible: boolean;
   readonly hasPendingUpdate: boolean;
@@ -62,8 +63,10 @@ const PREVIEW_MODE = UPDATE_PREVIEW_ALLOWED && process.env.EXPO_PUBLIC_UPDATE_PR
 
 export function UpdateProvider({ children }: { children: React.ReactNode }) {
   const applicationId = Application.applicationId ?? '';
-  const currentVersionName = Application.nativeApplicationVersion ?? '0.1.2';
-  const currentVersionCode = Number(Application.nativeBuildVersion ?? '1') || 1;
+  const installed = resolveInstalledVersion(Platform.OS, Application.nativeApplicationVersion, Application.nativeBuildVersion,
+    Constants.expoConfig?.version ?? null, Constants.expoConfig?.android?.versionCode ?? null);
+  const currentVersionName = installed.name ?? 'Bilinmiyor';
+  const currentVersionCode = installed.code;
   // Google Play builds never self-update: the store owns updates and the manifest
   // must not carry REQUEST_INSTALL_PACKAGES.
   const channelSupportsApkUpdates = isInAppApkUpdateSupported();
@@ -89,6 +92,13 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
 
   const checkForUpdates = useCallback(async (manual = false) => {
     if (busyRef.current) return;
+    if (currentVersionCode === null || installed.name === null) {
+      if (manual) {
+        setError('Yüklü uygulama sürümü doğrulanamadı.');
+        setPhase('ERROR');
+      }
+      return;
+    }
     if (PREVIEW_MODE) {
       const checkedAt = Date.now();
       setLastCheckedAt(checkedAt);
@@ -137,7 +147,9 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
       void writeUpdatePreferences({ lastCheckedAt: checkedAt });
       if (result.kind === 'no-release') {
         setCandidate(null);
-        setPhase('UP_TO_DATE');
+        setIsMandatory(false);
+        setError('Yayınlanmış kararlı sürüm bulunamadı.');
+        setPhase('ERROR');
         return;
       }
       if (result.kind === 'error') {
@@ -148,9 +160,16 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
       const next = result.candidate;
       // The schema accepts internal-test manifests so QA releases stay inspectable; only the exact
       // package on the stable channel may ever be offered for installation here.
-      const compatible = next.manifest.packageName === applicationId && next.manifest.channel === 'stable';
+      const availability = classifyReleaseAvailability(next.manifest, applicationId, currentVersionCode);
+      if (availability === 'unavailable') {
+        setCandidate(null);
+        setIsMandatory(false);
+        setError('Uyumlu bir kararlı sürüm doğrulanamadı.');
+        setPhase('ERROR');
+        return;
+      }
       const gate = evaluateUpdateGate(next.manifest, currentVersionCode);
-      if (!compatible || !gate.updateAvailable || !isNewerVersionCode(next.manifest.versionCode, currentVersionCode)) {
+      if (availability === 'current' || !gate.updateAvailable) {
         setCandidate(null);
         setIsMandatory(false);
         setPhase('UP_TO_DATE');
@@ -165,7 +184,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     } finally {
       busyRef.current = false;
     }
-  }, [applicationId, channelSupportsApkUpdates, currentVersionCode, currentVersionName, deferredVersionCode, isSupported]);
+  }, [applicationId, channelSupportsApkUpdates, currentVersionCode, currentVersionName, installed.name, deferredVersionCode, isSupported]);
 
   useEffect(() => {
     if (!isSupported && !PREVIEW_MODE) return;

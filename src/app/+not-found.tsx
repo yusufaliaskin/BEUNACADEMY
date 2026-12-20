@@ -9,7 +9,7 @@ export default function NotFoundScreen() {
   return (
     <>
       <Stack.Screen options={{ title: TR_STRINGS.shell.notFoundTitle }} />
-      <Screen contentStyle={styles.container}>
+      <Screen scroll maxWidth="auth" contentStyle={styles.container} testID="not-found-screen">
         <EmptyState
           icon="compass-outline"
           title={TR_STRINGS.shell.notFoundTitle}
@@ -25,7 +25,7 @@ export default function NotFoundScreen() {
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: SPACING.lg,

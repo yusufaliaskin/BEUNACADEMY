@@ -114,14 +114,6 @@ export function FloatingCapsuleTabBar({
   const glassElevation = getElevationStyle('glass', resolvedMode);
   const bottomPadding = geometry.bottomPadding;
   const minTouchSize = Platform.OS === 'ios' ? 44 : 48;
-  const shortLabels: Record<string, string> = {
-    home: 'Ana',
-    explore: 'Keşif',
-    'my-learning': 'Öğren',
-    saved: 'Kayıt',
-    search: 'Ara',
-  };
-
   const handleCapsuleLayout = (event: LayoutChangeEvent) => {
     const measuredWidth = event.nativeEvent.layout.width;
     if (measuredWidth > 0 && Math.abs(measuredWidth - capsuleWidth) > 0.5) {
@@ -213,12 +205,11 @@ export function FloatingCapsuleTabBar({
               const displayLabel = tabDef
                 ? getTabDisplayLabel(tabDef, viewportWidth)
                 : options?.title ?? route.name;
-              // Narrow phones and 200% text cannot fit the full Turkish labels in one
-              // line; the full name stays available to assistive technology below.
-              const useShortLabel =
-                viewportWidth < 360 || (fontScale >= 1.8 && viewportWidth < 440);
-              const renderedLabel = useShortLabel
-                ? shortLabels[route.name] ?? displayLabel
+              const largeTextLabels: Record<string, string> = {
+                home: 'Ana', explore: 'Keşif', 'my-learning': 'Öğren', saved: 'Kayıt', search: 'Ara',
+              };
+              const renderedLabel = viewportWidth < 375 && fontScale >= 1.8
+                ? largeTextLabels[route.name] ?? displayLabel
                 : displayLabel;
               const accessibilityLabel =
                 options?.tabBarAccessibilityLabel ??
@@ -294,9 +285,8 @@ export function FloatingCapsuleTabBar({
                       minHeight: minTouchSize,
                       minWidth: minTouchSize,
                     },
-                    focusedTab === index &&
-                      !isFocused && {
-                        borderColor: colors.accent.primary,
+                    focusedTab === index && {
+                        borderColor: colors.focus,
                         borderWidth: 2,
                         borderRadius: RADIUS.pill,
                       },
@@ -306,19 +296,19 @@ export function FloatingCapsuleTabBar({
                     <Icon
                       testID={`tab-icon-${route.name}`}
                       name={iconName}
-                      size={20}
+                      size={viewportWidth < 375 ? 18 : 20}
                       color={itemColor}
                     />
                   ) : null}
                   <Text
                     testID={`tab-label-${route.name}`}
                     variant="caption"
-                    numberOfLines={1}
+                    numberOfLines={fontScale >= 1.8 ? 2 : 1}
                     maxFontSizeMultiplier={2}
                     style={[
                       styles.tabLabel,
                       {
-                        fontSize: viewportWidth < 440 ? 10 : 11,
+                        fontSize: viewportWidth < 375 ? 11 : 12,
                         color: itemColor,
                         fontWeight: isFocused ? '700' : '500',
                       },

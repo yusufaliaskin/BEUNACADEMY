@@ -49,7 +49,7 @@ export function SavedLessonsScreen() {
       ) : items.map((item) => (
         <Card key={item.lessonId} style={styles.card}>
           <Text variant="cardTitle">{item.lessonTitle}</Text>
-          <Text variant="caption" tone="secondary">{item.courseTitle}</Text>
+          <Text variant="bodySmall" tone="secondary">{item.courseTitle}</Text>
           <View style={styles.cardFooter}>
             <Button
               label="Derse Git"

@@ -1,6 +1,7 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
+import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import {
   BORDER_WIDTH,
   RADIUS,
@@ -20,6 +21,8 @@ export interface SegmentProps<T extends string> {
   value: T;
   onChange: (next: T) => void;
   testID?: string;
+  /** Reflow options onto additional rows when space is limited. */
+  wrap?: boolean;
 }
 
 /** Above this count, equal-width cells make Turkish labels unreadable. */
@@ -30,15 +33,18 @@ export function Segment<T extends string>({
   value,
   onChange,
   testID,
+  wrap = false,
 }: SegmentProps<T>) {
   const { colors, resolvedMode } = useTheme();
   const minTarget = getMinTouchTarget();
+  const { width, fontScale } = useWindowSizeClass();
   const isDark = resolvedMode === 'dark';
   const trackBackground = isDark ? colors.canvas : colors.surfaceMuted;
   const selectedBackground = isDark ? colors.surfaceElevated : colors.surface;
   const selectedBorder = isDark ? colors.border.strong : colors.border.subtle;
   const activeElevation = getElevationStyle('subtle', resolvedMode);
-  const scrollable = options.length > SCROLLABLE_OPTION_THRESHOLD;
+  const scrollable = !wrap && (options.length > SCROLLABLE_OPTION_THRESHOLD ||
+    (options.length >= 3 && (width < 400 || fontScale > 1.3)));
 
   const track = (
     <View
@@ -46,6 +52,7 @@ export function Segment<T extends string>({
       accessibilityRole="tablist"
       style={[
         styles.container,
+        wrap && styles.wrap,
         {
           backgroundColor: trackBackground,
           borderRadius: RADIUS.control,
@@ -62,9 +69,11 @@ export function Segment<T extends string>({
             accessibilityRole="tab"
             accessibilityLabel={option.label}
             accessibilityState={{ selected }}
+            {...(Platform.OS === 'web' ? { 'aria-selected': selected } : {})}
             style={({ pressed }) => [
               styles.option,
-              scrollable ? styles.optionIntrinsic : styles.optionFlex,
+              scrollable || wrap ? styles.optionIntrinsic : styles.optionFlex,
+              wrap && styles.wrappingOption,
               selected ? activeElevation : null,
               {
                 minHeight: minTarget,
@@ -79,7 +88,7 @@ export function Segment<T extends string>({
             <Text
               variant="label"
               tone={selected ? 'primary' : 'secondary'}
-              numberOfLines={scrollable ? 1 : 2}
+              numberOfLines={wrap ? undefined : scrollable ? 1 : 2}
               style={[
                 styles.optionLabel,
                 selected ? styles.optionLabelSelected : styles.optionLabelIdle,
@@ -99,7 +108,7 @@ export function Segment<T extends string>({
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator
-      style={{ height: minTarget + SPACING.xs * 2, flexGrow: 0 }}
+      style={{ flexGrow: 0 }}
       contentContainerStyle={styles.scrollContent}
     >
       {track}
@@ -114,6 +123,8 @@ const styles = StyleSheet.create({
     borderWidth: BORDER_WIDTH.thin,
     gap: SPACING.xs,
   },
+  wrap: { flexWrap: 'wrap' },
+  wrappingOption: { flexGrow: 1, flexShrink: 1, maxWidth: '100%' },
   scrollContent: {
     paddingRight: SPACING.md,
     alignItems: 'center',

@@ -77,12 +77,12 @@ export function EmailChangeScreen({ authRepo }: EmailChangeScreenProps) {
 
   return (
     <SafeKeyboardContainer>
-      <Screen scroll contentStyle={styles.container} testID="email-change-screen">
+      <Screen scroll maxWidth="auth" contentStyle={styles.container} testID="email-change-screen">
         <Header title="E-posta Değiştir" showBack onBack={() => safeBack(router, '/settings')} />
         <Card style={styles.card}>
           <View style={[styles.currentEmailBox, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
             <Text variant="caption" tone="secondary">Mevcut e-posta</Text>
-            <Text variant="label" testID="settings-current-email">{session.user.email ?? '—'}</Text>
+            <Text variant="bodySmall" testID="settings-current-email">{session.user.email ?? '—'}</Text>
           </View>
           <TextField
             label="Yeni e-posta"
@@ -109,8 +109,8 @@ export function EmailChangeScreen({ authRepo }: EmailChangeScreenProps) {
           <Text variant="caption" tone="secondary">
             Yeni adrese bir doğrulama bağlantısı gönderilir. Onaylanana kadar mevcut e-posta kullanılmaya devam eder.
           </Text>
-          {error ? <Text variant="caption" tone="danger" accessibilityRole="alert">{error}</Text> : null}
-          {sent ? <Text variant="caption" tone="success">Doğrulama bağlantısı gönderildi.</Text> : null}
+          {error ? <Text variant="bodySmall" tone="danger" accessibilityRole="alert">{error}</Text> : null}
+          {sent ? <Text variant="bodySmall" tone="success" accessibilityLiveRegion="polite">Doğrulama bağlantısı gönderildi.</Text> : null}
           <Button
             label="Doğrulama Bağlantısı Gönder"
             variant="primary"

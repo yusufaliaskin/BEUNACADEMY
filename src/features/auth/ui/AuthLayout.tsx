@@ -19,6 +19,7 @@ export interface AuthLayoutProps {
   readonly showBack?: boolean;
   readonly onBack?: () => void;
   readonly logoSize?: number;
+  readonly compact?: boolean;
   readonly logoTestID?: string;
   readonly backTestID?: string;
   readonly testID: string;
@@ -38,6 +39,7 @@ export function AuthLayout({
   showBack = false,
   onBack,
   logoSize = 48,
+  compact = false,
   logoTestID,
   backTestID,
   testID,
@@ -49,7 +51,7 @@ export function AuthLayout({
         scroll
         edges={['top', 'right', 'bottom', 'left']}
         maxWidth="auth"
-        contentStyle={[styles.container, isMediumOrLarger && styles.containerCentered]}
+        contentStyle={[styles.container, compact && styles.compactContainer, isMediumOrLarger && styles.containerCentered]}
         testID={testID}
       >
         <View style={styles.header}>
@@ -58,8 +60,8 @@ export function AuthLayout({
               <BackButton onPress={onBack} testID={backTestID} />
             </View>
           ) : null}
-          <BrandLogo size={logoSize} testID={logoTestID} />
-          <Text variant="pageTitle" align="center">
+          <BrandLogo size={compact ? Math.min(logoSize, 36) : logoSize} testID={logoTestID} />
+          <Text variant="pageTitle" accessibilityRole="header" align="center">
             {title}
           </Text>
           {subtitle ? (
@@ -98,7 +100,7 @@ export function AuthNotice({ tone = 'danger', message, testID }: AuthNoticeProps
         },
       ]}
     >
-      <Text variant="caption" tone={tone}>
+      <Text variant="bodySmall" tone={tone}>
         {message}
       </Text>
     </View>
@@ -115,6 +117,10 @@ const styles = StyleSheet.create({
   },
   containerCentered: {
     justifyContent: 'center',
+  },
+  compactContainer: {
+    paddingTop: SPACING.md,
+    gap: SPACING.lg,
   },
   backOverlay: {
     position: 'absolute',

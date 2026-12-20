@@ -74,6 +74,7 @@ export function ContinueCourseCard({
       ? strings.continue
       : strings.start;
   const minHeight = Math.min(220, Math.round(BASE_HEIGHT + Math.max(0, fontScale - 1) * 48));
+  const stacked = width < 280 || fontScale >= 1.3;
   const lessonProgress =
     typeof totalLessons === 'number' && totalLessons > 0 && typeof completedLessons === 'number'
       ? strings.lessonsProgress(completedLessons, totalLessons)
@@ -91,6 +92,7 @@ export function ContinueCourseCard({
         accessibilityLabel={Platform.OS === 'web' ? undefined : strings.cardAccessibility(title, action, progressPercent)}
         style={[
           styles.card,
+          stacked && styles.cardStacked,
           getElevationStyle('card', resolvedMode),
           {
             minHeight,
@@ -99,7 +101,7 @@ export function ContinueCourseCard({
           },
         ]}
       >
-        <View accessible={false} style={styles.cover}>
+        <View accessible={false} style={[styles.cover, stacked && styles.coverCompact]}>
           <CourseCover aspectRatio={1} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} compact />
           {showCoverImage && resolvedCoverUrl ? (
             <Animated.Image
@@ -115,11 +117,11 @@ export function ContinueCourseCard({
 
         <View style={styles.body}>
           <View style={styles.headerBlock}>
-            <Text variant="cardTitle" numberOfLines={2} ellipsizeMode="tail">
+              <Text variant="cardTitle">
               {title}
             </Text>
             {secondaryLine ? (
-              <Text variant="caption" tone="secondary" numberOfLines={1} ellipsizeMode="tail">
+              <Text variant="caption" tone="secondary">
                 {secondaryLine}
               </Text>
             ) : null}
@@ -165,6 +167,8 @@ const styles = StyleSheet.create({
     borderWidth: BORDER_WIDTH.thin,
     borderRadius: RADIUS.card,
   },
+  cardStacked: { flexDirection: 'column', gap: SPACING.sm },
+  coverCompact: { width: 48, height: 48 },
   cover: {
     width: 72,
     height: 72,
@@ -199,6 +203,7 @@ const styles = StyleSheet.create({
   },
   progressRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: SPACING.sm,

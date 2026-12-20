@@ -111,6 +111,7 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
   const [policyRequiresProjects, setPolicyRequiresProjects] = useState(false);
   const [policyRequiresFinal, setPolicyRequiresFinal] = useState(false);
   const [policyMinQuiz, setPolicyMinQuiz] = useState('70');
+  const [policyMinQuizError, setPolicyMinQuizError] = useState<string | null>(null);
   const [moduleName, setModuleName] = useState('');
   const [newLessonTitles, setNewLessonTitles] = useState<Record<string, string>>({});
   const [lessonDrafts, setLessonDrafts] = useState<Record<string, LessonDraft>>({});
@@ -277,7 +278,7 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
     prerequisiteLines.join('\n') !== (detail.data.prerequisites?.join('\n') ?? '') ||
     policyRequiresProjects !== detail.data.policy.requiresProjects ||
     policyRequiresFinal !== detail.data.policy.requiresFinal ||
-    Number.parseInt(policyMinQuiz, 10) !== detail.data.policy.minQuizPercent ||
+    !/^\d+$/.test(policyMinQuiz.trim()) || Number(policyMinQuiz.trim()) !== detail.data.policy.minQuizPercent ||
     allLessons.some((lesson) => {
       const draft = lessonDrafts[lesson.id];
       return draft && (draft.title !== lesson.title || draft.body !== lesson.body ||
@@ -333,6 +334,25 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
     );
   };
 
+  const handleSavePolicy = () => {
+    const value = policyMinQuiz.trim();
+    const minQuizPercent = Number(value);
+    if (!/^\d+$/.test(value) || !Number.isInteger(minQuizPercent) || minQuizPercent > 100) {
+      setPolicyMinQuizError('0 ile 100 arasında bir tam sayı girin.');
+      return;
+    }
+    setPolicyMinQuizError(null);
+    void run(
+      () => repo!.updateCoursePolicy({
+        courseId,
+        requiresProjects: policyRequiresProjects,
+        requiresFinal: policyRequiresFinal,
+        minQuizPercent,
+      }),
+      'Tamamlanma politikası kaydedildi.',
+    );
+  };
+
   return (
     <SafeKeyboardContainer>
       <Screen scroll contentStyle={styles.container} testID="studio-course-editor">
@@ -343,7 +363,7 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
 
       <View style={styles.metaStrip}>
         <StudioCourseStatus course={course} />
-        <Text variant="caption" tone="secondary" tabular numberOfLines={1}>
+        <Text variant="caption" tone="secondary" tabular>
           /{course.slug} · v{course.contentVersion} · {detail.data.modules.length} modül · {allLessons.length} ders
         </Text>
         {course.published && (role === 'admin' || role === 'instructor') ? (
@@ -353,7 +373,7 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
         ) : null}
       </View>
       {course.reviewNote ? <StudioStatusBanner message={course.reviewNote} /> : null}
-      {hasUnsavedChanges ? <Text variant="caption" tone="secondary">Kaydedilmemiş değişiklikleriniz var.</Text> : null}
+      {hasUnsavedChanges ? <StudioStatusBanner message="Kaydedilmemiş değişiklikleriniz var. İncelemeye göndermeden önce kaydedin." tone="info" /> : null}
 
       {statsQuery.data ? (
         <Card style={styles.card} testID="studio-course-stats">
@@ -508,9 +528,14 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
             <TextField
               label="Minimum sınav yüzdesi"
               value={policyMinQuiz}
-              onChangeText={setPolicyMinQuiz}
+              onChangeText={(value) => {
+                setPolicyMinQuiz(value);
+                if (policyMinQuizError) setPolicyMinQuizError(null);
+              }}
               keyboardType="number-pad"
               maxLength={3}
+              onSubmitEditing={handleSavePolicy}
+              error={policyMinQuizError}
               helperText="0 ile 100 arasında geçme barajı"
             />
             <Button
@@ -518,22 +543,7 @@ export function StudioCourseScreen({ courseId, role = 'user' }: { courseId: stri
               variant="secondary"
               size="md"
               loading={busy}
-              onPress={() =>
-                  void run(
-                    () => {
-                      const parsedMinQuiz = Number.parseInt(policyMinQuiz, 10);
-                      return repo.updateCoursePolicy({
-                        courseId,
-                        requiresProjects: policyRequiresProjects,
-                        requiresFinal: policyRequiresFinal,
-                        minQuizPercent: Number.isFinite(parsedMinQuiz)
-                          ? Math.max(0, Math.min(100, parsedMinQuiz))
-                          : 70,
-                      });
-                    },
-                    'Tamamlanma politikası kaydedildi.',
-                  )
-              }
+              onPress={handleSavePolicy}
             />
           </Card>
         </>

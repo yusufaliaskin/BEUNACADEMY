@@ -8,6 +8,7 @@ import { useSafeBottomInset } from '@/features/learning/ui/learningUiHelpers';
 import type { PublicQuestionDto, QuizAnswerPayload } from '@/contracts/models';
 import { computeQuizRequestHash } from '@/features/assessment/domain/canonicalHash';
 import { validateQuestionAnswer } from '@/features/assessment/domain/questionValidator';
+import { summarizeReceiptOutcomes } from '@/features/assessment/domain/receiptPresentation';
 import { renderDynamicQuestion } from '@/features/assessment/ui/QuizScreen';
 import { createSupabasePracticeRepository } from '@/features/assessment/data/supabasePracticePort';
 import { useOptionalAppServices } from '@/providers/AppServicesProvider';
@@ -182,6 +183,17 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
       </View>
     );
   }
+  if (receiptQuery.data && summarizeReceiptOutcomes(receiptQuery.data.outcomes).correct === null) {
+    return (
+      <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-practice-screen">
+        <Screen maxWidth="quiz">
+          {header}
+          <EmptyState title="Soru ayrıntıları mevcut değil" description="Bu sonuç için yanlış sorularla tekrar çalışma başlatılamıyor."
+            icon="document-text-outline" actionLabel="Sınav Geçmişi" onAction={() => router.push('/quiz-history')} />
+        </Screen>
+      </View>
+    );
+  }
   if (wrongIds.length === 0) {
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-practice-screen">
@@ -216,7 +228,7 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
     );
   }
   if (result) {
-    const correct = result.outcomes.filter((outcome) => outcome.correct).length;
+    const outcomeSummary = summarizeReceiptOutcomes(result.outcomes);
     return (
       <View style={[styles.root, { backgroundColor: colors.canvas }]} testID="quiz-practice-screen">
         <Screen scroll maxWidth="quiz" safeBottomInset={safeBottomInset} testID="quiz-practice-result">
@@ -224,14 +236,14 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
           <Card elevated style={styles.notice}>
             <Text variant="cardTitle">Tekrar çalışma sonucu</Text>
             <View style={styles.statRow}>
-              <View style={[styles.stat, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
-                <Text variant="display" tone="success" tabular>{correct}</Text>
+              {outcomeSummary.correct !== null && outcomeSummary.incorrect !== null ? <><View style={[styles.stat, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
+                <Text variant="display" tone="success" tabular>{outcomeSummary.correct}</Text>
                 <Text variant="caption" tone="secondary">Doğru</Text>
               </View>
               <View style={[styles.stat, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
-                <Text variant="display" tone="danger" tabular>{result.outcomes.length - correct}</Text>
+                <Text variant="display" tone="danger" tabular>{outcomeSummary.incorrect}</Text>
                 <Text variant="caption" tone="secondary">Yanlış</Text>
-              </View>
+              </View></> : <Text variant="bodySmall" tone="secondary">Soru ayrıntıları mevcut değil.</Text>}
               <View style={[styles.stat, { backgroundColor: colors.surfaceMuted, borderColor: colors.border.subtle }]}>
                 <Text variant="display" tabular>%{result.percent}</Text>
                 <Text variant="caption" tone="secondary">Başarı</Text>
@@ -241,7 +253,7 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
               Bu çalışma ayrı bir tekrar denemesidir; orijinal sınav sonucunuz ve ders tamamlanmanız değişmez.
             </Text>
           </Card>
-          {result.outcomes.map((outcome, outcomeIdx) => (
+          {outcomeSummary.correct !== null ? result.outcomes.map((outcome, outcomeIdx) => (
             <Card key={outcome.questionId} style={styles.outcomeCard}>
               <View style={styles.row}>
                 <Text variant="label">Soru {outcomeIdx + 1}</Text>
@@ -255,7 +267,7 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
                 </>
               ) : null}
             </Card>
-          ))}
+          )) : null}
           <Button label="Orijinal sonuca dön" variant="secondary" size="lg" fullWidth onPress={() => safeBack(router, '/quiz-history')} />
           <Button label="Tüm sınavı tekrar çöz" variant="primary" size="lg" fullWidth onPress={() => router.replace(`/quiz/${quizId}` as never)} />
         </Screen>
@@ -311,7 +323,7 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
     }
   };
 
-  const isCompactPhone = metrics.width < 360;
+  const isCompactPhone = metrics.width < 430;
   const footerBottomPad = Math.max(safeBottomInset, SPACING.md);
   const scrollBottomClearance = footerBottomPad + Math.max(44, getMinTouchTarget()) + SPACING.xxxl;
 
@@ -385,13 +397,14 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
             },
           ]}
         >
-          <View style={[styles.bottomBarInner, { maxWidth: metrics.quizMaxWidth }]}>
+          <View style={[styles.bottomBarInner, { maxWidth: metrics.quizMaxWidth }, isCompactPhone && styles.compactFooter]}>
             <Button
               label="Önceki"
               variant="secondary"
               size="md"
               leadingIcon={isCompactPhone ? undefined : 'chevron-back'}
               disabled={safeIndex === 0 || submitting || retryPending}
+              style={isCompactPhone ? styles.flex1 : undefined}
               onPress={() => {
                 setQuestionDirection(-1);
                 setIndex((value) => Math.max(0, value - 1));
@@ -416,7 +429,7 @@ export function QuizPracticeScreen({ quizId, attemptId }: { quizId: string; atte
               variant={safeIndex === practiceQuestions.length - 1 ? 'primary' : 'secondary'}
               loading={submitting}
               disabled={!allAnswered || submitting}
-              style={safeIndex === practiceQuestions.length - 1 ? styles.flex1 : undefined}
+              style={isCompactPhone ? styles.fullWidth : safeIndex === practiceQuestions.length - 1 ? styles.flex1 : undefined}
               onPress={() => void submit()}
               testID="quiz-practice-submit"
             />
@@ -456,5 +469,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.sm,
   },
+  compactFooter: { flexWrap: 'wrap' },
+  fullWidth: { width: '100%' },
   flex1: { flex: 1, minWidth: 0 },
 });

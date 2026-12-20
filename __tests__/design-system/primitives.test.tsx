@@ -154,6 +154,7 @@ describe('F1 Core Primitives', () => {
     );
 
     expect(screen.getByText('Geçersiz e-posta')).toBeTruthy();
+    expect(screen.getByLabelText('E-posta').props.accessibilityHint).toBe('Geçersiz e-posta');
 
     const revealBtn = screen.getByLabelText('Parolayı göster');
     await fireEvent.press(revealBtn);
@@ -292,6 +293,22 @@ describe('F1 Core Primitives', () => {
     } finally {
       Object.defineProperty(Platform, 'OS', { value: originalOs, configurable: true });
     }
+  });
+
+  it('keeps a pending confirmation open and prevents repeated actions', async () => {
+    const onConfirm = jest.fn();
+    const onCancel = jest.fn();
+    await render(
+      <ThemeProvider initialPreference="light">
+        <Dialog visible title="Onay" message="İşlem sürüyor" confirmLoading
+          onConfirm={onConfirm} onCancel={onCancel} testID="pending-dialog" />
+      </ThemeProvider>,
+    );
+    await fireEvent.press(screen.getByTestId('pending-dialog-confirm'));
+    await fireEvent.press(screen.getByTestId('pending-dialog-cancel'));
+    await fireEvent.press(screen.getByTestId('pending-dialog-backdrop'));
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
   });
 
   it('keeps BottomSheet and Dialog scrollable on short landscape phones (844x390)', async () => {

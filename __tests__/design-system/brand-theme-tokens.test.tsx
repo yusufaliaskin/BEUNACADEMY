@@ -158,6 +158,17 @@ describe('P1-THEME Canonical BEÜN Corporate Blue (#0032A0) Token Contract', () 
     expect(contrastRatio(LIGHT_COLORS.danger, LIGHT_COLORS.canvas)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('keeps supporting text and focus visible across standard theme surfaces', () => {
+    for (const theme of [LIGHT_COLORS, DARK_COLORS]) {
+      for (const surface of [theme.canvas, theme.surface, theme.surfaceElevated, theme.surfaceMuted]) {
+        for (const text of [theme.text.primary, theme.text.secondary, theme.text.muted]) {
+          expect(contrastRatio(text, surface)).toBeGreaterThanOrEqual(4.5);
+        }
+        expect(contrastRatio(theme.focus, surface)).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
   it('renders primary Button, ContinueCourseCard, CategoryCard, and CourseLikeButton without legacy red accents', async () => {
     await render(
       <ThemeProvider initialPreference="light">

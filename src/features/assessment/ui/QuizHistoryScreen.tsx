@@ -43,6 +43,7 @@ export function QuizHistoryScreen() {
 
   const renderAttempt = (item: QuizHistoryItem) => (
     <ListRow
+      key={item.attemptId}
       title={item.quizTitle}
       subtitle={`${item.courseTitle} · %${item.percent} · ${formatDate(item.submittedAt)}`}
       trailing={<Badge label={item.passed ? 'Geçti' : 'Kaldı'} tone={item.passed ? 'success' : 'danger'} />}
@@ -113,7 +114,7 @@ export function QuizHistoryScreen() {
           icon="document-text-outline"
         />
       )}
-      <Text variant="caption" tone="muted">
+      <Text variant="bodySmall" tone="secondary">
         Son 100 deneme gösterilir. Eski sonuçlar içerik güncellemelerinden etkilenmez.
       </Text>
     </Screen>

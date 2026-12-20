@@ -11,6 +11,12 @@ import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { Card, Divider, EmptyState, ErrorState, Header, Icon, OfflineBanner, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { RADIUS, SPACING } from '@/design-system/tokens';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
+import { getLanguage, localeTag } from '@/localization/languageStore';
+
+function announcementDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(localeTag(getLanguage()));
+}
 
 export function AnnouncementsScreen() {
   const router = useRouter();
@@ -36,8 +42,8 @@ export function AnnouncementsScreen() {
             <Icon name="megaphone-outline" size={16} color={colors.brand.primary} />
           </View>
           <View style={styles.flex1}>
-            <Text variant="label">{item.title}</Text>
-            <Text variant="caption" tone="muted">{item.createdAt.slice(0, 10)}</Text>
+            <Text variant="cardTitle">{item.title}</Text>
+            <Text variant="bodySmall" tone="secondary">{announcementDate(item.createdAt)}</Text>
           </View>
         </View>
         <Text variant="body" tone="secondary">{item.body}</Text>
@@ -98,8 +104,8 @@ export function AnnouncementsScreen() {
                     <Icon name="megaphone-outline" size={16} color={colors.brand.primary} />
                   </View>
                   <View style={styles.flex1}>
-                    <Text variant="label">{item.title}</Text>
-                    <Text variant="caption" tone="muted">{item.createdAt.slice(0, 10)}</Text>
+                    <Text variant="cardTitle">{item.title}</Text>
+                    <Text variant="bodySmall" tone="secondary">{announcementDate(item.createdAt)}</Text>
                   </View>
                 </View>
                 <Text variant="body" tone="secondary">{item.body}</Text>

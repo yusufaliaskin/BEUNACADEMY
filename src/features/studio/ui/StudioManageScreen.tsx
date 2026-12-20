@@ -26,7 +26,7 @@ const TABS: readonly StudioHorizontalTabOption<ManageTab>[] = [
   { value: 'announcements', label: 'Duyurular', icon: 'megaphone-outline', testID: 'studio-tab-announcements' },
   { value: 'paths', label: 'Yollar', icon: 'map-outline', testID: 'studio-tab-paths' },
   { value: 'projects', label: 'Projeler', icon: 'hammer-outline', testID: 'studio-tab-projects' },
-  { value: 'reports', label: 'Bildirimler', icon: 'flag-outline', testID: 'studio-tab-reports' },
+  { value: 'reports', label: 'Şikâyetler', icon: 'flag-outline', testID: 'studio-tab-reports' },
   { value: 'audit', label: 'Denetim', icon: 'document-text-outline', testID: 'studio-tab-audit' },
 ];
 

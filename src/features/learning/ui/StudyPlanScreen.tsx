@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { safeBack } from '@/design-system/navigation/safeBack';
@@ -7,7 +7,7 @@ import { usePersonalAccountScope } from '@/features/learning/hooks/useAccountQue
 import { useLanguage } from '@/localization/languageStore';
 import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { SPACING } from '@/design-system/tokens';
-import { Card, Chip, Divider, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
+import { Button, Card, Chip, Divider, ErrorState, Header, Screen, Skeleton, Text } from '@/design-system/primitives';
 import { getStudyPlan, setStudyPlanDay, type StudyPlanDay } from '../data/studyPlanRepository';
 
 /** ISO weekday ids (1 = Monday … 7 = Sunday) with explicit locale labels. */
@@ -32,6 +32,9 @@ export function StudyPlanScreen() {
   const [loading, setLoading] = useState(Boolean(userId));
   const [loadError, setLoadError] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [failedUpdate, setFailedUpdate] = useState<{ day: number; minutes: number } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const saveLock = useRef(false);
   const [selectedDay, setSelectedDay] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
   const showLoading = useDelayedLoading(loading);
@@ -56,13 +59,27 @@ export function StudyPlanScreen() {
 
   const minutesFor = (day: number) => plan.find((item) => item.dayOfWeek === day)?.targetMinutes ?? 0;
 
-  const updateDay = (day: number, minutes: number) => {
-    if (!userId) return;
+  const updateDay = async (day: number, minutes: number) => {
+    if (!userId || saveLock.current) return;
+    saveLock.current = true;
+    setSaving(true);
+    setError(null);
+    setFailedUpdate(null);
+    const previous = plan;
     setPlan((current) => {
       const next = current.filter((item) => item.dayOfWeek !== day);
       return [...next, { dayOfWeek: day, targetMinutes: minutes }].sort((a, b) => a.dayOfWeek - b.dayOfWeek);
     });
-    void setStudyPlanDay(userId, day, minutes).catch(() => setError('Plan kaydedilemedi.'));
+    try {
+      await setStudyPlanDay(userId, day, minutes);
+    } catch {
+      setPlan(previous);
+      setError('Plan kaydedilemedi.');
+      setFailedUpdate({ day, minutes });
+    } finally {
+      saveLock.current = false;
+      setSaving(false);
+    }
   };
 
   const handleRetry = () => {
@@ -81,7 +98,7 @@ export function StudyPlanScreen() {
         <Card style={styles.card}><Skeleton height={180} /></Card>
       ) : (
         <Card style={styles.card}>
-          <Text variant="caption" tone="secondary">
+          <Text variant="bodySmall" tone="secondary">
             Haftalık hedeflerinizi gün bazında belirleyin. Bu değerler plan hedefleridir; gerçek çalışma süresi ölçümü değildir.
           </Text>
           <View style={styles.dayChips}>
@@ -92,6 +109,7 @@ export function StudyPlanScreen() {
                   key={day.id}
                   label={`${day[language].short} · ${minutes === 0 ? 'Kapalı' : `${minutes} dk`}`}
                   selected={selectedDay === day.id}
+                  disabled={saving}
                   onPress={() => setSelectedDay(day.id)}
                   testID={`study-plan-day-${day.id}`}
                 />
@@ -100,18 +118,22 @@ export function StudyPlanScreen() {
           </View>
           <Divider />
           <Text variant="cardTitle">{DAYS.find((day) => day.id === selectedDay)?.[language].full}</Text>
+          <Text variant="bodySmall" tone="secondary">Günlük hedef · {minutesFor(selectedDay)} dk</Text>
           <View style={styles.valueChips}>
             {OPTIONS.map((option) => (
               <Chip
                 key={option.value}
                 label={option.label}
                 selected={String(minutesFor(selectedDay)) === option.value}
-                onPress={() => updateDay(selectedDay, Number(option.value))}
+                disabled={saving}
+                onPress={() => void updateDay(selectedDay, Number(option.value))}
                 testID={`study-plan-value-${option.value}`}
               />
             ))}
           </View>
-          {error ? <Text variant="caption" tone="danger">{error}</Text> : null}
+          {error ? <Text variant="bodySmall" tone="danger" accessibilityRole="alert">{error}</Text> : null}
+          {failedUpdate ? <Button label="Tekrar dene" variant="secondary" loading={saving}
+            onPress={() => void updateDay(failedUpdate.day, failedUpdate.minutes)} /> : null}
         </Card>
       )}
     </Screen>

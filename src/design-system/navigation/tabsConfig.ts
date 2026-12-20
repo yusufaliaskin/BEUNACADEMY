@@ -42,7 +42,7 @@ export const BEUN_TABS: readonly BeunTabDefinition[] = [
   {
     name: 'my-learning',
     label: 'Öğrenimim',
-    compactLabel: 'Öğrenimim',
+    compactLabel: 'Öğrenim',
     accessibilityLabel: 'Öğrenimim sekmesi',
     icon: { default: 'book-outline', selected: 'book' },
     sfSymbol: { default: 'book', selected: 'book.fill' },

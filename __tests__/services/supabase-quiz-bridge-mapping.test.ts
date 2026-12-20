@@ -101,6 +101,12 @@ describe('shared quiz bridge mapping', () => {
     expect(receipt?.lessonCompleted).toBe(true);
     expect(buildSharedReceipt({}, info)).toBeNull();
   });
+
+  it('does not invent wrong answers from malformed review while preserving the score', () => {
+    const receipt = buildSharedReceipt({ attemptId: 'attempt-11', percent: 80, score: 8, maxScore: 10,
+      review: [{ questionId: 'q1', isCorrect: true }, { questionId: 'q2' }] }, info);
+    expect(receipt).toMatchObject({ percent: 80, score: 8, maxScore: 10, outcomes: [] });
+  });
 });
 
 
