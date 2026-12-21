@@ -241,7 +241,7 @@ export function CourseCard({
       >
         <View accessible={false} style={styles.coverWrap}>
           <View style={styles.coverInner}>
-            <CourseCover aspectRatio={16 / 9} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} testID={`${coverTestID}-fallback`} />
+            <CourseCover aspectRatio={variant === 'rail' ? 2 : 16 / 9} radius={RADIUS.md} icon={subject.icon} tone={subject.tone} testID={`${coverTestID}-fallback`} />
             {showCoverImage && resolvedCoverUrl ? (
               <Animated.Image
                 testID={coverTestID}
@@ -257,15 +257,15 @@ export function CourseCard({
         </View>
         <View style={styles.cardBody}>
           {categoryName ? (
-            <Text variant="caption" style={{ color: colors.accent.primary }}>
+            <Text variant="caption" numberOfLines={1} ellipsizeMode="tail" style={{ color: colors.accent.primary }}>
               {categoryName}
             </Text>
           ) : null}
-          <Text variant="cardTitle">
+          <Text variant="cardTitle" numberOfLines={2} ellipsizeMode="tail">
             {title}
           </Text>
           {metadata ? (
-            <Text variant="metadata" tone="secondary" tabular>
+            <Text variant="metadata" tone="secondary" numberOfLines={1} ellipsizeMode="tail" tabular>
               {metadata}
             </Text>
           ) : null}

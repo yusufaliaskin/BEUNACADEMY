@@ -11,7 +11,7 @@ export const MOTION_DURATION = {
   // Canonical V5/V15 domain families
   press: { min: 90, default: 120, max: 160 },
   select: { min: 160, default: 220, max: 280 },
-  contentReveal: { min: 180, default: 240, max: 300 },
+  contentReveal: { min: 120, default: 180, max: 220 },
   accordion: { min: 240, default: 300, max: 380 },
   screen: { min: 280, default: 320, max: 380 },
   activeLens: { min: 350, default: 460, max: 550 },

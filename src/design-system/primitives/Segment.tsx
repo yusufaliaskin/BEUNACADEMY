@@ -77,6 +77,7 @@ export function Segment<T extends string>({
               selected ? activeElevation : null,
               {
                 minHeight: minTarget,
+                minWidth: minTarget,
                 borderRadius: RADIUS.control - 2,
                 backgroundColor: selected ? selectedBackground : 'transparent',
                 borderWidth: selected ? BORDER_WIDTH.thin : 0,

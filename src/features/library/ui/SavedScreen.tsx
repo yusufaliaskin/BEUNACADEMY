@@ -12,7 +12,7 @@ import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { useTheme } from '@/providers/ThemeProvider';
 import { TR_STRINGS } from '@/localization';
 import { useTabBarInset } from '@/design-system/navigation';
-import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
+import { useMeasuredGridColumns, useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import {
   Button,
   Card,
@@ -84,7 +84,7 @@ export function SavedScreen({
   isOffline = false,
 }: SavedScreenProps) {
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, fontScale } = useTheme();
   const { accountId: scopedAccountId, isBootstrapping, canAccessPersonalData, isOfflineCached } =
     usePersonalAccountScope(accountIdOverride);
   const accountId = canAccessPersonalData ? scopedAccountId : null;
@@ -92,7 +92,10 @@ export function SavedScreen({
   useLayoutEffect(() => { accountRef.current = accountId; }, [accountId]);
   const { scrollBottomPadding } = useTabBarInset();
   const metrics = useWindowSizeClass();
-  const numColumns = metrics.sizeClass === 'compact' ? 1 : 2;
+  const { columns: numColumns, onLayout: onContentLayout } = useMeasuredGridColumns(
+    metrics.isCompact ? 1 : metrics.isExpandedOrLarger ? 3 : 2,
+    fontScale,
+  );
 
   const appServices = useOptionalAppServices();
   const localCatalog = appServices?.publicCatalog ?? null;
@@ -300,6 +303,7 @@ export function SavedScreen({
           testID="saved-error-state"
         />
       ) : (
+      <View style={styles.listContentWrap} onLayout={onContentLayout}>
         <FlatList
           key={`saved-cols-${numColumns}`}
           data={savedGridData}
@@ -325,6 +329,7 @@ export function SavedScreen({
             />
           }
         />
+      </View>
       )}
 
       <Snackbar
@@ -352,6 +357,9 @@ const styles = StyleSheet.create({
   gridCell: {
     flex: 1,
     minWidth: 0,
+  },
+  listContentWrap: {
+    flex: 1,
   },
   listContent: {
     gap: SPACING.md,

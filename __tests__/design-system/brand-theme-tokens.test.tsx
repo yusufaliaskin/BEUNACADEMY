@@ -142,7 +142,10 @@ describe('P1-THEME Canonical BEÜN Corporate Blue (#0032A0) Token Contract', () 
       expect(isRedDominant(theme.danger)).toBe(true);
       expect(theme.danger.toUpperCase()).not.toBe(theme.accent.primary.toUpperCase());
       expect(theme.danger.toUpperCase()).not.toBe(theme.primaryAction.background.toUpperCase());
+      expect(theme.brand.red.toUpperCase()).not.toBe(theme.danger.toUpperCase());
     }
+    expect(contrastRatio(DARK_COLORS.brand.red, DARK_COLORS.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(DARK_COLORS.brand.red, DARK_COLORS.canvas)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('separates Light canvas from pure white card/tab-bar surface while preserving WCAG AA contrast', () => {

@@ -1,5 +1,5 @@
 import React, { useContext } from 'react';
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useAuthGate } from '@/providers/AuthGateContext';
@@ -7,7 +7,8 @@ import { useTheme } from '@/providers/ThemeProvider';
 import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useMotionConfig } from '@/design-system/motion';
 import { BORDER_WIDTH, MOTION_DURATION, RADIUS, SPACING, getElevationStyle } from '@/design-system/tokens';
-import { Button, Divider, Icon, Text } from '@/design-system/primitives';
+import { Button, Divider, Icon, Skeleton, Text } from '@/design-system/primitives';
+import { useModalReturnFocus } from '@/design-system/primitives/useModalReturnFocus';
 import { useLegalConsent } from '../hooks/useLegal';
 
 /**
@@ -22,8 +23,10 @@ export function LegalConsentGate() {
   const { dialogMaxWidth, height, isShortLandscape } = useWindowSizeClass();
   const insets = useContext(SafeAreaInsetsContext) ?? { top: 0, right: 0, bottom: 0, left: 0 };
   const { missing, loading, error, accepting, acceptMissing, reload } = useLegalConsent(session?.user.id ?? null);
+  const visible = Boolean(session) && (loading || Boolean(error) || missing.length > 0);
+  const restoreFocus = useModalReturnFocus(visible);
 
-  if (!session || (!loading && !error && missing.length === 0)) return null;
+  if (!visible) return null;
 
   const maxDialogHeight = Math.max(
     280,
@@ -31,7 +34,14 @@ export function LegalConsentGate() {
   );
 
   return (
-    <Modal visible transparent animationType="none" onRequestClose={() => undefined}>
+    <Modal
+      visible
+      transparent
+      animationType="none"
+      accessibilityLabel="Kullanım Koşulları"
+      onRequestClose={() => undefined}
+      onDismiss={restoreFocus}
+    >
       <View
         style={[
           styles.backdrop,
@@ -46,6 +56,9 @@ export function LegalConsentGate() {
         <Animated.View
           entering={reduceMotion ? undefined : FadeIn.duration(MOTION_DURATION.standard.default)}
           accessibilityViewIsModal
+          {...(Platform.OS === 'web'
+            ? { role: 'dialog' as const, 'aria-modal': true, accessibilityLabel: 'Kullanım Koşulları' }
+            : {})}
           testID="legal-consent-gate"
           style={[
             styles.dialog,
@@ -66,7 +79,11 @@ export function LegalConsentGate() {
             <Text variant="sectionTitle" style={styles.flex1}>Kullanım Koşulları</Text>
           </View>
           {loading ? (
-            <ActivityIndicator accessibilityLabel="Yasal belgeler yükleniyor" color={colors.brand.primary} />
+            <View accessibilityLabel="Yasal belgeler yükleniyor" style={styles.skeletonStack}>
+              <Skeleton height={18} width="65%" />
+              <Skeleton height={14} width="100%" />
+              <Skeleton height={14} width="85%" />
+            </View>
           ) : error && missing.length === 0 ? (
             <>
               <Text variant="body" tone="danger" accessibilityRole="alert">{error}</Text>
@@ -132,5 +149,6 @@ const styles = StyleSheet.create({
   flex1: { flex: 1 },
   docList: { maxHeight: 300 },
   docListContent: { gap: SPACING.md },
+  skeletonStack: { gap: SPACING.sm },
   docBlock: { gap: SPACING.xs },
 });

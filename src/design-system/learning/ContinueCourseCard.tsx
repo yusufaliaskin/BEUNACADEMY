@@ -121,18 +121,18 @@ export function ContinueCourseCard({
 
         <View style={styles.body}>
           <View style={styles.headerBlock}>
-              <Text variant="cardTitle">
+            <Text variant="cardTitle" numberOfLines={2} ellipsizeMode="tail">
               {title}
             </Text>
             {secondaryLine ? (
-              <Text variant="caption" tone="secondary">
+              <Text variant="caption" tone="secondary" numberOfLines={1} ellipsizeMode="tail">
                 {secondaryLine}
               </Text>
             ) : null}
           </View>
 
-          <View style={styles.bottomSection}>
-            <View style={styles.progressBlock}>
+          <View style={[styles.bottomSection, !stacked && styles.bottomSectionRow]}>
+            <View style={[styles.progressBlock, !stacked && styles.progressBlockRow]}>
               <View style={styles.progressRow}>
                 {lessonProgress ? (
                   <Text variant="metadata" tone="secondary" tabular numberOfLines={1}>
@@ -148,9 +148,9 @@ export function ContinueCourseCard({
               <Progress value={progressPercent} showPercent={false} height={5} />
             </View>
 
-            <View style={styles.footer}>
+            <View style={[styles.footer, !stacked && styles.footerInline]}>
               <View style={[styles.cta, { backgroundColor: colors.primaryAction.background }]}>
-                <Text variant="caption" style={{ color: colors.primaryAction.foreground, fontWeight: '600' }}>
+                <Text variant="caption" numberOfLines={1} style={{ color: colors.primaryAction.foreground, fontWeight: '600' }}>
                   {action}
                 </Text>
               </View>
@@ -201,9 +201,18 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     gap: SPACING.md,
   },
+  bottomSectionRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: SPACING.sm,
+  },
   progressBlock: {
     flexShrink: 0,
     gap: SPACING.xs,
+  },
+  progressBlockRow: {
+    flex: 1,
+    minWidth: 0,
   },
   progressRow: {
     flexDirection: 'row',
@@ -216,7 +225,13 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     alignItems: 'flex-start',
   },
+  footerInline: {
+    alignItems: 'flex-end',
+  },
   cta: {
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
     borderRadius: RADIUS.control,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.sm,

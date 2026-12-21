@@ -1,5 +1,5 @@
 import React, { useContext } from 'react';
-import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -7,6 +7,7 @@ import { useWindowSizeClass } from '@/design-system/layout/useWindowSizeClass';
 import { useMotionConfig } from '@/design-system/motion';
 import { BORDER_WIDTH, MOTION_DURATION, RADIUS, SPACING, getElevationStyle } from '@/design-system/tokens';
 import { Button, Icon, Text } from '@/design-system/primitives';
+import { useModalReturnFocus } from '@/design-system/primitives/useModalReturnFocus';
 import { useAppUpdate } from '../providers/UpdateProvider';
 
 function formatMegabytes(bytes: number): string {
@@ -38,7 +39,9 @@ export function UpdateAvailableModal() {
     installUpdate,
   } = useAppUpdate();
 
-  if (!modalVisible || !candidate) return null;
+  const visible = modalVisible && Boolean(candidate);
+  const restoreFocus = useModalReturnFocus(visible);
+  if (!visible || !candidate) return null;
   const previewFixture = __DEV__ && process.env.EXPO_PUBLIC_UPDATE_PREVIEW === '1';
   const manifest = candidate.manifest;
   const busy = phase === 'DOWNLOADING' || phase === 'VERIFYING' || phase === 'INSTALLING';
@@ -62,7 +65,9 @@ export function UpdateAvailableModal() {
       visible
       transparent
       animationType="none"
+      accessibilityLabel={title}
       onRequestClose={busy ? () => undefined : closeModal}
+      onDismiss={restoreFocus}
     >
       <View
         style={[
@@ -78,6 +83,9 @@ export function UpdateAvailableModal() {
         <Animated.View
           entering={reduceMotion ? undefined : FadeIn.duration(MOTION_DURATION.standard.default)}
           accessibilityViewIsModal
+          {...(Platform.OS === 'web'
+            ? { role: 'dialog' as const, 'aria-modal': true, accessibilityLabel: title }
+            : {})}
           testID="update-modal"
           style={[
             styles.dialog,

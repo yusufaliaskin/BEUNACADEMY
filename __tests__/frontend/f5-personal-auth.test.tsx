@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -563,14 +563,14 @@ describe('F5 — Auth, Onboarding, Personal, Calendar, Notifications, Downloads,
       getProfile: jest.fn().mockResolvedValue(ok(baseProfile)),
       updateProfile: jest.fn(),
     } as never;
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await renderWithProviders(<EditProfileScreen profileRepo={profileRepo} accountId="user-1" />);
     await waitFor(() => expect(screen.getByDisplayValue('Ayşe Yılmaz')).toBeTruthy());
     await fireEvent.changeText(screen.getByLabelText('Görünen Ad'), 'Ayşe K.');
     await fireEvent.press(screen.getByLabelText('Geri'));
-    await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+    expect(await screen.findByTestId('edit-profile-discard-dialog')).toBeTruthy();
+    expect(screen.getByText('Kaydedilmemiş değişiklikler')).toBeTruthy();
+    expect(screen.getByText('Değişiklikleri At')).toBeTruthy();
     expect(mockBack).not.toHaveBeenCalled();
-    alertSpy.mockRestore();
   });
 
   test('motion preference remains saved value when update fails', async () => {

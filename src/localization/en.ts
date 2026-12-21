@@ -1546,6 +1546,8 @@ export const EN_STRINGS: Readonly<Record<string, string>> = {
   "Geçerli bir ad, soyad ve e-posta adresi girin.": "Enter a valid first name, last name, and email address.",
   "Geçerli bir ders başlığı ve varsa bir YouTube bağlantısı girin.": "Enter a valid lesson title and, if applicable, a YouTube link.",
   "Geçerli bir e-posta adresi girin.": "Enter a valid email address.",
+  "Geçme notu 0 ile 100 arasında bir tam sayı olmalıdır.": "Passing score must be an integer between 0 and 100.",
+  "Yayımlanmış kurumsal metin bulunmuyor. Belgeler üniversite onayıyla yayımlandığında burada listelenir.": "No institutional documents are published. Documents will be listed here once published with university approval.",
   "Geçersiz cihaz bildirim anahtarı.": "Invalid device notification key.",
   "Geçersiz görünüm modu.": "Invalid appearance mode.",
   "Geçersiz kurs.": "Invalid course.",

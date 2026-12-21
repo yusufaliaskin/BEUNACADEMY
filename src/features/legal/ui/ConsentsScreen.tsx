@@ -38,10 +38,10 @@ export function ConsentsScreen({ accountId }: { accountId?: UserId | null }) {
           {legal.documents.map((doc) => {
             const acceptedAt = acceptanceMap.get(doc.id);
             return (
-              <Card key={doc.id} style={styles.card}>
-                <View style={styles.headerRow}>
-                  <View style={styles.flex1}>
-                    <Text variant="cardTitle">{doc.title}</Text>
+              <Card key={doc.id} style={styles.card} testID={`consents-card-${doc.id}`}>
+                <View style={styles.headerRow} testID={`consents-card-header-${doc.id}`}>
+                  <View style={styles.titleBlock}>
+                    <Text variant="cardTitle" testID={`consents-doc-title-${doc.id}`}>{doc.title}</Text>
                     <Text variant="bodySmall" tone="secondary">Sürüm v{doc.version} · {doc.locale.toUpperCase()}</Text>
                   </View>
                   <Badge
@@ -51,6 +51,7 @@ export function ConsentsScreen({ accountId }: { accountId?: UserId | null }) {
                 </View>
                 <Button
                   label="Belgeyi Görüntüle"
+                  accessibilityLabel={`${doc.title} (v${doc.version}) belgesini görüntüle`}
                   variant="secondary"
                   size="md"
                   fullWidth
@@ -78,6 +79,15 @@ export function ConsentsScreen({ accountId }: { accountId?: UserId | null }) {
 const styles = StyleSheet.create({
   container: { gap: SPACING.lg },
   card: { gap: SPACING.md },
-  headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: SPACING.sm },
-  flex1: { flex: 1, minWidth: 0, gap: SPACING.xs },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    columnGap: SPACING.sm,
+    rowGap: SPACING.xs,
+  },
+  // The title block keeps a 150dp basis so the status badge wraps onto its own line
+  // on narrow screens; minWidth stays 0 so the row can never overflow the card.
+  titleBlock: { flexGrow: 1, flexShrink: 1, flexBasis: 150, minWidth: 0, gap: SPACING.xs },
 });

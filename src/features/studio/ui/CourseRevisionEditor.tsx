@@ -473,6 +473,29 @@ function CurriculumEditor({ snapshot, savedLessonIds = [], disabled, update, les
 }
 
 function ExamsEditor({ snapshot, disabled, update }: Omit<EditorProps, 'onChange'> & { update: (patch: Partial<CourseRevisionSnapshot>) => void }) {
+  const [passDrafts, setPassDrafts] = useState<Record<string, string>>({});
+  const [passErrors, setPassErrors] = useState<Record<string, string | null>>({});
+
+  const parsePassPercent = (value: string): number | null => {
+    const trimmed = value.trim();
+    const parsed = Number(trimmed);
+    if (!/^\d+$/.test(trimmed) || !Number.isInteger(parsed) || parsed > 100) {
+      return null;
+    }
+    return parsed;
+  };
+
+  const handlePassPercentChange = (id: string, value: string, onValid: (parsed: number) => void) => {
+    setPassDrafts((prev) => ({ ...prev, [id]: value }));
+    const parsed = parsePassPercent(value);
+    if (parsed === null) {
+      setPassErrors((prev) => ({ ...prev, [id]: '0 ile 100 arasında bir tam sayı girin.' }));
+      return;
+    }
+    setPassErrors((prev) => ({ ...prev, [id]: null }));
+    onValid(parsed);
+  };
+
   const lessonName = (quiz: RevisionQuiz) =>
     snapshot.lessons.find((lesson) => lesson.id === quiz.lesson_id)?.title ?? 'Derse bağlı değil';
   const addQuiz = () => {
@@ -525,10 +548,14 @@ function ExamsEditor({ snapshot, disabled, update }: Omit<EditorProps, 'onChange
               onChangeText={(title) => update({ quizzes: snapshot.quizzes.map((item) => item.id === quiz.id ? { ...item, title } : item) })} />
             <View style={styles.row}>
               <View style={styles.flex}>
-                <TextField label="Geçme yüzdesi" keyboardType="numeric" value={String(quiz.pass_percent)}
+                <TextField label="Geçme yüzdesi" keyboardType="numeric"
+                  value={passDrafts[quiz.id] ?? String(quiz.pass_percent)}
                   editable={!disabled}
-                  onChangeText={(value) => update({ quizzes: snapshot.quizzes.map((item) => item.id === quiz.id
-                    ? { ...item, pass_percent: Math.min(100, Math.max(0, Number.parseInt(value, 10) || 0)) } : item) })} />
+                  error={passErrors[quiz.id] ?? null}
+                  onChangeText={(value) => handlePassPercentChange(quiz.id, value, (parsed) => {
+                    update({ quizzes: snapshot.quizzes.map((item) => item.id === quiz.id
+                      ? { ...item, pass_percent: parsed } : item) });
+                  })} />
               </View>
               <View style={styles.flex}>
                 <TextField label="Süre (sn)" keyboardType="numeric"
@@ -575,9 +602,14 @@ function ExamsEditor({ snapshot, disabled, update }: Omit<EditorProps, 'onChange
             onChangeText={(title) => update({ finals: snapshot.finals.map((item) => item.id === final.id ? { ...item, title } : item) })} />
           <TextField label="Açıklama" multiline value={final.description ?? ''} editable={!disabled}
             onChangeText={(description) => update({ finals: snapshot.finals.map((item) => item.id === final.id ? { ...item, description } : item) })} />
-          <TextField label="Geçme yüzdesi" keyboardType="numeric" value={String(final.pass_percent)} editable={!disabled}
-            onChangeText={(value) => update({ finals: snapshot.finals.map((item) => item.id === final.id
-              ? { ...item, pass_percent: Math.min(100, Math.max(0, Number.parseInt(value, 10) || 0)) } : item) })} />
+          <TextField label="Geçme yüzdesi" keyboardType="numeric"
+            value={passDrafts[final.id] ?? String(final.pass_percent)}
+            editable={!disabled}
+            error={passErrors[final.id] ?? null}
+            onChangeText={(value) => handlePassPercentChange(final.id, value, (parsed) => {
+              update({ finals: snapshot.finals.map((item) => item.id === final.id
+                ? { ...item, pass_percent: parsed } : item) });
+            })} />
           <QuestionsEditor
             questions={snapshot.finalQuestions as unknown as AnyQuestion[]}
             options={snapshot.finalOptions}

@@ -32,13 +32,14 @@ export function CategoryCard({
   onPress,
   testID,
 }: CategoryCardProps) {
-  const { colors, resolvedMode } = useTheme();
+  const { colors, resolvedMode, fontScale } = useTheme();
   const press = usePressMotion({ disabled: !onPress });
   const { focused, focusRingProps } = useFocusRing();
   const subject = getSubjectVisual(title);
   const resolvedIcon = icon ?? subject.icon;
   const accentColor = colors.accent.primary;
   const iconSurface = colors.accent.subtle;
+  const cardHeight = Math.round(112 + Math.max(0, fontScale - 1) * 28);
 
   return (
     <Animated.View style={[styles.outer, press.animatedStyle]}>
@@ -55,7 +56,7 @@ export function CategoryCard({
           styles.card,
           getElevationStyle('subtle', resolvedMode),
           {
-            minHeight: Math.max(104, getMinTouchTarget()),
+            minHeight: Math.max(cardHeight, getMinTouchTarget()),
             borderRadius: RADIUS.row,
             backgroundColor: selected ? colors.accent.subtle : colors.surface,
             borderColor: selected || focused ? colors.focus : colors.border.subtle,

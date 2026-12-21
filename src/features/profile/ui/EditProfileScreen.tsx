@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { getLanguage, translateText } from '@/localization/languageStore';
 import * as ImagePicker from 'expo-image-picker';
 import { useNavigation, useRouter } from 'expo-router';
 import { safeBack } from '@/design-system/navigation/safeBack';
@@ -78,6 +77,8 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [removeAvatarDialogVisible, setRemoveAvatarDialogVisible] = useState(false);
+  const discardActionRef = useRef<(() => void) | null>(null);
+  const [discardDialogVisible, setDiscardDialogVisible] = useState(false);
 
   const showProfileSkeleton = useDelayedLoading(profileQuery.isLoading);
   const contentReveal = useContentRevealMotion({ active: !showProfileSkeleton && !profileQuery.isError });
@@ -96,19 +97,20 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
   );
 
   const confirmDiscard = (onDiscard: () => void) => {
-    const message = translateText('Değişiklikleriniz kaydedilmedi. Sayfadan ayrılmak istiyor musunuz?', getLanguage());
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      if (window.confirm(message)) onDiscard();
-      return;
-    }
-    Alert.alert(
-      translateText('Kaydedilmemiş değişiklikler', getLanguage()),
-      message,
-      [
-        { text: translateText('Vazgeç', getLanguage()), style: 'cancel' },
-        { text: translateText('Değişiklikleri At', getLanguage()), style: 'destructive', onPress: onDiscard },
-      ],
-    );
+    discardActionRef.current = onDiscard;
+    setDiscardDialogVisible(true);
+  };
+
+  const handleConfirmDiscard = () => {
+    const action = discardActionRef.current;
+    discardActionRef.current = null;
+    setDiscardDialogVisible(false);
+    action?.();
+  };
+
+  const handleCancelDiscard = () => {
+    discardActionRef.current = null;
+    setDiscardDialogVisible(false);
   };
 
   const handleBack = () => {
@@ -344,6 +346,17 @@ function ProfileForm({ profileRepo, accountId = null }: EditProfileScreenProps) 
           onConfirm={confirmRemoveAvatar}
           onCancel={() => setRemoveAvatarDialogVisible(false)}
           testID="edit-profile-remove-avatar-dialog"
+        />
+        <Dialog
+          visible={discardDialogVisible}
+          title="Kaydedilmemiş değişiklikler"
+          message="Değişiklikleriniz kaydedilmedi. Sayfadan ayrılmak istiyor musunuz?"
+          confirmLabel="Değişiklikleri At"
+          cancelLabel="Vazgeç"
+          destructive
+          onConfirm={handleConfirmDiscard}
+          onCancel={handleCancelDiscard}
+          testID="edit-profile-discard-dialog"
         />
         </Animated.View>
       </Screen>

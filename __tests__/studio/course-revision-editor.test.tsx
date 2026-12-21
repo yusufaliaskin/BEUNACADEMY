@@ -66,6 +66,57 @@ it('adds a module inside the revision snapshot', async () => {
   expect(next.modules[1]?.name).toBe('Yeni modül');
 });
 
+it.each(['', '-1', '101', '70.5', '50abc'])(
+  'rejects invalid quiz and final pass_percent "%s" with inline error instead of clamping',
+  async (invalid) => {
+    const snapshot = baseSnapshot();
+    snapshot.quizzes = [{
+      id: 'quiz-1', course_id: 'course-1', lesson_id: 'lesson-1', title: 'Quiz 1',
+      time_limit_seconds: null, pass_percent: 70, xp_reward: 25, position: 1, quiz_version: 1, question_count: 0,
+    }];
+    snapshot.finals = [{
+      id: 'final-1', course_id: 'course-1', title: 'Final 1',
+      description: '', version: 1, pass_percent: 80, time_limit_seconds: null, published: true,
+    }];
+    const onChange = jest.fn();
+    await render(
+      <ThemeProvider>
+        <CourseRevisionEditor snapshot={snapshot} savedLessonIds={['lesson-1']} disabled={false} onChange={onChange} />
+      </ThemeProvider>,
+    );
+    await fireEvent.press(await screen.findByText('Sınavlar'));
+    const passFields = await screen.findAllByLabelText('Geçme yüzdesi');
+    expect(passFields).toHaveLength(2);
+
+    await fireEvent.changeText(passFields[0]!, invalid);
+    expect(await screen.findAllByText('0 ile 100 arasında bir tam sayı girin.')).toHaveLength(1);
+    expect(onChange).not.toHaveBeenCalled();
+
+    await fireEvent.changeText(passFields[1]!, invalid);
+    expect(await screen.findAllByText('0 ile 100 arasında bir tam sayı girin.')).toHaveLength(2);
+    expect(onChange).not.toHaveBeenCalled();
+  },
+);
+
+it.each(['0', '70', '100'])('accepts valid quiz pass_percent "%s"', async (valid) => {
+  const snapshot = baseSnapshot();
+  snapshot.quizzes = [{
+    id: 'quiz-1', course_id: 'course-1', lesson_id: 'lesson-1', title: 'Quiz 1',
+    time_limit_seconds: null, pass_percent: 50, xp_reward: 25, position: 1, quiz_version: 1, question_count: 0,
+  }];
+  const onChange = jest.fn();
+  await render(
+    <ThemeProvider>
+      <CourseRevisionEditor snapshot={snapshot} savedLessonIds={['lesson-1']} disabled={false} onChange={onChange} />
+    </ThemeProvider>,
+  );
+  await fireEvent.press(await screen.findByText('Sınavlar'));
+  const passField = await screen.findByLabelText('Geçme yüzdesi');
+  await fireEvent.changeText(passField, valid);
+  expect(screen.queryByText('0 ile 100 arasında bir tam sayı girin.')).toBeNull();
+  expect(latest(onChange).quizzes[0]?.pass_percent).toBe(Number(valid));
+});
+
 it('adds lessons, quizzes, finals and mini projects only inside the snapshot', async () => {
   const onChange = jest.fn();
   await renderEditor(onChange);

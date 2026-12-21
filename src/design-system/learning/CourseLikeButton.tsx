@@ -52,8 +52,8 @@ export function CourseLikeButton({ liked, count, onPress, busy = false, disabled
       style={({ pressed }) => [
         styles.touchWrap,
         {
-          minHeight: minTarget,
-          minWidth: minTarget,
+          minHeight: Math.max(45, minTarget),
+          minWidth: Math.max(45, minTarget),
           opacity: busy ? 0.6 : disabled ? 0.72 : pressed ? 0.85 : 1,
         },
       ]}
@@ -86,6 +86,7 @@ const styles = StyleSheet.create({
   touchWrap: {
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   pill: {
     height: 28,

@@ -203,7 +203,7 @@ export const DARK_COLORS: ThemeColors = {
     soft: '#14223D',
     navy: '#5B9BFF',
     navySoft: '#14223D',
-    red: '#F87171',
+    red: '#FF4D58',
     redSoft: '#32161A',
   },
   primaryAction: {
@@ -342,7 +342,7 @@ export const HIGH_CONTRAST_DARK_COLORS: ThemeColors = {
     soft: '#0A2540',
     navy: '#93C5FD',
     navySoft: '#0A2540',
-    red: '#FCA5A5',
+    red: '#FF7A85',
     redSoft: '#3D0F16',
   },
   primaryAction: {
@@ -357,7 +357,7 @@ export const HIGH_CONTRAST_DARK_COLORS: ThemeColors = {
     fill: '#93C5FD',
     onFill: '#000000',
     secondary: '#BFDBFE',
-    brandHighlight: '#FCA5A5',
+    brandHighlight: '#FF7A85',
     subtle: '#0A2540',
   },
   border: {

@@ -39,8 +39,9 @@ export function ContinueCard({
   onContinue,
   testID,
 }: ContinueCardProps) {
-  const { colors, resolvedMode } = useTheme();
+  const { colors, resolvedMode, fontScale } = useTheme();
   const subject = getSubjectVisual(categoryName ?? courseTitle);
+  const stackAction = fontScale >= 1.3;
 
   return (
     <View
@@ -76,9 +77,14 @@ export function ContinueCard({
         </View>
       </View>
 
-      <Progress value={progressPercent} showPercent={false} height={6} />
-
-      <Button label={ctaLabel} onPress={onContinue} size="md" fullWidth />
+      <View style={[styles.actionRow, stackAction && styles.actionRowStacked]}>
+        <View style={styles.progressWrap}>
+          <Progress value={progressPercent} showPercent={false} height={6} />
+        </View>
+        <View style={stackAction ? undefined : styles.ctaWrap}>
+          <Button label={ctaLabel} onPress={onContinue} size="md" fullWidth={stackAction} />
+        </View>
+      </View>
     </View>
   );
 }
@@ -112,5 +118,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: SPACING.sm,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  actionRowStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: SPACING.sm,
+  },
+  progressWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
+  ctaWrap: {
+    flexShrink: 0,
   },
 });

@@ -267,9 +267,12 @@ export function HomeScreen({
     312,
     Math.max(252, Math.round(viewportWidth * (isMediumOrLarger ? 0.42 : 0.78))),
   );
-  const featuredCardWidth = isMediumOrLarger ? 264 : 240;
-  const featuredCardMinHeight = isMediumOrLarger ? 264 : 248;
+  const featuredCardWidth = isMediumOrLarger ? 264 : 232;
+  const featuredCardMinHeight = isMediumOrLarger ? 264 : 244;
   const featuredCardStyle = useMemo(() => ({ width: featuredCardWidth, minHeight: featuredCardMinHeight }), [featuredCardWidth, featuredCardMinHeight]);
+  const categoryCardWidth = isMediumOrLarger ? 152 : 138;
+  const categoryCardHeight = Math.round(112 + Math.max(0, fontScale - 1) * 28);
+  const categoryItemStyle = useMemo(() => ({ width: categoryCardWidth, height: categoryCardHeight }), [categoryCardWidth, categoryCardHeight]);
 
   const enrolledKeyExtractor = useCallback((item: (typeof enrolledEntries)[number]) => item.course.id, []);
   const categoryKeyExtractor = useCallback((item: (typeof categories)[number]) => item.slug, []);
@@ -297,7 +300,7 @@ export function HomeScreen({
 
   const renderCategoryItem = useCallback(
     ({ item }: { item: (typeof categories)[number] }) => (
-      <View style={styles.categoryItem}>
+      <View style={categoryItemStyle}>
         <CategoryCard
           title={item.name}
           onPress={() => router.push({ pathname: '/(tabs)/explore', params: { category: item.slug } })}
@@ -305,7 +308,7 @@ export function HomeScreen({
         />
       </View>
     ),
-    [router],
+    [categoryItemStyle, router],
   );
 
   const renderCourseItem = useCallback(
@@ -340,6 +343,7 @@ export function HomeScreen({
   const showBrandWordmark = !(isCompactNarrow && headerActionCount >= 3);
   const stackHeader =
     (fontScale >= 1.3 && viewportWidth < 480) || (fontScale > 1.1 && viewportWidth < 360);
+  const stackGuestAuth = viewportWidth < 360 || fontScale >= 1.3;
   const compactBrandTitle = useMemo(
     () =>
       isCompactNarrow
@@ -547,8 +551,8 @@ export function HomeScreen({
                     onPress={() => router.push('/(tabs)/explore')}
                     testID="home-guest-explore"
                   />
-                  <View style={styles.guestAuthRow}>
-                    <View style={styles.guestAuthCol}>
+                  <View style={[styles.guestAuthRow, stackGuestAuth && styles.guestAuthRowStacked]}>
+                    <View style={[styles.guestAuthCol, stackGuestAuth && styles.guestAuthColStacked]}>
                       <Button
                         label="Giriş Yap"
                         variant="primary"
@@ -558,7 +562,7 @@ export function HomeScreen({
                         testID="home-guest-signin"
                       />
                     </View>
-                    <View style={styles.guestAuthCol}>
+                    <View style={[styles.guestAuthCol, stackGuestAuth && styles.guestAuthColStacked]}>
                       <Button
                         label="Hesap Oluştur"
                         variant="secondary"
@@ -858,9 +862,6 @@ const styles = StyleSheet.create({
     gap: LAYOUT_SPACING.cardGap,
     paddingVertical: SPACING.sm,
   },
-  categoryItem: {
-    width: 138,
-  },
   learnerNotice: {
     gap: SPACING.md,
   },
@@ -871,9 +872,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: SPACING.sm,
   },
+  guestAuthRowStacked: {
+    flexDirection: 'column',
+  },
   guestAuthCol: {
     flex: 1,
     minWidth: 0,
+  },
+  guestAuthColStacked: {
+    flex: 0,
+    width: '100%',
   },
   learnerNoticeRow: {
     flexDirection: 'row',

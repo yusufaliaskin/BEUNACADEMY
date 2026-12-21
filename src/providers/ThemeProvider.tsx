@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, useColorScheme } from 'react-native';
+import { AccessibilityInfo, Platform, useColorScheme } from 'react-native';
 import type { ThemePreference } from '@/contracts';
 import { getThemeColors, type ThemeColors } from '@/design-system/tokens';
 
@@ -116,6 +116,12 @@ export function ThemeProvider({
       border: { ...base.border, ...(colorOverrides.border ?? {}) },
     } as ThemeColors;
   }, [resolvedMode, highContrast, colorOverrides]);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined' && document.body) {
+      document.body.style.backgroundColor = colors.canvas;
+    }
+  }, [colors.canvas]);
 
   const handleSetPreference = useCallback((preference: ThemePreference) => {
     setThemePreference(preference);

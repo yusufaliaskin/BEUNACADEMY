@@ -146,7 +146,7 @@ export function UserManagementScreen({ repo }: UserManagementScreenProps) {
 
       <Card style={styles.card}>
         <TextField
-          label="Ara"
+          label="Kullanıcı ara"
           accessibilityLabel="Kullanıcı ara"
           placeholder="Ad, soyad veya e-posta"
           value={search}

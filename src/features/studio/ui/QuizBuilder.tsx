@@ -170,6 +170,7 @@ export function QuizBuilder({
   const isFinal = mode === 'final';
   const [title, setTitle] = useState(initialTitle);
   const [passPercent, setPassPercent] = useState('70');
+  const [passPercentError, setPassPercentError] = useState<string | null>(null);
   const [questions, setQuestions] = useState<readonly QuestionDraft[]>([emptyQuestion()]);
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<'info' | 'success' | 'danger'>('info');
@@ -290,6 +291,13 @@ export function QuizBuilder({
 
   const save = async () => {
     if (busy) return;
+    const trimmedPass = passPercent.trim();
+    const parsedPass = Number(trimmedPass);
+    if (!/^\d+$/.test(trimmedPass) || !Number.isInteger(parsedPass) || parsedPass > 100) {
+      setPassPercentError('0 ile 100 arasında bir tam sayı girin.');
+      return;
+    }
+    setPassPercentError(null);
     const payload = buildPayload();
     if (payload.some((question) => !question.prompt)) {
       setMessage('Her soru için bir metin girin.');
@@ -306,12 +314,11 @@ export function QuizBuilder({
           return;
         }
         const minutes = Number.parseInt(timeLimitMinutes, 10);
-        const parsedPass = Number.parseInt(passPercent, 10);
         const result = await repo.saveFinal({
           courseId,
           title: title.trim() || 'Kurs Final Sınavı',
           description: description.trim() || null,
-          passPercent: Number.isFinite(parsedPass) ? Math.min(100, Math.max(0, parsedPass)) : 70,
+          passPercent: parsedPass,
           timeLimitSeconds: Number.isFinite(minutes) && minutes > 0 ? Math.min(28800, Math.max(60, minutes * 60)) : null,
           questions: payload,
         });
@@ -331,11 +338,10 @@ export function QuizBuilder({
         setMessageTone('danger');
         return;
       }
-      const parsedPass = Number.parseInt(passPercent, 10);
       const result = await repo.saveQuizQuestions({
         lessonId,
         title: title.trim() || 'Değerlendirme Sınavı',
-        passPercent: Number.isFinite(parsedPass) ? Math.min(100, Math.max(0, parsedPass)) : 70,
+        passPercent: parsedPass,
         questions: payload,
       });
       if (!result.ok) {
@@ -410,9 +416,14 @@ export function QuizBuilder({
           <TextField
             label="Geçme notu (%)"
             value={passPercent}
-            onChangeText={setPassPercent}
+            onChangeText={(value) => {
+              setPassPercent(value);
+              if (passPercentError) setPassPercentError(null);
+            }}
             keyboardType="number-pad"
             maxLength={3}
+            error={passPercentError}
+            helperText="0 ile 100 arasında geçme barajı"
           />
 
           {questions.map((question, index) => (

@@ -15,13 +15,13 @@ import { useOptionalAppServices } from '@/providers/AppServicesProvider';
 import { publishAuthenticatedSession, useAuthGate } from '@/providers/AuthGateContext';
 import { consumePendingProtectedPath } from '@/providers/AuthSceneBoundary';
 import { useTheme } from '@/providers/ThemeProvider';
-import { RADIUS, SPACING } from '@/design-system/tokens';
+import { RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
 import { SocialAuthButtons } from './SocialAuthButtons';
 import { AuthLayout, AuthNotice } from './AuthLayout';
 import { TurnstileWidget } from '@/features/auth/components/TurnstileWidget';
 import { useTurnstileCaptcha } from '@/features/auth/components/useTurnstileCaptcha';
 import { TURNSTILE_MESSAGES } from '@/features/auth/components/TurnstileWidget.types';
-import { acceptLegalDocuments, listPublishedLegalDocuments } from '@/features/legal/data/legalRepository';
+import { acceptLegalDocuments, listPublishedLegalDocuments, type LegalDocument } from '@/features/legal/data/legalRepository';
 import { selectTermsDocument } from '@/features/legal/hooks/useLegal';
 import { localeTag, useLanguage } from '@/localization/languageStore';
 import { validatePersonName, type PersonNameErrors } from '@/features/auth/domain/accountValidation';
@@ -34,6 +34,7 @@ import {
   Text,
   TextField,
 } from '@/design-system/primitives';
+import { getFocusRingStyle, useFocusRing } from '@/design-system/primitives/focusRing';
 
 export interface RegisterScreenProps {
   readonly authRepo?: AuthRepository;
@@ -266,17 +267,11 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
             <Text variant="body" tone="secondary">
               Zaten hesabınız var mı?
             </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Giriş yap"
-              hitSlop={8}
+            <InlineLink
+              label="Giriş yap"
               onPress={() => router.replace('/(auth)/login')}
-              style={({ pressed }) => [styles.inlineLink, { opacity: pressed ? 0.65 : 1 }]}
-            >
-              <Text variant="label" tone="accent">
-                Giriş yap
-              </Text>
-            </Pressable>
+              testID="register-login-link"
+            />
           </View>
         ) : null
       }
@@ -412,18 +407,11 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
           ) : legalDocsQuery.data && legalDocsQuery.data.length > 0 ? (
             <View style={[styles.legalLinks, styles.legalLinkList]}>
               {legalDocsQuery.data.map((doc) => (
-                <Pressable
+                <LegalDocLink
                   key={doc.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${doc.title} (v${doc.version})`}
-                  hitSlop={8}
+                  doc={doc}
                   onPress={() => router.push(`/legal/${doc.id}` as Href)}
-                  style={({ pressed }) => [styles.inlineLink, { opacity: pressed ? 0.65 : 1 }]}
-                >
-                  <Text variant="caption" tone="accent">
-                    {doc.documentType === 'privacy' ? 'Gizlilik bildirimi' : doc.documentType === 'kvkk' ? 'KVKK aydınlatma metni' : 'Kullanım koşulları'} · {doc.title} (v{doc.version})
-                  </Text>
-                </Pressable>
+                />
               ))}
             </View>
           ) : null}
@@ -432,6 +420,7 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
               label="Kullanım koşullarını kabul ediyorum"
               checked={acceptTerms}
               onChange={(checked) => setAcceptedTermsId(checked ? terms.id : null)}
+              testID="register-terms-checkbox"
             />
           ) : !legalDocsQuery.isLoading && !legalDocsQuery.isError ? (
             <Text variant="caption" tone="secondary">Yayımlanmış kullanım koşulları şu anda mevcut değil.</Text>
@@ -478,10 +467,74 @@ export function RegisterScreen({ authRepo, accessPolicyMode }: RegisterScreenPro
   );
 }
 
+function LegalDocLink({
+  doc,
+  onPress,
+}: {
+  readonly doc: LegalDocument;
+  readonly onPress: () => void;
+}) {
+  const typeLabel =
+    doc.documentType === 'privacy'
+      ? 'Gizlilik bildirimi'
+      : doc.documentType === 'kvkk'
+        ? 'KVKK aydınlatma metni'
+        : 'Kullanım koşulları';
+
+  return (
+    <InlineLink
+      label={`${typeLabel} · ${doc.title} (v${doc.version})`}
+      textVariant="caption"
+      onPress={onPress}
+      testID={`register-legal-link-${doc.id}`}
+    />
+  );
+}
+
+/**
+ * Shared inline text link used by the auth footer and the legal document list.
+ * The accessible name mirrors the visible label so screen readers announce the
+ * document type (terms / privacy / KVKK) together with the title and version.
+ */
+function InlineLink({
+  label,
+  textVariant = 'label',
+  onPress,
+  testID,
+}: {
+  readonly label: string;
+  readonly textVariant?: 'label' | 'caption';
+  readonly onPress: () => void;
+  readonly testID?: string;
+}) {
+  const { colors } = useTheme();
+  const { focused, focusRingProps } = useFocusRing();
+
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={8}
+      onPress={onPress}
+      {...focusRingProps}
+      style={({ pressed }) => [
+        styles.inlineLink,
+        { minHeight: getMinTouchTarget(), opacity: pressed ? 0.65 : 1 },
+        getFocusRingStyle(colors.focus, focused),
+      ]}
+    >
+      <Text variant={textVariant} tone="accent" style={styles.inlineLinkText}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   consentGroup: { borderTopWidth: 1, paddingTop: SPACING.md, gap: SPACING.xs },
   legalLinks: { gap: SPACING.xs },
-  legalLinkList: { flexDirection: 'row', flexWrap: 'wrap', columnGap: SPACING.md },
+  legalLinkList: { flexDirection: 'row', flexWrap: 'wrap', columnGap: SPACING.md, rowGap: SPACING.xs },
   successStack: { alignItems: 'center', gap: SPACING.lg },
   successBadge: { width: 80, height: 80, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
   closedBlock: { gap: SPACING.md },
@@ -493,8 +546,12 @@ const styles = StyleSheet.create({
     gap: SPACING.xs,
   },
   inlineLink: {
-    minHeight: 44,
+    maxWidth: '100%',
+    flexShrink: 1,
+    minWidth: 0,
     justifyContent: 'center',
     paddingHorizontal: SPACING.xs,
+    borderRadius: RADIUS.xs + 2,
   },
+  inlineLinkText: { flexShrink: 1 },
 });

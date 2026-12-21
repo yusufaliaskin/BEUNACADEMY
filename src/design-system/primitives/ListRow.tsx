@@ -1,9 +1,10 @@
 import React from 'react';
 import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
-import { RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
+import { BORDER_WIDTH, RADIUS, SPACING, getMinTouchTarget } from '@/design-system/tokens';
 import { Icon } from './Icon';
 import { Text } from './Text';
+import { getFocusRingStyle, useFocusRing } from './focusRing';
 
 export interface ListRowProps {
   title: string;
@@ -34,6 +35,7 @@ export function ListRow({
 }: ListRowProps) {
   const { colors } = useTheme();
   const minTarget = getMinTouchTarget();
+  const { focused, focusRingProps } = useFocusRing();
 
   const content = (
     <View
@@ -84,12 +86,14 @@ export function ListRow({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? (Platform.OS === 'web' ? undefined : title)}
       accessibilityState={{ disabled }}
+      {...focusRingProps}
       style={({ pressed }) => [
         styles.pressable,
         {
           borderRadius: RADIUS.row,
           backgroundColor: pressed && !disabled ? colors.surfaceMuted : 'transparent',
         },
+        getFocusRingStyle(colors.focus, focused),
       ]}
     >
       {content}
@@ -100,6 +104,9 @@ export function ListRow({
 const styles = StyleSheet.create({
   pressable: {
     overflow: 'hidden',
+    // The focus ring reuses this border slot, so focusing never changes row geometry.
+    borderWidth: BORDER_WIDTH.focus,
+    borderColor: 'transparent',
   },
   row: {
     flexDirection: 'row',
