@@ -7,7 +7,7 @@ cevap pratiği, mini projeler, öğrenme yolları, kaydedilenler, bildirimler ve
 
 - **Sürüm:** `0.1.3` (`android.versionCode: 10`)
 - **Paket:** `dev.beun.academy` (internal test: `dev.beun.academy.qa`)
-- **Platformlar:** Android (birincil native hedef), Expo Web (doğrulanmış tarayıcı/tablet deneyimi), iOS/Expo (paylaşılan kod tabanı; fiziksel iOS cihaz doğrulaması bekliyor). **Windows `.exe` / masaüstü hedefi yoktur.**
+- **Platformlar:** Android (birincil native hedef; imzalı APK + AAB), Windows x64 masaüstü (.NET 10 + Edge WebView2 portable/setup EXE, **imzasız**), Expo Web (doğrulanmış tarayıcı/tablet deneyimi), iOS/Expo (paylaşılan kod tabanı; fiziksel iOS cihaz doğrulaması bekliyor).
 
 > Tek kalıcı veri otoritesi **hosted Supabase** projesidir. Yerel `expo-sqlite` yalnızca çevrimdışı
 > önbellek/kuyruk (outbox) desteği içindir; yerel otorite veya demo seed değildir.
@@ -79,6 +79,29 @@ npm run android
 
 `android/` ve `ios/` üretilen dizinlerdir; kalıcı native değişiklikler `app.config.ts`, `plugins/` ve `modules/` içinde yapılır.
 
+### Windows Masaüstü Build (`.NET 10 + Edge WebView2`)
+
+`desktop/windows/` ve `desktop/windows-installer/` projeleri, Expo Web çıktısını (`wa-sqlite.wasm`
+dahil) gömülü loopback HTTP sunucusu üzerinden WebView2 penceresinde çalıştırır:
+
+```powershell
+./scripts/windows/build-windows.ps1
+```
+
+Çıktılar (`artifacts/release/v0.1.3-final/`):
+- `BEUN-Academy-v0.1.3-windows-x64-portable.exe` (tek dosya, `--smoke-check` destekli, **imzasız**)
+- `BEUN-Academy-v0.1.3-windows-x64-setup.exe` (kullanıcı kapsamlı kurulum, UAC gerekmez, Başlat/Masaüstü kısayolu + Uninstall kaydı, **imzasız**)
+
+> Windows `.exe` paketleri Authenticode sertifikası ile imzalanmamıştır; ilk çalıştırmada Windows
+> SmartScreen uyarısı görülebilir.
+
+### Android Release Build (APK & AAB)
+
+```powershell
+./scripts/android/build-release.ps1            # imzalı release APK
+./scripts/android/build-release.ps1 -BuildAab  # imzalı release APK + AAB
+```
+
 ## Ortam Değişkenleri (`.env.example`)
 
 Yalnızca **public** değerler `.env.local` içine girilir; service-role anahtarı, DB parolası veya keystore sırrı istemciye asla paketlenmez.
@@ -115,7 +138,7 @@ Yalnızca **public** değerler `.env.local` içine girilir; service-role anahtar
 - Yerel release çıktıları `artifacts/release/` altında sürüm bazlı saklanır (gitignored).
 - Android release hattı: `scripts/android/build-release.ps1` ve `.github/workflows/release.yml` (`workflow_dispatch`).
 - Dağıtım ve doğrulama sözleşmesi: `docs/RELEASE.md` (SHA-256 doğrulama, imzalama sertifika pin'i, bundle secret taraması).
-- GitHub Releases üzerinde yalnızca doğrulanmış ve onaylanmış artefaktlar yayımlanır.
+- GitHub Releases üzerinde sürümler yayımlanır: `v0.1.3-rc.1` (Pre-Release, web export) ve `v0.1.3` (3-platform: Web ZIP, Windows x64 Portable/Setup EXE, imzalı Android APK & AAB).
 
 ## Sürümleme
 

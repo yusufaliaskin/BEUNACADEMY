@@ -68,24 +68,39 @@ not by deleting the old artifact.
 
 ## Artifact ledger
 
-| versionCode | versionName | package | signer | artifact | state |
+| versionCode | versionName | package / target | signer | artifact | state |
 | --- | --- | --- | --- | --- | --- |
-| 9 | 0.1.2 | `dev.beun.academy` | production pin `c271cf36…` | `artifacts/release/published/v0.1.2-vc9/` — `108,799,772` B, SHA-256 `8bd1f1b696a57abc5be6846657c9fa306abd498f2c0fe807e7e0c63679fd9bfd` | built and signed in wave V22 from commit `e909f46`; 16/17 canonical checks pass (the 17th is the expected `0.1.2` vs `0.1.3` mismatch after the bump); **never published** — `0` releases and `0` tags measured on the GitHub API 2026-12-17 (HTTP 200, `[]`), asset URL measures `404`; superseded by versionCode 10 |
+| 9 | 0.1.2 | `dev.beun.academy` | production pin `c271cf36…` | `artifacts/release/published/v0.1.2-vc9/` — `108,799,772` B, SHA-256 `8bd1f1b696a57abc5be6846657c9fa306abd498f2c0fe807e7e0c63679fd9bfd` | built and signed in wave V22 from commit `e909f46`; 16/17 canonical checks pass (the 17th is the expected `0.1.2` vs `0.1.3` mismatch after the bump); never published; superseded by versionCode 10 |
 | 9 | 0.1.2 | `dev.beun.academy.qa` | Android debug `fac61745…` | `artifacts/qa-20261215/android-qa/BEUN-Academy-QA.apk` — `107,590,952` B, SHA-256 `cc654375425316837cf274e22800b89c5ab497930c9a589b0c5c00db9c596c56` | internal QA only, not publishable |
-| 10 | 0.1.3 | `dev.beun.academy` | production pin `c271cf36…` | `artifacts/release/v0.1.3/BEUN-Academy-v0.1.3.apk` — `107,614,956` B, SHA-256 `6e5b46311c0ba9f187bdf40f87c48716c2c3b4cecd2c3fe4313b444fbb35c3df` | **local release candidate — NOT published**; built and production-signed 2026-12-17 from HEAD `ce63a8f`; `verify-apk --verify-only` 17/17 and field assertions `RELEASE_ARTIFACT_OK`; supersedes vc9 once published |
+| 10 | 0.1.3 | `dev.beun.academy` | production pin `c271cf36…` | `artifacts/release/v0.1.3/BEUN-Academy-v0.1.3.apk` — `107,614,956` B, SHA-256 `6e5b46311c0ba9f187bdf40f87c48716c2c3b4cecd2c3fe4313b444fbb35c3df` | historical local build (2026-12-17, HEAD `ce63a8f`), superseded by `artifacts/release/v0.1.3-final/` |
+| — | 0.1.3-rc.1 | Web export | unsigned web ZIP | `BEUN-Academy-v0.1.3-rc.1-web.zip` — `2,364,322` B, SHA-256 `b2509a7d2a7bef749fa05b04a39f1e6daa7301a274b17ecdd6c661425281c798` | **published Pre-Release** (`v0.1.3-rc.1`, commit `1419cbd`, HTTP 200 verified) |
+| 10 | 0.1.3 | Web export | unsigned web ZIP | `artifacts/release/v0.1.3-final/BEUN-Academy-v0.1.3-web.zip` — `2,364,355` B, SHA-256 `2769dacacc86f1bc664f17085dfe084f7aae4188003014e737ced30032b52c60` | built and verified (`expo export --platform web`, `wa-sqlite.wasm` included, 0 real secrets) |
+| 10 | 0.1.3 | Windows x64 portable | **unsigned** (no Authenticode) | `artifacts/release/v0.1.3-final/BEUN-Academy-v0.1.3-windows-x64-portable.exe` — `54,478,220` B, SHA-256 `880ced373eb76d5cde90da4c35e35e03f17045a584dac86fe7102631f19f574f` | built via `scripts/windows/build-windows.ps1` (.NET 10 + Edge WebView2); `--smoke-check` exit `0` (`indexHttpStatus: 200`, `wasmHttpStatus: 200`, `webViewNavOk: true`) |
+| 10 | 0.1.3 | Windows x64 setup | **unsigned** (no Authenticode) | `artifacts/release/v0.1.3-final/BEUN-Academy-v0.1.3-windows-x64-setup.exe` — `54,734,051` B, SHA-256 `65a48b93f5ff6bee6b6485c51ecea1c34656575e9d47136b7f536cfe02789791` | built via `scripts/windows/build-windows.ps1` (user-scope install, no UAC, Start Menu/Desktop shortcuts + HKCU Uninstall) |
+| 10 | 0.1.3 | `dev.beun.academy` APK | production pin `c271cf36…` | `artifacts/release/v0.1.3-final/BEUN-Academy-v0.1.3-android.apk` — `107,636,936` B, SHA-256 `a29e20cdf9f4c957166c8323aa61776cd1c0439f74e23def24681775ccc0243a` | built via `scripts/android/build-release.ps1`; `verify-apk --verify-only` 17/17 + `RELEASE_ARTIFACT_OK`; 4 ABIs, 16 KiB aligned, `debuggable=false` |
+| 10 | 0.1.3 | `dev.beun.academy` AAB | production pin `c271cf36…` | `artifacts/release/v0.1.3-final/BEUN-Academy-v0.1.3-android.aab` — `75,301,408` B, SHA-256 `effe044bffc5760e36cbba2589568952cf6272df674a0e5bd638f92cfc3c19b9` | built via `scripts/android/build-release.ps1 -BuildAab`; `:app:bundleRelease` + `jarsigner -verify` exit `0` |
 
 ## Current status
 
-Production signing has already occurred once (versionCode 9, pinned certificate, four ABIs, verified
-offline), so signing is no longer an open gate; **publication** is. No GitHub release or tag exists,
-which means the installed base has no in-app upgrade path until a release is published.
+The **`v0.1.3-rc.1`** GitHub Pre-Release is published on `origin` (commit `1419cbd`, tag
+`v0.1.3-rc.1`, Web ZIP + `SHA256SUMS.txt`, HTTP `200`).
 
-The versionCode 10 / `0.1.3` candidate is built locally as a signed release candidate
-(`artifacts/release/v0.1.3/`, 2026-12-17, production certificate pin, four ABIs, 17/17 verifier
-checks) and is **not** pushed, tagged or published: that requires explicit owner approval.
-Publication state re-measured 2026-12-17 through the
-GitHub API: `releases` → `[]` (HTTP 200), `tags` → `[]` (HTTP 200), and the `v0.1.2` asset URL → HTTP
-404. Until a public release exists the update-manifest URL returns 404, so the in-app updater is
-**not considered working**; it can only be verified after publication. Physical-device acceptance,
-hosted CAPTCHA activation (`0067` plus the `account-delete` Edge deploy, both still held) and Play
-distribution remain open gates. See `docs/PROJECT_STATUS.md`.
+The final multi-platform **`v0.1.3` (`versionCode 10`)** candidate bundle is built and verified
+locally under `artifacts/release/v0.1.3-final/` across **3 platforms / 5 packages**:
+- **Expo Web:** `BEUN-Academy-v0.1.3-web.zip` (unsigned web export, includes `wa-sqlite.wasm`).
+- **Windows x64 Desktop (.NET 10 + Edge WebView2):** `BEUN-Academy-v0.1.3-windows-x64-portable.exe`
+  (`--smoke-check` passed) and `BEUN-Academy-v0.1.3-windows-x64-setup.exe` (both **unsigned** —
+  Windows SmartScreen warning expected until Authenticode signing is configured).
+- **Android (`dev.beun.academy`, production pin `c271cf36…`):** `BEUN-Academy-v0.1.3-android.apk`
+  (17/17 `verify-apk` + `RELEASE_ARTIFACT_OK`) and `BEUN-Academy-v0.1.3-android.aab` (`jarsigner`
+  verified).
+
+Open external gates (`BLOCKED_EXTERNAL`):
+- Physical Android/iOS device acceptance (SQLite process death, TalkBack, biometric, Liquid Glass
+  GPU, APK installer flow).
+- Hosted Supabase TLS preflight (`exit 2`), owner approval for held migrations **`0066`**,
+  **`0067`** (with `account-delete` Edge Function deploy), and **`0068`**.
+- Live SMTP email delivery, hosted CAPTCHA/Turnstile enforcement, and Play Store distribution.
+- Code-signing certificate (Authenticode) for Windows `.exe` builds (currently unsigned).
+
+See `docs/PROJECT_STATUS.md` for live operator state.

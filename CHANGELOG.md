@@ -90,6 +90,24 @@ Sürüm senkronu ve üretim release hattı düzeltmeleri (V24 yerel onaylı tur)
   (`exit 2`), `0066`/`0067`/`0068` hosted apply onayı, canlı SMTP/CAPTCHA ve GitHub yayın/imzalama
   onayı.
 
+### Multi-Platform Paketleme & Final Kapanış (2026-12-21)
+
+- **Son UI/Route Düzeltmeleri:**
+  - `src/app/quiz/[id]/result.tsx`: `clientAttemptId` birincil parametresi korunarak `attemptId`
+    için geriye dönük fallback eklendi (`FE-W2-01`; `80/80` Playwright route `VERIFIED PASS`).
+  - `src/features/studio/ui/StudioCoverField.tsx`: kapak `<Image>` üzerinde `failedImageUrl` /
+    `onError` placeholder fallback ve URL değişiminde otomatik kurtarma eklendi (`QA-W2-03`).
+- **3-Platform Final Paketler (`artifacts/release/v0.1.3-final/`, `SHA256SUMS.txt`):**
+  - **Expo Web:** `BEUN-Academy-v0.1.3-web.zip` (`2,364,355` B, `wa-sqlite.wasm` dahil, `0` secret).
+  - **Windows x64 Masaüstü (`.NET 10 + Edge WebView2`, imzasız):**
+    `BEUN-Academy-v0.1.3-windows-x64-portable.exe` (`54,478,220` B, `--smoke-check` exit `0`) ve
+    `BEUN-Academy-v0.1.3-windows-x64-setup.exe` (`54,734,051` B, user-scope installer, UAC yok).
+    Kaynaklar: `desktop/windows/`, `desktop/windows-installer/`, `scripts/windows/build-windows.ps1`.
+  - **Android (`dev.beun.academy`, production pin `c271cf36…`, `versionCode 10`):**
+    `BEUN-Academy-v0.1.3-android.apk` (`107,636,936` B, `verify-apk` 17/17 + `RELEASE_ARTIFACT_OK`)
+    ve `BEUN-Academy-v0.1.3-android.aab` (`75,301,408` B, `jarsigner -verify` exit `0`).
+    `scripts/android/build-release.ps1` içine opsiyonel `-BuildAab` desteği eklendi.
+
 ### V25 görsel-inceleme araç zinciri (2026-12-17, yalnız geliştirici araç/test — ürün sürümü değişmedi)
 
 Yalnız developer-facing hat; `0.1.3` / `versionCode 10` ürün sürümünü ve kullanıcıya görünen hiçbir
