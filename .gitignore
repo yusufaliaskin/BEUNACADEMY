@@ -96,3 +96,11 @@ artifacts/v10.4/export/
 
 # Generated dependency-graph output (graphify extract/update + surface index)
 /graphify-out/
+
+# Windows desktop build outputs
+desktop/windows/bin/
+desktop/windows/obj/
+desktop/windows/Resources/web-dist.zip
+desktop/windows-installer/bin/
+desktop/windows-installer/obj/
+desktop/windows-installer/payload.exe

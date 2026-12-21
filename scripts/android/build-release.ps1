@@ -9,7 +9,9 @@ param(
     [string]$KeyPasswordTarget = 'BEUN Academy:release-keystore-key-password',
     # Evidence-only mode: resolve the signing secrets, prove keystore identity and the channel guards,
     # then stop before any Gradle work.
-    [switch]$PreflightOnly
+    [switch]$PreflightOnly,
+    # Optional: also build and verify a signed Android App Bundle (AAB) for Play/distribution.
+    [switch]$BuildAab
 )
 
 # Native tools (expo, gradle, keytool) legitimately write diagnostics to stderr. Under
@@ -321,6 +323,26 @@ try {
     $gradleExit = $LASTEXITCODE
     if ($gradleExit -ne 0) { throw "Gradle assembleRelease failed (exit $gradleExit)." }
 
+    if ($BuildAab) {
+        & $gradlewPath -p android :app:bundleRelease --console=plain --no-daemon --max-workers=2 `
+            -I $initScriptPath `
+            "-PreactNativeArchitectures=$($abis -join ',')" `
+            "-Pexpo.android.cmakeObjectPathMax=250" `
+            "-Pandroid.cmakeVersion=3.31.6" `
+            "-Pandroid.enableShrinkResourcesInReleaseBuilds=true"
+        $aabExit = $LASTEXITCODE
+        if ($aabExit -ne 0) { throw "Gradle bundleRelease failed (exit $aabExit)." }
+        $aabSource = Join-Path $repositoryRoot 'android/app/build/outputs/bundle/release/app-release.aab'
+        if (!(Test-Path -LiteralPath $aabSource)) { throw "Gradle reported success but AAB is missing: $aabSource" }
+        $jarsigner = Join-Path $env:JAVA_HOME 'bin\jarsigner.exe'
+        & $jarsigner -verify $aabSource | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "jarsigner verification failed for $aabSource" }
+        New-Item -ItemType Directory -Force -Path $releaseOutFull | Out-Null
+        $aabDest = Join-Path $releaseOutFull "BEUN-Academy-v$pkgVersion.aab"
+        Copy-Item -LiteralPath $aabSource -Destination $aabDest -Force
+        Write-Output "aab verified: $aabDest ($((Get-Item -LiteralPath $aabDest).Length) bytes)"
+    }
+
     $bundleFile = Join-Path $repositoryRoot 'android/app/build/generated/assets/react/release/index.android.bundle'
     if (!(Test-Path -LiteralPath $bundleFile)) { throw 'Embedded JS bundle was not regenerated; refusing to publish a stale APK.' }
     $bundleItem = Get-Item -LiteralPath $bundleFile
@@ -349,8 +371,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "generate-update-manifest failed (exit $LASTEXITCODE)." }
 
     $verificationJson = Join-Path $releaseOutFull 'verify-apk.json'
-    & node scripts/release/verify-apk.cjs $apkSource --verify-only > $verificationJson
+    $verifyOutput = (& node scripts/release/verify-apk.cjs $apkSource --verify-only | Out-String)
     $verifyExit = $LASTEXITCODE
+    [IO.File]::WriteAllText($verificationJson, $verifyOutput, (New-Object Text.UTF8Encoding $false))
     if ($verifyExit -ne 0) { throw "Canonical APK verification failed (exit $verifyExit); see $verificationJson" }
     $manifestJson = Join-Path $releaseOutFull 'update-manifest.json'
     $assertLog = Join-Path $releaseOutFull 'RELEASE-ASSERTIONS.txt'
