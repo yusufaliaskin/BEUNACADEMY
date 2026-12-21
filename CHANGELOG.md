@@ -47,6 +47,49 @@ Sürüm senkronu ve üretim release hattı düzeltmeleri (V24 yerel onaylı tur)
   hosted `0067` + `account-delete` Edge deploy ve CAPTCHA etkinleştirme sahibi onayı bekliyor
   (bkz. `0.1.2` bölümü); `git push`, tag ve GitHub release bu turda **yapılmadı**.
 
+### UI/UX Overhaul, Backend Sözleşme Sıkılaştırması ve Yerel QA (2026-12-21)
+
+- **UI/UX Overhaul & Erişilebilirlik:**
+  - Home & ortak kartlar: `ContinueCourseCard` ve `ContinueCard` üzerinde `Devam Et` CTA'sı geniş
+    ekranlarda progress bar ile aynı yatay satırda sağa alındı (`minHeight: 44`, dar/büyük fontScale'de
+    alt satır fallback); `CategoryCard` ve `HomeScreen` kategori şeridi eşit genişlik/yüksekliğe
+    çekildi (`138×112` telefon, `152×112` tablet); `CourseCard` `rail` kapağı `aspectRatio={2}` ile
+    kompaktlaştırıldı ve `HomeScreen` kart genişliği doğal peek için `232` px oldu; alt tab bar
+    temizliği doğrulandı (`clearsTabBar=true`, `46px` boşluk).
+  - Tema & token: Dark ve High-Contrast Dark modlarında `brand.red` / `accent.brandHighlight`
+    belirteçleri `danger` renginden semantik olarak ayrıldı; Light modda `ThemeProvider` web
+    `document.body.style.backgroundColor` değerini `colors.canvas` ile senkronize ediyor.
+  - Modallar & dokunma hedefleri: `EditProfileScreen` kaydedilmemiş değişiklik onayında
+    `window.confirm` / `Alert.alert` yerine ortak `<Dialog destructive />` kullanıyor;
+    `LegalConsentGate` (3 `<Skeleton />` satırı ile `ActivityIndicator` kaldırıldı) ve
+    `UpdateAvailableModal` üzerine web `role="dialog"`, `aria-modal` ve `useModalReturnFocus`
+    eklendi; `Segment` (`minWidth: 44`) ve `CourseLikeButton` (`minHeight/minWidth: 45`,
+    `flexShrink: 0`) `>= 44×44px` garantisi kazandı; `SavedScreen` `useMeasuredGridColumns` ile
+    responsive hale getirildi; `UserManagementScreen` çift `"Ara Ara"` etiketi `"Kullanıcı ara"`
+    olarak düzeltildi; `motion.ts` `contentReveal.default` `180ms` bandına çekildi.
+  - Çeviri & lint: `src/localization/en.ts` içine eksik 2 İngilizce karşılık eklendi; `ListRow.tsx`
+    ve `legal-consents-screen.test.tsx` kullanılmayan import uyarıları temizlendi.
+- **Backend Sözleşme & Güvenlik Sıkılaştırması (TDD):**
+  - `supabaseStudioRepository.ts` (`saveFinal`, `saveQuizQuestions`) ve `courseRevisionRepository.ts`
+    (`quizSchema`, `finalSchema`) içinde katı `0–100` tamsayı `passPercent` doğrulaması eklendi;
+    `QuizBuilder` ve `CourseRevisionEditor` UI'ları sessiz kırpma yerine inline hata gösteriyor.
+  - `supabaseQuizHistoryRepository.ts` içine `accountScope` (`epoch`/`abortSignal`/`isStale`),
+    `quizzes`/`courses` hata propagasyonu ve `.in('id', ...)` filtreleri eklendi (`BE-W2-01`).
+  - `adminUsersRepository.ts` `promoteInstructor` e-posta trim/format doğrulaması (`BE-W2-02`),
+    `supabaseProfileRepository.ts` `uploadAvatar` abortable `fetch(..., { signal })` (`BE-W2-03`),
+    `supabaseLearningRepository.ts` `markLessonStarted` `accountScope` koruması (`BE-W2-05`) ve
+    `supabaseStudentExtras.ts` mini-project sorgu hata propagasyonu (`checkedRows`) eklendi.
+- **Yerel Veritabanı & Doğrulama:**
+  - `0068_learning_path_position_uniqueness.sql` ve `ROLLOUT_MANIFEST.md` güncellemeleri korundu;
+    **10/10** yerel DB kapısı ve PostgreSQL 17.12 replay/restore/twice-apply `PASS` (`exit 0`).
+  - `199/199` Jest suite (`1,393/1,393` test, `exit 0`), `npm run typecheck` (`exit 0`),
+    `npm run lint` (`exit 0`, uygulama/test `0/0`), canlı Expo Web `80/80` route × `10` genişlik
+    (`320..1024px`) + Ek 2 Home Playwright kabulü `VERIFIED PASS`.
+- **Dokümantasyon & Sürüm Uyumu:** `README.md` ve `AGENTS.md` `0.1.3` (`versionCode 10`) ile
+  hizalandı. Açık `BLOCKED_EXTERNAL` öğeleri: fiziksel cihaz doğrulaması, hosted TLS preflight
+  (`exit 2`), `0066`/`0067`/`0068` hosted apply onayı, canlı SMTP/CAPTCHA ve GitHub yayın/imzalama
+  onayı.
+
 ### V25 görsel-inceleme araç zinciri (2026-12-17, yalnız geliştirici araç/test — ürün sürümü değişmedi)
 
 Yalnız developer-facing hat; `0.1.3` / `versionCode 10` ürün sürümünü ve kullanıcıya görünen hiçbir
