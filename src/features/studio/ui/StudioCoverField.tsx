@@ -22,6 +22,7 @@ export function StudioCoverField({ courseId, coverKey, savedCoverKey, disabled =
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resolvedUrl, setResolvedUrl] = useState<string | null>(null);
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const pendingCoverKeyRef = useRef<string | null>(null);
   const savedCoverKeyRef = useRef<string | null | undefined>(savedCoverKey);
@@ -85,12 +86,21 @@ export function StudioCoverField({ courseId, coverKey, savedCoverKey, disabled =
   };
 
   const imageUrl = preview ?? resolvedUrl ?? (coverKey ? getCourseCoverUrl(coverKey) : null);
+  const showImage = Boolean(imageUrl && failedImageUrl !== imageUrl);
   return (
     <View style={styles.root}>
       <Text variant="cardTitle">Kurs kapağı</Text>
       <Text variant="caption" tone="secondary">16:9 · JPEG, PNG veya WebP · En fazla 5 MB</Text>
       <View style={[styles.preview, { backgroundColor: colors.surfaceElevated, borderColor: colors.border.subtle }]}>
-        {imageUrl ? <Image accessibilityLabel="Kurs kapak önizlemesi" source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" /> : (
+        {showImage && imageUrl ? (
+          <Image
+            accessibilityLabel="Kurs kapak önizlemesi"
+            source={{ uri: imageUrl }}
+            style={styles.image}
+            resizeMode="cover"
+            onError={() => setFailedImageUrl(imageUrl)}
+          />
+        ) : (
           <Text variant="body" tone="secondary">Henüz kapak seçilmedi</Text>
         )}
       </View>

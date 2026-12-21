@@ -3,9 +3,10 @@ import { useLocalSearchParams } from 'expo-router';
 import { QuizResultScreen } from '@/features/assessment/ui/QuizResultScreen';
 
 export default function QuizResultRoute() {
-  const { id, clientAttemptId, courseId, lessonId, nextLessonId } = useLocalSearchParams<{
+  const { id, clientAttemptId, attemptId, courseId, lessonId, nextLessonId } = useLocalSearchParams<{
     id?: string;
     clientAttemptId?: string;
+    attemptId?: string;
     courseId?: string;
     lessonId?: string;
     nextLessonId?: string;
@@ -14,7 +15,7 @@ export default function QuizResultRoute() {
   return (
     <QuizResultScreen
       quizId={id ?? ''}
-      clientAttemptId={clientAttemptId}
+      clientAttemptId={clientAttemptId ?? attemptId}
       courseId={courseId}
       lessonId={lessonId}
       nextLessonId={nextLessonId}
