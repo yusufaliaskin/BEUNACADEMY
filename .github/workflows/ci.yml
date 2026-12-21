@@ -54,3 +54,43 @@ jobs:
       # replay runs locally when ../BEUN Academy Web/supabase/migrations is present).
       - run: npm run db:check
         if: steps.db_paths.outputs.run == 'true'
+
+  web-export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Export Expo Web production bundle
+        env:
+          EXPO_PUBLIC_APP_ENV: production
+          EXPO_PUBLIC_DISTRIBUTION_CHANNEL: github
+          EXPO_PUBLIC_SUPABASE_URL: https://uyallpcykygkdcezpgym.supabase.co
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder_0000000000
+        run: npx expo export --platform web --output-dir artifacts/ci/web-dist
+
+  windows-build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Create placeholder embedded web-dist.zip and payload.exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path desktop/windows/Resources | Out-Null
+          Set-Content -Path desktop/windows/Resources/index.html -Value '<html></html>'
+          Compress-Archive -Path desktop/windows/Resources/index.html -DestinationPath desktop/windows/Resources/web-dist.zip -Force
+          Remove-Item desktop/windows/Resources/index.html -Force
+          [System.IO.File]::WriteAllBytes('desktop/windows-installer/payload.exe', [byte[]]@(0x4D, 0x5A, 0x90, 0x00))
+      - name: Compile BeunAcademy.Desktop and BeunAcademy.Installer
+        shell: pwsh
+        run: |
+          dotnet build desktop/windows/BeunAcademy.Desktop.csproj -c Release -r win-x64 --no-self-contained
+          dotnet build desktop/windows-installer/BeunAcademy.Installer.csproj -c Release -r win-x64 --no-self-contained

@@ -1,7 +1,8 @@
 param(
     [string]$Version = '0.1.3',
     [string]$WebDistDir = 'artifacts\release\v0.1.3-final\web-dist',
-    [string]$OutDir = 'artifacts\release\v0.1.3-final'
+    [string]$OutDir = 'artifacts\release\v0.1.3-final',
+    [switch]$SkipWebExport
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,6 +13,20 @@ $outFull = Join-Path $repoRoot $OutDir
 $desktopDir = Join-Path $repoRoot 'desktop\windows'
 $installerDir = Join-Path $repoRoot 'desktop\windows-installer'
 $resourcesDir = Join-Path $desktopDir 'Resources'
+
+if (-not $SkipWebExport) {
+    $env:EXPO_PUBLIC_APP_ENV = 'production'
+    $env:EXPO_PUBLIC_DISTRIBUTION_CHANNEL = 'github'
+    if (Test-Path $webDistFull) { Remove-Item $webDistFull -Recurse -Force }
+    Push-Location $repoRoot
+    try {
+        & npx expo export --platform web --output-dir $WebDistDir
+        if ($LASTEXITCODE -ne 0) { throw "Expo web export failed ($LASTEXITCODE)" }
+    } finally {
+        Pop-Location
+    }
+    Write-Host "WEB_EXPORT_OK=$webDistFull (EXPO_PUBLIC_APP_ENV=production, EXPO_PUBLIC_DISTRIBUTION_CHANNEL=github)"
+}
 
 if (-not (Test-Path (Join-Path $webDistFull 'index.html'))) {
     throw "web-dist index.html not found at $webDistFull. Run npx expo export --platform web first."

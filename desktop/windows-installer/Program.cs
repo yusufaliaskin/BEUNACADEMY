@@ -19,6 +19,12 @@ internal static class Program
     {
         bool silent = Array.Exists(args, a => string.Equals(a, "/S", StringComparison.OrdinalIgnoreCase) || string.Equals(a, "--silent", StringComparison.OrdinalIgnoreCase));
         bool uninstall = Array.Exists(args, a => string.Equals(a, "--uninstall", StringComparison.OrdinalIgnoreCase));
+        bool check = Array.Exists(args, a => string.Equals(a, "--check", StringComparison.OrdinalIgnoreCase));
+
+        if (check)
+        {
+            return RunPayloadCheck();
+        }
 
         string installDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -105,6 +111,32 @@ internal static class Program
             {
                 MessageBox.Show($"Kurulum hatası: {ex.Message}", $"{AppName} Kurulum", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+            return 1;
+        }
+    }
+
+    private static int RunPayloadCheck()
+    {
+        try
+        {
+            using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("BeunAcademy.Installer.payload.exe");
+            if (stream == null)
+            {
+                Console.Out.WriteLine("{\"ok\":false,\"error\":\"payload_missing\"}");
+                return 1;
+            }
+            byte[] header = new byte[2];
+            int read = stream.Read(header, 0, 2);
+            bool hasMz = read == 2 && header[0] == (byte)'M' && header[1] == (byte)'Z';
+            long size = stream.Length;
+            bool ok = hasMz && size > 0;
+            Console.Out.WriteLine($"{{\"ok\":{ok.ToString().ToLowerInvariant()},\"payloadBytes\":{size},\"peHeaderMz\":{hasMz.ToString().ToLowerInvariant()},\"version\":\"{AppVersion}\"}}");
+            return ok ? 0 : 1;
+        }
+        catch (Exception ex)
+        {
+            string escaped = ex.Message.Replace("\\", "\\\\").Replace("\"", "\\\"");
+            Console.Out.WriteLine($"{{\"ok\":false,\"error\":\"{escaped}\"}}");
             return 1;
         }
     }

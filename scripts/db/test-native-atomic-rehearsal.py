@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BIN = ROOT / 'artifacts/tools/postgresql-17.12-portable/verified-17.12-4/pgsql/bin'
 MIGRATIONS = ROOT / 'supabase/migrations'
-SHARED = ROOT.parent / 'BEUN Academy Web/supabase/migrations'
+SHARED = Path(os.environ['BEUN_SHARED_MIGRATIONS']) if os.environ.get('BEUN_SHARED_MIGRATIONS') else ROOT.parent / 'BEUN Academy Web/supabase/migrations'
 PREVIEW = Path(os.environ['BEUN_ATOMIC_PREVIEW'])
 manifest = json.loads((PREVIEW / 'manifest.json').read_text(encoding='utf-8'))
 bundle = (PREVIEW / 'HELD-atomic-rehearsal.sql').read_bytes()

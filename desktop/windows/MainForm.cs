@@ -157,13 +157,30 @@ internal sealed class MainForm : Form
             var completed = await Task.WhenAny(navTcs.Task, Task.Delay(TimeSpan.FromSeconds(20)));
             navOk = completed == navTcs.Task && await navTcs.Task;
 
-            bool ok = indexStatus == 200 && wasmStatus == 200 && navOk;
-            WriteSmokeReport(ok, ok ? "ok" : "smoke_check_failed", indexStatus, wasmStatus, navOk);
+            int domTextLength = 0;
+            if (navOk)
+            {
+                // Poll briefly for React/Expo Router to mount and render real text (catches runtime crashes / blank screen).
+                var deadline = DateTime.UtcNow.AddSeconds(12);
+                while (DateTime.UtcNow < deadline)
+                {
+                    string raw = await _webView.CoreWebView2.ExecuteScriptAsync("document.body ? document.body.innerText.trim().length : 0");
+                    if (int.TryParse(raw.Trim(), out int len) && len > 0)
+                    {
+                        domTextLength = len;
+                        break;
+                    }
+                    await Task.Delay(300);
+                }
+            }
+
+            bool ok = indexStatus == 200 && wasmStatus == 200 && navOk && domTextLength > 0;
+            WriteSmokeReport(ok, ok ? "ok" : (domTextLength <= 0 ? "blank_dom" : "smoke_check_failed"), indexStatus, wasmStatus, navOk, domTextLength);
             ExitCode = ok ? 0 : 1;
         }
         catch (Exception ex)
         {
-            WriteSmokeReport(false, ex.Message, indexStatus, wasmStatus, navOk);
+            WriteSmokeReport(false, ex.Message, indexStatus, wasmStatus, navOk, 0);
             ExitCode = 1;
         }
         finally
@@ -172,7 +189,7 @@ internal sealed class MainForm : Form
         }
     }
 
-    private static void WriteSmokeReport(bool ok, string status, int indexStatus, int wasmStatus, bool webViewNavOk)
+    private static void WriteSmokeReport(bool ok, string status, int indexStatus, int wasmStatus, bool webViewNavOk, int domTextLength = 0)
     {
         string json = JsonSerializer.Serialize(new
         {
@@ -181,6 +198,7 @@ internal sealed class MainForm : Form
             indexHttpStatus = indexStatus,
             wasmHttpStatus = wasmStatus,
             webViewNavOk,
+            domTextLength,
             timestamp = DateTimeOffset.UtcNow.ToString("O"),
         });
         Console.Out.WriteLine(json);
