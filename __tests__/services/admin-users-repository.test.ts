@@ -53,3 +53,20 @@ test('mutations return typed errors on failure and preserve values on success', 
   rpc.mockResolvedValueOnce({ data: 'instructor', error: null });
   expect(await repo().promoteInstructor('a@b.tr')).toEqual({ ok: true, data: 'instructor' });
 });
+
+test.each(['', '   ', 'not-an-email', 'missing-domain@'])(
+  'promoteInstructor rejects invalid email %p before calling RPC',
+  async (invalid) => {
+    const res = await repo().promoteInstructor(invalid);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error.code).toBe('VALIDATION');
+    expect(rpc).not.toHaveBeenCalled();
+  },
+);
+
+test('promoteInstructor trims and lowercases valid email before RPC', async () => {
+  rpc.mockResolvedValueOnce({ data: 'instructor', error: null });
+  const res = await repo().promoteInstructor('  Ali@Beun.Edu.TR  ');
+  expect(res).toEqual({ ok: true, data: 'instructor' });
+  expect(rpc).toHaveBeenCalledWith('admin_promote_instructor', { p_email: 'ali@beun.edu.tr' });
+});

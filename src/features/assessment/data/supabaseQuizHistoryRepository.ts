@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ok, type Result } from '@/contracts/errors';
 import type { Database } from '@/data/supabase/database.types';
-import { AccountScopeManager, defaultAccountScopeManager } from '@/services/auth/accountScope';
+import { accountAbortedResult, AccountScopeManager, defaultAccountScopeManager } from '@/services/auth/accountScope';
 import { getSupabaseClient } from '@/services/supabase/client';
 import { mapSupabaseError } from '@/services/supabase/errorMapper';
 
@@ -25,8 +25,10 @@ export interface QuizHistoryListPort {
 interface LooseQuery extends PromiseLike<{ data: unknown; error: unknown }> {
   select(columns: string): LooseQuery;
   eq(column: string, value: unknown): LooseQuery;
+  in(column: string, values: readonly unknown[]): LooseQuery;
   order(column: string, options?: { ascending?: boolean }): LooseQuery;
   limit(count: number): LooseQuery;
+  abortSignal(signal: AbortSignal): LooseQuery;
 }
 
 function loose(client: SupabaseClient<Database>, table: string): LooseQuery {
@@ -50,29 +52,45 @@ export class SupabaseQuizHistoryRepository implements QuizHistoryListPort {
     const clientRes = this.injectedClient ? ok(this.injectedClient) : getSupabaseClient();
     if (!clientRes.ok) return clientRes;
     const client = clientRes.data;
+    const { epoch, signal } = this.accountScope.captureRequestContext();
     try {
       const { data, error } = await loose(client, 'quiz_attempts').select('*')
-        .eq('status', 'completed').order('completed_at', { ascending: false }).limit(100);
+        .eq('status', 'completed').order('completed_at', { ascending: false }).limit(100)
+        .abortSignal(signal);
+      if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
       if (error) return { ok: false, error: mapSupabaseError(error) };
 
       const rows = (Array.isArray(data) ? data : []) as Record<string, unknown>[];
       if (rows.length === 0) return ok([]);
 
       const quizIds = [...new Set(rows.map((row) => String(row.quiz_id)))];
-      const quizzes = (await loose(client, 'quizzes').select('id, title, course_id, lesson_id, quiz_version').limit(200)).data;
       const quizById = new Map<string, Record<string, unknown>>();
-      for (const quiz of Array.isArray(quizzes) ? quizzes as Record<string, unknown>[] : []) {
-        quizById.set(String(quiz.id), quiz);
+      if (quizIds.length > 0) {
+        const quizzesRes = await loose(client, 'quizzes')
+          .select('id, title, course_id, lesson_id, quiz_version')
+          .in('id', quizIds)
+          .abortSignal(signal);
+        if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
+        if (quizzesRes.error) return { ok: false, error: mapSupabaseError(quizzesRes.error) };
+        for (const quiz of Array.isArray(quizzesRes.data) ? quizzesRes.data as Record<string, unknown>[] : []) {
+          quizById.set(String(quiz.id), quiz);
+        }
       }
       const courseIds = [...new Set(quizIds
         .map((id) => quizById.get(id)?.course_id)
         .filter((value): value is string => typeof value === 'string'))];
-      const courses = (await loose(client, 'courses').select('id, title').limit(200)).data;
       const courseTitle = new Map<string, string>();
-      for (const course of Array.isArray(courses) ? courses as Record<string, unknown>[] : []) {
-        courseTitle.set(String(course.id), String(course.title ?? ''));
+      if (courseIds.length > 0) {
+        const coursesRes = await loose(client, 'courses')
+          .select('id, title')
+          .in('id', courseIds)
+          .abortSignal(signal);
+        if (this.accountScope.isStale(epoch, signal)) return accountAbortedResult();
+        if (coursesRes.error) return { ok: false, error: mapSupabaseError(coursesRes.error) };
+        for (const course of Array.isArray(coursesRes.data) ? coursesRes.data as Record<string, unknown>[] : []) {
+          courseTitle.set(String(course.id), String(course.title ?? ''));
+        }
       }
-      void courseIds;
 
       return ok(rows.map((row) => {
         const quiz = quizById.get(String(row.quiz_id)) ?? {};

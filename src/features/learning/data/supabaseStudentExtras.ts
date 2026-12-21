@@ -310,8 +310,8 @@ export class SupabaseMiniProjectRepository {
     const { data: session } = await client.auth.getSession();
     const userId = session.session?.user.id;
     if (!userId || projectIds.length === 0) return new Map();
-    const rows = asRows((await loose(client).from('mini_project_progress').select('*')
-      .eq('profile_id', userId).in('project_id', [...projectIds])).data);
+    const rows = checkedRows(await loose(client).from('mini_project_progress').select('*')
+      .eq('profile_id', userId).in('project_id', [...projectIds]));
     return new Map(rows.map((row) => [String(row.project_id), row]));
   }
 
@@ -320,10 +320,11 @@ export class SupabaseMiniProjectRepository {
     if (!clientRes.ok) return clientRes;
     try {
       const client = clientRes.data;
-      const { data: course } = await client.from('courses').select('id').eq('slug', courseSlug).maybeSingle();
+      const { data: course, error: courseError } = await client.from('courses').select('id').eq('slug', courseSlug).maybeSingle();
+      if (courseError) throw courseError;
       const courseId = course?.id ?? courseSlug;
-      const rows = asRows((await loose(client).from('mini_projects').select('*')
-        .eq('course_id', courseId).eq('published', true)).data);
+      const rows = checkedRows(await loose(client).from('mini_projects').select('*')
+        .eq('course_id', courseId).eq('published', true));
       const progress = await this.progressByProject(client, rows.map((row) => String(row.id)));
       return ok(rows.map((row) => mapProject(row, progress.get(String(row.id)))));
     } catch (error) {
@@ -382,11 +383,11 @@ export class SupabaseMiniProjectRepository {
       const { data: session } = await client.auth.getSession();
       const userId = session.session?.user.id;
       if (!userId) return ok([]);
-      const progressRows = asRows((await loose(client).from('mini_project_progress').select('*')
-        .eq('profile_id', userId)).data);
+      const progressRows = checkedRows(await loose(client).from('mini_project_progress').select('*')
+        .eq('profile_id', userId));
       const ids = progressRows.map((row) => String(row.project_id));
       if (ids.length === 0) return ok([]);
-      const rows = asRows((await loose(client).from('mini_projects').select('*').in('id', ids).eq('published', true)).data);
+      const rows = checkedRows(await loose(client).from('mini_projects').select('*').in('id', ids).eq('published', true));
       const progress = new Map(progressRows.map((row) => [String(row.project_id), row]));
       return ok(rows.map((row) => mapProject(row, progress.get(String(row.id)))));
     } catch (error) {

@@ -139,3 +139,64 @@ test('saveLessonBlocks calls api_save_lesson_blocks_v2 and maps 40001 to CONFLIC
   const conflict = await repo().saveLessonBlocks('l1', [], 3);
   expect(!conflict.ok && conflict.error.code).toBe('CONFLICT');
 });
+
+describe('passPercent 0..100 integer validation', () => {
+  const sampleQuestion = {
+    type: 'single' as const,
+    prompt: 'Q1',
+    explanation: '',
+    points: 10,
+    options: ['A', 'B'],
+    correctIndexes: [0],
+  };
+
+  it.each([0, 70, 100])('saveFinal accepts valid boundary integer passPercent=%p', async (passPercent) => {
+    readByTable.set('courses', { content_version: 5 });
+    rpc.mockResolvedValueOnce({ data: { final_id: 'final-1', question_count: 1, content_version: 6 }, error: null });
+
+    const res = await repo().saveFinal({
+      courseId: 'c1',
+      title: 'Final',
+      description: null,
+      passPercent,
+      timeLimitSeconds: null,
+      questions: [sampleQuestion],
+    });
+    expect(res.ok).toBe(true);
+    expect(rpc).toHaveBeenCalledWith('api_save_course_final_v2', expect.objectContaining({
+      p_pass_percent: passPercent,
+    }));
+  });
+
+  it.each([-1, 101, 70.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    'saveFinal rejects invalid passPercent=%p before calling RPC',
+    async (passPercent) => {
+      const res = await repo().saveFinal({
+        courseId: 'c1',
+        title: 'Final',
+        description: null,
+        passPercent,
+        timeLimitSeconds: null,
+        questions: [sampleQuestion],
+      });
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.error.code).toBe('VALIDATION');
+      expect(rpc).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([-1, 101, 70.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    'saveQuizQuestions rejects invalid passPercent=%p before any table write or RPC',
+    async (passPercent) => {
+      const res = await repo().saveQuizQuestions({
+        lessonId: 'l1',
+        title: 'Quiz',
+        passPercent,
+        questions: [sampleQuestion],
+      });
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.error.code).toBe('VALIDATION');
+      expect(rpc).not.toHaveBeenCalled();
+    },
+  );
+});

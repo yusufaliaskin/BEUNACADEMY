@@ -230,7 +230,7 @@ export class SupabaseProfileRepository {
     expectedId?: string | null,
   ): Promise<Result<UserProfile>> {
     return this.forAccount(expectedId, async (client, id, signal) => {
-      const response = await fetch(input.uri);
+      const response = await fetch(input.uri, { signal });
       if (!response.ok) {
         throw new AppError({
           code: 'VALIDATION',

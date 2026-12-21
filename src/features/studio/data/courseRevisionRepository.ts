@@ -40,7 +40,7 @@ const assetSchema = row.extend({
 const quizSchema = row.extend({
   lesson_id: z.string().nullish(), course_id: z.string().default(''), title: z.string().default(''),
   description: z.string().nullish(), quiz_version: z.number().default(1), question_count: z.number().default(0),
-  time_limit_seconds: z.number().nullish(), pass_percent: z.number().default(70),
+  time_limit_seconds: z.number().nullish(), pass_percent: z.number().int().min(0).max(100).default(70),
   xp_reward: z.number().default(25), position: z.number().default(0),
 });
 const questionSchema = row.extend({
@@ -54,7 +54,7 @@ const optionSchema = row.extend({
 });
 const finalSchema = row.extend({
   course_id: z.string().default(''), title: z.string().default(''), description: z.string().nullish(),
-  version: z.number().default(1), pass_percent: z.number().default(70), time_limit_seconds: z.number().nullish(),
+  version: z.number().default(1), pass_percent: z.number().int().min(0).max(100).default(70), time_limit_seconds: z.number().nullish(),
   published: z.boolean().default(true),
 });
 const finalQuestionSchema = questionSchema.omit({ quiz_id: true }).extend({ final_id: z.string().default('') });

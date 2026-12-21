@@ -234,8 +234,11 @@ export class SupabaseLearningRepository implements LearningRepository {
     }
     const clientRes = this.resolveClient();
     if (!clientRes.ok) return clientRes;
+    const epoch = this.accountScope.getEpoch();
+    const signal = this.accountScope.getAbortSignal();
     const userRes = await this.requireUserId(clientRes.data);
     if (!userRes.ok) return userRes;
+    if (this.isStale(epoch, signal)) return this.abortedResult();
 
     // 0050 api_start_lesson persists in_progress + started_at server-side.
     // Fall back to an explicit localOnly marker ONLY when the RPC itself is not yet deployed
@@ -244,6 +247,7 @@ export class SupabaseLearningRepository implements LearningRepository {
       const { data, error } = await (clientRes.data as unknown as {
         rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
       }).rpc('api_start_lesson', { p_lesson: input.lessonId });
+      if (this.isStale(epoch, signal)) return this.abortedResult();
 
       if (error) {
         if (isMissingStartLessonRpc(error)) {

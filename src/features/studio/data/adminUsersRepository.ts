@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, err, ok, type Result } from '@/contracts/errors';
 import type { Database } from '@/data/supabase/database.types';
 import type { UserRole } from '@/contracts/models';
-import { normalizeRole } from '@/features/auth/domain/accountValidation';
+import { isValidEmail, normalizeRole } from '@/features/auth/domain/accountValidation';
 import { getSupabaseClient } from '@/services/supabase/client';
 import { mapSupabaseError } from '@/services/supabase/errorMapper';
 
@@ -150,9 +150,19 @@ export class AdminUsersRepository {
   }
 
   async promoteInstructor(email: string): Promise<Result<string>> {
+    const normalized = email.trim().toLowerCase();
+    if (!isValidEmail(normalized)) {
+      return err(
+        new AppError({
+          code: 'VALIDATION',
+          messageKey: 'auth.invalidEmail',
+          safeMessage: 'Geçerli bir e-posta adresi girin.',
+        }),
+      );
+    }
     const client = this.resolveClient();
     if (!client.ok) return client;
-    const { data, error } = await client.data.rpc('admin_promote_instructor', { p_email: email });
+    const { data, error } = await client.data.rpc('admin_promote_instructor', { p_email: normalized });
     if (error) return err(mapSupabaseError(error));
     return ok(String(data ?? 'unknown'));
   }

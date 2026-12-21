@@ -77,6 +77,18 @@ type StudioRpcDatabase = { public: {
   };
 } };
 
+function isValidPassPercent(value: number): boolean {
+  return Number.isInteger(value) && value >= 0 && value <= 100;
+}
+
+function invalidPassPercentError(): Result<never> {
+  return err(new AppError({
+    code: 'VALIDATION',
+    messageKey: 'studio.invalidPassPercent',
+    safeMessage: 'Geçme notu 0 ile 100 arasında bir tam sayı olmalıdır.',
+  }));
+}
+
 function throwStudioRpcError(error: unknown, pendingKey: string, pendingMessage: string): never {
   const candidate = error && typeof error === 'object' ? (error as { code?: unknown; message?: unknown }) : {};
   const code = typeof candidate.code === 'string' ? candidate.code : '';
@@ -479,6 +491,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
         safeMessage: 'Final için en az bir soru gerekli.',
       }));
     }
+    if (!isValidPassPercent(input.passPercent)) return invalidPassPercentError();
     return this.withAdmin(async (client, signal) => {
       let expectedCourseVersion = input.expectedCourseVersion;
       if (expectedCourseVersion === undefined) {
@@ -1480,6 +1493,7 @@ export class SupabaseStudioRepository implements StudioRepository, StudioAdminRe
         safeMessage: 'Sınav için en az bir soru gerekli.',
       }));
     }
+    if (!isValidPassPercent(input.passPercent)) return invalidPassPercentError();
     return this.withAdmin(async (client, signal) => {
       const { data: lesson, error: lessonError } = await client.from('lessons')
         .select('id, module_id').eq('id', input.lessonId).abortSignal(signal).maybeSingle();

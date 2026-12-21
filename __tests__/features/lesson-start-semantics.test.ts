@@ -1,11 +1,13 @@
 import { SupabaseLearningRepository } from '@/features/learning/data/supabaseLearningRepository';
+import { AccountScopeManager } from '@/services/auth/accountScope';
 
 const rpc = jest.fn();
 const client = {
   auth: { getSession: async () => ({ data: { session: { user: { id: 'user-1' } } }, error: null }) },
   rpc,
 };
-const repo = () => new SupabaseLearningRepository({ client: client as never, now: () => '2026-12-15T00:00:00.000Z' });
+const repo = (accountScope?: AccountScopeManager) =>
+  new SupabaseLearningRepository({ client: client as never, accountScope, now: () => '2026-12-15T00:00:00.000Z' });
 const input = { lessonId: 'lesson-1' as never, operationId: 'op-1' as never };
 
 beforeEach(() => rpc.mockReset());
@@ -48,4 +50,19 @@ test('A02 lesson-start: a successful call with an empty body is an error rather 
   rpc.mockResolvedValue({ data: null, error: null });
   const result = await repo().markLessonStarted(input);
   expect(result.ok).toBe(false);
+});
+
+test('A02 lesson-start: aborts and rejects stale result when the account changes mid-request', async () => {
+  const scope = new AccountScopeManager();
+  scope.transitionAccount('user-1');
+  rpc.mockImplementationOnce(async () => {
+    scope.transitionAccount('user-2');
+    return {
+      data: { id: 'lp-1', courseId: 'course-1', status: 'in_progress', revision: 4, progressPercent: 10, positionSeconds: 5 },
+      error: null,
+    };
+  });
+  const result = await repo(scope).markLessonStarted(input);
+  expect(result.ok).toBe(false);
+  if (!result.ok) expect(result.error.causeCode).toBe('ABORT_ERR');
 });

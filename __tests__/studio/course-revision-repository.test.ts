@@ -67,3 +67,59 @@ it('rejects a response that arrives after the active account changes', async () 
   });
   await expect(repo.openDraft('course-1')).rejects.toMatchObject({ code: 'AUTH_REQUIRED' });
 });
+
+describe('pass_percent 0..100 integer validation in revision snapshots', () => {
+  it.each([0, 70, 100])('accepts valid integer pass_percent=%p for quizzes and finals', async (passPercent) => {
+    const { repo, abortSignal } = setup();
+    abortSignal.mockResolvedValueOnce({
+      data: {
+        ...response,
+        snapshot: {
+          ...response.snapshot,
+          quizzes: [{ id: 'quiz-1', pass_percent: passPercent }],
+          finals: [{ id: 'final-1', title: 'Final', published: true, pass_percent: passPercent }],
+        },
+      },
+      error: null,
+    });
+    const draft = await repo.openDraft('course-1');
+    expect(draft.snapshot.quizzes[0]?.pass_percent).toBe(passPercent);
+    expect(draft.snapshot.finals[0]?.pass_percent).toBe(passPercent);
+  });
+
+  it.each([-1, 101, 70.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    'rejects invalid quiz pass_percent=%p',
+    async (passPercent) => {
+      const { repo, abortSignal } = setup();
+      abortSignal.mockResolvedValueOnce({
+        data: {
+          ...response,
+          snapshot: {
+            ...response.snapshot,
+            quizzes: [{ id: 'quiz-1', pass_percent: passPercent }],
+          },
+        },
+        error: null,
+      });
+      await expect(repo.openDraft('course-1')).rejects.toThrow();
+    },
+  );
+
+  it.each([-1, 101, 70.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    'rejects invalid final pass_percent=%p',
+    async (passPercent) => {
+      const { repo, abortSignal } = setup();
+      abortSignal.mockResolvedValueOnce({
+        data: {
+          ...response,
+          snapshot: {
+            ...response.snapshot,
+            finals: [{ id: 'final-1', title: 'Final', published: true, pass_percent: passPercent }],
+          },
+        },
+        error: null,
+      });
+      await expect(repo.openDraft('course-1')).rejects.toThrow();
+    },
+  );
+});
